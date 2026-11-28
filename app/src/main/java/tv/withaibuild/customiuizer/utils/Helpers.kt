@@ -272,6 +272,7 @@ object Helpers {
             if (dualUserMethod.invoke(pm, app.pkgName, 0, 999) != null) {
                 val appDual = AppData().apply {
                     enabled = app.enabled
+                    isSystemApp = app.isSystemApp
                     label = app.label
                     pkgName = app.pkgName
                     actName = app.actName
@@ -294,6 +295,7 @@ object Helpers {
         for (pack in packs) try {
             val app = AppData().apply {
                 enabled = pack.enabled
+                isSystemApp = isSystemApplication(pack.flags)
                 label = pack.loadLabel(pm).toString()
                 pkgName = pack.packageName
                 actName = "-"
@@ -320,6 +322,7 @@ object Helpers {
                 pkgName = pack.activityInfo.applicationInfo.packageName
                 actName = pack.activityInfo.name
                 enabled = pack.activityInfo.enabled
+                isSystemApp = isSystemApplication(pack.activityInfo.applicationInfo.flags)
                 label = pack.loadLabel(pm).toString()
             }
             addAppWithDualUser(launchable, app, pm, dualUserMethod)
@@ -344,6 +347,7 @@ object Helpers {
                 pkgName = packageName
                 actName = "-"
                 enabled = pack.activityInfo.applicationInfo.enabled
+                isSystemApp = isSystemApplication(pack.activityInfo.applicationInfo.flags)
                 label = pack.activityInfo.applicationInfo.loadLabel(pm).toString()
             }
             seenPackages.add(packageName)

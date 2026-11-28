@@ -431,7 +431,7 @@ class PreferenceNavigationUiTest {
         for (key in arrayOf("pref_key_system_volumeblur_collapsed", "pref_key_system_statusbaricons_wifi",
             "pref_key_system_autobrightness_limitmin", "pref_key_various_disable_miui_daemon",
             "pref_key_system_island_feedback_wifi", "pref_key_system_island_music_down",
-            "pref_key_system_media_ios_card", "pref_key_system_statusbarheight", "pref_key_various_gboardpadding_port",
+            "pref_key_system_toast_follow_theme", "pref_key_system_statusbarheight", "pref_key_various_gboardpadding_port",
             "pref_key_system_animationscale_window", "pref_key_system_gallery_screenshots_path")) {
             val result = Helpers.allModsList.single { it.key == key }
             val home = currentPage() as MainFragment
@@ -448,7 +448,6 @@ class PreferenceNavigationUiTest {
 
     @Test fun previousSearchPathsResolveMovedRowsAndKeepTheirBindings() {
         for ((sub, key) in listOf(
-            "pref_key_system_cat_audio" to "pref_key_system_media_ios_card",
             "pref_key_system_cat_statusbar" to "pref_key_system_statusbarheight",
             "pref_key_various_cat_gboard" to "pref_key_various_gboardpadding_port",
             "pref_key_system_cat_other" to "pref_key_system_animationscale_window",
@@ -580,13 +579,15 @@ class PreferenceNavigationUiTest {
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun applicationSearchStaysAboveTheScrollingListWhenTheViewportShrinks() {
+    fun applicationSearchAndTypeFiltersStayAboveTheScrollingListWhenTheViewportShrinks() {
         val page = openIslandMusic()
         requireNotNull(page.findPreference<CheckBoxPreferenceEx>("pref_key_system_island_media")).isChecked = true
         val gestures = page
         requireNotNull(gestures.findPreference<CheckBoxPreferenceEx>("pref_key_system_island_media_return")).isChecked = true
         val apps = (1..120).map { index -> tv.withaibuild.customiuizer.utils.AppData().apply {
-            label = "Application $index"; pkgName = "example.$index"; enabled = true; prepareForList()
+            label = "Application $index"; pkgName = "example.$index"; enabled = true
+            isSystemApp = index % 2 == 0
+            prepareForList()
         } }
         val originalApps = AppHelper.installedAppsList
         try {
@@ -601,6 +602,29 @@ class PreferenceNavigationUiTest {
                 rows.value.size == apps.size &&
                     compose.onAllNodesWithText(apps.first().label).fetchSemanticsNodes().size == 1
             }
+            val all = compose.onNodeWithText(activity.getString(R.string.a14_app_filter_all))
+            val system = compose.onNodeWithText(activity.getString(R.string.a14_app_filter_system))
+            val thirdParty = compose.onNodeWithText(activity.getString(R.string.a14_app_filter_third_party))
+            val search = compose.onNodeWithTag("selector.search")
+            fun appLabel(label: String) = hasText(label) and hasAnyAncestor(hasTestTag("selector.list"))
+            fun waitFor(matcher: SemanticsMatcher) {
+                compose.waitUntil(timeoutMillis = 5_000) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    compose.onAllNodes(matcher).fetchSemanticsNodes().size == 1
+                }
+            }
+            all.assertIsSelected()
+            system.performClick().assertIsSelected()
+            waitFor(appLabel("Application 2"))
+            compose.onNode(appLabel("Application 1")).assertDoesNotExist()
+            search.performTextInput("Application 13")
+            waitFor(hasText(activity.getString(R.string.a14_app_filter_empty)))
+            thirdParty.performClick().assertIsSelected()
+            waitFor(appLabel("Application 13"))
+            search.performTextClearance()
+            all.performClick().assertIsSelected()
+            waitFor(appLabel("Application 1"))
+            assertTrue(AppHelper.getStringSetOfAppPrefs("pref_key_system_island_media_apps", emptySet()).isEmpty())
             var originalTop: Float? = null
             for (height in listOf(640, 310)) {
                 val container = activity.findViewById<View>(R.id.fragment_container)
@@ -610,11 +634,21 @@ class PreferenceNavigationUiTest {
                 settleNavigation()
                 compose.onNodeWithTag("selector.list").performScrollToIndex(80)
                 val header = compose.onNodeWithTag("selector.search").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+                val filters = compose.onNodeWithTag("selector.appType").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
                 val list = compose.onNodeWithTag("selector.list").fetchSemanticsNode().boundsInRoot
-                assertTrue("Rows stay below fixed search", list.top >= header.bottom)
+                assertTrue("Filters stay below fixed search", filters.top >= header.bottom)
+                assertTrue("Rows stay below the filters", list.top >= filters.bottom)
                 assertTrue("Only the list viewport shrinks", list.height > 0 && list.height < height)
                 if (originalTop == null) originalTop = header.top else assertEquals(originalTop!!, header.top, .5f)
             }
+            system.performClick().assertIsSelected()
+            waitFor(appLabel("Application 2"))
+            compose.onNodeWithTag("selector.list").performScrollToIndex(30)
+            val target = appLabel("Application 62")
+            compose.onNode(target).assertIsDisplayed().assertIsNotSelected().performClick()
+            waitFor(target and isSelected())
+            compose.onNode(target).assertIsDisplayed()
+            assertEquals(setOf("example.62"), AppHelper.getStringSetOfAppPrefs("pref_key_system_island_media_apps", emptySet()))
         } finally {
             AppHelper.installedAppsList = originalApps
         }

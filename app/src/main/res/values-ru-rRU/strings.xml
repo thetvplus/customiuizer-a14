@@ -1323,7 +1323,6 @@
     <string name="settings_keywords_keyboard">IME Gboard клавиатура отступ</string>
     <string name="settings_keywords_recents">Недавние приложения Deck задачи</string>
     <string name="settings_layout_gestures">Компоновка и жесты</string>
-    <string name="settings_media_card">Медиакарточка</string>
     <string name="settings_panel_background">Фон панели</string>
     <string name="settings_playback_calls">Воспроизведение и звонки</string>
     <string name="settings_sharing_apps">Обмен и разрешения приложений</string>
@@ -1358,4 +1357,12 @@
     <string name="system_locationauto_close_summary">Выключает геолокацию, включённую этой функцией, после удаления последней подходящей карточки из списка недавних.</string>
     <string name="system_locationauto_close_delay">Задержка выключения геолокации</string>
     <string name="system_locationauto_close_delay_summary">Список разрешений: отсчёт начинается после удаления последней подходящей карточки. Список блокировки: отсчёт начинается при выходе приложения на передний план и отменяется при уходе с него.</string>
+    <string name="a14_app_filter_all">Все</string>
+    <string name="a14_app_filter_system">Системные приложения</string>
+    <string name="a14_app_filter_third_party">Сторонние приложения</string>
+    <string name="a14_app_filter_empty">Нет подходящих приложений.</string>
+    <string name="system_side_volume_blur_title">Размытие фона боковой панели громкости</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Настраивает фон системной панели громкости и её кнопок в свёрнутом виде. При 0% фон прозрачный. После изменения перезапустите системный интерфейс.</string>
+    <string name="system_toast_follow_theme_title">Обычные уведомления Toast используют системную тему</string>
+    <string name="system_toast_follow_theme_summary">Применяет текущую системную тему к обычным текстовым уведомлениям Toast. После изменения перезапустите системный интерфейс.</string>
 </resources>

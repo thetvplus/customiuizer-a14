@@ -1331,7 +1331,6 @@
     <string name="settings_keywords_keyboard">IME Gboard klávesnice odsazení</string>
     <string name="settings_keywords_recents">Nedávné aplikace Deck úlohy</string>
     <string name="settings_layout_gestures">Rozložení a gesta</string>
-    <string name="settings_media_card">Mediální karta</string>
     <string name="settings_panel_background">Pozadí panelu</string>
     <string name="settings_playback_calls">Přehrávání a hovory</string>
     <string name="settings_sharing_apps">Sdílení a oprávnění aplikací</string>
@@ -1366,4 +1365,12 @@
     <string name="system_locationauto_close_summary">Vypne polohu zapnutou touto funkcí po odebrání poslední odpovídající karty z nedávných aplikací.</string>
     <string name="system_locationauto_close_delay">Prodleva vypnutí polohy</string>
     <string name="system_locationauto_close_delay_summary">Seznam povolených: po odebrání poslední odpovídající karty. Seznam blokovaných: při přechodu vybrané aplikace do popředí, při jejím opuštění se zruší.</string>
+    <string name="a14_app_filter_all">Všechny aplikace</string>
+    <string name="a14_app_filter_system">Systémové aplikace</string>
+    <string name="a14_app_filter_third_party">Aplikace třetích stran</string>
+    <string name="a14_app_filter_empty">Žádné odpovídající aplikace.</string>
+    <string name="system_side_volume_blur_title">Rozostření pozadí bočního panelu hlasitosti</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Upravuje pozadí sbaleného systémového panelu hlasitosti a jeho zkratek. Při 0 % je pozadí průhledné. Po změně restartujte systémové rozhraní.</string>
+    <string name="system_toast_follow_theme_title">Běžná oznámení Toast podle systémového motivu</string>
+    <string name="system_toast_follow_theme_summary">Použije aktuální systémový motiv pro běžná textová oznámení Toast. Po změně restartujte systémové rozhraní.</string>
 </resources>

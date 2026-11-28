@@ -1324,7 +1324,6 @@
     <string name="settings_keywords_keyboard">IME Gboard teclado margens</string>
     <string name="settings_keywords_recents">Apps recentes Deck tarefas</string>
     <string name="settings_layout_gestures">Layout e gestos</string>
-    <string name="settings_media_card">Cartão de mídia</string>
     <string name="settings_panel_background">Fundo do painel</string>
     <string name="settings_playback_calls">Reprodução e chamadas</string>
     <string name="settings_sharing_apps">Compartilhamento e permissões</string>
@@ -1359,4 +1358,12 @@
     <string name="system_locationauto_close_summary">Desativa a localização ativada por este recurso quando o último cartão correspondente é removido dos recentes.</string>
     <string name="system_locationauto_close_delay">Atraso para desativar a localização</string>
     <string name="system_locationauto_close_delay_summary">Permissões: começa ao remover o último cartão correspondente. Bloqueio: começa quando um app da lista entra em primeiro plano e é cancelado ao sair.</string>
+    <string name="a14_app_filter_all">Todas</string>
+    <string name="a14_app_filter_system">Apps do sistema</string>
+    <string name="a14_app_filter_third_party">Apps de terceiros</string>
+    <string name="a14_app_filter_empty">Nenhum app correspondente.</string>
+    <string name="system_side_volume_blur_title">Desfoque do fundo da barra lateral de volume</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Ajusta o fundo da barra de volume do sistema e dos atalhos quando ela está recolhida. Em 0%, o fundo fica transparente. Reinicie a interface do sistema após a alteração.</string>
+    <string name="system_toast_follow_theme_title">Mensagens Toast padrão seguem o tema do sistema</string>
+    <string name="system_toast_follow_theme_summary">Aplica o tema atual do sistema às mensagens Toast de texto padrão. Reinicie a interface do sistema após a alteração.</string>
 </resources>

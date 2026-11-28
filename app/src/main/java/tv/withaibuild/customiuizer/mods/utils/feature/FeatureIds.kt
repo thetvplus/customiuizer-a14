@@ -1128,10 +1128,7 @@ data object PocoRecentsDeckFeatureId : FeatureId {
     override val name = "poco_recents_deck"
 }
 
-data object IosMediaCardFeatureId : FeatureId {
-    override val id = 269
-    override val name = "system_media_ios_card"
-}
+// 269 retired: iOS media card. Do not reuse this identity.
 
 data object IosStatusBarBatteryFeatureId : FeatureId {
     override val id = 270

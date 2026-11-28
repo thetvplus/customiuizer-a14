@@ -1324,7 +1324,6 @@
     <string name="settings_keywords_keyboard">IME Gboard キーボード 余白</string>
     <string name="settings_keywords_recents">最近のアプリ 履歴 Deck タスク</string>
     <string name="settings_layout_gestures">配置とジェスチャー</string>
-    <string name="settings_media_card">メディアカード</string>
     <string name="settings_panel_background">パネルの背景</string>
     <string name="settings_playback_calls">再生と通話</string>
     <string name="settings_sharing_apps">共有とアプリの権限</string>
@@ -1359,4 +1358,12 @@
     <string name="system_locationauto_close_summary">最近使ったアプリから最後の対象カードを削除すると、この機能でオンにした位置情報をオフにします。</string>
     <string name="system_locationauto_close_delay">位置情報をオフにするまでの時間</string>
     <string name="system_locationauto_close_delay_summary">許可リストでは最後の対象カードを削除したときから計測します。ブロックリストでは対象アプリが前面に出たときから計測し、アプリを離れると中止します。</string>
+    <string name="a14_app_filter_all">すべて</string>
+    <string name="a14_app_filter_system">システムアプリ</string>
+    <string name="a14_app_filter_third_party">サードパーティ製アプリ</string>
+    <string name="a14_app_filter_empty">条件に一致するアプリがありません。</string>
+    <string name="system_side_volume_blur_title">サイド音量バーの背景ぼかし</string>
+    <string name="system_side_volume_blur_summary" formatted="false">折りたたみ時のシステム音量バーとショートカットの背景を調整します。0% にすると背景が透明になります。変更後はシステム UI を再起動してください。</string>
+    <string name="system_toast_follow_theme_title">通常のトーストをシステムテーマに合わせる</string>
+    <string name="system_toast_follow_theme_summary">通常のテキストトーストに現在のシステムテーマを適用します。変更後はシステム UI を再起動してください。</string>
 </resources>

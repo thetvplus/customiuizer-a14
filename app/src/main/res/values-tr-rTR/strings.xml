@@ -1330,7 +1330,6 @@ ss - iki basamaklı saniye(09)</string>
     <string name="settings_keywords_keyboard">IME Gboard klavye boşluk</string>
     <string name="settings_keywords_recents">Son uygulamalar Deck görevler</string>
     <string name="settings_layout_gestures">Düzen ve hareketler</string>
-    <string name="settings_media_card">Medya kartı</string>
     <string name="settings_panel_background">Panel arka planı</string>
     <string name="settings_playback_calls">Oynatma ve aramalar</string>
     <string name="settings_sharing_apps">Paylaşım ve uygulama izinleri</string>
@@ -1365,4 +1364,12 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_locationauto_close_summary">Son eşleşen kart son kullanılan uygulamalardan kaldırıldığında, bu özelliğin açtığı konumu kapatır.</string>
     <string name="system_locationauto_close_delay">Konumu kapatma gecikmesi</string>
     <string name="system_locationauto_close_delay_summary">İzin listesi: son eşleşen kart kaldırılınca başlar. Engelleme listesi: listedeki uygulama ön plana gelince başlar, uygulamadan ayrılınca iptal edilir.</string>
+    <string name="a14_app_filter_all">Tümü</string>
+    <string name="a14_app_filter_system">Sistem uygulamaları</string>
+    <string name="a14_app_filter_third_party">Üçüncü taraf uygulamalar</string>
+    <string name="a14_app_filter_empty">Eşleşen uygulama yok.</string>
+    <string name="system_side_volume_blur_title">Yan ses çubuğunun arka plan bulanıklığı</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Sistem ses çubuğu daraltıldığında çubuğun ve kısayol düğmelerinin arka planını ayarlar. %0 düzeyinde arka plan şeffaf olur. Değişiklikten sonra sistem arayüzünü yeniden başlatın.</string>
+    <string name="system_toast_follow_theme_title">Standart Toast bildirimleri sistem temasını izlesin</string>
+    <string name="system_toast_follow_theme_summary">Standart metin Toast bildirimlerine geçerli sistem temasını uygular. Değişiklikten sonra sistem arayüzünü yeniden başlatın.</string>
 </resources>

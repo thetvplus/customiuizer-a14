@@ -4,6 +4,33 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r14.27.11 — 2026-11-28
+
+versionCode 312. Changes since r14.27.10:
+
+### Release summary
+
+- **Text toasts**. Use the current system theme's background and text colors.
+- **Side volume bar**. Adjust the collapsed background blur separately. Set it to 0% for transparency or 100% for the native material.
+- **App picker**. Filter for system or third-party apps below the search field.
+- **Notification shade media**. Remove the experimental iOS-style media card and return to the system card.
+
+Restart System UI after changing the toast or side volume bar settings.
+
+### User changes
+
+- Enable **Standard toasts follow the system theme** in Toast settings to apply the current theme's background and text colors to text toasts that use system blur.
+- Set a separate background blur level for the collapsed side volume bar in Volume panel settings. At 0%, the slider and shortcut backgrounds are transparent. Default and 100% use the native material.
+- Filter the app picker by All, System apps or Third-party apps and search by name at the same time. Selecting an app keeps the filter and scroll position.
+- The experimental iOS-style media card in the notification shade has been retired. The obsolete switch is cleared on upgrade, and media playback continues through the system card.
+
+### Engineering notes
+
+- Toast material changes preserve the native presentation queue. Side volume blur controls the local background of the collapsed panel independently.
+- App filtering uses Android package flags, so updated system apps still count as system apps. The retired media card preference is filtered on upgrade and backup restore.
+- Update Gradle, Android Gradle Plugin, DexKit, and Robolectric to their latest patch releases.
+- The toast and volume plugin call paths were checked on A14 samples and covered by targeted regressions. Foreground UI was checked in a local trial. Theme changes and volume panel transitions are tracked in the [refinement roadmap](docs/maintenance/A14_REFINEMENT_ROADMAP.md#待实机验收).
+
 ## r14.27.10 — 2026-11-18
 
 versionCode 311. Changes since r14.27.9:

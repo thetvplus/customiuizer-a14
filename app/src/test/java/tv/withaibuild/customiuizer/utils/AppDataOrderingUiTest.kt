@@ -7,6 +7,7 @@ import androidx.compose.runtime.MutableState
 import org.robolectric.Robolectric
 import org.robolectric.util.ReflectionHelpers
 import tv.withaibuild.customiuizer.AppSelectionRow
+import tv.withaibuild.customiuizer.AppTypeFilter
 import tv.withaibuild.customiuizer.filterAppSelectionRows
 import tv.withaibuild.customiuizer.subs.AppSelector
 import tv.withaibuild.customiuizer.R
@@ -47,9 +48,9 @@ class AppDataOrderingUiTest {
         ReflectionHelpers.callInstanceMethod<Unit>(page, "setupList")
         return page
     }
-    private fun items(page: AppSelector, query: String = ""): List<AppData> {
+    private fun items(page: AppSelector, query: String = "", type: AppTypeFilter = AppTypeFilter.ALL): List<AppData> {
         val rows = ReflectionHelpers.getField<MutableState<List<AppSelectionRow>>>(page, "appRows\$delegate").value
-        return filterAppSelectionRows(rows, query.lowercase(java.util.Locale.ROOT), false).map { it.app }
+        return filterAppSelectionRows(rows, query.lowercase(java.util.Locale.ROOT), false, type).map { it.app }
     }
     @After fun clean() {
         controller.pause().stop().destroy()
@@ -87,12 +88,16 @@ class AppDataOrderingUiTest {
 
     @Test fun standaloneDefaultRemainsFirstAndChangingSelectionDoesNotReuseOldMembership() {
         val rows = apps()
+        rows.filter { it.pkgName == "app.8" }.forEach { it.isSystemApp = true }
         val prefs = context.getSharedPreferences("standalone-ordering", 0)
         AppHelper.appPrefs = prefs
         prefs.edit().clear().putString("pref_key_pick", "app.8|Activity.8").putInt("pref_key_pick_user", 999).commit()
         val adapter = selector(rows, false, "pref_key_pick")
         assertEquals("", items(adapter)[0].pkgName)
         assertSame(rows[17], items(adapter)[1])
+        assertEquals(listOf(items(adapter)[0], rows[17], rows[16]), items(adapter, "Name 8", AppTypeFilter.SYSTEM))
+        assertEquals(listOf(items(adapter)[0]), items(adapter, "Name 8", AppTypeFilter.THIRD_PARTY))
+        assertEquals("app.8|Activity.8", prefs.getString("pref_key_pick", null))
         prefs.edit().putString("pref_key_pick", "app.15|Activity.15").putInt("pref_key_pick_user", 0).commit()
         ReflectionHelpers.callInstanceMethod<Unit>(adapter, "setupList")
         assertEquals("", items(adapter)[0].pkgName)

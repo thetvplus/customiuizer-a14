@@ -1323,7 +1323,6 @@
     <string name="settings_keywords_keyboard">IME Gboard teclado márgenes</string>
     <string name="settings_keywords_recents">Aplicaciones recientes Deck tareas</string>
     <string name="settings_layout_gestures">Diseño y gestos</string>
-    <string name="settings_media_card">Tarjeta multimedia</string>
     <string name="settings_panel_background">Fondo del panel</string>
     <string name="settings_playback_calls">Reproducción y llamadas</string>
     <string name="settings_sharing_apps">Compartir y permisos de aplicaciones</string>
@@ -1358,4 +1357,12 @@
     <string name="system_locationauto_close_summary">Desactiva la ubicación activada por esta función al quitar la última tarjeta coincidente de Recientes.</string>
     <string name="system_locationauto_close_delay">Retraso al desactivar la ubicación</string>
     <string name="system_locationauto_close_delay_summary">Lista de permitidas: empieza al quitar la última tarjeta coincidente. Lista de bloqueadas: empieza cuando una aplicación de la lista pasa a primer plano y se cancela al salir.</string>
+    <string name="a14_app_filter_all">Todas</string>
+    <string name="a14_app_filter_system">Aplicaciones del sistema</string>
+    <string name="a14_app_filter_third_party">Aplicaciones de terceros</string>
+    <string name="a14_app_filter_empty">No hay aplicaciones que coincidan.</string>
+    <string name="system_side_volume_blur_title">Desenfoque del fondo de la barra lateral de volumen</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Ajusta el fondo de la barra de volumen del sistema y de sus accesos directos cuando está contraída. Al 0 %, el fondo es transparente. Reinicia la interfaz del sistema después del cambio.</string>
+    <string name="system_toast_follow_theme_title">Los avisos Toast estándar siguen el tema del sistema</string>
+    <string name="system_toast_follow_theme_summary">Aplica el tema actual del sistema a los avisos Toast de texto estándar. Reinicia la interfaz del sistema después del cambio.</string>
 </resources>

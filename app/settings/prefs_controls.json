@@ -187,6 +187,20 @@
               },
               "children": [
                 {
+                  "type": "slider",
+                  "attributes": {
+                    "android:key": "pref_key_system_side_volume_blur",
+                    "android:title": "@string/system_side_volume_blur_title",
+                    "android:summary": "@string/system_side_volume_blur_summary",
+                    "android:defaultValue": "-1",
+                    "app:offtext": "@string/array_default",
+                    "app:minValue": "-1",
+                    "app:maxValue": "100",
+                    "app:stepValue": "1",
+                    "app:format": "%d%%"
+                  }
+                },
+                {
                   "type": "toggle",
                   "attributes": {
                     "android:key": "pref_key_system_volumebar_blur_mtk",

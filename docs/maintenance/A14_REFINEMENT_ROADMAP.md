@@ -25,7 +25,7 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 | --- | --- | --- |
 | Recents / 22G100 | 部分实现：`IosRecentsDeckHooks`、Deck 几何/运动/窗口交接，原生任务与 Surface 生命周期 | 完整 UIKit 转场、横屏持续 HOLD 与首个合成帧仍待对应设备验收 |
 | Home Indicator / 22G100 | 部分实现：`HomeIndicatorHooks` 消费几何、颜色和普通手势栏原生动画 | 独立教程/控制中心宿主及完整显隐/唤回/窗口归属协议保留原生 |
-| Media Player / 22G100 | 部分实现：`IosMediaCardHooks` / `MediaCardLayout` 消费通知栏 PLAYER、两套 ConstraintSet 和 bind/refresh | 控制中心是独立插件 tile/DetailAdapter；有 Android ABI，缺对应 Apple CC 主链，不能直接套用通知卡重排；完整材质/全部方向待验 |
+| Media Player / 22G100 | iOS 媒体卡片呈现已退役，通知栏采用系统原生卡片 | [功能退役记录](A14_FEATURE_RETIREMENTS.md#退役范围) |
 | Volume HUD / 22G100 | 部分实现：`IosVolumeStyle` 侧边五态、原生音量/输入/退出与有限弹性时钟 | 逻辑点、材质、求解器和交互映射不等于 UIKit；全路由/安全音量/无障碍待实机覆盖 |
 | Status Icons / 22G100 | 部分实现：`IosBatteryHooks` 单一电池绘制消费者 | 普通 Wi-Fi、蜂窝和必要 symbol 缺完整可核验字形，保留原生；不借 Duo 27.2 资源冒充 iOS18 普通图标 |
 | Dock / 22G100 | 部分实现：`LauncherDockBackground`、几何和单一原生材质 | 系统合成和跨桌面动态效果仍有 Android 映射；重挂载与场景恢复已修复，当前设备动态表现待验 |
@@ -52,13 +52,15 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 
 ## 设置目录与搜索
 
+- 应用选择器在搜索框下提供全部、系统应用和第三方应用筛选。系统应用包含已更新的预装应用。类型与关键词同时生效，筛选只影响列表显示，支持原有的选择和默认项。
+
 - 首页保留原有系统、桌面、控制、其他四个入口及原顺序、名称和应用设置；状态栏与动态岛、通知与控制中心、屏幕与锁屏在系统目录内分组。音量、最近任务和自动化保留原控制器；截图、窗口动画、安装校验、分享权限各有明确位置。键盘留白并入导航与输入，不再单独占一层。
 - 634 个有类型的配置键、原有设置项的默认值 / 范围 / 条目及继承依赖不变；只新增页内导航，备份继续使用原有更多菜单入口。原搜索路径按现有索引重定向，Gboard 旧页别名保留；常见名称复用现有冷索引，国际 ROM 不返回已隐藏的控制中心入口。
 - Compose 逐页回归覆盖 36 个业务页和 36 个独立子页、原控制器绑定、返回、搜索、旧路径、备份入口、窄屏及多语言。功能地图继续由设置定义生成。目录参考 [Android 设置规范](https://source.android.com/docs/core/settings/settings-guidelines)、Telegram 分组及 [Lawnchair 任务入口](https://github.com/LawnchairLauncher/lawnchair/blob/16-dev/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt)，继续使用现有原生组件与惰性页面。
 
-## iOS 六项接入（18.6.2 / 22G100）
+## iOS 界面接入（18.6.2 / 22G100）
 
-以实际 A14 源码为准；研究索引只作开发参考，不是构建或运行依赖。新媒体卡片和电池入口默认关闭，均为实验性呈现，不宣称原机像素或性能等价。
+研究索引用于对照实际 A14 源码。独立 iOS 电池入口是默认关闭的实验性呈现。
 
 设置架构 V2 保留「系统、桌面、声音与操作、应用与工具」四个入口；应用行为、Wi-Fi 自动设置与 VPN 自动开关直达原专页，连接与设备页继续保留原路由。既有偏好类型、默认值、依赖和范围不变，旧名称与页内别名在同一冷加载搜索索引合并；真实目录点击、返回、音量样式显隐及保存由 Compose 行为回归覆盖，不新增导航或状态框架。
 
@@ -66,8 +68,8 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 
 - 音量百分比保留原键与原生浮层默认值，亮度提示不变；浮层使用 26sp、原生昼夜配对材质和实际 Insets。可选自动模式直接借用现有 Toast 胶囊或动态岛 transient lease，连续数值原位更新，扬声器 / 静音图标在现有槽位按需加载并复用，不构造 Android Toast、不建立新窗口 / 队列 / 时钟。动态岛仅在可见竖屏且没有音乐、Live Activity 或其它反馈时准入，失去所有权后回退为原生提示；胶囊续用原生退场回调和已解析的无障碍时限。[原生绑定回归](../../app/src/test/java/tv/withaibuild/customiuizer/mods/VolumePercentageNativeBindingTest.kt)覆盖首次 / 同值打开、活动流、动画目标及旧 owner 隔离；窗口、租约、方向与退出竞争由既有 Island / Toast 行为回归覆盖。xaga 定向试用已核对原生浮层、原生胶囊、岛体与 iOS 共存，连续更新保持原窗口，横屏回退与双隐藏展开取得特有效果证据；发现音量窗口的零 Insets 后，补用已捕获状态栏的实际边界，独立回归先失败后通过。fuxi 当前只有静态合同，完整视频、来电及跨设备观感仍待验；窗口身份和 Host 分配 / 回调证据不外推整机 CPU、帧率或功耗。
 - 控制中心 UI、音量 HUD 与手势共用插件发现入口。安装期间禁止重入替换租约，安装中途释放不再发布旧运行时；同一加载器退役后不重复叠加未按租约隔离的 UI Hook。手势先准备完整 ABI，再原子安装三处 Hook，部分失败回滚并保持残留回调被动；手势缺失保留独立 UI 安装，局部 UI 失败保留已就绪手势，结果仍为 `FAILED_PARTIAL`。依赖准备的包装致命异常已由实际 provider 回调复现并修复，状态栏同根因一并处理；普通依赖缺失不发布半成品。状态读取在冷路径准备，触摸只读单参数；不新增帧回调、监听或全局调度器。
-- Duo / 旧电池样式 / 隐藏电池优先于独立 iOS 电池绘制；媒体卡片开关保持独立。岛体只临时接管重叠状态图标的 alpha / 避让，归还最新原生目标；组合回归执行真实 Duo 绘制并核对岛体释放后像素与父容器状态。
-- 通知栏媒体卡片保留原生会话、动作及 TransitionLayout；动态岛媒体不控制它的销毁。音量、Home Indicator 各保留原生窗口与输入；Deck 的任务 / Surface 和 Dock 的装饰层继续消费原生 Overview / 场景状态，不增加公共动画所有者。Host 组合验证不替代具体 APK / ROM 的 Hook 与观感验收。
+- Duo / 旧电池样式 / 隐藏电池优先于独立 iOS 电池绘制。岛体只临时接管重叠状态图标的 alpha / 避让，归还最新原生目标；组合回归执行真实 Duo 绘制并核对岛体释放后像素与父容器状态。
+- 音量、Home Indicator 各保留原生窗口与输入；Deck 的任务 / Surface 和 Dock 的装饰层继续消费原生 Overview / 场景状态。Hook 与观感另由对应 APK / ROM 验收。
 
 | 链路 | 实际接入与精校边界 | 验证与剩余缺口 |
 | --- | --- | --- |
@@ -75,12 +77,9 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 | Home Indicator | 已接入原生 NavigationHandle；5 / 8 点及宽度因子有静态依据，402 为 A14 映射。窗口、触摸、显隐和唤回继续由 HyperOS 管理 | 几何、窗口准入与释放有回归；没有把 iOS 全部显隐及 ownership 时序重写成另一套 Android 状态机，跨窗口观感待验 |
 | 音量 HUD | 已有实际插件 Hook、拖动、按钮、路由及释放实现。展开快捷区在原生状态应用后按剩余内容测量；单按钮隐藏收缩排列轴，双隐藏移除整个快捷区及其间距，收起和旋转采用最新原生尺寸。设置切换复用既有偏好分发与弱所有者，不增加布局监听或帧调度。现行收合条采用原生宿主轴向，不能冒称五态和 iOS 横向布局全部等价 | [布局回流回归](../../app/src/test/java/tv/withaibuild/customiuizer/mods/VolumeShortcutReflowTest.kt)覆盖实际父容器测量、四种组合、展开 / 收起 / 旋转 / 重建、即时设置切换及尺寸所有权；四份 A14 样本已核对原生接口，xaga 已核对当前候选双隐藏展开，横屏视频及其它目标实机仍待验。Base / Deflating、横屏尺寸与求解器完整映射仍为部分接入；不按历史“未实现”说明重做既有功能 |
 | Dock | 修复 HotSeats 临时 detach 后全宽背景不再挂载，以及普通背景错过场景回调后保持隐藏；创建、attach、窗口恢复时读取原生场景，稳定帧无新增调度 | 覆盖 Overview 内重建与移除期间场景变化；其它偶发失模糊、返回闪现及设备长程仍待验，不据短程未复现宣告完成 |
-| 系统媒体卡片 | 新增 `IosMediaCardHooks`，从原生 PLAYER attach、布局加载、测量刷新及 Miui bind 接入。保留 32 个控件、会话、动作、SeekBar、路由、长按菜单和原生颜色；同时准备两套 ConstraintSet，后续普通绑定复用几何。设备发现时间标签仍沿用按钮下方约束而扩高卡片，已修正普通 / 拖动时间标签约束，独立 Host 回归先失败后通过 | 定向设备验证播放、暂停、上一首、下一首各回调一次，连续更新、SystemUI 重建及移除后的会话释放通过；不等于完整布局或像素验收。轮廓复用共享 G4；52 / 48 / 76 dp 等为 Android 策略，完整 Small / Vertical / Horizontal、材质与全部方向待验。大字体或不匹配控件回原卡；控制中心插件尚未接入，不称完整系统替换 |
 | 普通状态栏图标 | 新增独立电池绘制入口，保留 slot、百分比、隐藏、父视图充电符号和原生状态 / 颜色。Duo、旧电池自定义及隐藏优先；内嵌数字保留原生 TextView，以填充边界着色；快充、性能、旧主题及无数字能力时保留原样式 | 22 × 11.5 只借用已核验 iconSize=1 的比例，不认定为 16 Pro 实际分支；轮廓复用共享 G4，尺寸为 Android 近似，充电符号只由原生父视图绘制。Wi-Fi、蜂窝和普通 symbol 未新增替换；真实档位、原始矢量 / 字体和全部状态验收仍缺，不能借 Duo 的其它参考版本资源宣称 22G100 等价 |
 
-中央音量改用原图轮廓校准的矢量，已知扬声器、铃声及静音按原生资源身份选取，耳机 / 蓝牙 / 未知路由保留原生；xaga 已核对扬声器与静音矢量的实际中央 HUD，路由和多设备观感仍待验。微调为实际 HUD 宽度的 −100%～100%，在现有定位器内受 Insets 与展开按钮安全区限幅。电池及五圆点左右间距为 0.5 dp 步进，相邻边界共用最大增量，原生留白不累计。Legacy Deck 的 UI 回调补齐原生 clip 分支遗漏，复用同一进度和让位实现，WindowElement 不变。媒体 PLAYER 精修封面、文字、标准动作与进度，保留单一原生背景、颜色和会话；上述视觉及多设备一致性均仍需当前 APK 对照。
-
-目标静态样本的 ConstraintSet 已裁剪若干标准方法，媒体接入只消费实际保留的 `Constraint.clone` 与字段，完整保留显隐、自定义属性及元数据。静态核对当前目标设备 APK 的 62 个所需声明和 32 个资源名；折叠 / 展开分别保留 140 / 168 dp 宿主容量，尺寸不足回退。Host 的复制 / 状态保留、部分安装回滚、模式恢复、异常与 ClassLoader 回归及 Canvas 像素回归不代替 ROM 约束求解、Hook 实际加载、设备动作、观感或可比性能。
+中央音量改用原图轮廓校准的矢量，已知扬声器、铃声及静音按原生资源身份选取，耳机 / 蓝牙 / 未知路由保留原生；xaga 已核对扬声器与静音矢量的实际中央 HUD，路由和多设备观感仍待验。微调为实际 HUD 宽度的 −100%～100%，在现有定位器内受 Insets 与展开按钮安全区限幅。电池及五圆点左右间距为 0.5 dp 步进，相邻边界共用最大增量，原生留白不累计。Legacy Deck 的 UI 回调补齐原生 clip 分支遗漏，复用同一进度和让位实现，WindowElement 不变。上述视觉及多设备一致性仍需当前 APK 对照。
 
 中央与侧边音量样式共用列更新和展开状态变更的解绑与重绑。折叠态先确认唯一合格列再接管绘制，中央样式无需侧条触摸和端点档位 ABI。Home Indicator 的绘制对象归手势条 View 的挂载监听持有，全局查询仅保留弱引用。Dock 与岛体返回复用整组 Hook 安装，失败后即使撤销未成功也只透传原生。Launcher 的 Legacy / WindowElement 分流继续按实际能力选择。当前改动的设备效果仍需对应候选验证。
 
@@ -100,6 +99,7 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 | Deck | 7603 / 8255 / 8604 的桌面与应用入口共用姿态换算。跟手与收回统一从原生窗口样本求邻卡边缘，保留松手的原生 scroller 和 Spring。缩略图轮廓由原 TaskView RenderNode 投影，90 项 Recents 回归通过。Android 14 独立硬件绘制样本已测深浅卡片的左右投影、缩放、位移与反向隐藏。历史设备证据覆盖慢滑 HOLD、松手、后卡打开、删除回填、反向取消、应用往返及真实横屏窗口 | 当前候选的 Launcher Hook、首次合成帧、长时间横屏 HOLD、POCO 真机、原机观感与可比性能仍待验，见 [#118](https://github.com/thetvplus/customiuizer-a14/issues/118) |
 | Dock | 原生材质、Overview、稳定几何与释放有回归；新增重挂载与陈旧场景回归能识别旧缺陷 | 当前修复的真实消失 / 失模糊、最近任务残留、返回闪现、动画中断及长程设备表现待验；缺少同设备可比性能对照 |
 | Duo、Home Indicator、音量 | 已核对样本的 ABI、状态 / 绘制 owner 与原生调用链；几何和部分状态有 Host / 短时设备证据 | 全状态、所有方向、快速中断、独立宿主、原机动态轨迹与设备性能，不由同签名推断通过 |
+| 普通 Toast 主题、侧边音量条背景 | 四份 A14 样本的普通 Toast 都引用框架主题资源，材质分支会覆盖背景和文字颜色。折叠音量柱和快捷键的局部背景由插件的音量模糊视图处理，百分比与窗口后方的模糊独立 | [#139](https://github.com/thetvplus/customiuizer-a14/issues/139) 验收换主题、有无 Toast 素材、深浅色和位置组合。 [#140](https://github.com/thetvplus/customiuizer-a14/issues/140) 验收默认、0%、中间值、100%、折叠往返、快捷键切换以及系统模糊关闭后的表现 |
 | 温度／电流、电源长按、最近任务菜单 | Host 已复现重复定时链、旧按压误触发和菜单任务残留；集成续审又复现两项按键功能同时启用时，电源先按、音量后按仍触发旧手电任务，已补取消交接及真实双 Hook / Handler 回归。复用既有身份与队列，不增加监听或采样 | 当前候选的目标 ROM 部署、实体按键交接、长期资源及性能；队列消息与保留链证据不等于设备 CPU / PSS 收益 |
 | Wi-Fi 共享入口 | 两项选项启用时原生拦截由 2→1，原生执行仍为一次且不物化参数数组；原回调对照保持正常行为。四份 A14 原件的方法 / 字段已核对，执行边界见[架构](../../ARCHITECTURE.md#api-102-安装与-service) | 当前候选与 Duo / 其它模块组合的实机表现、主线程耗时及功耗；不由 Host 调用数推断整机收益。移动信号的不同优先级、初始分支和嵌套更新继续独立 |
 | 自动定位与 VPN 关闭 | 白名单定位记录由模块开启时的系统设置行 ID。运行期间按配置延时；系统重启后，下一次移除最后一张匹配卡片时重新核对该 ID 与剩余任务，通过才立即关闭。黑名单延时仍由匹配应用前台状态驱动。VPN 继续核对当次原生会话身份，同一客户端或配置的重连不足以恢复所有权 | 恢复卡片、手动切换和跨 ROM 的端到端时序。旧版遗留的开启状态缺少所有权记录 |
@@ -208,8 +208,8 @@ Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析�
 
 - 独立依赖图在 [master 运行](https://github.com/thetvplus/customiuizer-a14/actions/runs/43043479358)完成生成与隔离提交。迁移前 [main 运行](https://github.com/thetvplus/customiuizer-a14/actions/runs/42529732427)保留首次验收依据。依赖输入变更后按 [CI 入口](../TESTING.md#ci)刷新。
 - 旧版 Guava、Bouncy Castle、Commons Lang 和 HttpClient 的告警曾来自 AGP 独立的 `androidLintTool`。补齐版本约束后，定向 Lint 通过，APK / JVM 测试运行时依赖清单与修复前一致。2026-11-18 仓库 API 返回 0 条开放的 Dependabot 告警，证据范围限于已提交的依赖图和 GitHub 当前告警状态。
-- Gradle Wrapper 升至带三项安全修复的 9.9.1，发行包和 Wrapper JAR 以 Gradle 官方 SHA-256 核对。该发行包仍含 Guava 33.4.6-jre，CVE-2026-102554 的 Gradle 内置依赖风险仍待上游更新。可约束的 AGP、Lint 和 JVM 测试依赖使用 Guava 33.8.0-jre 和 Bouncy Castle 1.87，Commons Lang 更新至 3.22.0，Robolectric 更新至 4.18。 [Gradle 发行说明](https://docs.gradle.org/9.9.1/release-notes.html) · [Bouncy Castle 安全修复](https://www.bouncycastle.org/resources/new-release-bouncy-castle-java-1-87/)
-- 本机补齐 Oracle JDK 27.0.1.1 的 11 月安全更新。CI 继续使用带签名校验的 Temurin 27，Temurin 对应补丁由上游发布后选取。JVM 目标仍为 26。 [Oracle 发行说明](https://www.oracle.com/java/technologies/javase/27-0-1-1-relnotes.html) · [Temurin 发布状态](https://adoptium.net/support)
+- Gradle Wrapper 升至 9.9.3，发行包和 Wrapper JAR 已按官方 SHA-256 核对。发行包内置 Guava 33.7.2-jre，已包含 CVE-2026-102554 的修复。工程版本使用 AGP 9.5.3、DexKit 2.3.1 和 Robolectric 4.18.1，可约束的宿主依赖继续使用 Guava 33.8.0-jre 和 Bouncy Castle 1.87。[Gradle 发行说明](https://docs.gradle.org/9.9.3/release-notes.html) · [Guava 修复版本](https://github.com/google/guava/releases/tag/v33.7.2)
+- 本机 Oracle JDK 与 CI Temurin 均使用 27.0.1.1。CI 保留发行包签名校验，JVM 目标为 26。Compose BOM 2026.11.01 需要 compileSdk 37.1，当前工程继续使用 compileSdk 37。[Oracle 发行说明](https://www.oracle.com/java/technologies/javase/27-0-1-1-relnotes.html) · [Temurin 发布](https://github.com/adoptium/temurin27-binaries/releases/tag/jdk-27.0.1.1%2B4) · [Compose 2026 年 11 月更新](https://developer.android.com/blog/posts/jetpack-compose-november-2026-release)
 - 应用列表清理和最近任务旧值转换使用 `apply()` 发布内存值并异步持久化。偏好合同迁移继续同步提交并返回真实结果。系统保存提示对 `/sdcard/` 的处理仅识别宿主消息中的旧路径拼写。控制中心的步数 View 由插件创建，继续使用原生主题和 `TextView`，只在该类声明 AppCompat Lint 例外。
 - JDK 27 的 JVM 回归仍报告 DECK 测试夹具通过 `ReflectionHelpers` 写入 `final` 字段。后续用构造流程重建这些夹具，保留生产字段的只读合同与现有 JVM 访问限制。
 - 本地使用 JDK 27.0.1.1 验证 4,613 项 JVM 测试、完整 Debug Lint、Develop/R8 和 APK Hook API 边界。Debug Lint 有 0 个错误、327 个警告。AGP、Lint、JVM 测试和 Develop 的实际依赖图已核对，Develop 运行时仅包含本轮更新的 Commons Lang。

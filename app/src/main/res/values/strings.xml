@@ -420,6 +420,8 @@
     <string name="system_mods_automation">Connections &amp; devices</string>
     <string name="system_mods_other">Advanced settings</string>
     <string name="system_volumeblur_collapsed_title">Collapsed dialog</string>
+    <string name="system_side_volume_blur_title">Side volume bar background blur</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Adjusts the backgrounds of the system volume bar and shortcuts when collapsed. At 0%, their backgrounds are transparent. Restart System UI after changing this setting.</string>
     <string name="system_volumeblur_expanded_title">Expanded dialog</string>
     <string name="system_animationscale_window_title">Windows</string>
     <string name="system_animationscale_transition_title">Transitions</string>
@@ -1048,6 +1050,8 @@
     <string name="prefs_group_workspace_gestures">Workspace gestures</string>
     <string name="prefs_group_keyboard">Keyboard</string>
     <string name="system_toast_position_title">Toast position</string>
+    <string name="system_toast_follow_theme_title">Standard toasts follow the system theme</string>
+    <string name="system_toast_follow_theme_summary">Uses the active system theme for standard text toasts. Restart System UI after changing this setting.</string>
     <string name="system_toast_position_summ">Restart System UI after changing.</string>
     <string name="system_toast_position_top">Top</string>
     <string name="system_toast_position_center">Center</string>
@@ -1362,7 +1366,6 @@
     <string name="settings_keywords_keyboard">IME Gboard keyboard padding</string>
     <string name="settings_keywords_recents">Recents recent apps Deck task switcher</string>
     <string name="settings_layout_gestures">Layout &amp; Gestures</string>
-    <string name="settings_media_card">Media card</string>
     <string name="settings_panel_background">Panel background</string>
     <string name="settings_playback_calls">Playback &amp; Calls</string>
     <string name="settings_sharing_apps">Sharing &amp; App permissions</string>
@@ -1394,4 +1397,8 @@
     <string name="system_locationauto_close_summary">Turns off location enabled by this feature when the last matching card is removed from Recents.</string>
     <string name="system_locationauto_close_delay">Location turn-off delay</string>
     <string name="system_locationauto_close_delay_summary">Allow list: starts when the last matching card is removed. Block list: starts when a listed app enters the foreground and cancels when you leave it.</string>
+    <string name="a14_app_filter_all">All apps</string>
+    <string name="a14_app_filter_system">System apps</string>
+    <string name="a14_app_filter_third_party">Third-party apps</string>
+    <string name="a14_app_filter_empty">No matching apps.</string>
 </resources>

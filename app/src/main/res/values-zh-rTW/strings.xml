@@ -350,6 +350,8 @@
     <string name="system_mods_automation">連線與裝置</string>
     <string name="system_mods_other">進階設定</string>
     <string name="system_volumeblur_collapsed_title">折疊對話框</string>
+    <string name="system_side_volume_blur_title">側邊音量條背景模糊</string>
+    <string name="system_side_volume_blur_summary" formatted="false">調整系統音量條折疊時的音量柱和快捷按鈕背景。0% 時背景透明。修改後需重新啟動 SystemUI。</string>
     <string name="system_volumeblur_expanded_title">展開對話框</string>
     <string name="system_animationscale_window_title">視窗</string>
     <string name="system_animationscale_transition_title">過渡</string>
@@ -1010,6 +1012,8 @@
     <string name="prefs_group_workspace_gestures">桌面手勢</string>
     <string name="prefs_group_keyboard">輸入法</string>
     <string name="system_toast_position_title">Toast 位置</string>
+    <string name="system_toast_follow_theme_title">一般 Toast 跟隨系統主題</string>
+    <string name="system_toast_follow_theme_summary">一般文字 Toast 使用目前的系統主題。修改後需重新啟動 SystemUI。</string>
     <string name="system_toast_position_summ">變更後重新啟動系統介面。</string>
     <string name="system_toast_position_top">頂部</string>
     <string name="system_toast_position_center">置中</string>
@@ -1328,7 +1332,6 @@
     <string name="settings_keywords_keyboard">IME Gboard 鍵盤 輸入法 留白</string>
     <string name="settings_keywords_recents">最近使用 多工 Deck 卡片</string>
     <string name="settings_layout_gestures">版面與手勢</string>
-    <string name="settings_media_card">媒體卡片</string>
     <string name="settings_panel_background">面板背景</string>
     <string name="settings_playback_calls">播放與通話</string>
     <string name="settings_sharing_apps">分享與應用程式權限</string>
@@ -1360,4 +1363,8 @@
     <string name="system_locationauto_close_summary">從最近使用的應用程式移除最後一張符合條件的卡片後，關閉本功能開啟的定位。</string>
     <string name="system_locationauto_close_delay">關閉定位延時</string>
     <string name="system_locationauto_close_delay_summary">白名單在移除最後一張符合條件的卡片後計時。黑名單在符合條件的應用程式進入前景後計時，離開時取消。</string>
+    <string name="a14_app_filter_all">全部</string>
+    <string name="a14_app_filter_system">系統應用程式</string>
+    <string name="a14_app_filter_third_party">第三方應用程式</string>
+    <string name="a14_app_filter_empty">找不到符合條件的應用程式。</string>
 </resources>

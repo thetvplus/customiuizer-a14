@@ -63,6 +63,7 @@ ANDROID_DEPENDENCY = f"{{{ANDROID_NS}}}dependency"
 PREFERENCE_CATEGORY = "tv.withaibuild.customiuizer.prefs.PreferenceCategoryEx"
 
 RETIRED_A14_KEYS = {
+    "pref_key_system_media_ios_card",
     "pref_key_system_betterpopups_nohide",
     "pref_key_system_betterpopups_delay",
     "pref_key_system_minimalnotifview",
