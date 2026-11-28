@@ -28,6 +28,7 @@ versionCode 312。 自 r14.27.10 起的变更：
 
 - Toast 在保留原生显示队列的同时调整材质。侧边音量条独立控制折叠时的局部背景。
 - 应用筛选复用 Android 包标志，已更新的系统应用仍归入系统应用。旧媒体卡片偏好会在升级和备份恢复时过滤。
+- 更新 Gradle、Android Gradle Plugin、DexKit 和 Robolectric 的补丁版本。
 - 已核对 A14 样本的 Toast 和音量插件调用链，并完成定向回归。本次试用已确认前台界面，换主题和音量折叠往返等宿主场景仍按[维护路线图](docs/maintenance/A14_REFINEMENT_ROADMAP.md#待实机验收)跟踪。
 
 ## r14.27.10 — 2026-11-18

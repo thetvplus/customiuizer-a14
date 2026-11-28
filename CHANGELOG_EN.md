@@ -28,6 +28,7 @@ Restart System UI after changing the toast or side volume bar settings.
 
 - Toast material changes preserve the native presentation queue. Side volume blur controls the local background of the collapsed panel independently.
 - App filtering uses Android package flags, so updated system apps still count as system apps. The retired media card preference is filtered on upgrade and backup restore.
+- Update Gradle, Android Gradle Plugin, DexKit, and Robolectric to their latest patch releases.
 - The toast and volume plugin call paths were checked on A14 samples and covered by targeted regressions. Foreground UI was checked in a local trial. Theme changes and volume panel transitions are tracked in the [refinement roadmap](docs/maintenance/A14_REFINEMENT_ROADMAP.md#待实机验收).
 
 ## r14.27.10 — 2026-11-18

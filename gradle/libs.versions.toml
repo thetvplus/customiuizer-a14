@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.0"
+agp = "9.5.3"
 kotlin = "2.4.21"
 
 libxposed-api = "102.0.0"
@@ -13,10 +13,10 @@ androidx-palette = "1.1.0"
 androidx-appcompat = "1.8.0"
 androidx-fragment = "1.9.1"
 androidx-dynamicanimation = "1.0.0"
-dexkit = "2.3.0"
+dexkit = "2.3.1"
 kotlinx-coroutines = "1.11.0"
 junit = "4.13.2"
-robolectric = "4.18"
+robolectric = "4.18.1"
 compose-bom = "2026.09.00"
 activity-compose = "1.13.0"
 
