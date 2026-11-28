@@ -34,6 +34,7 @@ import tv.withaibuild.customiuizer.mods.utils.StrongToastPresentationMode
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.lang.ref.WeakReference
+import java.lang.reflect.Method
 import kotlin.math.roundToInt
 
 internal enum class ToastPosition(val value: Int, val gravity: Int) {
@@ -172,22 +173,40 @@ internal object SystemUIToastPresentation {
         val toast = XposedHelpers.findClass("com.android.systemui.toast.SystemUIToast", loader)
         val factory = XposedHelpers.findClass("com.android.systemui.toast.ToastFactory", loader)
         val toastUi = XposedHelpers.findClass("com.android.systemui.toast.ToastUI", loader)
+        val blurStub = XposedHelpers.findClassIfExists("android.widget.ToastStubImpl", loader)
+        PreparedHookBatch().install(prepareThemeHooks(toast, factory, toastUi, blurStub))
+    }
+
+    internal fun prepareThemeHooks(toast: Class<*>, factory: Class<*>, toastUi: Class<*>,
+        blurStub: Class<*>?): List<Pair<Method, MethodHook>> {
         val create = XposedHelpers.findMethodExact(factory, "createToast", Context::class.java,
             CharSequence::class.java, String::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
         val uiMode = XposedHelpers.findMethodExact(toast, "onUIModeChange", Boolean::class.javaPrimitiveType)
         val shadow = XposedHelpers.findMethodExact(toastUi, "updateToastViewShadow", View::class.java)
+        val addBlur = blurStub?.let {
+            XposedHelpers.findMethodExactIfExists(it, "addBlur", View::class.java, Context::class.java,
+                Boolean::class.javaPrimitiveType)
+        }?.takeIf { it.returnType == Void.TYPE }
+        val yOffset = XposedHelpers.findMethodExactIfExists(toast, "getYOffset")
+            ?.takeIf { it.returnType == Int::class.javaObjectType }
         val getView = toast.getMethod("getView")
         val isPlugin = toast.getMethod("isPluginToast")
         val usesMaterial = XposedHelpers.findField(toast, "mSupportMiBlur")
         if (create.returnType != toast || getView.returnType != View::class.java ||
             isPlugin.returnType != Boolean::class.javaPrimitiveType || usesMaterial.type != Boolean::class.javaPrimitiveType ||
-            uiMode.returnType != Void.TYPE || shadow.returnType != Void.TYPE) return
+            uiMode.returnType != Void.TYPE || shadow.returnType != Void.TYPE) return emptyList()
 
-        PreparedHookBatch().install(listOf(
+        val keepThemedBackground = object : MethodHook() {
+            override fun before(callback: BeforeHookCallback) {
+                val view = callback.getArg(0) as? View ?: return
+                if (view.getTag(themedViewTag) == true) callback.returnAndSkip(null)
+            }
+        }
+        val hooks = mutableListOf<Pair<Method, MethodHook>>(
             create to object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
                     val owner = callback.getResult() ?: return
-                    if (!usesMaterial.getBoolean(owner) || isPlugin.invoke(owner) == true) return
+                    if (isPlugin.invoke(owner) == true || (addBlur == null && !usesMaterial.getBoolean(owner))) return
                     val view = getView.invoke(owner) as? View ?: return
                     if (applyTheme(view)) view.setTag(themedViewTag, true)
                 }
@@ -199,13 +218,28 @@ internal object SystemUIToastPresentation {
                     if (view.getTag(themedViewTag) == true) applyTheme(view)
                 }
             },
-            shadow to object : MethodHook() {
-                override fun before(callback: BeforeHookCallback) {
-                    val view = callback.getArg(0) as? View ?: return
-                    if (view.getTag(themedViewTag) == true) callback.returnAndSkip(null)
-                }
+            shadow to keepThemedBackground
+        )
+        // ToastPresenter can schedule a layout listener after inserting the view. It
+        // replaces the nine-patch with a blur drawable independently of SystemUI's shadow.
+        if (addBlur != null) hooks += addBlur to keepThemedBackground
+        if (yOffset != null) hooks += yOffset to object : MethodHook() {
+            override fun after(callback: AfterHookCallback) {
+                val native = callback.getResult() as? Int ?: return
+                val owner = callback.getThisObject()
+                if (!usesMaterial.getBoolean(owner)) return
+                val view = getView.invoke(owner) as? View ?: return
+                if (view.getTag(themedViewTag) != true) return
+                val res = view.resources
+                val baseId = res.getIdentifier("toast_y_offset", "dimen", "android")
+                val extraId = res.getIdentifier("toast_y_offset_new", "dimen", "com.android.systemui")
+                if (baseId == 0 || extraId == 0) return
+                val base = res.getDimensionPixelSize(baseId)
+                // Only remove the ROM's material adjustment; respect other placement policies.
+                if (native == base + res.getDimensionPixelSize(extraId)) callback.setResult(base)
             }
-        ))
+        }
+        return hooks
     }
 
     private fun applyTheme(view: View): Boolean {
