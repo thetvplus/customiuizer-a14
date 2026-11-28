@@ -4,6 +4,18 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r14.27.11-313 — 2026-11-28
+
+versionCode 313. Changes since r14.27.11:
+
+### User changes
+
+- Corrective release. Fixed distorted backgrounds and excessive vertical offsets on themed text toasts.
+
+### Engineering notes
+
+- Preserve the themed nine-patch on layout and use the ordinary toast offset for the current configuration.
+
 ## r14.27.11 — 2026-11-28
 
 versionCode 312. Changes since r14.27.10:

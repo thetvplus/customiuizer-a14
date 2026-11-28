@@ -64,7 +64,7 @@ if (officialRelease) {
     }
 }
 
-val lastVersion = 312
+val lastVersion = 313
 val lastVersionName = "r14.27.11"
 
 fun resolveBuildRevision(): String {

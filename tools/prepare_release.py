@@ -14,9 +14,9 @@ import re
 import sys
 
 try:
-    from tools.check_release_metadata import CURRENT_CHANGELOGS
+    from tools.check_release_metadata import CURRENT_CHANGELOGS, source_tag, tag_order
 except ModuleNotFoundError:
-    from check_release_metadata import CURRENT_CHANGELOGS
+    from check_release_metadata import CURRENT_CHANGELOGS, source_tag, tag_order
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,11 +24,6 @@ ROOT = Path(__file__).resolve().parents[1]
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
-
-
-def version_tuple(version: str) -> tuple[int, ...]:
-    require(re.fullmatch(r"r14\.\d+\.\d+", version) is not None, "version must be r14.x.y")
-    return tuple(map(int, version[1:].split(".")))
 
 
 def plan(root: Path, version: str, code: int, release_date: date, *,
@@ -41,22 +36,24 @@ def plan(root: Path, version: str, code: int, release_date: date, *,
     require(len(names) == len(codes) == 1, "Gradle version declarations must be unique")
     previous, previous_code = names[0], int(codes[0])
     require((supersede is None) == (base_version is None), "supersede and base-version must be selected together")
-    if supersede is not None:
-        require(supersede == previous, "Only the current release may be superseded")
-        require(version_tuple(base_version) < version_tuple(previous), "base-version must precede the superseded release")
     policy_path = root / "tools/release-policy.json"
     policy = json.loads(policy_path.read_text(encoding="utf-8")) if policy_path.is_file() else {}
     target = policy.get("release_target", {})
     transition = (previous == target.get("unpublished_source") and version == target.get("version_name")
                   and notes_base == policy.get("cumulative_releases", {}).get(version, {}).get("notes_base")
                   and notes_base is not None)
-    require(version_tuple(version) > version_tuple(previous) or transition, "versionName must increase unless policy replaces the designated unpublished trial")
+    tag = source_tag(version, code, policy)
+    previous_tag = source_tag(previous, previous_code, policy)
+    if supersede is not None:
+        require(supersede == previous_tag, "Only the current release may be superseded")
+        require(tag_order(base_version) < tag_order(previous_tag), "base-version must precede the superseded release")
+    require(tag_order(tag) > tag_order(previous_tag) or transition, "versionName must increase unless policy designates a correction or unpublished trial")
     require(previous_code < code <= 2_100_000_000, "versionCode must increase within the Android limit")
     if version == target.get("version_name"):
         require(code >= target["minimum_version_code"], "versionCode is below the designated formal candidate minimum")
     require(notes_base is None or supersede is None, "notes-base preserves history and cannot be combined with supersede")
     if notes_base is not None:
-        require(version_tuple(notes_base) < version_tuple(version), "notes-base must precede the candidate")
+        require(tag_order(notes_base) < tag_order(tag), "notes-base must precede the candidate")
         configured = policy.get("cumulative_releases", {}).get(version)
         require(configured == {"notes_base": notes_base}, "notes-base must match the explicit cumulative policy")
     changes = {gradle: source.replace(f'val lastVersionName = "{previous}"', f'val lastVersionName = "{version}"')
@@ -68,7 +65,7 @@ def plan(root: Path, version: str, code: int, release_date: date, *,
         text, count = re.subn(pattern, lambda match: f"`{version}`{match[1]}{code}", text)
         require(count == 1, f"{filename} current release declaration must be unique")
         changes[path] = text
-    baseline = notes_base or base_version or previous
+    baseline = notes_base or base_version or previous_tag
     for filename, language in CURRENT_CHANGELOGS:
         chinese = language == "简体中文"
         heading = "未发布" if chinese else "Unreleased"
@@ -83,17 +80,17 @@ def plan(root: Path, version: str, code: int, release_date: date, *,
         body = text[match.end():end].strip()
         require(re.search(r"^[-*] \S", body, re.M) is not None, f"{filename} {heading} needs reviewed change entries")
         require("versionCode" not in body, f"{filename} {heading} must not contain a versionCode declaration")
-        require(not re.search(rf"^## {re.escape(version)}\b", text, re.M), f"{filename} already contains {version}")
+        require(not re.search(rf"^## {re.escape(tag)}(?=\s|$)", text, re.M), f"{filename} already contains {tag}")
         history = text[end:]
+        if notes_base is not None or supersede is not None:
+            releases = list(re.finditer(r"^## (r14\.\d+\.\d+(?:-[1-9]\d*)?)(?=\s|$)[^\n]*", history, re.M))
         if notes_base is not None:
-            releases = list(re.finditer(r"^## (r14\.\d+\.\d+)\b[^\n]*", history, re.M))
             require(any(item[1] == notes_base for item in releases), f"{filename} notes baseline must remain in history")
             if transition:
-                require(releases and releases[0][1] == previous, f"{filename} unpublished trial must be the current section")
+                require(releases and releases[0][1] == previous_tag, f"{filename} unpublished trial must be the current section")
                 require(len(releases) >= 2, f"{filename} historical releases must be retained")
                 history = history[releases[1].start():]
         if supersede is not None:
-            releases = list(re.finditer(r"^## (r14\.\d+\.\d+)\b[^\n]*", history, re.M))
             require(len(releases) >= 2 and releases[0][1] == supersede and releases[1][1] == base_version,
                     f"{filename} base-version must be the immediately preceding retained release")
             require(sum(item[1] == supersede for item in releases) == 1,
@@ -103,7 +100,7 @@ def plan(root: Path, version: str, code: int, release_date: date, *,
             require(f"### {user_heading}\n" in body and f"### {engineering_heading}\n" in body,
                     f"{filename} consolidation needs reviewed cumulative user changes and engineering notes")
             history = history[releases[1].start():]
-        section = (f"## {heading}\n\n## {version} — {release_date.isoformat()}\n\n"
+        section = (f"## {heading}\n\n## {tag} — {release_date.isoformat()}\n\n"
                    f"versionCode {code}{'。' if chinese else '.'} {intro}\n\n{body}\n\n")
         changes[path] = text[:match.start()] + section + history
     return changes

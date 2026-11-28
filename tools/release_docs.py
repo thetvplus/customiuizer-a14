@@ -44,7 +44,8 @@ def metadata_bytes(asset_id: int) -> bytes:
 def published_source(metadata: dict, raw: bytes) -> str:
     """Resolve only the pinned, already-signed releases predating privacy consolidation."""
     original = metadata["source_sha"]
-    snapshot = release.POLICY.get("archived_source_snapshots", {}).get(metadata["version_name"])
+    tag = release.source_tag(metadata["version_name"], metadata["version_code"], release.POLICY)
+    snapshot = release.POLICY.get("archived_source_snapshots", {}).get(tag)
     if snapshot is None:
         return original
     release.require(set(snapshot) == {"build_source_sha", "source_sha", "metadata_sha256", "apk_sha256", "app_tree"}
@@ -70,9 +71,9 @@ def published_version(version: str | None = None, *, download_env: dict | None =
                     "Historical inspection requires an explicit source release")
     endpoint = "latest" if latest_only else "tags/" + quote(version, safe="")
     source = release.api(f"repos/{release.REPO}/releases/{endpoint}")
-    name = source["tag_name"]
-    release.require(re.fullmatch(r"r14\.\d+\.\d+", name) is not None and
-                    (version is None or name == version), "Only the latest published stable version may update documents")
+    source_tag = source["tag_name"]
+    release.require(release.SOURCE_TAG.fullmatch(source_tag) is not None and
+                    (version is None or source_tag == version), "Only the latest published stable version may update documents")
     release.require(source.get("draft") is False and source.get("prerelease") is False,
                     "A draft or prerelease cannot update stable documents")
     assets = {item["name"]: item for item in source["assets"]}
@@ -87,7 +88,9 @@ def published_version(version: str | None = None, *, download_env: dict | None =
                     "Published metadata bytes differ from the asset digest/size")
     metadata = json.loads(data)
     code, sha, apk = metadata["version_code"], metadata["source_sha"], metadata["apk"]
-    release.require(metadata["version_name"] == name and isinstance(code, int) and code > 0 and
+    name = metadata["version_name"]
+    release.require(re.fullmatch(r"r14\.\d+\.\d+", name) is not None and
+                    source_tag == release.source_tag(name, code, release.POLICY) and type(code) is int and code > 0 and
                     release.SHA.fullmatch(sha) is not None and
                     re.fullmatch(r"CustoMIUIzer-A14-[A-Za-z0-9.-]+\.apk", apk) is not None and
                     re.fullmatch(r"[0-9a-f]{64}", metadata["apk_sha256"]) is not None,
@@ -99,7 +102,7 @@ def published_version(version: str | None = None, *, download_env: dict | None =
                     metadata["debuggable"] is False, "Published metadata violates the A14 release contract")
     sha = published_source(metadata, data)
     target = None
-    repositories = [(release.REPO, source, name, None)]
+    repositories = [(release.REPO, source, source_tag, None)]
     if require_download:
         target = release.api(f"repos/{DOWNLOAD}/releases/latest", env=download_env)
         tag = f"{code}-{name}"
@@ -126,7 +129,8 @@ def documents(published: dict) -> dict[str, str]:
     meta, record = published["metadata"], published["source"]
     name, code, sha, apk = (meta[key] for key in ("version_name", "version_code", "source_sha", "apk"))
     sha = published.get("source_sha", sha)
-    editorial_source = release.POLICY.get("published_notes_revisions", {}).get(name)
+    current_tag = record["tag_name"]
+    editorial_source = release.POLICY.get("published_notes_revisions", {}).get(current_tag)
     if editorial_source is not None:
         release.require(editorial_source == meta["source_sha"] == sha and published.get("download") is not None,
                         "Editorial notes require the verified original release in both repositories")
@@ -167,7 +171,7 @@ def documents(published: dict) -> dict[str, str]:
                 codes = re.findall(r"\bversionCode(?:\s*[:=]\s*|\s+)(\d+)\b", body)
                 release.require(len(codes) == 1, "Historical release versionCode is missing or ambiguous")
                 history_text = text
-                if version != name and version in release.POLICY.get("consolidated_releases", []):
+                if version != current_tag and version in release.POLICY.get("consolidated_releases", []):
                     if version not in consolidated:
                         consolidated[version] = published_version(version, require_download=False, latest_only=False)
                     release.require(consolidated[version]["metadata"]["version_code"] == int(codes[0]),
@@ -176,10 +180,13 @@ def documents(published: dict) -> dict[str, str]:
                     # current maintenance text. Current APK notes remain pinned.
                     source_file = next(path for path, lang in release.CURRENT_CHANGELOGS if lang == language)
                     history_text = (release.ROOT / source_file).read_text(encoding="utf-8")
-                public = release.public_release_notes_section(history_text, version, int(codes[0]), filename,
+                display_name = version.split("-", 1)[0]
+                release.require(version == release.source_tag(display_name, int(codes[0]), release.POLICY),
+                                "Changelog tag and versionCode disagree")
+                public = release.public_release_notes_section(history_text, display_name, int(codes[0]), filename,
                                                             language=language, prefer_summary=False)
                 history.append(f"## {version}\n\n{public}\n\n[{'发行记录' if chinese else 'Release'}]({source_url}/releases/tag/{version})")
-        release.require(any(version == name for version, _ in sections) and name in retained, "Published changelog is missing")
+        release.require(any(version == current_tag for version, _ in sections) and current_tag in retained, "Published changelog is missing")
         target = "CHANGELOG_CN.md" if chinese else "CHANGELOG.md"
         language_link = (f"简体中文 | [English]({download_docs}/CHANGELOG.md)" if chinese else
                          f"[简体中文]({download_docs}/CHANGELOG_CN.md) | English")
@@ -252,7 +259,7 @@ def sync_published(version: str | None, *, apply: bool, env: dict | None = None)
                            "tree": new_tree["sha"], "parents": [head],
                            "author": release.POLICY["commit_identity"], "committer": release.POLICY["commit_identity"]}, env)
     # Recheck Latest and compare-and-swap ancestry before the only public mutation.
-    published_version(published["metadata"]["version_name"], download_env=env)
+    published_version(published["source"]["tag_name"], download_env=env)
     release.require(release.api(f"repos/{DOWNLOAD}/git/ref/heads/main", env=env)["object"]["sha"] == head,
                     "Download main advanced; review and retry document synchronization")
     write_api(f"repos/{DOWNLOAD}/git/refs/heads/main", {"sha": new_commit["sha"], "force": False}, env, "PATCH")
@@ -267,7 +274,7 @@ def sync_published(version: str | None, *, apply: bool, env: dict | None = None)
 
 def notes_baseline(version: str) -> dict:
     """An older notes baseline needs a published stable tag, not modern metadata assets."""
-    release.require(re.fullmatch(r"r14\.\d+\.\d+", version) is not None, "Invalid cumulative notes baseline")
+    release.require(release.SOURCE_TAG.fullmatch(version) is not None, "Invalid cumulative notes baseline")
     record = release.api(f"repos/{release.REPO}/releases/tags/{quote(version, safe='')}")
     release.require(record.get("tag_name") == version and record.get("draft") is False and record.get("prerelease") is False,
                     "Notes baseline must be an actually published stable release")
@@ -281,8 +288,8 @@ def notes_baseline(version: str) -> dict:
     release.require(target.get("type") == "commit" and release.SHA.fullmatch(sha) is not None,
                     "Notes-baseline tag chain is invalid or too deep")
     name, code = release.source_version(source_text("app/build.gradle.kts", sha))
-    release.require(name == version, "Notes-baseline tag and source version disagree")
-    return {"metadata": {"version_name": version, "version_code": code, "source_sha": sha}, "source": record}
+    release.require(release.source_tag(name, code, release.POLICY) == version, "Notes-baseline tag and source version disagree")
+    return {"metadata": {"version_name": name, "version_code": code, "source_sha": sha}, "source": record}
 
 
 def review_candidate(name: str, code: int, sha: str) -> str:
@@ -291,9 +298,10 @@ def review_candidate(name: str, code: int, sha: str) -> str:
     safe_meta = safety["metadata"]
     safe_sha = safety.get("source_sha", safe_meta["source_sha"])
     release.require(code > safe_meta["version_code"], "Candidate versionCode must exceed the published safety baseline")
-    release.require(tuple(map(int, name[1:].split("."))) > tuple(map(int, safe_meta["version_name"][1:].split("."))),
-                    "Candidate versionName must exceed the published safety baseline")
-    cumulative = release.POLICY.get("cumulative_releases", {}).get(name)
+    tag = release.source_tag(name, code, release.POLICY)
+    safe_tag = release.source_tag(safe_meta["version_name"], safe_meta["version_code"], release.POLICY)
+    release.require(release.tag_order(tag) > release.tag_order(safe_tag), "Candidate versionName must exceed the published safety baseline")
+    cumulative = release.POLICY.get("cumulative_releases", {}).get(tag)
     if cumulative is not None:
         release.require(set(cumulative) == {"notes_base"}, "Invalid cumulative notes policy")
         baseline = notes_baseline(cumulative["notes_base"])
@@ -310,7 +318,8 @@ def review_candidate(name: str, code: int, sha: str) -> str:
     for filename, language in release.CURRENT_CHANGELOGS:
         text = (release.ROOT / filename).read_text(encoding="utf-8")
         body = release.release_notes_section(text, name, code, filename)
-        marker = f"自 {meta['version_name']} 起的变更：" if language == "简体中文" else f"Changes since {meta['version_name']}:"
+        base_tag = release.source_tag(meta["version_name"], meta["version_code"], release.POLICY)
+        marker = f"自 {base_tag} 起的变更：" if language == "简体中文" else f"Changes since {base_tag}:"
         release.require(marker in body.split("###", 1)[0], "Changelog baseline must match the designated notes baseline, independent of the last successfully published safety baseline")
         public = release.public_release_notes_section(text, name, code, filename, language=language)
         counts.append(len(re.findall(r"^[-*] \S", public, re.M)))
