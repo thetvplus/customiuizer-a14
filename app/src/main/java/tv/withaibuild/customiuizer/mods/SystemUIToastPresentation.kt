@@ -8,6 +8,7 @@ import tv.withaibuild.customiuizer.mods.island.IslandToastContent
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Insets
 import android.os.Bundle
@@ -27,6 +28,7 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallbac
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.StrongToastPresentationMode
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.PrefMap
@@ -64,9 +66,12 @@ internal data class ToastPresentationConfig(val position: ToastPosition = ToastP
 
 /** Keep ToastPresenter's queue, callbacks, accessibility event and token release unchanged. */
 internal object SystemUIToastPresentation {
+    const val THEME_KEY = "system_toast_follow_theme"
     private const val TEXT = "customiuizer_plain_toast_text"
     private const val LEASE = "customiuizer_plain_toast_capsule"
     private const val SOURCE = "customiuizer_plain_toast_source"
+    private const val THEMED = "customiuizer_themed_toast"
+    private val toastTextAttributes = intArrayOf(android.R.attr.textColor)
     private var volumeCapsule: NativeToastCapsule? = null
 
     fun showVolumeCapsule(text: String, displayId: Int): ToastCapsuleLease? =
@@ -75,7 +80,8 @@ internal object SystemUIToastPresentation {
     fun ownsVolumeCapsule(lease: ToastCapsuleLease): Boolean = volumeCapsule?.owns(lease) == true
     fun releaseVolumeCapsule(lease: ToastCapsuleLease) { volumeCapsule?.release(lease) }
 
-    fun install(lpparam: PackageReadyParam, config: ToastPresentationConfig, volume: Boolean = false) {
+    fun install(lpparam: PackageReadyParam, config: ToastPresentationConfig, volume: Boolean = false, theme: Boolean = false) {
+        if (theme) ModuleHelper.guarded { installTheme(lpparam.classLoader) }
         val bridge = if (config.capsule || volume) installCapsule(lpparam) else null
         volumeCapsule = bridge
         if (!config.enabled) return
@@ -159,6 +165,63 @@ internal object SystemUIToastPresentation {
                 }
             }
         })
+    }
+
+    private fun installTheme(loader: ClassLoader) {
+        val toast = XposedHelpers.findClass("com.android.systemui.toast.SystemUIToast", loader)
+        val factory = XposedHelpers.findClass("com.android.systemui.toast.ToastFactory", loader)
+        val toastUi = XposedHelpers.findClass("com.android.systemui.toast.ToastUI", loader)
+        val create = XposedHelpers.findMethodExact(factory, "createToast", Context::class.java,
+            CharSequence::class.java, String::class.java, Int::class.javaPrimitiveType, Int::class.javaPrimitiveType)
+        val uiMode = XposedHelpers.findMethodExact(toast, "onUIModeChange", Boolean::class.javaPrimitiveType)
+        val shadow = XposedHelpers.findMethodExact(toastUi, "updateToastViewShadow", View::class.java)
+        val getView = toast.getMethod("getView")
+        val isPlugin = toast.getMethod("isPluginToast")
+        val usesMaterial = XposedHelpers.findField(toast, "mSupportMiBlur")
+        if (create.returnType != toast || getView.returnType != View::class.java ||
+            isPlugin.returnType != Boolean::class.javaPrimitiveType || usesMaterial.type != Boolean::class.javaPrimitiveType ||
+            uiMode.returnType != Void.TYPE || shadow.returnType != Void.TYPE) return
+
+        PreparedHookBatch().install(listOf(
+            create to object : MethodHook() {
+                override fun after(callback: AfterHookCallback) {
+                    val owner = callback.getResult() ?: return
+                    if (!usesMaterial.getBoolean(owner) || isPlugin.invoke(owner) == true) return
+                    val view = getView.invoke(owner) as? View ?: return
+                    if (applyTheme(view)) XposedHelpers.setAdditionalInstanceField(view, THEMED, true)
+                }
+            },
+            uiMode to object : MethodHook() {
+                override fun after(callback: AfterHookCallback) {
+                    if (callback.getThrowable() != null) return
+                    val view = getView.invoke(callback.getThisObject()) as? View ?: return
+                    if (XposedHelpers.getAdditionalInstanceField(view, THEMED) == true) applyTheme(view)
+                }
+            },
+            shadow to object : MethodHook() {
+                override fun before(callback: BeforeHookCallback) {
+                    val view = callback.getArg(0) as? View ?: return
+                    if (XposedHelpers.getAdditionalInstanceField(view, THEMED) == true) callback.returnAndSkip(null)
+                }
+            }
+        ))
+    }
+
+    private fun applyTheme(view: View): Boolean {
+        val res = view.resources
+        val textId = res.getIdentifier("text", "id", "com.android.systemui")
+        val frame = res.getIdentifier("toast_frame", "drawable", "android")
+        val appearance = res.getIdentifier("TextAppearance.Toast", "style", "android")
+        if (textId == 0 || frame == 0 || appearance == 0) return false
+        val text = view.findViewById<View>(textId) as? TextView ?: return false
+        val context = view.context
+        val background = context.getDrawable(frame) ?: return false
+        val style = text.context.obtainStyledAttributes(appearance, toastTextAttributes)
+        val textColor: ColorStateList? = try { style.getColorStateList(0) } finally { style.recycle() }
+        if (textColor == null) return false
+        view.background = background
+        text.setTextColor(textColor)
+        return true
     }
 
     private fun installCapsule(lpparam: PackageReadyParam): NativeToastCapsule? = try {

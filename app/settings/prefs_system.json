@@ -997,6 +997,15 @@
           },
           "children": [
             {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_system_toast_follow_theme",
+                "android:title": "@string/system_toast_follow_theme_title",
+                "android:summary": "@string/system_toast_follow_theme_summary",
+                "android:defaultValue": "false"
+              }
+            },
+            {
               "type": "section",
               "attributes": {
                 "android:title": "@string/prefs_group_position"

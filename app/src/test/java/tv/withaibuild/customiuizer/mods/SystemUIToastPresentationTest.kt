@@ -200,6 +200,16 @@ class SystemUIToastPresentationTest {
     }
 
     @Test
+    fun followingTheThemeEnablesTheSystemUiFeatureWithoutEnablingPositionOrCapsule() {
+        val prefs = PrefMap()
+        val feature = tv.withaibuild.customiuizer.mods.utils.feature.ToastPresentationFeature.Companion
+        assertFalse(feature.evaluateEnabled(prefs))
+        prefs.put(SystemUIToastPresentation.THEME_KEY, true)
+        assertTrue(feature.evaluateEnabled(prefs))
+        assertFalse(ToastPresentationConfig.read(prefs).enabled)
+    }
+
+    @Test
     fun seededToastReuseRotationAndInsetChangesNeverLeaveTextOutsideTheSafeArea() {
         for (seed in intArrayOf(0xA14, 0x70A5)) {
             val random = Random(seed)

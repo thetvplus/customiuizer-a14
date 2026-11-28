@@ -41,6 +41,7 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallbac
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.volume.IosVolumeStyle
+import tv.withaibuild.customiuizer.mods.volume.SideVolumeMaterial
 import tv.withaibuild.customiuizer.mods.volume.VolumePercentageFeedback
 import tv.withaibuild.customiuizer.mods.island.DynamicIslandStatusBarFade
 import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
@@ -562,11 +563,13 @@ object SystemUIControlCenterHooks {
 
     @JvmStatic
     fun initControlCenter(loader: ClassLoader) {
+        var iosVolumeInstalled = false
         if (MainModule.mPrefs.getBoolean(IosVolumeStyle.KEY)) {
             ModuleHelper.guarded {
                 val classic = MainModule.mPrefs.getString(IosVolumeStyle.STYLE_KEY, "1") == "2"
                 val result = IosVolumeStyle.install(loader, classic)
-                classicVolumeInstalled = classic && result == FeatureInstallResult.INSTALLED
+                iosVolumeInstalled = result == FeatureInstallResult.INSTALLED
+                classicVolumeInstalled = classic && iosVolumeInstalled
                 HookDiagnostics.record(
                     HookDiagnostics.currentProcessName.orEmpty(),
                     HookDiagnostics.Kind.FEATURE,
@@ -590,6 +593,10 @@ object SystemUIControlCenterHooks {
         }
         if (MainModule.mPrefs.getBoolean("system_volumebar_blur_mtk")) {
             BlurMTKVolumeBarHook(loader)
+        }
+        val sideVolumeBlur = MainModule.mPrefs.getInt(SideVolumeMaterial.KEY, SideVolumeMaterial.DEFAULT)
+        if (SideVolumeMaterial.isCustom(sideVolumeBlur) && !iosVolumeInstalled) {
+            ModuleHelper.guarded { SideVolumeMaterial.install(loader, sideVolumeBlur) }
         }
         if (MainModule.mPrefs.getBoolean("system_volumetimer")) {
             VolumeTimerValuesRes(loader)
@@ -748,6 +755,7 @@ object SystemUIControlCenterHooks {
             || MainModule.mPrefs.getInt("system_volumedialogdelay_expanded", 0) > 0
             || MainModule.mPrefs.getInt("system_volumeblur_collapsed", 0) > 0
             || MainModule.mPrefs.getInt("system_volumeblur_expanded", 0) > 0
+            || SideVolumeMaterial.isCustom(MainModule.mPrefs.getInt(SideVolumeMaterial.KEY, SideVolumeMaterial.DEFAULT))
             || MainModule.mPrefs.getBoolean("system_volumebar_blur_mtk")
             || MainModule.mPrefs.getBoolean("system_volumetimer")
             || MainModule.mPrefs.getBoolean("system_volume_mode_button_colors")

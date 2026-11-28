@@ -1,6 +1,9 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.app.Activity
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import io.github.libxposed.api.XposedInterface
@@ -12,6 +15,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.volume.SideVolumeMaterial
 import java.lang.reflect.Executable
 
 @RunWith(RobolectricTestRunner::class)
@@ -20,6 +24,37 @@ class VolumePanelRestorationTest {
     private val savedPrefs = MainModule.mPrefs.getAll()
     private val activity = Robolectric.buildActivity(Activity::class.java).setup()
     private val hook = SystemUIControlCenterHooks.VolumeBlurWindowHook()
+
+    @Test
+    fun sideEffectKeepsTheDefaultDistinctFromExplicitZero() {
+        MainModule.mPrefs.replaceSnapshot(emptyMap<String, Any>())
+        assertFalse(SystemUIControlCenterHooks.hasControlCenterModifications())
+        MainModule.mPrefs.put(SideVolumeMaterial.KEY, 0)
+        assertTrue(SystemUIControlCenterHooks.hasControlCenterModifications())
+        assertEquals(0, SideVolumeMaterial.scaledRadius(10, 0))
+        assertEquals(1, SideVolumeMaterial.scaledRadius(10, 1))
+        assertEquals(5, SideVolumeMaterial.scaledRadius(10, 50))
+        assertEquals(10, SideVolumeMaterial.scaledRadius(10, 100))
+    }
+
+    @Test
+    fun clearSideBackgroundRestoresItsOwnLayerAndKeepsLaterNativeWrites() {
+        val view = View(activity.get())
+        val native = ColorDrawable(Color.BLUE)
+        view.background = native
+        SideVolumeMaterial.setTransparentBackground(view, true)
+        val transparent = view.background
+        assertEquals(0, transparent.alpha)
+        SideVolumeMaterial.setTransparentBackground(view, true)
+        assertSame(transparent, view.background)
+        SideVolumeMaterial.setTransparentBackground(view, false)
+        assertSame(native, view.background)
+
+        SideVolumeMaterial.setTransparentBackground(view, true)
+        view.background = null
+        SideVolumeMaterial.setTransparentBackground(view, false)
+        assertNull(view.background)
+    }
 
     @After
     fun tearDown() {

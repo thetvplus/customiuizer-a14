@@ -350,6 +350,8 @@
     <string name="system_mods_automation">連線與裝置</string>
     <string name="system_mods_other">進階設定</string>
     <string name="system_volumeblur_collapsed_title">折疊對話框</string>
+    <string name="system_side_volume_blur_title">側邊音量條背景模糊</string>
+    <string name="system_side_volume_blur_summary">調整系統音量條折疊時的音量柱和快捷按鈕背景。0% 時背景透明。修改後需重新啟動 SystemUI。</string>
     <string name="system_volumeblur_expanded_title">展開對話框</string>
     <string name="system_animationscale_window_title">視窗</string>
     <string name="system_animationscale_transition_title">過渡</string>
@@ -1010,6 +1012,8 @@
     <string name="prefs_group_workspace_gestures">桌面手勢</string>
     <string name="prefs_group_keyboard">輸入法</string>
     <string name="system_toast_position_title">Toast 位置</string>
+    <string name="system_toast_follow_theme_title">一般 Toast 跟隨系統主題</string>
+    <string name="system_toast_follow_theme_summary">一般文字 Toast 使用目前的系統主題。修改後需重新啟動 SystemUI。</string>
     <string name="system_toast_position_summ">變更後重新啟動系統介面。</string>
     <string name="system_toast_position_top">頂部</string>
     <string name="system_toast_position_center">置中</string>
