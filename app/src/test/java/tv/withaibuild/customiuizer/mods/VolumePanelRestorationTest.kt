@@ -26,11 +26,13 @@ class VolumePanelRestorationTest {
     private val hook = SystemUIControlCenterHooks.VolumeBlurWindowHook()
 
     @Test
-    fun sideEffectKeepsTheDefaultDistinctFromExplicitZero() {
+    fun onlySideBlurValuesThatChangeTheNativeMaterialEnableThePlugin() {
         MainModule.mPrefs.replaceSnapshot(emptyMap<String, Any>())
         assertFalse(SystemUIControlCenterHooks.hasControlCenterModifications())
-        MainModule.mPrefs.put(SideVolumeMaterial.KEY, 0)
-        assertTrue(SystemUIControlCenterHooks.hasControlCenterModifications())
+        for ((value, enabled) in listOf(-1 to false, 0 to true, 50 to true, 99 to true, 100 to false, 101 to false)) {
+            MainModule.mPrefs.put(SideVolumeMaterial.KEY, value)
+            assertEquals("side volume blur $value", enabled, SystemUIControlCenterHooks.hasControlCenterModifications())
+        }
         assertEquals(0, SideVolumeMaterial.scaledRadius(10, 0))
         assertEquals(1, SideVolumeMaterial.scaledRadius(10, 1))
         assertEquals(5, SideVolumeMaterial.scaledRadius(10, 50))

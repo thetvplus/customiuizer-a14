@@ -29,6 +29,7 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallba
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
+import tv.withaibuild.customiuizer.mods.utils.ResourceHooks
 import tv.withaibuild.customiuizer.mods.utils.StrongToastPresentationMode
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.PrefMap
@@ -70,7 +71,7 @@ internal object SystemUIToastPresentation {
     private const val TEXT = "customiuizer_plain_toast_text"
     private const val LEASE = "customiuizer_plain_toast_capsule"
     private const val SOURCE = "customiuizer_plain_toast_source"
-    private const val THEMED = "customiuizer_themed_toast"
+    private val themedViewTag = ResourceHooks.getFakeResId("plain_toast_theme_applied")
     private val toastTextAttributes = intArrayOf(android.R.attr.textColor)
     private var volumeCapsule: NativeToastCapsule? = null
 
@@ -188,20 +189,20 @@ internal object SystemUIToastPresentation {
                     val owner = callback.getResult() ?: return
                     if (!usesMaterial.getBoolean(owner) || isPlugin.invoke(owner) == true) return
                     val view = getView.invoke(owner) as? View ?: return
-                    if (applyTheme(view)) XposedHelpers.setAdditionalInstanceField(view, THEMED, true)
+                    if (applyTheme(view)) view.setTag(themedViewTag, true)
                 }
             },
             uiMode to object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
                     if (callback.getThrowable() != null) return
                     val view = getView.invoke(callback.getThisObject()) as? View ?: return
-                    if (XposedHelpers.getAdditionalInstanceField(view, THEMED) == true) applyTheme(view)
+                    if (view.getTag(themedViewTag) == true) applyTheme(view)
                 }
             },
             shadow to object : MethodHook() {
                 override fun before(callback: BeforeHookCallback) {
                     val view = callback.getArg(0) as? View ?: return
-                    if (XposedHelpers.getAdditionalInstanceField(view, THEMED) == true) callback.returnAndSkip(null)
+                    if (view.getTag(themedViewTag) == true) callback.returnAndSkip(null)
                 }
             }
         ))

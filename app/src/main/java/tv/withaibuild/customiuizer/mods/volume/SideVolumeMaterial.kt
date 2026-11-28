@@ -31,18 +31,20 @@ internal object SideVolumeMaterial {
 
     private data class MiBlurState(val mode: Int, val radius: Int, val appliedRadius: Int)
 
-    fun isCustom(value: Int) = value in 0..100
+    // Full strength uses the same native material as the default selection.
+    fun overridesNative(value: Int) = value in 0 until 100
 
     internal fun scaledRadius(nativeRadius: Int, percent: Int): Int =
         if (percent == 0 || nativeRadius <= 0) 0
         else (nativeRadius * (percent / 100f)).roundToInt().coerceAtLeast(1)
 
     fun install(loader: ClassLoader, percent: Int) {
-        if (!isCustom(percent) || percent == 100) return
+        if (!overridesNative(percent)) return
+        val util = XposedHelpers.findClass(PACKAGE + "Util", loader)
         val blurView = XposedHelpers.findClass(PACKAGE + "widget.VolumeBlurFrameLayout", loader)
         val entries = mutableListOf<Pair<Method, MethodHook>>()
-        prepareWindowDrawableHook(loader, percent)?.let(entries::add)
-        prepareMiViewBlurHook(loader, blurView, percent)?.let(entries::add)
+        prepareWindowDrawableHook(util, loader, percent)?.let(entries::add)
+        prepareMiViewBlurHook(util, loader, blurView, percent)?.let(entries::add)
         if (percent == 0) {
             val setEnabled = blurView.getMethod("setBlurEnabled", Boolean::class.javaPrimitiveType)
             entries += setEnabled to object : MethodHook() {
@@ -57,8 +59,9 @@ internal object SideVolumeMaterial {
         PreparedHookBatch().install(entries)
     }
 
-    private fun prepareMiViewBlurHook(loader: ClassLoader, blurView: Class<*>, percent: Int): Pair<Method, MethodHook>? {
-        val util = XposedHelpers.findClass(PACKAGE + "Util", loader)
+    private fun prepareMiViewBlurHook(
+        util: Class<*>, loader: ClassLoader, blurView: Class<*>, percent: Int
+    ): Pair<Method, MethodHook>? {
         val blend = XposedHelpers.findMethodExactIfExists(util, "setMiViewBlurAndBlendColor", View::class.java,
             Boolean::class.javaPrimitiveType, Context::class.java, Int::class.javaPrimitiveType,
             IntArray::class.java, Boolean::class.javaPrimitiveType) ?: return null
@@ -125,8 +128,7 @@ internal object SideVolumeMaterial {
         }
     }
 
-    private fun prepareWindowDrawableHook(loader: ClassLoader, percent: Int): Pair<Method, MethodHook>? {
-        val util = XposedHelpers.findClass(PACKAGE + "Util", loader)
+    private fun prepareWindowDrawableHook(util: Class<*>, loader: ClassLoader, percent: Int): Pair<Method, MethodHook>? {
         val method = XposedHelpers.findMethodExactIfExists(util, "setViewBlurForS", View::class.java,
             Context::class.java, Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType) ?: return null
         if (percent == 0) return method to object : MethodHook() {

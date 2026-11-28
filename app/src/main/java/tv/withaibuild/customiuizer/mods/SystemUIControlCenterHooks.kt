@@ -595,7 +595,7 @@ object SystemUIControlCenterHooks {
             BlurMTKVolumeBarHook(loader)
         }
         val sideVolumeBlur = MainModule.mPrefs.getInt(SideVolumeMaterial.KEY, SideVolumeMaterial.DEFAULT)
-        if (SideVolumeMaterial.isCustom(sideVolumeBlur) && !iosVolumeInstalled) {
+        if (!iosVolumeInstalled && SideVolumeMaterial.overridesNative(sideVolumeBlur)) {
             ModuleHelper.guarded { SideVolumeMaterial.install(loader, sideVolumeBlur) }
         }
         if (MainModule.mPrefs.getBoolean("system_volumetimer")) {
@@ -755,7 +755,7 @@ object SystemUIControlCenterHooks {
             || MainModule.mPrefs.getInt("system_volumedialogdelay_expanded", 0) > 0
             || MainModule.mPrefs.getInt("system_volumeblur_collapsed", 0) > 0
             || MainModule.mPrefs.getInt("system_volumeblur_expanded", 0) > 0
-            || SideVolumeMaterial.isCustom(MainModule.mPrefs.getInt(SideVolumeMaterial.KEY, SideVolumeMaterial.DEFAULT))
+            || SideVolumeMaterial.overridesNative(MainModule.mPrefs.getInt(SideVolumeMaterial.KEY, SideVolumeMaterial.DEFAULT))
             || MainModule.mPrefs.getBoolean("system_volumebar_blur_mtk")
             || MainModule.mPrefs.getBoolean("system_volumetimer")
             || MainModule.mPrefs.getBoolean("system_volume_mode_button_colors")
