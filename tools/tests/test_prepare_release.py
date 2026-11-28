@@ -46,6 +46,26 @@ class PrepareReleaseTest(unittest.TestCase):
                 prepare_release.plan(root, "r14.26.1", 247, date(2026, 10, 23))
             self.assertEqual(before, {path: path.read_text(encoding="utf-8") for path in before})
 
+    def test_registered_correction_keeps_original_notes_and_requires_its_own_tag(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.fixture(root)
+            policy = {"correction_builds": {"r14.25.1": [247]}}
+            (root / "tools").mkdir()
+            (root / "tools/release-policy.json").write_text(json.dumps(policy), encoding="utf-8")
+            changes = prepare_release.plan(root, "r14.25.1", 247, date(2026, 10, 23))
+            for path, text in changes.items():
+                path.write_text(text, encoding="utf-8")
+            sections = check_release_metadata.changelog_sections(changes[root / "CHANGELOG.md"])
+            self.assertEqual(["r14.25.1-247", "r14.25.1"], [tag for tag, _ in sections])
+            with patch.multiple(check_release_metadata, REPO_ROOT=root, GRADLE=root / "app/build.gradle.kts", POLICY=policy), \
+                    patch.object(check_release_metadata.subprocess, "run") as git:
+                git.return_value.returncode = 0
+                git.return_value.stdout = "r14.25.1-247"
+                self.assertEqual([], check_release_metadata.check(require_tag=True))
+                git.return_value.stdout = "r14.25.1"
+                self.assertTrue(check_release_metadata.check(require_tag=True))
+
     def test_duplicate_or_decreasing_versions_are_not_prepared(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

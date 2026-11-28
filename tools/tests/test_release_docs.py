@@ -94,6 +94,35 @@ class Server:
 
 
 class DownloadDocumentsTest(unittest.TestCase):
+    def test_latest_binding_checks_the_registered_code_and_preserves_both_history_links(self):
+        server = Server()
+        tag = VERSION + "-248"
+        server.source["tag_name"] = tag
+        native_text = server.text
+        def text(filename):
+            original = native_text(filename)
+            if filename.startswith("CHANGELOG"):
+                return f"## {tag}\nversionCode 248.\n- Corrected.\n\n" + original.replace("versionCode 248.", "versionCode 247.")
+            return original
+        server.text = text
+        native_api = server.api
+        def api(endpoint, **kwargs):
+            result = native_api(endpoint, **kwargs)
+            if "/releases?per_page=" in endpoint:
+                result.append(dict(server.source, tag_name=VERSION))
+            return result
+        server.api = api
+        with self.context(server), patch.dict(release.POLICY, correction_builds={VERSION: [248]}):
+            result = docs.documents(docs.published_version(tag))
+            self.assertIn(f"/releases/tag/{tag})", result["CHANGELOG.md"])
+            self.assertIn(f"/releases/tag/{VERSION})", result["CHANGELOG.md"])
+            self.assertIn("Corrected.", result["README_EN.md"])
+            self.assertNotIn("User change 0.", result["README_EN.md"])
+            for swapped in (VERSION, VERSION + "-249"):
+                server.source["tag_name"] = swapped
+                with self.assertRaises(ValueError):
+                    docs.published_version()
+
     def context(self, server):
         from contextlib import ExitStack
         stack = ExitStack()

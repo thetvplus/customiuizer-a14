@@ -668,6 +668,20 @@ class PublicationTest(unittest.TestCase):
                     release.check_new_release("r14.25.2", 247, COMMIT)
                 self.assertIn("page=2", api.call_args.args[0])
 
+    def test_only_registered_correction_may_advance_an_existing_name(self):
+        name = "r14.27.11"
+        def gradle(code):
+            return {"content": base64.b64encode(f'val lastVersionName = "{name}"\nval lastVersion = {code}\n'.encode()).decode()}
+        original = {"draft": False, "tag_name": name}
+        correction = {"draft": False, "tag_name": name + "-313"}
+        with patch.object(release, "check_tag") as check_tag, patch.object(release, "optional_api", return_value=None):
+            with patch.object(release, "api", side_effect=[[original], gradle(312)]):
+                release.check_new_release(name, 313, COMMIT)
+                check_tag.assert_called_once_with(release.REPO, name + "-313", COMMIT)
+            for candidate, code in [(name, 314), ("r14.27.12", 313), ("r14.27.10", 314)]:
+                with self.subTest(candidate=candidate, code=code), patch.object(release, "api", side_effect=[[original, correction], gradle(313)]), self.assertRaises(ValueError):
+                    release.check_new_release(candidate, code, COMMIT)
+
     def test_draft_assets_are_verified_before_publication_and_prereleases_never_become_latest(self):
         for prerelease, tamper in ((False, False), (True, False), (False, True)):
             with self.subTest(prerelease=prerelease, tamper=tamper), tempfile.TemporaryDirectory() as temp:
@@ -855,6 +869,25 @@ class ReleaseServer:
 
 
 class DualPublicationTest(unittest.TestCase):
+    def test_correction_publishes_distinct_tags_and_preserves_the_display_name(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            metadata = self.fixture(root)
+            server = ReleaseServer(root)
+            name = metadata["version_name"]
+            tag = f"{name}-247"
+            server.notes = {"content": base64.b64encode(
+                f"## {tag}\nversionCode 247.\n- Correction.\n\n## {name}\nversionCode 246.\n- Original.\n".encode()).decode()}
+            with self.context(server), patch.dict(release.POLICY, correction_builds={name: [247]}):
+                release.publish_verified(root, "42", "both", metadata)
+                self.assertEqual(tag, server.records[release.REPO]["tag_name"])
+                self.assertEqual("247-" + name, server.records[server.download]["tag_name"])
+                for record in server.records.values():
+                    self.assertEqual(name, record["name"])
+                    self.assertIn("Correction.", record["body"])
+                    self.assertNotIn("Original.", record["body"])
+                self.assertEqual(tag, release.sync_release_documents.call_args.args[0])
+
     def fixture(self, root, *, legacy=False):
         apk = f"CustoMIUIzer-A14-r14.26.1-{COMMIT[:6]}.apk" if legacy else release.candidate_filename("r14.26.1", COMMIT)
         for filename in (apk, "SHA256SUMS", "build-metadata.json", "attestation.sigstore.json"):
@@ -1317,7 +1350,7 @@ class FormalTargetAndNotesTest(unittest.TestCase):
     def test_repository_target_matches_the_designated_version(self):
         policy = json.loads((REPO_ROOT / "tools/release-policy.json").read_text(encoding="utf-8"))
         name, code = release.source_version((REPO_ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
-        self.assertEqual(("r14.27.11", 312), (name, code))
+        self.assertEqual(("r14.27.11", 313), (name, code))
         retired_targets = (
             ("r14.25.5", 254), ("r14.25.6", 255), ("r14.25.7", 256), ("r14.25.8", 257),
             ("r14.25.9", 258), ("r14.25.11", 260), ("r14.26.1", 261), ("r14.26.3", 263),

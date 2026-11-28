@@ -22,13 +22,12 @@ from pathlib import Path
 
 try:
     from tools.verify_apk_provenance import verify_apk_provenance
-    from tools.check_release_metadata import CURRENT_CHANGELOGS, source_changelogs
+    from tools.check_release_metadata import CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, source_changelogs, source_tag, tag_order
 except ModuleNotFoundError:
     from verify_apk_provenance import verify_apk_provenance
-    from check_release_metadata import CURRENT_CHANGELOGS, source_changelogs
+    from check_release_metadata import CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, source_changelogs, source_tag, tag_order
 
 ROOT = Path(__file__).resolve().parents[1]
-POLICY = json.loads((ROOT / "tools/release-policy.json").read_text(encoding="utf-8"))
 REPO = POLICY["repository"]
 WORKFLOW = ".github/workflows/a14-signed-build.yml"
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -252,29 +251,30 @@ def dispatch_options() -> tuple[str, bool]:
 
 
 def check_new_release(name: str, code: int, sha: str, *, resume: bool = False) -> None:
-    check_tag(REPO, name, sha)
-    require(resume or optional_api(f"repos/{REPO}/releases/tags/{name}") is None,
-            f"Release {name} already exists; increment versionName and versionCode, or select actions-only")
+    tag = source_tag(name, code, POLICY)
+    check_tag(REPO, tag, sha)
+    require(resume or optional_api(f"repos/{REPO}/releases/tags/{tag}") is None,
+            f"Release {tag} already exists; select a new release identity or actions-only")
     # Include pre-releases, and paginate rather than assuming /latest is newest.
     published = []
     page = 1
     while True:
         records = api(f"repos/{REPO}/releases?per_page=100&page={page}")
-        require(resume or not any(record["tag_name"] == name for record in records),
-                f"Release or draft {name} already exists; inspect it instead of overwriting")
+        require(resume or not any(record["tag_name"] == tag for record in records),
+                f"Release or draft {tag} already exists; inspect it instead of overwriting")
         published.extend(record["tag_name"] for record in records
-                         if not record["draft"] and not (resume and record["tag_name"] == name)
-                         and re.fullmatch(r"r14\.\d+\.\d+", record["tag_name"]))
+                         if not record["draft"] and not (resume and record["tag_name"] == tag)
+                         and SOURCE_TAG.fullmatch(record["tag_name"]))
         if len(records) < 100:
             break
         page += 1
     if published:
-        previous = max(published, key=lambda tag: tuple(map(int, tag[1:].split("."))))
+        previous = max(published, key=tag_order)
         content = api(f"repos/{REPO}/contents/app/build.gradle.kts?ref={previous}")
-        _, previous_code = source_version(base64.b64decode(content["content"]).decode("utf-8"))
+        previous_name, previous_code = source_version(base64.b64decode(content["content"]).decode("utf-8"))
+        require(previous == source_tag(previous_name, previous_code, POLICY), "Published tag and source version differ")
         require(code > previous_code, f"versionCode {code} must exceed published {previous_code} ({previous})")
-        require(tuple(map(int, name[1:].split("."))) > tuple(map(int, previous[1:].split("."))),
-                f"versionName {name} must exceed published {previous}")
+        require(tag_order(tag) > tag_order(previous), f"Source release {tag} must exceed published {previous}")
 
 
 def release_plan() -> None:
@@ -292,7 +292,7 @@ def release_plan() -> None:
         return
     require(os.environ["GITHUB_REF"] == "refs/heads/master", "Publish from master after CI; use actions-only on a trusted test branch")
     name, code = source_version((ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
-    existing = optional_api(f"repos/{REPO}/releases/tags/{name}")
+    existing = optional_api(f"repos/{REPO}/releases/tags/{source_tag(name, code, POLICY)}")
     if existing is not None and existing.get("draft") is False:
         output(ready="false", destination=destination, prerelease="false")
         print(f"{name} is already published; no signing or publication was started")
@@ -337,7 +337,8 @@ def release_notes_section(text: str, name: str, code: int, filename: str) -> str
         from tools.check_release_metadata import changelog_sections
     except ModuleNotFoundError:
         from check_release_metadata import changelog_sections
-    matches = [body.strip() for version, body in changelog_sections(text) if version == name]
+    tag = source_tag(name, code, POLICY)
+    matches = [body.strip() for version, body in changelog_sections(text) if version == tag]
     require(len(matches) == 1 and bool(matches[0]), f"Source release notes are missing or ambiguous: {filename}")
     body = matches[0]
     require(re.findall(r"\bversionCode(?:\s*[:=]\s*|\s+)(\d+)\b", body) == [str(code)]
@@ -693,7 +694,8 @@ def find_release(repository: str, tag: str, env: dict) -> dict | None:
 def publish_verified(folder: Path, run_id: str, destination: str, metadata: dict, *, prerelease: bool = False) -> None:
     name, code, sha = metadata["version_name"], metadata["version_code"], metadata["source_sha"]
     require(destination in {"source", "both"}, "Invalid publication destination")
-    repositories = [(REPO, name, dict(os.environ))]
+    source_release_tag = source_tag(name, code, POLICY)
+    repositories = [(REPO, source_release_tag, dict(os.environ))]
     if destination == "both":
         require(bool(os.environ.get("A14_XPOSED_RELEASE_TOKEN")), "Cross-repository publishing requires A14_XPOSED_RELEASE_TOKEN in release-publishing")
         token_env = dict(os.environ, GH_TOKEN=os.environ["A14_XPOSED_RELEASE_TOKEN"])
@@ -815,7 +817,7 @@ def publish_verified(folder: Path, run_id: str, destination: str, metadata: dict
     if destination == "both" and not prerelease:
         # Both public releases are already verified. A document failure is independently
         # retryable and must never rebuild, resign, replace assets or move a release tag.
-        sync_release_documents(name, token_env)
+        sync_release_documents(source_release_tag, token_env)
 
 
 def main() -> int:
@@ -841,7 +843,7 @@ def main() -> int:
             publish(args.directory, args.run_id or "", args.destination, prerelease=prerelease == "true")
         elif args.command == "publish-current": publish_current(args.directory)
         elif args.command == "sync-docs":
-            require(args.version is not None and re.fullmatch(r"r14\.\d+\.\d+", args.version), "Select the published version explicitly")
+            require(args.version is not None and SOURCE_TAG.fullmatch(args.version), "Select the published source tag explicitly")
             if os.environ.get("GITHUB_ACTIONS") == "true":
                 ref, _ = event_source()
                 require(ref == "refs/heads/master" and os.environ.get("GITHUB_WORKFLOW_REF") ==

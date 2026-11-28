@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -10,8 +11,24 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GRADLE = REPO_ROOT / "app" / "build.gradle.kts"
+POLICY = json.loads((REPO_ROOT / "tools/release-policy.json").read_text(encoding="utf-8"))
+SOURCE_TAG = re.compile(r"(r14\.\d+\.\d+)(?:-([1-9]\d*))?")
 CURRENT_CHANGELOGS = (("CHANGELOG.md", "简体中文"), ("CHANGELOG_EN.md", "English"))
 LEGACY_CHANGELOGS = (("CHANGELOG_CN.md", "简体中文"), ("CHANGELOG.md", "English"))
+
+
+def source_tag(name: str, code: int, policy: dict) -> str:
+    """Only explicitly designated correction builds share a published APK versionName."""
+    if not re.fullmatch(r"r14\.\d+\.\d+", name):
+        raise ValueError("version must be r14.x.y")
+    return f"{name}-{code}" if code in policy.get("correction_builds", {}).get(name, []) else name
+
+
+def tag_order(tag: str) -> tuple[int, ...]:
+    match = SOURCE_TAG.fullmatch(tag)
+    if match is None:
+        raise ValueError(f"Invalid source release tag: {tag}")
+    return (*map(int, match[1][1:].split(".")), int(match[2] or 0))
 
 
 def source_changelogs(paths: set[str]) -> tuple[tuple[str, str], ...]:
@@ -37,16 +54,17 @@ def changelog_sections(text: str) -> list[tuple[str, str]]:
     headings = list(re.finditer(r"^##\s+([^\n]+)$", text, re.M))
     sections: list[tuple[str, str]] = []
     for index, heading in enumerate(headings):
-        version = re.match(r"(r14\.\d+\.\d+)\b", heading.group(1))
+        version = SOURCE_TAG.fullmatch(heading.group(1).split()[0])
         if version:
             end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
-            sections.append((version.group(1), text[heading.end():end]))
+            sections.append((version.group(), text[heading.end():end]))
     return sections
 
 
 def check(require_tag: bool = False) -> list[str]:
     errors: list[str] = []
     version_code, version_name = parse_gradle_version()
+    expected_tag = source_tag(version_name, version_code, POLICY)
     if not re.fullmatch(r"r14\.\d+\.\d+", version_name):
         errors.append(f"versionName is not an r14.x.y value: {version_name}")
 
@@ -68,9 +86,9 @@ def check(require_tag: bool = False) -> list[str]:
     for changelog, _ in CURRENT_CHANGELOGS:
         text = files[changelog].read_text(encoding="utf-8") if files[changelog].is_file() else ""
         sections = changelog_sections(text)
-        if not sections or sections[0][0] != version_name:
-            errors.append(f"{changelog} first release heading must be {version_name}")
-        current = [body for name, body in sections if name == version_name]
+        if not sections or sections[0][0] != expected_tag:
+            errors.append(f"{changelog} first release heading must be {expected_tag}")
+        current = [body for name, body in sections if name == expected_tag]
         if len(current) != 1:
             errors.append(f"{changelog} must contain exactly one heading for {version_name}")
         elif re.findall(r"\bversionCode(?:\s*[:=]\s*|\s+)(\d+)\b", current[0]) != [str(version_code)]:
@@ -86,8 +104,8 @@ def check(require_tag: bool = False) -> list[str]:
         tag = result.stdout.strip()
         if result.returncode != 0:
             errors.append("HEAD is not an exact tag; --require-tag needs a tagged commit")
-        elif tag not in {version_name, f"{version_code}-{version_name}"}:
-            errors.append(f"tag {tag!r} does not match {version_name} or {version_code}-{version_name}")
+        elif tag not in {expected_tag, f"{version_code}-{version_name}"}:
+            errors.append(f"tag {tag!r} does not match {expected_tag} or {version_code}-{version_name}")
 
     return errors
 

@@ -20,7 +20,7 @@ GitHub 管理的 PR 引用、缓存及外部克隆可能仍保留旧对象；主
 
 - 仅发行 HyperOS 1 / Android 14 / SDK 34 / arm64-v8a，保持既有 applicationId、libxposed API 102 与历史签名证书。
 - `versionName` 为 `r14.x.y`；`versionCode` 单调增加。Gradle、双语 README 与双语 Changelog 一起准备和检查。
-- 源码 tag 为 `<versionName>`，下载仓库 tag 为 `<versionCode>-<versionName>`；新 tag 均绑定构建 APK 的完整 source SHA。下载仓库 metadata main 单独维护。
+- 源码 tag 通常为 `<versionName>`。沿用显示版本的修正版须在 `correction_builds` 登记具体版本和新 code，使用独立源码 tag `<versionName>-<versionCode>`。双语 Changelog 按源码 tag 区分每次发行，docs-only 恢复也指定该 tag。下载仓库 tag 为 `<versionCode>-<versionName>`，两端 tag 均绑定构建 APK 的完整 source SHA。
 - 保留当前正式标签及其源码提交。阶段收口获授权时，先验收双仓当前版并归档退役版本的原 APK、构建元数据、发行正文及 Git 引用，再撤下旧公开发行及标签。Git 提交的身份包含父链，按阶段收口公开展示时保留真实签名溯源。
 - README 的源码版本不代表公开状态；以两仓库 Release 及实际资产读回判断是否完成发行。
 
@@ -62,7 +62,7 @@ gh workflow run a14-signed-build.yml --ref master
 gh workflow run a14-signed-build.yml --ref master -f destination=actions-only
 ```
 
-预发行两端均标为 prerelease，不抢占 Latest。正式版本必须高于全部已发布版本（包括预发行），code 也必须递增。新版本按 `release-policy.json` 更新正式目标；纯发布工程维护不自动升版。
+预发行两端均标为 prerelease，不抢占 Latest。新发行的版本和 code 均须超过现有发行（含预发行）。同一版本的已登记修正版按更高 code 排序，保留原标签与资产。新版本按 `release-policy.json` 更新正式目标。
 
 ### 一次性配置
 
