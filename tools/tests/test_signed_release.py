@@ -1363,7 +1363,8 @@ class FormalTargetAndNotesTest(unittest.TestCase):
             for retired in (*retired_targets, (name, code - 1)):
                 with self.assertRaisesRegex(ValueError, "designated formal"):
                     release.release_target(*retired)
-        self.assertEqual({"r14.27.9": "9224160f6b13be43a9dd4a6da8a1ff92a0e795c0"},
+        self.assertEqual({"r14.27.9": "9224160f6b13be43a9dd4a6da8a1ff92a0e795c0",
+                          "r14.27.11-313": "9c9634e4d217de2407db4ab42bc8005e58b3ece8"},
                          policy["published_notes_revisions"])
         self.assertEqual([], policy["consolidated_releases"])
         self.assertEqual({"r14.25.9", "r14.26.11"}, set(policy["archived_source_snapshots"]))
