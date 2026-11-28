@@ -641,6 +641,14 @@ class PreferenceNavigationUiTest {
                 assertTrue("Only the list viewport shrinks", list.height > 0 && list.height < height)
                 if (originalTop == null) originalTop = header.top else assertEquals(originalTop!!, header.top, .5f)
             }
+            system.performClick().assertIsSelected()
+            waitFor(appLabel("Application 2"))
+            compose.onNodeWithTag("selector.list").performScrollToIndex(30)
+            val target = appLabel("Application 62")
+            compose.onNode(target).assertIsDisplayed().assertIsNotSelected().performClick()
+            waitFor(target and isSelected())
+            compose.onNode(target).assertIsDisplayed()
+            assertEquals(setOf("example.62"), AppHelper.getStringSetOfAppPrefs("pref_key_system_island_media_apps", emptySet()))
         } finally {
             AppHelper.installedAppsList = originalApps
         }

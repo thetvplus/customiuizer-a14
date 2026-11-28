@@ -72,11 +72,12 @@ open class SubFragmentWithSearch : SubFragment() {
     @OptIn(ExperimentalFoundationApi::class)
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = settingsView {
         val source = appRows
-        val filter = query.trim().lowercase(Locale.ROOT)
+        val search = query
+        val filter = remember(search) { search.trim().lowercase(Locale.ROOT) }
         val type = appType
-        val rows = if (filter.isEmpty() && type == AppTypeFilter.ALL) source else {
-            // Rows from an earlier query must not remain selectable while the new one runs.
-            var filtered by remember(source, filter, type) { mutableStateOf<List<AppSelectionRow>?>(null) }
+        val rows = if (source.isEmpty() || filter.isEmpty() && type == AppTypeFilter.ALL) source else {
+            // A selection refresh keeps the current list and scroll anchor. A new query clears its old results.
+            var filtered by remember(filter, type) { mutableStateOf<List<AppSelectionRow>?>(null) }
             LaunchedEffect(source, filter, type) {
                 filtered = withContext(Dispatchers.Default) {
                     filterAppSelectionRows(source, filter, activityRows, type)
@@ -86,7 +87,7 @@ open class SubFragmentWithSearch : SubFragment() {
         }
         val listState = rememberLazyListState()
         Column(Modifier.fillMaxSize().widthIn(max = 720.dp)) {
-            SettingsSearchField(query, { query = it },
+            SettingsSearchField(search, { query = it },
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).testTag("selector.search"))
             if (showAppTypeFilter) AppTypeFilters(type) { selected ->
                 if (type != selected) {
