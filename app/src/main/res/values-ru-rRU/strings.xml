@@ -1361,4 +1361,8 @@
     <string name="a14_app_filter_system">Системные приложения</string>
     <string name="a14_app_filter_third_party">Сторонние приложения</string>
     <string name="a14_app_filter_empty">Нет подходящих приложений.</string>
+    <string name="system_side_volume_blur_title">Размытие фона боковой панели громкости</string>
+    <string name="system_side_volume_blur_summary">Настраивает фон системной панели громкости и её кнопок в свёрнутом виде. При 0% фон прозрачный. После изменения перезапустите системный интерфейс.</string>
+    <string name="system_toast_follow_theme_title">Обычные уведомления Toast используют системную тему</string>
+    <string name="system_toast_follow_theme_summary">Применяет текущую системную тему к обычным текстовым уведомлениям Toast. После изменения перезапустите системный интерфейс.</string>
 </resources>
