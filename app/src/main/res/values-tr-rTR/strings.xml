@@ -1369,7 +1369,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="a14_app_filter_third_party">Üçüncü taraf uygulamalar</string>
     <string name="a14_app_filter_empty">Eşleşen uygulama yok.</string>
     <string name="system_side_volume_blur_title">Yan ses çubuğunun arka plan bulanıklığı</string>
-    <string name="system_side_volume_blur_summary">Sistem ses çubuğu daraltıldığında çubuğun ve kısayol düğmelerinin arka planını ayarlar. %0 düzeyinde arka plan şeffaf olur. Değişiklikten sonra sistem arayüzünü yeniden başlatın.</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Sistem ses çubuğu daraltıldığında çubuğun ve kısayol düğmelerinin arka planını ayarlar. %0 düzeyinde arka plan şeffaf olur. Değişiklikten sonra sistem arayüzünü yeniden başlatın.</string>
     <string name="system_toast_follow_theme_title">Standart Toast bildirimleri sistem temasını izlesin</string>
     <string name="system_toast_follow_theme_summary">Standart metin Toast bildirimlerine geçerli sistem temasını uygular. Değişiklikten sonra sistem arayüzünü yeniden başlatın.</string>
 </resources>

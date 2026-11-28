@@ -1363,7 +1363,7 @@
     <string name="a14_app_filter_third_party">サードパーティ製アプリ</string>
     <string name="a14_app_filter_empty">条件に一致するアプリがありません。</string>
     <string name="system_side_volume_blur_title">サイド音量バーの背景ぼかし</string>
-    <string name="system_side_volume_blur_summary">折りたたみ時のシステム音量バーとショートカットの背景を調整します。0% にすると背景が透明になります。変更後はシステム UI を再起動してください。</string>
+    <string name="system_side_volume_blur_summary" formatted="false">折りたたみ時のシステム音量バーとショートカットの背景を調整します。0% にすると背景が透明になります。変更後はシステム UI を再起動してください。</string>
     <string name="system_toast_follow_theme_title">通常のトーストをシステムテーマに合わせる</string>
     <string name="system_toast_follow_theme_summary">通常のテキストトーストに現在のシステムテーマを適用します。変更後はシステム UI を再起動してください。</string>
 </resources>

@@ -1363,7 +1363,7 @@
     <string name="a14_app_filter_third_party">Ứng dụng bên thứ ba</string>
     <string name="a14_app_filter_empty">Không tìm thấy ứng dụng phù hợp.</string>
     <string name="system_side_volume_blur_title">Làm mờ nền thanh âm lượng bên cạnh</string>
-    <string name="system_side_volume_blur_summary">Điều chỉnh nền của thanh âm lượng hệ thống và các nút truy cập nhanh khi thu gọn. Ở mức 0%, nền trong suốt. Hãy khởi động lại giao diện hệ thống sau khi thay đổi.</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Điều chỉnh nền của thanh âm lượng hệ thống và các nút truy cập nhanh khi thu gọn. Ở mức 0%, nền trong suốt. Hãy khởi động lại giao diện hệ thống sau khi thay đổi.</string>
     <string name="system_toast_follow_theme_title">Thông báo Toast thông thường theo chủ đề hệ thống</string>
     <string name="system_toast_follow_theme_summary">Áp dụng chủ đề hệ thống hiện tại cho thông báo Toast dạng văn bản thông thường. Hãy khởi động lại giao diện hệ thống sau khi thay đổi.</string>
 </resources>

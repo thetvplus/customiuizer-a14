@@ -1370,7 +1370,7 @@
     <string name="a14_app_filter_third_party">Aplikace třetích stran</string>
     <string name="a14_app_filter_empty">Žádné odpovídající aplikace.</string>
     <string name="system_side_volume_blur_title">Rozostření pozadí bočního panelu hlasitosti</string>
-    <string name="system_side_volume_blur_summary">Upravuje pozadí sbaleného systémového panelu hlasitosti a jeho zkratek. Při 0 % je pozadí průhledné. Po změně restartujte systémové rozhraní.</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Upravuje pozadí sbaleného systémového panelu hlasitosti a jeho zkratek. Při 0 % je pozadí průhledné. Po změně restartujte systémové rozhraní.</string>
     <string name="system_toast_follow_theme_title">Běžná oznámení Toast podle systémového motivu</string>
     <string name="system_toast_follow_theme_summary">Použije aktuální systémový motiv pro běžná textová oznámení Toast. Po změně restartujte systémové rozhraní.</string>
 </resources>

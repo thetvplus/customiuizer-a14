@@ -1363,7 +1363,7 @@
     <string name="a14_app_filter_third_party">Apps de terceiros</string>
     <string name="a14_app_filter_empty">Nenhum app correspondente.</string>
     <string name="system_side_volume_blur_title">Desfoque do fundo da barra lateral de volume</string>
-    <string name="system_side_volume_blur_summary">Ajusta o fundo da barra de volume do sistema e dos atalhos quando ela está recolhida. Em 0%, o fundo fica transparente. Reinicie a interface do sistema após a alteração.</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Ajusta o fundo da barra de volume do sistema e dos atalhos quando ela está recolhida. Em 0%, o fundo fica transparente. Reinicie a interface do sistema após a alteração.</string>
     <string name="system_toast_follow_theme_title">Mensagens Toast padrão seguem o tema do sistema</string>
     <string name="system_toast_follow_theme_summary">Aplica o tema atual do sistema às mensagens Toast de texto padrão. Reinicie a interface do sistema após a alteração.</string>
 </resources>
