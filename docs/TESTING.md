@@ -53,7 +53,7 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 ## 关键回归
 
 - 天气需求回归 `WeatherFormatDemandTest` / `WeatherRefreshLifecycleTest` 覆盖四种生效格式、隐藏日期、CC 格式既有规则、无需求零订阅 / 查询、关闭取消发布、灭屏恢复和 owner 替换；复用 `SystemClockHotPathTest` 的格式 / 秒钟能力回归。天气 owner 静态门禁同时识别两参数与需求参数调用，错误 owner 和漏掉 OOM 隔离仍须检出，不以更新合法调用形态放宽所有权 / fatal 合同。
-- 输入成本回归 `StatusBarTouchCostTest` / `GestureBrightnessReadCostTest`：原生单次分发与异常、无整组参数读取、多指后加入亮度、无效控制中心起点、普通亮度读取失败与 fatal；复用既有 GestureMachine 状态 / 所有权压力回归。图标键与搜索字段由 `AppListMetadataTest` 检查；其中加载器接入部分是源码断言，不能当作 PM 调用次数或设备性能证据。
+- `StatusBarTouchCostTest` 和 `GestureBrightnessReadCostTest` 覆盖原生单次分发与异常、无整组参数读取、多指后加入亮度、无效控制中心起点，以及亮度读取的普通失败与 fatal 传播。状态和所有权复用 `GestureMachine` 压力回归。`AppListMetadataTest` 检查图标键与预处理字段。`AppListSearchAllocationTest` 运行真实选择器筛选，并以每行转换大小写的旧行为作正对照。加载器源码断言和 JVM 分配数据各有独立证明范围，设备调用次数与性能仍须实测。
 - 设置界面运行实际 FragmentManager、JSON 生成模型、Compose、动画和返回流程，覆盖四类页面、关于页、动画关闭、取消返回和 Activity 重建；断言页面可见且有可见选项。测试 `miui.os.Build` 只控制选项，不模拟 HyperOS。
 - Fragment 动画创建时保留框架正在准备的位置 / alpha，否则可停在屏外。Activity 继续通过 Fragment 公开入口关闭预测预览；重新启用前须验证取消预览遗留位移及目标 HyperOS 手势，不能只看普通返回。
 - Dock 覆盖 4→5→4、1 / 3–6 图标、子布局边界不变、拖拽结束 / 取消、文件夹 / 占位、空 Dock / 重填、空闲帧不读图标、尺寸控制独立；真实动画合成另需设备。
@@ -67,7 +67,7 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 
 ## CI
 
-普通 CI 在 master push、PR、`r14.*` tag 与手动触发；master 纯 Markdown 跳过构建，tag 不受路径过滤影响。[ci_scope.py](../tools/ci_scope.py)按完整 diff 选择额外工具门禁，不安排定时构建或依赖自动更新。
+普通 CI 在 master push、PR、`r14.*` tag 与手动触发。master 纯 Markdown 跳过构建，tag 不受路径过滤影响。Python、JDK 与依赖安装方式见[开发环境](DEVELOPMENT.md#环境)。[ci_scope.py](../tools/ci_scope.py)按完整 diff 选择额外工具门禁。
 
 同一 job 执行 Python / 源码契约、Full、一次 Develop 和 fatal lint；所有成功运行保留唯一 Develop APK 与 mapping，R8 输出始终检查。工具 / CI / catalog / matrix、tag 和手动运行另做矩阵确定性与必需独立 mutation。需要诊断可重复性时才做两次隔离构建与 `apk_semantic_diff.py`，不加入日常 CI。
 
