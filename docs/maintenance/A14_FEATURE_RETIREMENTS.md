@@ -1,6 +1,6 @@
 # A14 功能退役与偏好清理
 
-本页记录 2026-10-11 批准的产品减法。目标证据来自 Xiaomi 13 / fuxi、HyperOS `V816.0.7.0.UMCTWXM`、Android 14 / SDK 34；下线现有实现不等于证明系统能力已从全部 HyperOS 1 ROM 消失。完整审计及 ROM 原件保留在仓库外。
+本页记录已批准的功能退役。2026-10-11 批次的目标证据来自 Xiaomi 13 / fuxi、HyperOS `V816.0.7.0.UMCTWXM`、Android 14 / SDK 34。完整审计及 ROM 原件保留在仓库外。
 
 ## 退役范围
 
@@ -19,6 +19,7 @@
 | 内存统计 | `various_memorystats` | 入口已隐藏，没有点击处理 |
 | 使用统计 | `various_appusagestats` | 入口已隐藏，没有点击处理 |
 | 通知记录 | `various_aospnotiflog` | 入口已隐藏，没有点击处理 |
+| iOS 媒体卡片 | `system_media_ios_card` | 2026-11-28 停用通知栏媒体卡片的 iOS 呈现，退役 Feature ID 269 |
 
 磁贴背景色和图标颜色直接依赖可见的 `system_cc_tile_enabled_color` 开关。截图隐藏状态栏、普通图标排列、运行中的服务、电池优化及 AOSP 通知入口保留。通知中心日历 / 时钟替换、其他浮动通知和通知频道设置保留；其他 Feature ID 的数值不重新编号。
 
@@ -34,6 +35,8 @@
 `CurrentPreferenceContract.CONTRACT_REVISION = 2`，使已完成 revision 1 的用户再次执行一次性清理。上述键及快捷应用派生键进入弃用集合，旧备份恢复时过滤，旧值不能重新进入当前偏好目录。有效设置的值保持原样。
 
 StrongToast 旧隐藏开关仍先迁移为现代 mode=2，再执行弃用判定；旧位置键保持弃用，不恢复 Bottom 入口，不删除受限旧备份解码器。当前框架边界统一遵循 [兼容矩阵](../../COMPATIBILITY.md) 的 API 102 基线。
+
+iOS 媒体卡片旧键复用后续退役键的精确清理路径。已完成 revision 2 的用户也会清理两种键名，备份导入和导出都会过滤此键。
 
 ## 通知安全收口
 

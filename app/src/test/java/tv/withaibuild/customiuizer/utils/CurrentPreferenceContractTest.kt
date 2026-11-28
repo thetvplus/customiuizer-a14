@@ -73,6 +73,7 @@ class CurrentPreferenceContractTest {
     @Test
     fun retiredHyperOsOnePreferencesAreDroppedInBothKeyForms() {
         val keys = listOf(
+            "system_media_ios_card",
             "system_betterpopups_nohide",
             "system_betterpopups_delay",
             "system_minimalnotifview",
@@ -92,6 +93,25 @@ class CurrentPreferenceContractTest {
                 assertFalse(form, CurrentPreferenceContract.isExportable(form))
             }
         }
+    }
+
+    @Test
+    fun retiredMediaCardIsPrunedAfterEarlierMigrationsAndIgnoredOnRestore() {
+        val retired = listOf("system_media_ios_card", "pref_key_system_media_ios_card")
+        val retained = "pref_key_system_island_media"
+        val entries = (retired + retained).associateWith { true }
+        for (revision in listOf(0, CurrentPreferenceContract.CONTRACT_REVISION)) {
+            val prefs = FakeSharedPreferences().apply {
+                put(CurrentPreferenceContract.CONTRACT_REVISION_KEY, revision)
+                entries.forEach { (key, value) -> put(key, value) }
+            }
+            assertTrue(CurrentPreferenceContract.pruneOrphanPreferences(prefs))
+            retired.forEach { assertFalse(prefs.contains(it)) }
+            assertTrue(prefs.getBoolean(retained, false))
+            assertFalse(CurrentPreferenceContract.pruneOrphanPreferences(prefs))
+        }
+        val (restored, _) = BackupRestore.validateAndNormalizeEntries(entries)
+        assertEquals(mapOf(retained to true), restored)
     }
 
     @Test

@@ -617,23 +617,6 @@
             {
               "type": "section",
               "attributes": {
-                "android:title": "@string/settings_media_card"
-              },
-              "children": [
-                {
-                  "type": "toggle",
-                  "attributes": {
-                    "android:key": "pref_key_system_media_ios_card",
-                    "android:title": "@string/system_media_ios_card_title",
-                    "android:summary": "@string/system_media_ios_card_summ",
-                    "android:defaultValue": "false"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "section",
-              "attributes": {
                 "android:title": "@string/prefs_group_visibility"
               },
               "children": [

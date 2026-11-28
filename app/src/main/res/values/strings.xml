@@ -1366,7 +1366,6 @@
     <string name="settings_keywords_keyboard">IME Gboard keyboard padding</string>
     <string name="settings_keywords_recents">Recents recent apps Deck task switcher</string>
     <string name="settings_layout_gestures">Layout &amp; Gestures</string>
-    <string name="settings_media_card">Media card</string>
     <string name="settings_panel_background">Panel background</string>
     <string name="settings_playback_calls">Playback &amp; Calls</string>
     <string name="settings_sharing_apps">Sharing &amp; App permissions</string>

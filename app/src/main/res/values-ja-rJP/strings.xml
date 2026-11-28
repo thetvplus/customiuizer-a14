@@ -1324,7 +1324,6 @@
     <string name="settings_keywords_keyboard">IME Gboard キーボード 余白</string>
     <string name="settings_keywords_recents">最近のアプリ 履歴 Deck タスク</string>
     <string name="settings_layout_gestures">配置とジェスチャー</string>
-    <string name="settings_media_card">メディアカード</string>
     <string name="settings_panel_background">パネルの背景</string>
     <string name="settings_playback_calls">再生と通話</string>
     <string name="settings_sharing_apps">共有とアプリの権限</string>

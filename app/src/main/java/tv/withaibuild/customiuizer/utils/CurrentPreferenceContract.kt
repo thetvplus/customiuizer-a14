@@ -143,16 +143,17 @@ internal object CurrentPreferenceContract {
     fun pruneOrphanPreferences(prefs: SharedPreferences): Boolean {
         // Narrow retirement even for users whose general contract migration is complete.
         // Existing backups are filtered by DROPPED_KEYS at import/export as well.
-        val retiredIsland = arrayOf(
+        val retiredAfterRevision = arrayOf(
             "system_island_expanded_width", "system_island_icons", "system_island_concise",
             "system_island_controls", "system_island_gestures", "system_island_gestures_horizontal",
             "system_island_gestures_vertical", "system_island_simplified",
             "system_island_media_return_apps", "system_island_media_effect_scope",
+            "system_media_ios_card",
         ).flatMap { listOf(it, "pref_key_$it") }
         if (prefs.getInt(CONTRACT_REVISION_KEY, 0) >= CONTRACT_REVISION) {
-            if (retiredIsland.none(prefs::contains)) return false
+            if (retiredAfterRevision.none(prefs::contains)) return false
             val editor = prefs.edit()
-            retiredIsland.forEach(editor::remove)
+            retiredAfterRevision.forEach(editor::remove)
             return editor.commit()
         }
         val working = LinkedHashMap<String, Any?>()

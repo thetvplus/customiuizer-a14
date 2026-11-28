@@ -1342,7 +1342,6 @@
     <string name="settings_keywords_keyboard">IME Gboard 键盘 输入法 留白</string>
     <string name="settings_keywords_recents">最近任务 多任务 Deck 卡片</string>
     <string name="settings_layout_gestures">布局与手势</string>
-    <string name="settings_media_card">媒体卡片</string>
     <string name="settings_panel_background">面板背景</string>
     <string name="settings_playback_calls">播放与通话</string>
     <string name="settings_sharing_apps">分享与应用权限</string>

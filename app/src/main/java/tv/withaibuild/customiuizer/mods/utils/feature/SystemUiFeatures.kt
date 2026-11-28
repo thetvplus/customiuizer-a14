@@ -602,19 +602,6 @@ internal class ClassicSignalFeature(private val lpparam: PackageReadyParam) : Fe
     override fun install() = tv.withaibuild.customiuizer.mods.statusicons.ClassicSignalHooks.install(lpparam)
 }
 
-internal class IosMediaCardFeature(private val lpparam: PackageReadyParam) : FeatureDefinition {
-    override val id = IosMediaCardFeatureId
-    override val name = "iOS Media Card"
-    override val preferenceKey = "system_media_ios_card"
-    override val target = FeatureTarget.SYSTEM_UI
-    override val phase = InstallPhase.PACKAGE_READY
-    companion object {
-        @JvmStatic fun evaluateEnabled(prefs: PrefMap) = prefs.getBoolean("system_media_ios_card")
-    }
-    override fun isEnabled(prefs: PrefMap) = evaluateEnabled(prefs)
-    override fun install() = tv.withaibuild.customiuizer.mods.media.IosMediaCardHooks.install(lpparam)
-}
-
 internal class IosHomeIndicatorFeature(private val lpparam: PackageReadyParam) : FeatureDefinition {
     override val id = IosHomeIndicatorFeatureId
     override val name = "iOS Home Indicator"
@@ -2455,15 +2442,6 @@ object SystemUiFeatures {
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> IosHomeIndicatorFeature.evaluateEnabled(prefs) },
             factory = { IosHomeIndicatorFeature(lpparam) },
-        ),
-        LazyFeatureSpec(
-            id = IosMediaCardFeatureId,
-            name = "iOS Media Card",
-            preferenceKey = "system_media_ios_card",
-            target = FeatureTarget.SYSTEM_UI,
-            phase = InstallPhase.PACKAGE_READY,
-            enabled = { prefs -> IosMediaCardFeature.evaluateEnabled(prefs) },
-            factory = { IosMediaCardFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = IosStatusBarBatteryFeatureId,

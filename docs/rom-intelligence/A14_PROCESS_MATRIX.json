@@ -3407,19 +3407,6 @@
       "deniedProcess": ""
     },
     {
-      "featureIdInt": 269,
-      "featureIdName": "system_media_ios_card",
-      "name": "iOS Media Card",
-      "preferenceKey": "system_media_ios_card",
-      "target": "SYSTEM_UI",
-      "phase": "PACKAGE_READY",
-      "installer": "SystemUiFeatures",
-      "installHook": "tv.withaibuild.customiuizer.mods.media.IosMediaCardHooks.install(lpparam)",
-      "enableCondition": "{ prefs -> IosMediaCardFeature.evaluateEnabled(prefs) }",
-      "allowedProcess": "com.android.systemui",
-      "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
-    },
-    {
       "featureIdInt": 270,
       "featureIdName": "system_statusbar_ios_battery",
       "name": "iOS Status Bar Battery",

@@ -1323,7 +1323,6 @@
     <string name="settings_keywords_keyboard">IME Gboard клавиатура отступ</string>
     <string name="settings_keywords_recents">Недавние приложения Deck задачи</string>
     <string name="settings_layout_gestures">Компоновка и жесты</string>
-    <string name="settings_media_card">Медиакарточка</string>
     <string name="settings_panel_background">Фон панели</string>
     <string name="settings_playback_calls">Воспроизведение и звонки</string>
     <string name="settings_sharing_apps">Обмен и разрешения приложений</string>

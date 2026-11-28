@@ -1330,7 +1330,6 @@ ss - iki basamaklı saniye(09)</string>
     <string name="settings_keywords_keyboard">IME Gboard klavye boşluk</string>
     <string name="settings_keywords_recents">Son uygulamalar Deck görevler</string>
     <string name="settings_layout_gestures">Düzen ve hareketler</string>
-    <string name="settings_media_card">Medya kartı</string>
     <string name="settings_panel_background">Panel arka planı</string>
     <string name="settings_playback_calls">Oynatma ve aramalar</string>
     <string name="settings_sharing_apps">Paylaşım ve uygulama izinleri</string>

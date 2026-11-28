@@ -431,7 +431,7 @@ class PreferenceNavigationUiTest {
         for (key in arrayOf("pref_key_system_volumeblur_collapsed", "pref_key_system_statusbaricons_wifi",
             "pref_key_system_autobrightness_limitmin", "pref_key_various_disable_miui_daemon",
             "pref_key_system_island_feedback_wifi", "pref_key_system_island_music_down",
-            "pref_key_system_media_ios_card", "pref_key_system_statusbarheight", "pref_key_various_gboardpadding_port",
+            "pref_key_system_toast_follow_theme", "pref_key_system_statusbarheight", "pref_key_various_gboardpadding_port",
             "pref_key_system_animationscale_window", "pref_key_system_gallery_screenshots_path")) {
             val result = Helpers.allModsList.single { it.key == key }
             val home = currentPage() as MainFragment
@@ -448,7 +448,6 @@ class PreferenceNavigationUiTest {
 
     @Test fun previousSearchPathsResolveMovedRowsAndKeepTheirBindings() {
         for ((sub, key) in listOf(
-            "pref_key_system_cat_audio" to "pref_key_system_media_ios_card",
             "pref_key_system_cat_statusbar" to "pref_key_system_statusbarheight",
             "pref_key_various_cat_gboard" to "pref_key_various_gboardpadding_port",
             "pref_key_system_cat_other" to "pref_key_system_animationscale_window",
