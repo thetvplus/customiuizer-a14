@@ -1357,4 +1357,8 @@
     <string name="system_locationauto_close_summary">Выключает геолокацию, включённую этой функцией, после удаления последней подходящей карточки из списка недавних.</string>
     <string name="system_locationauto_close_delay">Задержка выключения геолокации</string>
     <string name="system_locationauto_close_delay_summary">Список разрешений: отсчёт начинается после удаления последней подходящей карточки. Список блокировки: отсчёт начинается при выходе приложения на передний план и отменяется при уходе с него.</string>
+    <string name="a14_app_filter_all">Все</string>
+    <string name="a14_app_filter_system">Системные приложения</string>
+    <string name="a14_app_filter_third_party">Сторонние приложения</string>
+    <string name="a14_app_filter_empty">Нет подходящих приложений.</string>
 </resources>

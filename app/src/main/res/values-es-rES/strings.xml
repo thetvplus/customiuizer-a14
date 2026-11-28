@@ -1357,4 +1357,8 @@
     <string name="system_locationauto_close_summary">Desactiva la ubicación activada por esta función al quitar la última tarjeta coincidente de Recientes.</string>
     <string name="system_locationauto_close_delay">Retraso al desactivar la ubicación</string>
     <string name="system_locationauto_close_delay_summary">Lista de permitidas: empieza al quitar la última tarjeta coincidente. Lista de bloqueadas: empieza cuando una aplicación de la lista pasa a primer plano y se cancela al salir.</string>
+    <string name="a14_app_filter_all">Todas</string>
+    <string name="a14_app_filter_system">Aplicaciones del sistema</string>
+    <string name="a14_app_filter_third_party">Aplicaciones de terceros</string>
+    <string name="a14_app_filter_empty">No hay aplicaciones que coincidan.</string>
 </resources>

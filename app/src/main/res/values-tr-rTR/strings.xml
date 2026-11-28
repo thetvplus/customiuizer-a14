@@ -1364,4 +1364,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_locationauto_close_summary">Son eşleşen kart son kullanılan uygulamalardan kaldırıldığında, bu özelliğin açtığı konumu kapatır.</string>
     <string name="system_locationauto_close_delay">Konumu kapatma gecikmesi</string>
     <string name="system_locationauto_close_delay_summary">İzin listesi: son eşleşen kart kaldırılınca başlar. Engelleme listesi: listedeki uygulama ön plana gelince başlar, uygulamadan ayrılınca iptal edilir.</string>
+    <string name="a14_app_filter_all">Tümü</string>
+    <string name="a14_app_filter_system">Sistem uygulamaları</string>
+    <string name="a14_app_filter_third_party">Üçüncü taraf uygulamalar</string>
+    <string name="a14_app_filter_empty">Eşleşen uygulama yok.</string>
 </resources>

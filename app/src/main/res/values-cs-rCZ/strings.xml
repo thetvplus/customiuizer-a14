@@ -1365,4 +1365,8 @@
     <string name="system_locationauto_close_summary">Vypne polohu zapnutou touto funkcí po odebrání poslední odpovídající karty z nedávných aplikací.</string>
     <string name="system_locationauto_close_delay">Prodleva vypnutí polohy</string>
     <string name="system_locationauto_close_delay_summary">Seznam povolených: po odebrání poslední odpovídající karty. Seznam blokovaných: při přechodu vybrané aplikace do popředí, při jejím opuštění se zruší.</string>
+    <string name="a14_app_filter_all">Všechny aplikace</string>
+    <string name="a14_app_filter_system">Systémové aplikace</string>
+    <string name="a14_app_filter_third_party">Aplikace třetích stran</string>
+    <string name="a14_app_filter_empty">Žádné odpovídající aplikace.</string>
 </resources>

@@ -1363,4 +1363,8 @@
     <string name="system_locationauto_close_summary">從最近使用的應用程式移除最後一張符合條件的卡片後，關閉本功能開啟的定位。</string>
     <string name="system_locationauto_close_delay">關閉定位延時</string>
     <string name="system_locationauto_close_delay_summary">白名單在移除最後一張符合條件的卡片後計時。黑名單在符合條件的應用程式進入前景後計時，離開時取消。</string>
+    <string name="a14_app_filter_all">全部</string>
+    <string name="a14_app_filter_system">系統應用程式</string>
+    <string name="a14_app_filter_third_party">第三方應用程式</string>
+    <string name="a14_app_filter_empty">找不到符合條件的應用程式。</string>
 </resources>

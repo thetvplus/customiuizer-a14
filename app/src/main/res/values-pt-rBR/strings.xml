@@ -1358,4 +1358,8 @@
     <string name="system_locationauto_close_summary">Desativa a localização ativada por este recurso quando o último cartão correspondente é removido dos recentes.</string>
     <string name="system_locationauto_close_delay">Atraso para desativar a localização</string>
     <string name="system_locationauto_close_delay_summary">Permissões: começa ao remover o último cartão correspondente. Bloqueio: começa quando um app da lista entra em primeiro plano e é cancelado ao sair.</string>
+    <string name="a14_app_filter_all">Todas</string>
+    <string name="a14_app_filter_system">Apps do sistema</string>
+    <string name="a14_app_filter_third_party">Apps de terceiros</string>
+    <string name="a14_app_filter_empty">Nenhum app correspondente.</string>
 </resources>

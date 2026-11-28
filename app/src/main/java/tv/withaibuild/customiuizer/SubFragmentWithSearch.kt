@@ -4,12 +4,15 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.StringRes
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -33,22 +37,35 @@ data class AppSelectionRow(val app: AppData, val summary: String = "", val selec
     val id: String = "${app.pkgName}|${app.actName}|${app.user}"
 }
 
+internal enum class AppTypeFilter(@StringRes val title: Int) {
+    ALL(R.string.a14_app_filter_all),
+    SYSTEM(R.string.a14_app_filter_system),
+    THIRD_PARTY(R.string.a14_app_filter_third_party)
+}
+
 /** Shared search/list presentation. Controllers retain ownership of persistence and trusted IPC. */
 open class SubFragmentWithSearch : SubFragment() {
     protected var appRows by mutableStateOf<List<AppSelectionRow>>(emptyList())
     protected var loading by mutableStateOf(true)
     private var query by mutableStateOf("")
+    private var appType by mutableStateOf(AppTypeFilter.ALL)
     protected open fun selectApp(row: AppSelectionRow) = Unit
     protected open fun longSelectApp(row: AppSelectionRow): Boolean = false
     protected open val activityRows = false
+    protected open val showAppTypeFilter = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         query = savedInstanceState?.getString("selector.query").orEmpty()
+        if (showAppTypeFilter) {
+            val savedType = savedInstanceState?.getString("selector.appType")
+            appType = AppTypeFilter.entries.firstOrNull { it.name == savedType } ?: AppTypeFilter.ALL
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("selector.query", query)
+        if (showAppTypeFilter) outState.putString("selector.appType", appType.name)
         super.onSaveInstanceState(outState)
     }
 
@@ -56,20 +73,35 @@ open class SubFragmentWithSearch : SubFragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = settingsView {
         val source = appRows
         val filter = query.trim().lowercase(Locale.ROOT)
-        val rows = if (filter.isEmpty()) source else {
-            val filtered by produceState(source, source, filter) {
-                value = withContext(Dispatchers.Default) {
-                    filterAppSelectionRows(source, filter, activityRows)
+        val type = appType
+        val rows = if (filter.isEmpty() && type == AppTypeFilter.ALL) source else {
+            // Rows from an earlier query must not remain selectable while the new one runs.
+            var filtered by remember(source, filter, type) { mutableStateOf<List<AppSelectionRow>?>(null) }
+            LaunchedEffect(source, filter, type) {
+                filtered = withContext(Dispatchers.Default) {
+                    filterAppSelectionRows(source, filter, activityRows, type)
                 }
             }
             filtered
         }
+        val listState = rememberLazyListState()
         Column(Modifier.fillMaxSize().widthIn(max = 720.dp)) {
             SettingsSearchField(query, { query = it },
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).testTag("selector.search"))
+            if (showAppTypeFilter) AppTypeFilters(type) { selected ->
+                if (type != selected) {
+                    appType = selected
+                    listState.requestScrollToItem(0)
+                }
+            }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("selector.loading"))
-            LazyColumn(Modifier.fillMaxSize().testTag("selector.list"), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(rows, key = { it.id }) { row ->
+            if (showAppTypeFilter && !loading && rows?.isEmpty() == true) {
+                Text(stringResource(R.string.a14_app_filter_empty), Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LazyColumn(Modifier.fillMaxSize().testTag("selector.list"), state = listState,
+                contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(rows.orEmpty(), key = { it.id }) { row ->
                     Row(Modifier.fillMaxWidth().combinedClickable(enabled = row.enabled,
                         onClick = { selectApp(row) }, onLongClick = { longSelectApp(row) })
                         .semantics { if (row.selected != null) selected = row.selected; if (row.state.isNotEmpty()) stateDescription = row.state }
@@ -94,6 +126,21 @@ open class SubFragmentWithSearch : SubFragment() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppTypeFilters(selected: AppTypeFilter, onSelect: (AppTypeFilter) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).selectableGroup().testTag("selector.appType"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (type in AppTypeFilter.entries) FilterChip(
+            selected = selected == type,
+            onClick = { onSelect(type) },
+            label = { Text(stringResource(type.title)) },
+        )
+    }
+}
+
 @Composable
 private fun AppSelectionIcon(app: AppData) {
     val context = LocalContext.current.applicationContext
@@ -105,8 +152,15 @@ private fun AppSelectionIcon(app: AppData) {
     else Spacer(Modifier.size(40.dp))
 }
 
-internal fun filterAppSelectionRows(source: List<AppSelectionRow>, filter: String, activities: Boolean): List<AppSelectionRow> =
-    if (filter.isEmpty()) source else source.filter {
-        it.app.labelLower.contains(filter) || activities && it.app.actNameLower.contains(filter) ||
-            it.app.pkgName.isEmpty() && it.app.actName.isEmpty()
+internal fun filterAppSelectionRows(
+    source: List<AppSelectionRow>, filter: String, activities: Boolean, type: AppTypeFilter = AppTypeFilter.ALL
+): List<AppSelectionRow> {
+    if (filter.isEmpty() && type == AppTypeFilter.ALL) return source
+    return source.filter { row ->
+        val app = row.app
+        val reset = app.pkgName.isEmpty() && app.actName.isEmpty()
+        val matchesType = type == AppTypeFilter.ALL || app.isSystemApp == (type == AppTypeFilter.SYSTEM)
+        reset || matchesType &&
+            (filter.isEmpty() || app.labelLower.contains(filter) || activities && app.actNameLower.contains(filter))
     }
+}

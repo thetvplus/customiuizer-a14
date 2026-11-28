@@ -33,6 +33,7 @@ import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 
 class AppSelector : SubFragmentWithSearch() {
 
+    override val showAppTypeFilter = true
     private var sourceApps: List<AppData> = emptyList()
     private val lockedApps = HashSet<String>()
     private var initialized = false

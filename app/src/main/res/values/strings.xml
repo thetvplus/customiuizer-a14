@@ -1397,4 +1397,8 @@
     <string name="system_locationauto_close_summary">Turns off location enabled by this feature when the last matching card is removed from Recents.</string>
     <string name="system_locationauto_close_delay">Location turn-off delay</string>
     <string name="system_locationauto_close_delay_summary">Allow list: starts when the last matching card is removed. Block list: starts when a listed app enters the foreground and cancels when you leave it.</string>
+    <string name="a14_app_filter_all">All apps</string>
+    <string name="a14_app_filter_system">System apps</string>
+    <string name="a14_app_filter_third_party">Third-party apps</string>
+    <string name="a14_app_filter_empty">No matching apps.</string>
 </resources>

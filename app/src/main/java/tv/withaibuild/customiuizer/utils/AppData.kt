@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.utils
 
+import android.content.pm.ApplicationInfo
 import java.util.Locale
 
 class AppData {
@@ -14,6 +15,9 @@ class AppData {
 
     @JvmField
     var enabled: Boolean = false
+
+    @JvmField
+    var isSystemApp: Boolean = false
 
     @JvmField
     var user: Int = 0
@@ -36,3 +40,6 @@ class AppData {
         iconKey = if (actName.isNotEmpty()) "$pkgName|$actName" else pkgName
     }
 }
+
+internal fun isSystemApplication(flags: Int): Boolean =
+    flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0

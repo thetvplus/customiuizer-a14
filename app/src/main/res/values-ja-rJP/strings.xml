@@ -1358,4 +1358,8 @@
     <string name="system_locationauto_close_summary">最近使ったアプリから最後の対象カードを削除すると、この機能でオンにした位置情報をオフにします。</string>
     <string name="system_locationauto_close_delay">位置情報をオフにするまでの時間</string>
     <string name="system_locationauto_close_delay_summary">許可リストでは最後の対象カードを削除したときから計測します。ブロックリストでは対象アプリが前面に出たときから計測し、アプリを離れると中止します。</string>
+    <string name="a14_app_filter_all">すべて</string>
+    <string name="a14_app_filter_system">システムアプリ</string>
+    <string name="a14_app_filter_third_party">サードパーティ製アプリ</string>
+    <string name="a14_app_filter_empty">条件に一致するアプリがありません。</string>
 </resources>

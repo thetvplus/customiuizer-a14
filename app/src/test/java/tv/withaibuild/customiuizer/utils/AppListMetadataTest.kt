@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.utils
 
+import android.content.pm.ApplicationInfo
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Locale
@@ -9,6 +10,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppListMetadataTest {
+    @Test
+    fun originalAndUpdatedSystemAppsAreBothClassifiedAsSystem() {
+        assertFalse(isSystemApplication(0))
+        assertFalse(isSystemApplication(ApplicationInfo.FLAG_INSTALLED or ApplicationInfo.FLAG_DEBUGGABLE))
+        assertTrue(isSystemApplication(ApplicationInfo.FLAG_SYSTEM))
+        assertTrue(isSystemApplication(ApplicationInfo.FLAG_UPDATED_SYSTEM_APP or ApplicationInfo.FLAG_INSTALLED))
+    }
+
     @Test
     fun packageActivityAndInstalledAppKeysPreserveExistingCacheIdentity() {
         val app = AppData().apply { pkgName = "example.app" }
