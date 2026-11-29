@@ -97,7 +97,10 @@ class CurrentPreferenceContractTest {
 
     @Test
     fun retiredSettingsArePrunedAfterEarlierMigrationsAndIgnoredOnRestore() {
-        val retired = listOf("system_media_ios_card", "system_apksign", "system_disableintegrity")
+        val retired = listOf(
+            "system_media_ios_card", "system_apksign", "system_disableintegrity",
+            "system_removesecure", "system_remove_startactconfirm", "system_applock_skip", "system_applock_skip_activities",
+        )
             .flatMap { listOf(it, "pref_key_$it") }
         val retained = "pref_key_system_island_media"
         val entries = (retired + retained).associateWith { true }
@@ -113,6 +116,31 @@ class CurrentPreferenceContractTest {
         }
         val (restored, _) = BackupRestore.validateAndNormalizeEntries(entries)
         assertEquals(mapOf(retained to true), restored)
+    }
+
+    @Test
+    fun oldActivityRowsArePrunedOnceAndIgnoredByBackupEvenWithoutTheListKey() {
+        val base = "system_applock_skip_activities_0123456789abcdef0123456789abcdef"
+        val entries = mapOf("${base}_activity" to "example.app|Screen", "pref_key_${base}_activity_user" to 999,
+            "pref_key_${base}_action" to 20, "pref_key_system_applock_timeout" to 5)
+        for (revision in listOf(0, 2)) {
+            val prefs = FakeSharedPreferences().apply {
+                put(CurrentPreferenceContract.CONTRACT_REVISION_KEY, revision)
+                entries.forEach { (key, value) -> put(key, value) }
+                if (revision == 2) put("unrelated_preserved_value", "keep")
+            }
+            assertTrue(CurrentPreferenceContract.pruneOrphanPreferences(prefs))
+            for (key in entries.keys.filter { it.contains(base) }) {
+                assertFalse(prefs.contains(key))
+                assertFalse(CurrentPreferenceContract.isExportable(key))
+            }
+            assertEquals(5, prefs.getInt("pref_key_system_applock_timeout", 0))
+            if (revision == 2) assertEquals("keep", prefs.getString("unrelated_preserved_value", null))
+            assertFalse(CurrentPreferenceContract.pruneOrphanPreferences(prefs))
+            assertEquals(1, prefs.getAllCount)
+        }
+        val (restored, _) = BackupRestore.validateAndNormalizeEntries(entries)
+        assertEquals(mapOf("pref_key_system_applock_timeout" to 5), restored)
     }
 
     @Test

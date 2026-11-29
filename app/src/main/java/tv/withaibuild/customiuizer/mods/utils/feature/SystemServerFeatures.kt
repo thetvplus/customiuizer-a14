@@ -190,40 +190,6 @@ internal class ToastTimeFeature(
     override fun installHook() = ModsSystem.ToastTimeHook(lpparam)
 }
 
-internal class RemoveSecureFeature(
-    lpparam: XposedModuleInterface.SystemServerStartingParam
-) : BaseSystemServerFeature(
-    lpparam,
-    RemoveSecureFeatureId,
-    "Remove Secure",
-    "system_removesecure"
-) {
-    companion object {
-        @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("system_removesecure")
-    }
-
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemSecurityHooks.RemoveSecureHook(lpparam)
-}
-
-internal class RemoveActStartConfirmFeature(
-    lpparam: XposedModuleInterface.SystemServerStartingParam
-) : BaseSystemServerFeature(
-    lpparam,
-    RemoveActStartConfirmFeatureId,
-    "Remove Act Start Confirm",
-    "system_remove_startactconfirm"
-) {
-    companion object {
-        @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("system_remove_startactconfirm")
-    }
-
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemSecurityHooks.RemoveActStartConfirmHook(lpparam)
-}
-
 internal class EnhancedSecurityFeature(
     lpparam: XposedModuleInterface.SystemServerStartingParam
 ) : BaseSystemServerFeature(
@@ -392,23 +358,6 @@ internal class AppLockFeature(
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
     override fun installHook() = SystemLockScreenHooks.AppLockHook(lpparam)
-}
-
-internal class SkipAppLockFeature(
-    lpparam: XposedModuleInterface.SystemServerStartingParam
-) : BaseSystemServerFeature(
-    lpparam,
-    SkipAppLockFeatureId,
-    "Skip App Lock",
-    "system_applock_skip"
-) {
-    companion object {
-        @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("system_applock_skip")
-    }
-
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemLockScreenHooks.SkipAppLockHook(lpparam)
 }
 
 internal class AlarmCompatServiceFeature(
@@ -989,24 +938,6 @@ object SystemServerFeatures {
             factory = { ToastTimeFeature(lpparam) },
         ),
         LazyFeatureSpec(
-            id = RemoveSecureFeatureId,
-            name = "Remove Secure",
-            preferenceKey = "system_removesecure",
-            target = FeatureTarget.SYSTEM_SERVER,
-            phase = InstallPhase.SYSTEM_SERVER_STARTING,
-            enabled = { prefs -> RemoveSecureFeature.evaluateEnabled(prefs) },
-            factory = { RemoveSecureFeature(lpparam) },
-        ),
-        LazyFeatureSpec(
-            id = RemoveActStartConfirmFeatureId,
-            name = "Remove Act Start Confirm",
-            preferenceKey = "system_remove_startactconfirm",
-            target = FeatureTarget.SYSTEM_SERVER,
-            phase = InstallPhase.SYSTEM_SERVER_STARTING,
-            enabled = { prefs -> RemoveActStartConfirmFeature.evaluateEnabled(prefs) },
-            factory = { RemoveActStartConfirmFeature(lpparam) },
-        ),
-        LazyFeatureSpec(
             id = EnhancedSecurityFeatureId,
             name = "Enhanced Security",
             preferenceKey = "system_securelock",
@@ -1095,15 +1026,6 @@ object SystemServerFeatures {
             phase = InstallPhase.SYSTEM_SERVER_STARTING,
             enabled = { prefs -> AppLockFeature.evaluateEnabled(prefs) },
             factory = { AppLockFeature(lpparam) },
-        ),
-        LazyFeatureSpec(
-            id = SkipAppLockFeatureId,
-            name = "Skip App Lock",
-            preferenceKey = "system_applock_skip",
-            target = FeatureTarget.SYSTEM_SERVER,
-            phase = InstallPhase.SYSTEM_SERVER_STARTING,
-            enabled = { prefs -> SkipAppLockFeature.evaluateEnabled(prefs) },
-            factory = { SkipAppLockFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = AlarmCompatServiceFeatureId,

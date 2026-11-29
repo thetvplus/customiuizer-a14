@@ -324,9 +324,6 @@
     <string name="system_epm_action_recovery_confirm_title">Reboot to recovery mode</string>
     <string name="system_downgrade_title">Allow downgrade</string>
     <string name="system_nooverscroll_title">Disable overscroll</string>
-    <string name="system_removesecure_title">Disable secure content protection</string>
-    <string name="system_remove_startactconfirm_title">Remove open app confirm</string>
-    <string name="system_removesecure_summ">Allow to screenshot and record video of any app</string>
     <string name="system_hidelowbatwarn_title">Hide warning about low battery level</string>
     <string name="system_hidelowbatwarn_summ">Do not display a warning dialog that asks to turn on Battery saver</string>
     <string name="system_hideproxywarn_title">Hide warning about disabled touches</string>
@@ -406,9 +403,6 @@
     <string name="system_applock_timeout_title">App lock timeout</string>
     <string name="system_applock_timeout_summ">Time interval during which app remains unlocked after exit</string>
     <string name="system_applock_list_title">List of apps to lock</string>
-    <string name="system_applock_skip_title">Skip app lock</string>
-    <string name="system_applock_skip_summ">Allow selected activities to bypass app lock</string>
-    <string name="system_applock_activities">Selected activities</string>
     <string name="system_mods_cc">Control Center</string>
     <string name="system_qsgridcolumns_title">Number of columns</string>
     <string name="system_qs_hideoperator_title">Hide carrier name</string>
@@ -1316,11 +1310,6 @@
     <string name="app_disabled">App disabled</string>
     <string name="a14_selection_allow">Allow</string>
     <string name="a14_selection_block">Block</string>
-    <string name="a14_add_item">Add item</string>
-    <string name="a14_remove_item">Remove item</string>
-    <string name="a14_move_up">Move up</string>
-    <string name="a14_move_down">Move down</string>
-    <string name="a14_reorder_item">Reorder item</string>
     <string name="screenshot_directory_invalid">Choose an available folder on local storage</string>
     <string name="various_disable_system_app_updater_title">Disable and hide system app updater</string>
     <string name="various_disable_system_app_updater_summ">Disable the system app updater for the current user and hide its Settings entry. Restore its original enabled state when turned off. Restart Settings to apply hiding.</string>

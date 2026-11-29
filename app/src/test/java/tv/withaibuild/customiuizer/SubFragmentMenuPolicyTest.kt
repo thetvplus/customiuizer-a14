@@ -42,7 +42,7 @@ class SubFragmentMenuPolicyTest {
 
     @Test
     fun edit_pages_share_the_navigation_base() {
-        // AppSelector and SortableList are opened with Edit + HomeUp.
+        // AppSelector is opened with Edit + HomeUp.
         for (name in EDIT_PAGE_CLASSES) {
             val cls = loadClass(name)
             assertTrue(
@@ -72,7 +72,6 @@ class SubFragmentMenuPolicyTest {
 
         private val EDIT_PAGE_CLASSES = listOf(
             "tv.withaibuild.customiuizer.subs.AppSelector",
-            "tv.withaibuild.customiuizer.subs.SortableList",
         )
     }
 }

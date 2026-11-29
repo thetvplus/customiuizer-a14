@@ -105,32 +105,6 @@
       "deniedProcess": ""
     },
     {
-      "featureIdInt": 9,
-      "featureIdName": "remove_secure",
-      "name": "Remove Secure",
-      "preferenceKey": "system_removesecure",
-      "target": "SYSTEM_SERVER",
-      "phase": "SYSTEM_SERVER_STARTING",
-      "installer": "SystemServerFeatures",
-      "installHook": "SystemSecurityHooks.RemoveSecureHook(lpparam)",
-      "enableCondition": "prefs.getBoolean(\"system_removesecure\")",
-      "allowedProcess": "system_server",
-      "deniedProcess": ""
-    },
-    {
-      "featureIdInt": 10,
-      "featureIdName": "remove_act_start_confirm",
-      "name": "Remove Act Start Confirm",
-      "preferenceKey": "system_remove_startactconfirm",
-      "target": "SYSTEM_SERVER",
-      "phase": "SYSTEM_SERVER_STARTING",
-      "installer": "SystemServerFeatures",
-      "installHook": "SystemSecurityHooks.RemoveActStartConfirmHook(lpparam)",
-      "enableCondition": "prefs.getBoolean(\"system_remove_startactconfirm\")",
-      "allowedProcess": "system_server",
-      "deniedProcess": ""
-    },
-    {
       "featureIdInt": 11,
       "featureIdName": "enhanced_security",
       "name": "Enhanced Security",
@@ -257,19 +231,6 @@
       "installer": "SystemServerFeatures",
       "installHook": "SystemLockScreenHooks.AppLockHook(lpparam)",
       "enableCondition": "prefs.getBoolean(\"system_applock\")",
-      "allowedProcess": "system_server",
-      "deniedProcess": ""
-    },
-    {
-      "featureIdInt": 21,
-      "featureIdName": "skip_app_lock",
-      "name": "Skip App Lock",
-      "preferenceKey": "system_applock_skip",
-      "target": "SYSTEM_SERVER",
-      "phase": "SYSTEM_SERVER_STARTING",
-      "installer": "SystemServerFeatures",
-      "installHook": "SystemLockScreenHooks.SkipAppLockHook(lpparam)",
-      "enableCondition": "prefs.getBoolean(\"system_applock_skip\")",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },

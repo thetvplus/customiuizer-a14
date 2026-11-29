@@ -4,7 +4,7 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
-## r14.27.12 — 2026-11-29
+## r14.27.12 — 2026-11-30
 
 versionCode 314. Changes since r14.27.11-313:
 
@@ -16,7 +16,8 @@ versionCode 314. Changes since r14.27.11-313:
 - A backup with an incorrectly typed setting now leaves the current preferences and launcher icon state intact.
 - Opening settings, restoring a backup or opening the app picker preserves Dual Apps selections that the current package query cannot verify.
 - The status bar uses the actual sampling interval for network speed, avoiding inflated readings after sleep or a delayed refresh. Rebuilding a status bar recalculates icon placement and restores left-side icon visibility for that instance.
-- Removed the options to disable APK signature verification and allow legacy APK signature schemes. If either option was enabled, reboot after updating to restore the platform's signature checks. Both settings are ignored in old backups.
+- Removed the options to disable APK signature verification and allow legacy APK signature schemes. To install an older version of the same app, enable “Allow downgrade”. The APK signatures must match.
+- Removed the options to skip App Lock for selected activities, suppress app launch confirmation, and capture protected windows. If any of these or the APK signature options were enabled, reboot after updating so Android can enforce its protections. Restore ignores the retired settings and App Lock exceptions.
 
 ### Engineering notes
 

@@ -261,9 +261,6 @@
     <string name="system_epm_title">Menú de apagado extendido</string>
     <string name="system_downgrade_title">Permitir volver a la versión anterior</string>
     <string name="system_nooverscroll_title">Desactivar desplazamiento excesivo</string>
-    <string name="system_removesecure_title">Desactivar protección de contenido seguro</string>
-    <string name="system_remove_startactconfirm_title">Remover confirmación de inicio en cadena</string>
-    <string name="system_removesecure_summ">Permitir capturas de pantalla y video de cualquier app</string>
     <string name="system_hidelowbatwarn_title">Ocultar el aviso de nivel de batería baja</string>
     <string name="system_hidelowbatwarn_summ">No mostrar el cuadro de diálogo que pide encender ahorro de batería</string>
     <string name="system_hideproxywarn_title">Ocultar el aviso sobre toques deshabilitados</string>
@@ -335,9 +332,6 @@
     <string name="system_applock_timeout_title">Tiempo de espera de bloqueo de app</string>
     <string name="system_applock_timeout_summ">Intervalo durante la app permanece desbloqueada después de cerrarla</string>
     <string name="system_applock_list_title">Lista de aplicaciones a bloquear</string>
-    <string name="system_applock_skip_title">Omitir bloque de app</string>
-    <string name="system_applock_skip_summ">Permitir las actividades seleccionadas omitan el bloqueo de app</string>
-    <string name="system_applock_activities">Actividades seleccionadas</string>
     <string name="system_mods_cc">Centro de Control</string>
     <string name="system_qsgridcolumns_title">Número de columnas</string>
     <string name="system_qs_hideoperator_title">Ocultar nombre de la operadora</string>
@@ -1269,11 +1263,6 @@
     <string name="app_disabled">Aplicación desactivada</string>
     <string name="a14_selection_allow">Permitir</string>
     <string name="a14_selection_block">Bloquear</string>
-    <string name="a14_add_item">Añadir elemento</string>
-    <string name="a14_remove_item">Eliminar elemento</string>
-    <string name="a14_move_up">Subir</string>
-    <string name="a14_move_down">Bajar</string>
-    <string name="a14_reorder_item">Reordenar elemento</string>
     <string name="wifi_refresh">Actualizar redes</string>
     <string name="wifi_scan_unavailable">Escaneo no disponible. Se muestran redes guardadas; inténtalo más tarde.</string>
     <string name="screenshot_directory_invalid">Elige una carpeta disponible en el almacenamiento local</string>

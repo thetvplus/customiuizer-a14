@@ -27,7 +27,8 @@ internal object CurrentPreferenceContract {
         val convert: (Any?) -> Any?,
     )
 
-    const val CONTRACT_REVISION = 2
+    private const val LAST_GENERAL_CLEANUP_REVISION = 2
+    const val CONTRACT_REVISION = 3
     const val CONTRACT_REVISION_KEY = "pref_key_miuizer_preference_contract_revision"
 
     val INTERNAL_KEYS = setOf(
@@ -96,7 +97,7 @@ internal object CurrentPreferenceContract {
         if (key in LEGACY_MIGRATIONS || storage in LEGACY_MIGRATIONS) {
             return Kind.LEGACY_MIGRATABLE
         }
-        if (key in BackupRestore.DROPPED_KEYS || storage in BackupRestore.DROPPED_KEYS) {
+        if (storage in BackupRestore.DROPPED_KEYS || isRetiredActivityEntry(storage)) {
             return Kind.DROPPED
         }
         if (key in INTERNAL_KEYS || canonicalPreferenceKey(key) in INTERNAL_KEYS) {
@@ -145,16 +146,27 @@ internal object CurrentPreferenceContract {
         // Existing backups are filtered by DROPPED_KEYS at import/export as well.
         val retiredAfterRevision = arrayOf(
             "system_apksign", "system_disableintegrity",
+            "system_removesecure", "system_remove_startactconfirm", "system_applock_skip", "system_applock_skip_activities",
             "system_island_expanded_width", "system_island_icons", "system_island_concise",
             "system_island_controls", "system_island_gestures", "system_island_gestures_horizontal",
             "system_island_gestures_vertical", "system_island_simplified",
             "system_island_media_return_apps", "system_island_media_effect_scope",
             "system_media_ios_card",
         ).flatMap { listOf(it, "pref_key_$it") }
-        if (prefs.getInt(CONTRACT_REVISION_KEY, 0) >= CONTRACT_REVISION) {
-            if (retiredAfterRevision.none(prefs::contains)) return false
+        val revision = prefs.getInt(CONTRACT_REVISION_KEY, 0)
+        if (revision >= LAST_GENERAL_CLEANUP_REVISION) {
+            val upgrade = revision < CONTRACT_REVISION
+            if (!upgrade && retiredAfterRevision.none(prefs::contains)) return false
             val editor = prefs.edit()
             retiredAfterRevision.forEach(editor::remove)
+            if (upgrade) {
+                // Deleted list rows can leave per-activity entries without a parent key.
+                for (key in prefs.all.keys) {
+                    val storage = storagePreferenceKey(key) ?: continue
+                    if (isRetiredActivityEntry(storage)) editor.remove(key)
+                }
+                editor.putInt(CONTRACT_REVISION_KEY, CONTRACT_REVISION)
+            }
             return editor.commit()
         }
         val working = LinkedHashMap<String, Any?>()
@@ -183,6 +195,9 @@ internal object CurrentPreferenceContract {
         editor.putInt(CONTRACT_REVISION_KEY, CONTRACT_REVISION)
         return editor.commit()
     }
+
+    private fun isRetiredActivityEntry(storageKey: String): Boolean =
+        storageKey.startsWith("pref_key_system_applock_skip_activities_")
 
     private fun isCatalogKey(key: String): Boolean {
         if (key in CurrentPreferenceCatalog.STORAGE_KEYS) return true

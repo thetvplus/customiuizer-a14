@@ -13,7 +13,6 @@ import tv.withaibuild.customiuizer.prefs.PreferenceCategoryEx
 import tv.withaibuild.customiuizer.prefs.PreferenceState
 import tv.withaibuild.customiuizer.subs.AppSelector
 import tv.withaibuild.customiuizer.subs.MultiAction
-import tv.withaibuild.customiuizer.subs.SortableList
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.Helpers
 
@@ -89,12 +88,6 @@ open class SubFragment : PreferenceFragmentBase() {
 
     val openMusicActions = Preference.OnPreferenceClickListener { preference ->
         openMultiAction(preference, MultiAction.Actions.MUSIC)
-        true
-    }
-
-    @JvmField
-    var openActivitiesList = Preference.OnPreferenceClickListener { preference ->
-        openActivitiesItemList(preference)
         true
     }
 
@@ -249,14 +242,6 @@ open class SubFragment : PreferenceFragmentBase() {
         val appSelector = AppSelector()
         appSelector.setTargetFragment(targetFrag, resultId)
         openSubFragment(appSelector, args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.launcher_renameapps_list_title, R.id.prefs_app_selector)
-    }
-
-    fun openActivitiesItemList(pref: Preference) {
-        val args = Bundle()
-        args.putBoolean("activities", true)
-        args.putString("key", pref.key)
-        args.putString("titleResId", pref.title.toString())
-        openSubFragment(SortableList(), args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, pref.title.toString(), R.id.prefs_sortable_list)
     }
 
     fun selectSub() {

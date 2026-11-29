@@ -212,7 +212,7 @@ class FeatureMapTest(unittest.TestCase):
         rendered = feature_map.render(self.repo)
         for key, _ in feature_map.menu_entries(self.repo, feature_map.load_strings(self.repo)):
             self.assertIn(f"`R.id.{key}`", rendered)
-        for owner in ("MultiAction", "AppSelector", "ActivitySelector", "ShortcutSelector", "SortableList", "WiFiList", "BTList", "ColorSelector"):
+        for owner in ("MultiAction", "AppSelector", "ActivitySelector", "ShortcutSelector", "WiFiList", "BTList", "ColorSelector"):
             self.assertIn(f"{owner}.kt", rendered)
         self.assertIn("93: force_clock_use_system_fonts", rendered)
         self.assertNotIn("206: settings_miuizer_icon", rendered)

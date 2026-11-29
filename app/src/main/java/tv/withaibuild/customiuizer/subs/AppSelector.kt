@@ -185,8 +185,7 @@ class AppSelector : SubFragmentWithSearch() {
             }
 
         }
-        val primaryUserOnly = multi && !share && !openwith ||
-            selectActivity && currentKey.contains("pref_key_system_applock_skip_activities")
+        val primaryUserOnly = multi && !share && !openwith
         sourceApps = if (primaryUserOnly) apps.filter { it.user == 0 } else apps
         if (standalone && !multi && currentKey.isNotEmpty()) sourceApps = listOf(AppData().apply {
             label = getString(R.string.array_default); enabled = true; prepareForList()

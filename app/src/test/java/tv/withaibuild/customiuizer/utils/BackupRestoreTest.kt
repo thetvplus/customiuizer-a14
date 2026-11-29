@@ -1365,7 +1365,7 @@ class BackupRestoreTest {
         for ((key, value) in retainedHyperOsOneEntries) assertEquals(key, value, durable[key])
         assertFalse(durable.containsKey("pref_key_system_notif_disable_strong_toast"))
         assertEquals("2", durable["pref_key_system_strong_toast_mode"])
-        assertEquals(2, durable[CurrentPreferenceContract.CONTRACT_REVISION_KEY])
+        assertEquals(CurrentPreferenceContract.CONTRACT_REVISION, durable[CurrentPreferenceContract.CONTRACT_REVISION_KEY])
 
         assertFalse(CurrentPreferenceContract.pruneOrphanPreferences(prefs))
         assertEquals(1, prefs.getAllCount)
@@ -1373,9 +1373,9 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun revisionTwoSkipsSnapshotAndEditorCreation() {
+    fun currentRevisionSkipsSnapshotAndEditorCreation() {
         val prefs = FakeSharedPreferences().apply {
-            put(CurrentPreferenceContract.CONTRACT_REVISION_KEY, 2)
+            put(CurrentPreferenceContract.CONTRACT_REVISION_KEY, CurrentPreferenceContract.CONTRACT_REVISION)
             editShouldThrow = true
         }
 
@@ -1384,9 +1384,9 @@ class BackupRestoreTest {
         assertEquals(0, prefs.commitSnapshotCount())
     }
 
-    @Test fun revisionTwoRetiresOnlyIslandPanelWidthWithoutGeneralCleanup() {
+    @Test fun currentRevisionRetiresIslandKeysWithoutGeneralCleanup() {
         val prefs = FakeSharedPreferences().apply {
-            put(CurrentPreferenceContract.CONTRACT_REVISION_KEY, 2)
+            put(CurrentPreferenceContract.CONTRACT_REVISION_KEY, CurrentPreferenceContract.CONTRACT_REVISION)
             put("pref_key_system_island_expanded_width", 364)
             for (key in listOf("system_island_icons", "system_island_concise", "system_island_controls",
                 "system_island_gestures", "system_island_gestures_horizontal", "system_island_gestures_vertical")) {
@@ -1461,7 +1461,7 @@ class BackupRestoreTest {
             for ((key, value) in retainedHyperOsOneEntries) assertEquals(key, value, durable[key])
             assertFalse(durable.containsKey("pref_key_system_notif_disable_strong_toast"))
             assertEquals("2", durable["pref_key_system_strong_toast_mode"])
-            assertEquals(2, durable[CurrentPreferenceContract.CONTRACT_REVISION_KEY])
+            assertEquals(CurrentPreferenceContract.CONTRACT_REVISION, durable[CurrentPreferenceContract.CONTRACT_REVISION_KEY])
         }
     }
 

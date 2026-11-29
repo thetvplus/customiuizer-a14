@@ -322,23 +322,6 @@
                 {
                   "type": "toggle",
                   "attributes": {
-                    "android:key": "pref_key_system_removesecure",
-                    "android:title": "@string/system_removesecure_title",
-                    "android:summary": "@string/system_removesecure_summ",
-                    "android:defaultValue": "false"
-                  }
-                },
-                {
-                  "type": "toggle",
-                  "attributes": {
-                    "android:key": "pref_key_system_remove_startactconfirm",
-                    "android:title": "@string/system_remove_startactconfirm_title",
-                    "android:defaultValue": "false"
-                  }
-                },
-                {
-                  "type": "toggle",
-                  "attributes": {
                     "android:key": "pref_key_system_forceclose",
                     "android:title": "@string/system_forceclose_title",
                     "android:summary": "@string/system_forceclose_summ",
