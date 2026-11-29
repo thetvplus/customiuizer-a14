@@ -213,6 +213,7 @@ Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析�
 - 信号图标按 SIM、等级、明暗和用户样式选取，音量面板子 View 的 ID 由宿主提供。相关资源名在首次需要时解析，保留 `DiscouragedApi` 告警以便 ROM 变化时复核。状态栏和控制中心的可见性判断已使用现有 KTX 扩展，编译后直接读取或设置原生 View 的可见性。
 - Debug Lint 的私有 AppCompat 搜索文案已有公开系统资源可替代。其他私有图形和无障碍描述随库升级验证。灵动岛单击由 GestureDetector 在抬起或双击判定结束后调用 performClick；直接在触摸回调补调会重复派发。系统服务 Context 的 StaticFieldLeak 告警应沿服务替换、关闭及回调释放逐条核实。
 - 生产构建沿用 Kotlin 2.4.21。2.5.0-RC2 的独立候选验证覆盖语言与 API 级别 2.4，切换语言级别仍需独立验证。DECK 的 JVM 测试直接使用已有 AndroidX DynamicAnimation 依赖中的 FloatPropertyCompat。[Kotlin 发行记录](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0-RC2)
+- 已核对四份 A14 SystemUI 的控制中心展开路径。设置只缩放当前控制器的模糊调用，主题贴图透明度与切换进度继续使用原生值。侧边音量条区分跟随系统和显式 0%。原反馈主题的显示效果和首次输入后的宿主表现待实机复验。
 - 备份恢复先迁移历史值，按设置的存储类型校验后再替换本地偏好。应用选择器保留查询范围外的分身选择，只清理经核实已不存在的分身。
 - 普通应用查询已使用 API 34 可用的类型化 PackageManager flags。Fragment 的结果回传仍跨页面依赖请求码、目标 Fragment 与重建时机，迁移需要发送端和接收端一起验证。独立源码风险扫描的指纹包含行号，已有基线发生漂移；复核时先与同输入的父版本比对，保留原 disposition。
 

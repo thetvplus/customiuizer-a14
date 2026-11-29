@@ -418,7 +418,7 @@
     <string name="system_mods_other">Advanced settings</string>
     <string name="system_volumeblur_collapsed_title">Collapsed dialog</string>
     <string name="system_side_volume_blur_title">Side volume bar background blur</string>
-    <string name="system_side_volume_blur_summary" formatted="false">Adjusts the backgrounds of the system volume bar and shortcuts when collapsed. At 0%, their backgrounds are transparent. Restart System UI after changing this setting.</string>
+    <string name="system_side_volume_blur_summary" formatted="false">The leftmost position follows the system. To make the collapsed volume bar and shortcut backgrounds transparent, tap the value and enter 0. Restart System UI after changing this setting.</string>
     <string name="system_volumeblur_expanded_title">Expanded dialog</string>
     <string name="system_animationscale_window_title">Windows</string>
     <string name="system_animationscale_transition_title">Transitions</string>

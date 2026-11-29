@@ -248,7 +248,7 @@ object SystemDisplayHooks {
     /**
      * Per-thread bounded scope for the drawer blur ratio adjustment.
      *
-     * [doFrame] enters the scope with the current modifier percentage and the cached
+     * The notification shade frame and control-panel transition enter with the current modifier and cached
      * [WeakReference] of the target [BlurUtilsExt]; [applyBlur] only adjusts the ratio when
      * it is called on exactly that target instance.  Nested and cross-thread calls are
      * isolated, and [exit] is always called in a `finally` block so the scope (including the
@@ -269,23 +269,19 @@ object SystemDisplayHooks {
         internal val current: State
             get() = scope.get()!!
 
-        fun enter(modifierPct: Int, targetRef: WeakReference<Any>?) {
+        fun enter(modifierPct: Int, targetRef: WeakReference<Any>?): WeakReference<Any>? {
             val s = current
-            if (s.depth == 0) {
-                s.modifier = modifierPct
-                s.targetRef = targetRef
-            }
+            val enclosingTarget = s.targetRef
+            if (s.depth == 0) s.modifier = modifierPct
+            s.targetRef = targetRef
             s.depth++
+            return enclosingTarget
         }
 
-        fun exit() {
+        fun exit(enclosingTarget: WeakReference<Any>? = null) {
             val s = current
-            s.depth--
-            if (s.depth <= 0) {
-                s.depth = 0
-                s.modifier = 100
-                s.targetRef = null
-            }
+            s.targetRef = enclosingTarget
+            if (--s.depth == 0) s.modifier = 100
         }
 
         fun isActive(): Boolean = current.depth > 0
@@ -324,12 +320,15 @@ object SystemDisplayHooks {
     }
 
     internal fun onDoFrame(chain: XposedInterface.Chain): Any? {
-        val targetRef = resolveDrawerBlurTargetRef(chain.getThisObject())
-        DrawerBlurScope.enter(drawerBlurModifierPct, targetRef)
+        return proceedWithDrawerBlur(chain, resolveDrawerBlurTargetRef(chain.getThisObject(), frameCallback = true))
+    }
+
+    private fun proceedWithDrawerBlur(chain: XposedInterface.Chain, targetRef: WeakReference<Any>?): Any? {
+        val enclosingTarget = DrawerBlurScope.enter(drawerBlurModifierPct, targetRef)
         return try {
             chain.proceed()
         } finally {
-            DrawerBlurScope.exit()
+            DrawerBlurScope.exit(enclosingTarget)
         }
     }
 
@@ -344,21 +343,24 @@ object SystemDisplayHooks {
         return chain.proceed()
     }
 
-    private fun resolveDrawerBlurTargetRef(callback: Any?): WeakReference<Any>? {
-        if (callback == null) return null
+    private fun resolveDrawerBlurTargetRef(owner: Any?, frameCallback: Boolean): WeakReference<Any>? {
+        if (owner == null) return null
 
-        val cached = XposedHelpers.getAdditionalInstanceField(callback, DRAWER_BLUR_TARGET_KEY) as? WeakReference<*>
+        val cached = XposedHelpers.getAdditionalInstanceField(owner, DRAWER_BLUR_TARGET_KEY) as? WeakReference<*>
         if (cached != null) {
             @Suppress("UNCHECKED_CAST")
             return if (cached.get() != null) cached as WeakReference<Any> else null
         }
 
         return try {
-            val controller = XposedHelpers.getSurroundingThis(callback)
-            val target = findBlurUtilsExt(controller)
+            val target = if (frameCallback) {
+                findBlurUtilsExt(XposedHelpers.getSurroundingThis(owner))
+            } else {
+                XposedHelpers.getObjectField(owner, "blurUtils")
+            }
             if (target != null) {
                 val ref = WeakReference<Any>(target)
-                XposedHelpers.setAdditionalInstanceField(callback, DRAWER_BLUR_TARGET_KEY, ref)
+                XposedHelpers.setAdditionalInstanceField(owner, DRAWER_BLUR_TARGET_KEY, ref)
                 ref
             } else {
                 null
@@ -420,12 +422,10 @@ object SystemDisplayHooks {
             value.javaClass.name.startsWith("com.android.systemui.statusbar.policy.BlurUtils")
     }
 
-    internal fun onControlPanelSetBlurRatio(chain: XposedInterface.Chain): Any? {
-        val args = XposedHelpers.getArgsArray(chain)
-        val ratio = args[0] as Float
-        args[0] = ratio * drawerBlurModifierPct / 100f
-        return chain.proceed(args)
-    }
+    // setBlurRatio also sets themeBg.alpha and drives panel switching. Preserve its expansion
+    // argument and scale only the nested applyBlur call on this manager's blur controller.
+    internal fun onControlPanelSetBlurRatio(chain: XposedInterface.Chain): Any? =
+        proceedWithDrawerBlur(chain, resolveDrawerBlurTargetRef(chain.getThisObject(), frameCallback = false))
 
     @JvmStatic
     fun DrawerBlurRatioHook(lpparam: PackageReadyParam) {

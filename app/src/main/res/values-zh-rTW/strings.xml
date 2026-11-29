@@ -348,7 +348,7 @@
     <string name="system_mods_other">進階設定</string>
     <string name="system_volumeblur_collapsed_title">折疊對話框</string>
     <string name="system_side_volume_blur_title">側邊音量條背景模糊</string>
-    <string name="system_side_volume_blur_summary" formatted="false">調整系統音量條折疊時的音量柱和快捷按鈕背景。0% 時背景透明。修改後需重新啟動 SystemUI。</string>
+    <string name="system_side_volume_blur_summary" formatted="false">最左端跟隨系統。若要讓折疊音量條與快捷按鈕的背景透明，請點選右側數值並輸入 0。修改後請重新啟動 SystemUI。</string>
     <string name="system_volumeblur_expanded_title">展開對話框</string>
     <string name="system_animationscale_window_title">視窗</string>
     <string name="system_animationscale_transition_title">過渡</string>

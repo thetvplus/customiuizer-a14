@@ -10,6 +10,8 @@ versionCode 314. Changes since r14.27.11-313:
 
 ### User changes
 
+- Lowering notification center blur preserves the native opacity of control center theme artwork and the progress of panel transitions.
+- The leftmost side volume blur setting now reads “System”. Tap the value and enter 0 to make the collapsed volume bar and shortcut backgrounds transparent.
 - After the volume plugin reloads, the mute and Do Not Disturb shortcuts follow the classic or side-panel style selected for that panel.
 - A backup with an incorrectly typed setting now leaves the current preferences and launcher icon state intact.
 - Opening settings, restoring a backup or opening the app picker preserves Dual Apps selections that the current package query cannot verify.
