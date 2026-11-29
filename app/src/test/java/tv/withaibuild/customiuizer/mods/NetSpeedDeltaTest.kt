@@ -52,6 +52,18 @@ class NetSpeedDeltaTest {
         assertEquals(11_000L, delta.rxTotal)
     }
 
+    @Test
+    fun delayedAndNonpositiveIntervalsUseTheActualSampleWindow() {
+        fun sample(elapsed: Long) = NetworkSpeedControllerHooks.computeNetSpeedDelta(
+            21_000L, 42_000L, 1_000L, 2_000L, elapsed,
+        )
+        assertEquals(1_000L, sample(20 * oneSecond).txSpeed)
+        assertEquals(2_000L, sample(20 * oneSecond).rxSpeed)
+        for (elapsed in listOf(0L, -oneSecond)) {
+            assertEquals(NetworkSpeedControllerHooks.NetSpeedDelta(0, 0, 21_000, 42_000), sample(elapsed))
+        }
+    }
+
     // 3. 计数器回绕/重置产生负增量时报告 0，但仍记录新基线
     @Test
     fun counterReset_reportsZeroButRebaselines() {

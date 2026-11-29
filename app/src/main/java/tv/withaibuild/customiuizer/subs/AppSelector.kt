@@ -156,7 +156,8 @@ class AppSelector : SubFragmentWithSearch() {
 
         val apps = availableApps ?: return
         val currentKey = key ?: ""
-        if (multi && currentKey.isNotEmpty() && apps === catalog.current()) {
+        val catalogResult = if (multi && currentKey.isNotEmpty()) catalog.currentResult() else null
+        if (catalogResult != null && apps === catalogResult.rows) {
             val multiUser = openwith || share
             val availableIdentifiers = HashSet<String>(apps.size * 4 / 3 + 1)
             for (app in apps) {
@@ -171,6 +172,8 @@ class AppSelector : SubFragmentWithSearch() {
                     availableIdentifiers,
                     multiUser,
                     bwlist,
+                    catalogResult.primaryComplete,
+                    catalogResult.absentClonePackages,
                 )
             }
             if (DynamicAppScope.requiresTargetAppScope(currentKey)) {

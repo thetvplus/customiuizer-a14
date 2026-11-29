@@ -13,13 +13,20 @@ import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.utils.AppData
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.isSystemApplication
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 
+internal data class AppCatalogResult(
+    val rows: List<AppData>,
+    val primaryComplete: Boolean = true,
+    val absentClonePackages: Set<String> = emptySet(),
+)
+
 /** One package query per kind until a package change or memory trim. */
-internal enum class AppCatalog(private val query: (Context) -> List<AppData>) {
+internal enum class AppCatalog(private val query: (Context) -> AppCatalogResult) {
     INSTALLED(::queryInstalled), LAUNCHABLE(::queryLaunchable), SHARE(::queryShare), OPEN_WITH(::queryOpenWith);
 
-    private var snapshot: Lazy<List<AppData>>? = null
+    private var snapshot: Lazy<AppCatalogResult>? = null
 
     fun load(context: Context): List<AppData> {
         val generation = synchronized(this) {
@@ -28,11 +35,13 @@ internal enum class AppCatalog(private val query: (Context) -> List<AppData>) {
             }
         }
         // PackageManager runs outside the lock. Invalidation can detach an in-flight query.
-        return generation.value
+        return generation.value.rows
     }
 
     @Synchronized
-    fun current(): List<AppData>? = snapshot?.takeIf { it.isInitialized() }?.value
+    fun currentResult(): AppCatalogResult? = snapshot?.takeIf { it.isInitialized() }?.value
+
+    fun current(): List<AppData>? = currentResult()?.rows
 
     @Synchronized
     fun invalidate() {
@@ -70,7 +79,8 @@ private fun addAppWithDualUser(
     result: ArrayList<AppData>,
     app: AppData,
     pm: PackageManager,
-    dualUserMethod: Method?
+    dualUserMethod: Method?,
+    absentClonePackages: MutableSet<String>? = null,
 ) {
     app.prepareForList()
     result.add(app)
@@ -88,12 +98,16 @@ private fun addAppWithDualUser(
             }
             result.add(appDual)
         }
-    } catch (ignore: Throwable) {
-        FatalErrors.unwrapAndRethrowIfFatal(ignore)
+    } catch (error: Throwable) {
+        FatalErrors.unwrapAndRethrowIfFatal(error)
+        // A null result, access failure or missing API cannot establish absence.
+        if ((error as? InvocationTargetException)?.cause is PackageManager.NameNotFoundException) {
+            absentClonePackages?.add(app.pkgName)
+        }
     }
 }
 
-private fun queryInstalled(context: Context): List<AppData> {
+private fun queryInstalled(context: Context): AppCatalogResult {
     val pm = context.packageManager
     val dualUserMethod = getDualUserPackageInfoMethod(context)
 
@@ -102,6 +116,7 @@ private fun queryInstalled(context: Context): List<AppData> {
     )
     val packs = pm.getInstalledApplications(flags)
     val installedApps = ArrayList<AppData>()
+    var complete = true
     for (pack in packs) try {
         val app = AppData().apply {
             enabled = pack.enabled
@@ -112,13 +127,14 @@ private fun queryInstalled(context: Context): List<AppData> {
         }
         addAppWithDualUser(installedApps, app, pm, dualUserMethod)
     } catch (e: Exception) {
+        complete = false
         AppHelper.log(e)
     }
     installedApps.sortWith(appLabelComparator)
-    return installedApps
+    return AppCatalogResult(installedApps, primaryComplete = complete)
 }
 
-private fun queryLaunchable(context: Context): List<AppData> {
+private fun queryLaunchable(context: Context): AppCatalogResult {
     val pm = context.packageManager
     val dualUserMethod = getDualUserPackageInfoMethod(context)
 
@@ -126,6 +142,7 @@ private fun queryLaunchable(context: Context): List<AppData> {
     mainIntent.addCategory(Intent.CATEGORY_LAUNCHER)
     val packs = pm.queryIntentActivities(mainIntent, PackageManager.ResolveInfoFlags.of(0))
     val launchable = ArrayList<AppData>()
+    var complete = true
     for (pack in packs) try {
         val app = AppData().apply {
             pkgName = pack.activityInfo.applicationInfo.packageName
@@ -136,18 +153,21 @@ private fun queryLaunchable(context: Context): List<AppData> {
         }
         addAppWithDualUser(launchable, app, pm, dualUserMethod)
     } catch (t: Exception) {
+        complete = false
         AppHelper.log(t)
     }
     launchable.sortWith(appLabelComparator)
-    return launchable
+    return AppCatalogResult(launchable, primaryComplete = complete)
 }
 
 private fun buildUniquePackageAppList(
     pm: PackageManager,
     packs: List<ResolveInfo>,
     dualUserMethod: Method?
-): ArrayList<AppData> {
+): AppCatalogResult {
     val result = ArrayList<AppData>()
+    val absentClonePackages = HashSet<String>()
+    var complete = true
     val seenPackages = HashSet<String>(packs.size)
     for (pack in packs) try {
         val packageName = pack.activityInfo.applicationInfo.packageName
@@ -160,15 +180,16 @@ private fun buildUniquePackageAppList(
             label = pack.activityInfo.applicationInfo.loadLabel(pm).toString()
         }
         seenPackages.add(packageName)
-        addAppWithDualUser(result, app, pm, dualUserMethod)
+        addAppWithDualUser(result, app, pm, dualUserMethod, absentClonePackages)
     } catch (e: Exception) {
+        complete = false
         AppHelper.log(e)
     }
     result.sortWith(appLabelComparator)
-    return result
+    return AppCatalogResult(result, complete, absentClonePackages)
 }
 
-private fun queryShare(context: Context): List<AppData> {
+private fun queryShare(context: Context): AppCatalogResult {
     val pm = context.packageManager
     val dualUserMethod = getDualUserPackageInfoMethod(context)
 
@@ -181,7 +202,7 @@ private fun queryShare(context: Context): List<AppData> {
     return buildUniquePackageAppList(pm, packs, dualUserMethod)
 }
 
-private fun queryOpenWith(context: Context): List<AppData> {
+private fun queryOpenWith(context: Context): AppCatalogResult {
     val pm = context.packageManager
     val dualUserMethod = getDualUserPackageInfoMethod(context)
 

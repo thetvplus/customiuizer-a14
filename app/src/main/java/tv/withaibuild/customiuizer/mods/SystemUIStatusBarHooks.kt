@@ -2,6 +2,8 @@ package tv.withaibuild.customiuizer.mods
 
 import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedControllerHooks
 import tv.withaibuild.customiuizer.mods.statusicons.MOBILE_ICON_STATE_CLASS
+import tv.withaibuild.customiuizer.mods.statusicons.LeftStatusBarIconVisibility
+import tv.withaibuild.customiuizer.mods.statusicons.StatusBarIconPlacement
 import tv.withaibuild.customiuizer.mods.statusicons.MobileDataIndicators
 import tv.withaibuild.customiuizer.mods.statusicons.MOBILE_VIEW_CLASS
 import android.content.Context
@@ -1096,15 +1098,17 @@ object SystemUIStatusBarHooks {
             leftIcons.addAll(signalRelatedIcons)
         }
 
-        val leftBlockList = ArrayList<String>()
-        val keyguardRightBlockList = ArrayList<String>()
+        val iconPlacement = lazy {
+            val manager = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiIconManagerUtils", lpparam.classLoader)
+            val right = ModuleHelper.getStaticObjectFieldSilently(manager, "RIGHT_BLOCK_LIST") as? ArrayList<String>
+                ?: ArrayList<String>().also { XposedHelpers.setStaticObjectField(manager, "RIGHT_BLOCK_LIST", it) }
+            StatusBarIconPlacement(right)
+        }
 
         ModuleHelper.findAndHookConstructor("com.android.systemui.statusbar.phone.StatusBarIconList", lpparam.classLoader, Array<String>::class.java, object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
                 val nativeSlots = Array<String>::class.java.cast(callback.getArg(0)) ?: return
                 val allStatusIcons = nativeSlots.toMutableList()
-                val MiuiIconManagerUtils = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiIconManagerUtils", lpparam.classLoader)
-                val rightBlockList = ModuleHelper.getStaticObjectFieldSilently(MiuiIconManagerUtils, "RIGHT_BLOCK_LIST") as? ArrayList<String> ?: ArrayList()
                 val customIcons = ArrayList<String>()
                 if (batteryAtLeft || batteryAtRight) {
                     customIcons.add("battery_info")
@@ -1116,35 +1120,14 @@ object SystemUIStatusBarHooks {
                     val netspeedIndex = allStatusIcons.indexOf("network_speed") + 1
                     allStatusIcons.addAll(netspeedIndex, customIcons)
                 }
-                if (netspeedAtRow2) {
-                    rightBlockList.add("network_speed")
+                val forceRight = buildSet {
+                    if (mPrefs.getBoolean("system_statusbar_alarm_atright")) add("alarm_clock")
+                    if (mPrefs.getBoolean("system_statusbar_btbattery_atright")) add("bluetooth_handsfree_battery")
+                    if (mPrefs.getBoolean("system_statusbar_nfc_atright")) add("nfc")
+                    if (mPrefs.getBoolean("system_statusbar_headset_atright")) add("headset")
+                    if (mPrefs.getBoolean("system_statusbar_vpn_atright")) add("vpn")
                 }
-                if (mPrefs.getBoolean("system_statusbar_alarm_atright")) {
-                    rightBlockList.remove("alarm_clock")
-                }
-                if (mPrefs.getBoolean("system_statusbar_btbattery_atright")) {
-                    rightBlockList.remove("bluetooth_handsfree_battery")
-                }
-                if (mPrefs.getBoolean("system_statusbar_nfc_atright")) {
-                    rightBlockList.remove("nfc")
-                }
-                if (mPrefs.getBoolean("system_statusbar_headset_atright")) {
-                    rightBlockList.remove("headset")
-                }
-                if (mPrefs.getBoolean("system_statusbar_vpn_atright")) {
-                    rightBlockList.remove("vpn")
-                }
-                if (moveLeft) {
-                    keyguardRightBlockList.addAll(rightBlockList)
-                    for (slotName in allStatusIcons) {
-                        if (leftIcons.contains(slotName)) {
-                            rightBlockList.add(slotName)
-                        } else {
-                            leftBlockList.add(slotName)
-                        }
-                    }
-                }
-                XposedHelpers.setStaticObjectField(MiuiIconManagerUtils, "RIGHT_BLOCK_LIST", rightBlockList)
+                iconPlacement.value.update(allStatusIcons, if (moveLeft) leftIcons else null, forceRight, netspeedAtRow2)
                 if (swapWifiSignal) {
                     val realSignalIcons = ArrayList<String>()
                     for (slotName in signalRelatedIcons) {
@@ -1178,7 +1161,7 @@ object SystemUIStatusBarHooks {
                     statusBarDisplayRegistry.prune()
 
                     val iconController = ModuleHelper.getDepInstance(lpparam.classLoader, "com.android.systemui.statusbar.phone.StatusBarIconController") ?: return
-                    val existingContainer = XposedHelpers.getAdditionalInstanceField(mStatusBar, "leftIconContainer") as? LinearLayout
+                    val existingContainer = XposedHelpers.getAdditionalInstanceField(mStatusBar, LeftStatusBarIconVisibility.CONTAINER) as? LinearLayout
                     val oldHandle = XposedHelpers.getAdditionalInstanceField(mStatusBar, "leftIconRegistrationHandle") as? OwnedRegistrations.RegistrationHandle
 
                     if (existingContainer != null && existingContainer.parent != null) {
@@ -1206,7 +1189,7 @@ object SystemUIStatusBarHooks {
                             releaseRegistrationSilently(iconController, "removeIconGroup", staleManager, "left-icon-group")
                         }
                     }
-                    XposedHelpers.setAdditionalInstanceField(mStatusBar, "leftIconContainer", null)
+                    XposedHelpers.setAdditionalInstanceField(mStatusBar, LeftStatusBarIconVisibility.CONTAINER, null)
                     XposedHelpers.setAdditionalInstanceField(mStatusBar, "leftIconManager", null)
                     XposedHelpers.setAdditionalInstanceField(mStatusBar, "leftIconRegistrationHandle", null)
 
@@ -1218,7 +1201,6 @@ object SystemUIStatusBarHooks {
                         return
                     }
                     iconContainer.layoutDirection = View.LAYOUT_DIRECTION_RTL
-                    iconContainer.setTag("leftIconsContainer")
                     // The ROM's system_icons.xml uses MATCH_PARENT height and unclipped
                     // children. Default LinearLayout params depend on the parent's orientation.
                     iconContainer.layoutParams = LinearLayout.LayoutParams(
@@ -1274,12 +1256,12 @@ object SystemUIStatusBarHooks {
                     if (!added) return
 
                     try {
-                        XposedHelpers.callMethod(iconContainer, "setIgnoredSlots", leftBlockList)
+                        iconPlacement.value.current?.let { XposedHelpers.callMethod(iconContainer, "setIgnoredSlots", it.left) }
                     } catch (t: Throwable) {
                         FatalErrors.unwrapAndRethrowIfFatal(t)
                     }
 
-                    XposedHelpers.setAdditionalInstanceField(mStatusBar, "leftIconContainer", iconContainer)
+                    LeftStatusBarIconVisibility.bind(mStatusBar, iconContainer)
                     XposedHelpers.setAdditionalInstanceField(mStatusBar, "leftIconManager", mDarkIconManager)
                     val handle = state.registrations.register(mStatusBar) {
                         releaseRegistrationSilently(iconController, "removeIconGroup", mDarkIconManager, "left-icon-group")
@@ -1289,30 +1271,24 @@ object SystemUIStatusBarHooks {
             })
 
             ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.MiuiCollapsedStatusBarFragment", lpparam.classLoader, "updateStatusBarVisibilities", Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-                private var lastShowLeftIcons = -1
                 override fun after(callback: AfterHookCallback) {
                     val mLastIsFocusedNotifPromptViewShowing = XposedHelpers.getBooleanField(callback.getThisObject(), "mLastIsFocusedNotifPromptViewShowing")
                     val mIsShowNotifPromptView = XposedHelpers.getBooleanField(callback.getThisObject(), "mIsShowNotifPromptView")
                     val mLastModifiedVisibility = XposedHelpers.getObjectField(callback.getThisObject(), "mLastModifiedVisibility")
                     val showSystemInfo = XposedHelpers.getBooleanField(mLastModifiedVisibility, "showSystemInfo")
                     val showLeftIcons = showSystemInfo && (!mIsShowNotifPromptView || !mLastIsFocusedNotifPromptViewShowing)
-                    val showFlag = if (showLeftIcons) 1 else 0
-                    if (showFlag == lastShowLeftIcons) return
-                    lastShowLeftIcons = showFlag
-                    val mStatusBar = XposedHelpers.getObjectField(callback.getThisObject(), "mStatusBar") as FrameLayout
-                    val leftIconContainer = mStatusBar.findViewWithTag<View>("leftIconsContainer")
-                    if (leftIconContainer != null) {
-                        leftIconContainer.visibility = if (showLeftIcons) View.VISIBLE else View.INVISIBLE
-                    }
+                    val mStatusBar = XposedHelpers.getObjectField(callback.getThisObject(), "mStatusBar") as? FrameLayout ?: return
+                    LeftStatusBarIconVisibility.update(mStatusBar, showLeftIcons)
                 }
             })
 
             ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.MiuiKeyguardStatusBarView", lpparam.classLoader, "miuiOnAttachedToWindow", object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
+                    val blocks = iconPlacement.value.current ?: return
                     val mTintedIconManager = XposedHelpers.getObjectField(callback.getThisObject(), "mTintedIconManager")
                     val mBlockList = XposedHelpers.getObjectField(mTintedIconManager, "mBlockList") as ArrayList<Any>
                     mBlockList.clear()
-                    mBlockList.addAll(keyguardRightBlockList)
+                    mBlockList.addAll(blocks.keyguardRight)
                     val statusBarIconController = XposedHelpers.getObjectField(mTintedIconManager, "mController")
                     XposedHelpers.callMethod(statusBarIconController, "refreshIconGroup", mTintedIconManager)
                 }

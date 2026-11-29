@@ -7,6 +7,7 @@ import android.net.NetworkCapabilities
 import android.net.TrafficStats
 import android.os.Handler
 import android.os.Message
+import android.os.SystemClock
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Field
 import java.net.NetworkInterface
@@ -29,8 +30,6 @@ internal object NetworkSpeedControllerHooks {
     private const val NETWORK_SPEED_CONTROLLER = "com.android.systemui.statusbar.policy.NetworkSpeedController"
     private const val NETWORK_SPEED_TICK = 200001
     private const val NATIVE_NETWORK_SPEED_INTERVAL_MS = 4000L
-    private const val NATIVE_INTERVAL_NANOS = NATIVE_NETWORK_SPEED_INTERVAL_MS * 1_000_000L
-    private const val MAX_SAMPLE_GAP_NANOS = 3 * NATIVE_INTERVAL_NANOS
     private const val DETAILED_SPEED_SAMPLE = "customiuizer_detailed_speed_sample"
 
     internal class NetSpeedTickAccess private constructor(
@@ -120,6 +119,8 @@ internal object NetworkSpeedControllerHooks {
         elapsedNanos: Long,
     ): NetSpeedDelta {
         if (newTxBytes < 0 || newRxBytes < 0) return NetSpeedDelta(0L, 0L, 0L, 0L)
+
+        if (elapsedNanos <= 0) return NetSpeedDelta(0L, 0L, newTxBytes, newRxBytes)
 
         var txDelta = newTxBytes - prevTxTotal
         var rxDelta = newRxBytes - prevRxTotal
@@ -276,11 +277,10 @@ internal object NetworkSpeedControllerHooks {
         val state = existing ?: DetailedSpeedSample().also {
             XposedHelpers.setAdditionalInstanceField(owner, DETAILED_SPEED_SAMPLE, it)
         }
-        val time = java.lang.System.nanoTime()
+        val time = SystemClock.elapsedRealtimeNanos()
         val elapsed = time - state.measureTime
         val previous = if (nativeBaselineReset) null else state.delta
-        val duration = if (elapsed in 1..MAX_SAMPLE_GAP_NANOS) elapsed else NATIVE_INTERVAL_NANOS
-        state.delta = sampleTrafficDelta(previous, duration)
+        state.delta = sampleTrafficDelta(previous, elapsed)
         state.measureTime = time
     }
 

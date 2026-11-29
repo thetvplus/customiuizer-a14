@@ -15,7 +15,6 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.atomic.AtomicReference
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -367,13 +366,12 @@ class SystemUIStatusBarHotPathTest {
 
     @Before
     fun setUp() {
+        resetNetSpeedRuntimeState()
         NetworkSpeedStyle.install(fakePackageReadyParam())
-        resetNetSpeedSnapshotState()
     }
 
     @After
     fun tearDown() {
-        resetNetSpeedSnapshotState()
         resetNetSpeedRuntimeState()
         MainModule.mPrefs.clear()
     }
@@ -406,10 +404,8 @@ class SystemUIStatusBarHotPathTest {
         return field.get(runtimeState)
     }
 
-    private fun resetNetSpeedSnapshotState() {
-        val styleState = getStyleState() ?: return
-        val field = styleState::class.java.getDeclaredField("currentSnapshot").apply { isAccessible = true }
-        (field.get(styleState) as? AtomicReference<*>)?.set(null)
+    private fun refreshNetSpeedSnapshot() {
+        getNetSpeedTextStyleObserver().onChange(null)
     }
 
     private fun resetNetSpeedRuntimeState() {
@@ -740,8 +736,7 @@ class SystemUIStatusBarHotPathTest {
     fun netSpeedTextStyle_initialState_noSnapshotOrObserverSideEffects() {
         val styleState = getStyleState() ?: error("style state not installed")
         val field = styleState::class.java.getDeclaredField("currentSnapshot").apply { isAccessible = true }
-        val ref = field.get(styleState) as AtomicReference<*>
-        assertNull(ref.get())
+        assertFalse((field.get(styleState) as Lazy<*>).isInitialized())
     }
 
     // 13. 无效字号、颜色、位置或样式值安全回退
@@ -791,7 +786,7 @@ class SystemUIStatusBarHotPathTest {
         val (prefs, _) = countingPrefMap(mapOf("system_netspeed_fontsize" to 18))
         val first = NetworkSpeedPreferences.buildNetSpeedTextStyleSnapshot(prefs)
 
-        resetNetSpeedSnapshotState()
+        refreshNetSpeedSnapshot()
 
         val second = NetworkSpeedPreferences.buildNetSpeedTextStyleSnapshot(prefs)
 
@@ -1229,7 +1224,7 @@ class SystemUIStatusBarHotPathTest {
                 "system_netspeed_rowspacing" to 110,
             )
         )
-        resetNetSpeedSnapshotState()
+        refreshNetSpeedSnapshot()
 
         val number = RecordingTextView()
         val unit = RecordingTextView()
@@ -1495,7 +1490,7 @@ class SystemUIStatusBarHotPathTest {
                 "system_netspeed_rowspacing" to 110,
             )
         )
-        resetNetSpeedSnapshotState()
+        refreshNetSpeedSnapshot()
 
         val number = RecordingTextView()
         val unit = RecordingTextView()

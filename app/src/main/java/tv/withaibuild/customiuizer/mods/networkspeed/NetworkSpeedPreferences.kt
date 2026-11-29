@@ -2,7 +2,6 @@ package tv.withaibuild.customiuizer.mods.networkspeed
 
 import android.content.res.Resources
 import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.atomic.AtomicReference
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.utils.PrefMap
@@ -58,11 +57,20 @@ internal data class DetailedNetSpeedFormatSnapshot(
 
 internal object NetworkSpeedPreferences {
     /** Created by the first installed sampling or text-style hook. */
-    private var netSpeedRuntimeState: NetSpeedRuntimeState? = null
+    @Volatile private var netSpeedRuntimeState: NetSpeedRuntimeState? = null
 
     private class NetSpeedStyleRuntimeState {
         /** Process-scoped, atomically published snapshot for the network-speed text-style hot path. */
-        val currentSnapshot = AtomicReference<NetSpeedTextStyleSnapshot?>(null)
+        private fun newSnapshot() = lazy { buildNetSpeedTextStyleSnapshot(MainModule.mPrefs) }
+        @Volatile var currentSnapshot = newSnapshot()
+            private set
+
+        fun refresh() {
+            val next = newSnapshot()
+            currentSnapshot = next
+            // Warm only the new generation. A reader may still be finishing the old one.
+            next.value
+        }
 
         /** Monotonic id generator for [NetSpeedTextStyleSnapshot]. */
         val idGenerator = AtomicLong(0L)
@@ -83,7 +91,13 @@ internal object NetworkSpeedPreferences {
 
     private class DetailedNetSpeedRuntimeState {
         /** Process-scoped, atomically published snapshot for the detailed network-speed text hot path. */
-        val currentSnapshot = AtomicReference<DetailedNetSpeedFormatSnapshot?>(null)
+        private fun newSnapshot() = lazy { buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs) }
+        @Volatile var currentSnapshot = newSnapshot()
+            private set
+
+        fun invalidate() {
+            currentSnapshot = newSnapshot()
+        }
 
         /** Monotonic id generator for [DetailedNetSpeedFormatSnapshot]. */
         val idGenerator = AtomicLong(0L)
@@ -100,23 +114,14 @@ internal object NetworkSpeedPreferences {
 
     /** One observer per process, with independent activation of style and sampling. */
     private class NetSpeedRuntimeState {
-        var styleState: NetSpeedStyleRuntimeState? = null
+        @Volatile var styleState: NetSpeedStyleRuntimeState? = null
 
-        var detailedState: DetailedNetSpeedRuntimeState? = null
+        @Volatile var detailedState: DetailedNetSpeedRuntimeState? = null
 
         val observer = object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) {
-                if (key != null) {
-                    styleState?.takeIf { key in it.relevantKeys }?.let {
-                        it.currentSnapshot.set(buildNetSpeedTextStyleSnapshot(MainModule.mPrefs))
-                    }
-                    detailedState?.takeIf { key in it.relevantKeys }?.let {
-                        it.currentSnapshot.set(null)
-                    }
-                } else {
-                    styleState?.let { it.currentSnapshot.set(buildNetSpeedTextStyleSnapshot(MainModule.mPrefs)) }
-                    detailedState?.currentSnapshot?.set(null)
-                }
+                styleState?.takeIf { key == null || key in it.relevantKeys }?.refresh()
+                detailedState?.takeIf { key == null || key in it.relevantKeys }?.invalidate()
             }
         }
     }
@@ -130,12 +135,12 @@ internal object NetworkSpeedPreferences {
 
     val styleEnabled: Boolean get() = netSpeedRuntimeState?.styleState != null
 
-    fun installStyle() {
+    @Synchronized fun installStyle() {
         val state = ensureNetSpeedRuntimeState()
         if (state.styleState == null) state.styleState = NetSpeedStyleRuntimeState()
     }
 
-    fun installDetailed() {
+    @Synchronized fun installDetailed() {
         val state = ensureNetSpeedRuntimeState()
         if (state.detailedState == null) state.detailedState = DetailedNetSpeedRuntimeState()
     }
@@ -166,12 +171,7 @@ internal object NetworkSpeedPreferences {
     /** Returns the current snapshot, building it from [MainModule.mPrefs] if it does not yet exist. */
     fun styleSnapshot(): NetSpeedTextStyleSnapshot {
         val state = netSpeedRuntimeState?.styleState ?: error("Net speed style state not installed")
-        val existing = state.currentSnapshot.get()
-        if (existing != null) return existing
-
-        val built = buildNetSpeedTextStyleSnapshot(MainModule.mPrefs)
-        state.currentSnapshot.set(built)
-        return built
+        return state.currentSnapshot.value
     }
 
     /**
@@ -196,11 +196,6 @@ internal object NetworkSpeedPreferences {
     /** Returns the current snapshot, building it from [MainModule.mPrefs] if it does not yet exist. */
     fun formatSnapshot(): DetailedNetSpeedFormatSnapshot {
         val state = netSpeedRuntimeState?.detailedState ?: error("Detailed net speed state not installed")
-        val existing = state.currentSnapshot.get()
-        if (existing != null) return existing
-
-        val built = buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs)
-        state.currentSnapshot.set(built)
-        return built
+        return state.currentSnapshot.value
     }
 }

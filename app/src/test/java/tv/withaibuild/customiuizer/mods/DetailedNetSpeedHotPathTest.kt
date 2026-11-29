@@ -21,7 +21,9 @@ import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.testsupport.installPreferenceReadProbe
 import tv.withaibuild.customiuizer.utils.PrefMap
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 private class DetailedCountingMap : AbstractMap<String, Any>() {
     private val delegate = HashMap<String, Any>()
@@ -63,13 +65,12 @@ class DetailedNetSpeedHotPathTest {
 
     @Before
     fun setUp() {
+        resetNetSpeedState()
         NetworkSpeedControllerHooks.installDetailed(fakePackageReadyParam())
-        resetDetailedNetSpeedFormatSnapshotState()
     }
 
     @After
     fun tearDown() {
-        resetDetailedNetSpeedFormatSnapshotState()
         resetNetSpeedState()
         MainModule.mPrefs.clear()
     }
@@ -100,14 +101,6 @@ class DetailedNetSpeedHotPathTest {
         val runtimeState = getNetSpeedRuntimeState() ?: return null
         val field = runtimeState::class.java.getDeclaredField("detailedState").apply { isAccessible = true }
         return field.get(runtimeState)
-    }
-
-    private fun resetDetailedNetSpeedFormatSnapshotState() {
-        val detailedState = getDetailedState() ?: return
-        val snapshotField = detailedState::class.java.getDeclaredField("currentSnapshot").apply { isAccessible = true }
-        (snapshotField.get(detailedState) as? AtomicReference<*>)?.set(null)
-        val idField = detailedState::class.java.getDeclaredField("idGenerator").apply { isAccessible = true }
-        (idField.get(detailedState) as? java.util.concurrent.atomic.AtomicLong)?.set(0)
     }
 
     private fun resetNetSpeedState() {
@@ -348,6 +341,41 @@ class DetailedNetSpeedHotPathTest {
         assertEquals(5, countingMap.readCount())
     }
 
+    @Test
+    fun preferenceChangeDuringFirstReadCannotRepublishTheOldGeneration() {
+        NetworkSpeedPreferences.installStyle()
+        fun checkOverlap(changedKey: String, read: () -> Boolean) {
+            val entered = CountDownLatch(1)
+            val resume = CountDownLatch(1)
+            val original = mapOf<String, Any>(changedKey to false)
+            MainModule.mPrefs.installPreferenceReadProbe(object : Map<String, Any> by original {
+                override fun get(key: String): Any? {
+                    val result = original[key]
+                    if (key == changedKey) {
+                        entered.countDown()
+                        check(resume.await(10, TimeUnit.SECONDS))
+                    }
+                    return result
+                }
+            })
+            val worker = Executors.newSingleThreadExecutor()
+            try {
+                val first = worker.submit<Boolean> { read() }
+                assertTrue(entered.await(10, TimeUnit.SECONDS))
+                MainModule.mPrefs.put(changedKey, true)
+                getNetSpeedTextStyleObserver().onChange(changedKey)
+                resume.countDown()
+                assertEquals(false, first.get(10, TimeUnit.SECONDS))
+                assertTrue(read())
+            } finally {
+                resume.countDown()
+                worker.shutdownNow()
+            }
+        }
+        checkOverlap("system_detailednetspeed_low") { NetworkSpeedPreferences.formatSnapshot().hideLow }
+        checkOverlap("system_netspeed_boldfont") { NetworkSpeedPreferences.styleSnapshot().bold }
+    }
+
     // 19. 并发构建只产生完整旧或新 snapshot：同一配置多次 build 产生不同 id 和相同字段值
     @Test
     fun buildDetailedNetSpeedFormatSnapshot_atomicPublication() {
@@ -372,7 +400,8 @@ class DetailedNetSpeedHotPathTest {
     private fun getCurrentDetailedSnapshot(): DetailedNetSpeedFormatSnapshot? {
         val detailedState = getDetailedState() ?: return null
         val field = detailedState::class.java.getDeclaredField("currentSnapshot").apply { isAccessible = true }
-        return (field.get(detailedState) as? AtomicReference<*>)?.get() as? DetailedNetSpeedFormatSnapshot
+        val snapshot = field.get(detailedState) as Lazy<*>
+        return snapshot.takeIf { it.isInitialized() }?.value as? DetailedNetSpeedFormatSnapshot
     }
 
 }
