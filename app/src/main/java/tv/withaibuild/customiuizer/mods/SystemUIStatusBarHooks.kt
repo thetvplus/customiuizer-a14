@@ -1,9 +1,10 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.mods.statusicons.MOBILE_ICON_STATE_CLASS
+import tv.withaibuild.customiuizer.mods.statusicons.MobileDataIndicators
+import tv.withaibuild.customiuizer.mods.statusicons.MOBILE_VIEW_CLASS
 import android.content.Context
-import android.content.res.ColorStateList
 import android.content.res.Resources
-import android.graphics.Color
 import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -23,9 +24,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.isGone
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import tv.withaibuild.customiuizer.MainModule
@@ -41,7 +42,6 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.HookInstallStateMachine
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.OwnedRegistrations
-import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.ResourceHooks
 import tv.withaibuild.customiuizer.mods.utils.StatusBarDisplayRegistry
 import tv.withaibuild.customiuizer.mods.utils.StatusBarDisplayState
@@ -51,7 +51,6 @@ import tv.withaibuild.customiuizer.mods.utils.StatusBarTextFit
 import tv.withaibuild.customiuizer.mods.utils.StatusbarViewMaths
 import tv.withaibuild.customiuizer.mods.utils.resolveDeviceInfoPlacement
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
-import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.HookUtils
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.lang.ref.WeakReference
@@ -234,9 +233,6 @@ object SystemUIStatusBarHooks {
     private val StatusBarCls = "com.android.systemui.statusbar.phone.CentralSurfacesImpl"
 
     val textIconTagId = ResourceHooks.getFakeResId("text_icon_tag")
-
-    private const val MOBILE_VIEW_CLASS = "com.android.systemui.statusbar.StatusBarMobileView"
-    private const val MOBILE_ICON_STATE_CLASS = "com.android.systemui.statusbar.phone.StatusBarSignalPolicy\$MobileIconState"
 
     private val viewInitedTag = ResourceHooks.getFakeResId("view_inited_tag")
 
@@ -1116,6 +1112,9 @@ object SystemUIStatusBarHooks {
     @JvmStatic
     fun StatusBarDigitalSignalHook(lpparam: PackageReadyParam) {
         ensureStatusBarLayoutRuntimeState()
+        val dataIndicators = if (currentOrBuildStatusBarLayoutSnapshot().digitalSignalDualRows) {
+            MobileDataIndicators(XposedHelpers.findClass(MOBILE_ICON_STATE_CLASS, lpparam.classLoader))
+        } else null
         val signalLevelMap = SparseIntArray()
         val MobileStatusTrackerClass = XposedHelpers.findClass("com.android.systemui.statusbar.mobile.MobileStatusTracker", lpparam.classLoader)
         val mCallback = XposedHelpers.findField(MobileStatusTrackerClass, "mCallback")
@@ -1179,8 +1178,8 @@ object SystemUIStatusBarHooks {
         ModuleHelper.findAndHookMethod(MOBILE_VIEW_CLASS, lpparam.classLoader, "applyMobileState", MOBILE_ICON_STATE_CLASS, stateUpdateHook)
         // Both fuxi ROMs call updateState from these two entry points. Refresh once after the
         // caller finishes, including the initial-state branch that never calls updateState.
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.StatusBarMobileView", lpparam.classLoader, "setDripEnd", Boolean::class.javaPrimitiveType!!, stateUpdateHook)
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.StatusBarMobileView", lpparam.classLoader, "applyDarknessInternal", object : MethodHook() {
+        ModuleHelper.findAndHookMethod(MOBILE_VIEW_CLASS, lpparam.classLoader, "setDripEnd", Boolean::class.javaPrimitiveType!!, stateUpdateHook)
+        ModuleHelper.findAndHookMethod(MOBILE_VIEW_CLASS, lpparam.classLoader, "applyDarknessInternal", object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
                 val mMobileTypeSingle = XposedHelpers.getObjectField(callback.getThisObject(), "mMobileTypeSingle") as TextView
                 val digitalView = (callback.getThisObject() as LinearLayout).findViewWithTag<TextView>("digitalSignalView")
@@ -1189,8 +1188,7 @@ object SystemUIStatusBarHooks {
                 }
             }
         })
-        val dualRows = currentOrBuildStatusBarLayoutSnapshot().digitalSignalDualRows
-        if (dualRows) {
+        if (dataIndicators != null) {
             ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.StatusBarIconControllerImpl", lpparam.classLoader, "setMobileIcons", String::class.java, List::class.java, object : MethodHook() {
                 override fun before(callback: BeforeHookCallback) {
                     val iconStates = callback.getArg(1) as List<*>
@@ -1209,284 +1207,10 @@ object SystemUIStatusBarHooks {
                             subIconState = iconState0!!
                         }
                         XposedHelpers.setObjectField(subIconState, "visible", false)
-                        val subDataConnected = XposedHelpers.getObjectField(subIconState, "dataConnected") as Boolean
-                        if (subDataConnected) {
-                            for (field in MOBILE_STATE_SYNC_FIELDS) {
-                                XposedHelpers.setObjectField(mainIconState, field, XposedHelpers.getObjectField(subIconState, field))
-                            }
-                        }
+                        dataIndicators.copyIfConnected(subIconState, mainIconState)
                     }
                 }
             })
-        }
-    }
-
-    private fun getSignalLevel(res: Resources, resId: Int, cache: SparseIntArray): Int {
-        if (resId == 0) return 0
-        val idx = cache.indexOfKey(resId)
-        if (idx >= 0) return cache.valueAt(idx)
-        var level = 0
-        try {
-            val name = res.getResourceName(resId)
-            if (!name.contains("null")) {
-                val marker = name.lastIndexOf("signal_")
-                if (marker >= 0) {
-                    val start = marker + "signal_".length
-                    var end = start
-                    while (end < name.length && Character.isDigit(name[end])) end++
-                    level = name.substring(start, end).toIntOrNull()?.takeIf { it in 0..5 } ?: 0
-                }
-            }
-        } catch (_: Resources.NotFoundException) {
-        }
-        cache.put(resId, level)
-        return level
-    }
-
-    private val DUAL_SIGNAL_WHITE_TINT by lazy { ColorStateList.valueOf(Color.WHITE) }
-
-    private val DUAL_SIGNAL_BLACK_TINT by lazy { ColorStateList.valueOf(Color.BLACK) }
-
-    private val MOBILE_STATE_SYNC_FIELDS = arrayOf("showName", "activityIn", "activityOut", "dataConnected")
-    private val dualSignalLevelTag = ResourceHooks.getFakeResId("dual_signal_secondary_level")
-
-    internal class DualRowSignalBinding(
-        controllerClass: Class<*>,
-        viewClass: Class<*>,
-        stateClass: Class<*>,
-        private val drawables: Array<Array<IntArray>>,
-        private val hasTintAssets: Boolean,
-    ) {
-        private val context = XposedHelpers.findField(controllerClass, "mContext")
-        private val currentState = XposedHelpers.findField(viewClass, "mState")
-        private val primaryImage = XposedHelpers.findField(viewClass, "mMobile")
-        private val secondaryImage = XposedHelpers.findField(viewClass, "mSmallRoaming")
-        private val roamingImage = XposedHelpers.findField(viewClass, "mMobileRoaming")
-        private val hdImage = XposedHelpers.findField(viewClass, "mSmallHd")
-        private val light = XposedHelpers.findField(viewClass, "mLight")
-        private val useTint = XposedHelpers.findField(viewClass, "mUseTint")
-        private val strength = XposedHelpers.findField(stateClass, "strengthId")
-        private val subId = XposedHelpers.findField(stateClass, "subId")
-        private val visible = XposedHelpers.findField(stateClass, "visible")
-        private val airplane = XposedHelpers.findField(stateClass, "airplane")
-        private val dataConnected = XposedHelpers.findField(stateClass, "dataConnected")
-        private val syncFields = MOBILE_STATE_SYNC_FIELDS.map { XposedHelpers.findField(stateClass, it) }.toTypedArray()
-        private val levels = SparseIntArray()
-        private var resources: Resources? = null
-        private var primarySubId = -1
-        private var secondaryLevel = 0
-
-        val capturePair = object : MethodHook() {
-            override fun before(callback: BeforeHookCallback) {
-                val states = callback.getArg(1) as List<*>
-                if (states.size != 2) {
-                    primarySubId = -1
-                    return
-                }
-                val res = resources ?: (context.get(callback.getThisObject()) as Context).resources.also { res ->
-                    for (level in 0..5) {
-                        levels.put(res.getIdentifier("stat_sys_signal_$level", "drawable", "com.android.systemui"), level)
-                    }
-                    levels.put(res.getIdentifier("stat_sys_signal_null", "drawable", "com.android.systemui"), 0)
-                    resources = res
-                }
-                val primary = states[0]
-                val secondary = states[1]
-                secondaryLevel = getSignalLevel(res, strength.getInt(secondary), levels)
-                primarySubId = subId.getInt(primary)
-                visible.setBoolean(secondary, false)
-                if (dataConnected.getBoolean(secondary)) {
-                    for (field in syncFields) field.set(primary, field.get(secondary))
-                }
-            }
-        }
-
-        val afterSubscriptionsChanged = object : MethodHook() {
-            override fun after(callback: AfterHookCallback) {
-                if (primarySubId == -1 || callback.getThrowable() != null) return
-                // setSubs may publish the old list before removing its views, then return without publishing another list.
-                if ((callback.getArg(0) as List<*>).size != 2) primarySubId = -1
-            }
-        }
-
-        private fun isPrimary(state: Any): Boolean =
-            primarySubId != -1 && subId.getInt(state) == primarySubId &&
-                visible.getBoolean(state) && !airplane.getBoolean(state)
-
-        private fun updateVisibility(view: Any?, state: Any) {
-            if (!isPrimary(state)) return
-            (hdImage.get(view) as ImageView?)?.visibility = View.GONE
-            (secondaryImage.get(view) as ImageView?)?.visibility = View.VISIBLE
-        }
-
-        val stateUpdate = object : MethodHook() {
-            private var initAction = false
-
-            override fun before(callback: BeforeHookCallback) {
-                if (callback.getMember().name != "updateState") {
-                    initAction = primarySubId != -1 && currentState.get(callback.getThisObject()) == null
-                }
-            }
-
-            override fun after(callback: AfterHookCallback) {
-                if (callback.getMember().name == "updateState") {
-                    if (primarySubId == -1 || callback.getThrowable() != null) return
-                    val state = callback.getArg(0) ?: return
-                    updateVisibility(callback.getThisObject(), state)
-                    return
-                }
-                val wasInitializing = initAction
-                initAction = false
-                if (primarySubId == -1 || callback.getThrowable() != null) return
-                val view = callback.getThisObject() as View
-                if (wasInitializing) {
-                    val state = callback.getArg(0) ?: return
-                    updateVisibility(view, state)
-                } else {
-                    refreshSecondary(view)
-                }
-            }
-        }
-
-        private fun colorMode(view: View, isLight: Boolean): Int = when {
-            hasTintAssets && useTint.getBoolean(view) -> 2
-            isLight -> 0
-            else -> 1
-        }
-
-        private fun refreshSecondary(view: View) {
-            val displayed = view.getTag(dualSignalLevelTag) as? Int ?: return
-            val level = secondaryLevel
-            if (displayed == level) return
-            val state = currentState.get(view) ?: return
-            if (!isPrimary(state)) return
-            val secondary = secondaryImage.get(view) as ImageView? ?: return
-            val drawable = drawables[1][level][colorMode(view, light.getBoolean(view))]
-            if (drawable == 0) return
-            // Equal primary states bypass native drawing. Replace only the changed lower row.
-            secondary.setImageResource(drawable)
-            view.setTag(dualSignalLevelTag, level)
-        }
-
-        // Preserve the final drawable write for paired SIMs when the dots style also hooks this method.
-        val drawAfterDarkness = object : MethodHook(XposedInterface.PRIORITY_HIGHEST) {
-            override fun after(callback: AfterHookCallback) {
-                if (callback.getThrowable() != null) return
-                val res = resources ?: return
-                val view = callback.getThisObject() as View
-                val state = currentState.get(view) ?: return
-                if (!isPrimary(state)) return
-                val primary = primaryImage.get(view) as ImageView? ?: return
-                val secondary = secondaryImage.get(view) as ImageView? ?: return
-                val isLight = light.getBoolean(view)
-                val mode = colorMode(view, isLight)
-                val primaryLevel = getSignalLevel(res, strength.getInt(state), levels)
-                val level = secondaryLevel
-                val primaryDrawable = drawables[0][primaryLevel][mode]
-                val secondaryDrawable = drawables[1][level][mode]
-                if (primaryDrawable == 0 || secondaryDrawable == 0) return
-                primary.setImageResource(primaryDrawable)
-                secondary.setImageResource(secondaryDrawable)
-                val tint = (roamingImage.get(view) as ImageView?)?.imageTintList
-                    ?: if (isLight) DUAL_SIGNAL_WHITE_TINT else DUAL_SIGNAL_BLACK_TINT
-                primary.imageTintList = tint
-                secondary.imageTintList = tint
-                view.setTag(dualSignalLevelTag, level)
-            }
-        }
-    }
-
-    @JvmStatic
-    fun DualRowSignalHook(lpparam: PackageReadyParam) {
-        val loader = lpparam.classLoader
-        val mobileView = XposedHelpers.findClass(MOBILE_VIEW_CLASS, loader)
-        val mobileState = XposedHelpers.findClass(MOBILE_ICON_STATE_CLASS, loader)
-        val iconController = XposedHelpers.findClass("com.android.systemui.statusbar.phone.StatusBarIconControllerImpl", loader)
-        val signalPolicy = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiStatusBarSignalPolicy", loader)
-        val application = XposedHelpers.findClass("com.android.systemui.SystemUIApplication", loader)
-
-        val colorModeList = arrayOf("", "dark", "tint")
-        val dualSignalResIds = Array(2) { Array(6) { IntArray(colorModeList.size) } }
-        val selectedIconStyle = MainModule.mPrefs.getString("system_statusbar_dualsimin2rows_style", "")
-        val hasTintAssets = selectedIconStyle != "theme"
-        val binding = DualRowSignalBinding(iconController, mobileView, mobileState, dualSignalResIds, hasTintAssets)
-
-        val prepareAssets = object : MethodHook() {
-            private var isHooked = false
-            override fun after(callback: AfterHookCallback) {
-                if (!isHooked && callback.getThrowable() == null) {
-                    isHooked = true
-                    val mContext = (callback.getThisObject() as Context).applicationContext
-                    val modRes = ModuleHelper.getModuleRes(mContext)
-                    for (slotIndex in 0..1) {
-                        val slot = slotIndex + 1
-                        for (lvl in 0..5) {
-                            for ((colorModeIndex, colorMode) in colorModeList.withIndex()) {
-                                if (hasTintAssets || colorMode != "tint") {
-                                    val dualIconResName = "statusbar_signal_${slot}_${lvl}" + (if (colorMode.isNotEmpty()) "_$colorMode" else "") + (if (selectedIconStyle.isNotEmpty()) "_$selectedIconStyle" else "")
-                                    val iconResId = modRes.getIdentifier(dualIconResName, "drawable", Helpers.modulePkg)
-                                    dualSignalResIds[slotIndex][lvl][colorModeIndex] =
-                                        MainModule.getResourceHooks().addFakeResource(dualIconResName, iconResId, "drawable")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        val entries = mutableListOf(
-            application.getDeclaredMethod("onCreate") to prepareAssets,
-            iconController.getDeclaredMethod("setMobileIcons", String::class.java, List::class.java) to binding.capturePair,
-            signalPolicy.getDeclaredMethod("setSubs", List::class.java) to binding.afterSubscriptionsChanged,
-            mobileView.getDeclaredMethod("applyMobileState", mobileState) to binding.stateUpdate,
-            mobileView.getDeclaredMethod("updateState", mobileState) to binding.stateUpdate,
-            // The ROM's onDarkChanged ends here after writing the native tint and drawables.
-            mobileView.getDeclaredMethod("applyDarknessInternal") to binding.drawAfterDarkness,
-        )
-
-        val rightMargin = MainModule.mPrefs.getInt("system_statusbar_dualsimin2rows_rightmargin", 0)
-        val leftMargin = MainModule.mPrefs.getInt("system_statusbar_dualsimin2rows_leftmargin", 0)
-        val iconScale = MainModule.mPrefs.getInt("system_statusbar_dualsimin2rows_scale", 10)
-        val verticalOffset = MainModule.mPrefs.getInt("system_statusbar_dualsimin2rows_verticaloffset", 8)
-        if (rightMargin > 0 || leftMargin > 0 || iconScale != 10 || verticalOffset != 8) {
-            val initHook = object : MethodHook() {
-                override fun after(callback: AfterHookCallback) {
-                    val mobileView = callback.getThisObject() as LinearLayout
-                    val inited = mobileView.getTag(viewInitedTag)
-                    if (inited == null) {
-                        mobileView.setTag(viewInitedTag, true)
-                    } else {
-                        return
-                    }
-                    val rightSpacing = HookUtils.dp2px(rightMargin * 0.5f).toInt()
-                    val leftSpacing = HookUtils.dp2px(leftMargin * 0.5f).toInt()
-                    mobileView.setPadding(leftSpacing, 0, rightSpacing, 0)
-                    val mMobile = XposedHelpers.getObjectField(callback.getThisObject(), "mMobile") as View
-                    if (verticalOffset != 8) {
-                        val marginTop = HookUtils.dp2px((verticalOffset - 8) * 0.5f)
-                        val mobileIcon = mMobile.parent as FrameLayout
-                        mobileIcon.translationY = marginTop
-                    }
-                    if (iconScale != 10) {
-                        val mSmallRoaming = XposedHelpers.getObjectField(callback.getThisObject(), "mSmallRoaming") as View
-                        val layoutParams = mMobile.layoutParams as FrameLayout.LayoutParams?
-                            ?: FrameLayout.LayoutParams(-2, HookUtils.dp2px(2.0f * iconScale).toInt())
-                        layoutParams.height = HookUtils.dp2px(2.0f * iconScale).toInt()
-                        layoutParams.gravity = Gravity.CENTER
-                        mMobile.layoutParams = layoutParams
-                        mSmallRoaming.layoutParams = layoutParams
-                    }
-                }
-            }
-            entries += mobileView.getDeclaredMethod("setDripEnd", Boolean::class.javaPrimitiveType) to initHook
-        }
-        check(PreparedHookBatch().install(entries).isActive)
-
-        if (!MainModule.mPrefs.getBoolean("system_statusbar_mobiletype_single")) {
-            MainModule.getResourceHooks().setThemeValueReplacement("com.android.systemui", "dimen", "status_bar_mobile_type_half_to_top_distance", 3)
-            MainModule.getResourceHooks().setThemeValueReplacement("com.android.systemui", "dimen", "status_bar_mobile_left_inout_over_strength", 0)
-            MainModule.getResourceHooks().setThemeValueReplacement("com.android.systemui", "dimen", "status_bar_mobile_type_middle_to_strength_start", -0.4f)
         }
     }
 
@@ -1549,7 +1273,7 @@ object SystemUIStatusBarHooks {
 
         ModuleHelper.findAndHookConstructor("com.android.systemui.statusbar.phone.StatusBarIconList", lpparam.classLoader, Array<String>::class.java, object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
-                val allStatusIcons = ArrayList((callback.getArg(0) as Array<String>).toList())
+                val allStatusIcons = Array<String>::class.java.cast(callback.getArg(0)).toMutableList()
                 val MiuiIconManagerUtils = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiIconManagerUtils", lpparam.classLoader)
                 val rightBlockList = ModuleHelper.getStaticObjectFieldSilently(MiuiIconManagerUtils, "RIGHT_BLOCK_LIST") as? ArrayList<String> ?: ArrayList()
                 val customIcons = ArrayList<String>()
@@ -2850,7 +2574,7 @@ object SystemUIStatusBarHooks {
                 )
             }
         }
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.StatusBarMobileView", lpparam.classLoader, "setDripEnd", Boolean::class.javaPrimitiveType!!, initHook)
+        ModuleHelper.findAndHookMethod(MOBILE_VIEW_CLASS, lpparam.classLoader, "setDripEnd", Boolean::class.javaPrimitiveType!!, initHook)
     }
 
     @JvmStatic
@@ -3056,7 +2780,7 @@ object SystemUIStatusBarHooks {
     @JvmStatic
     fun HideMobileNetworkIndicatorHook(lpparam: PackageReadyParam) {
         ensureStatusBarLayoutRuntimeState()
-        val mobileView = XposedHelpers.findClass("com.android.systemui.statusbar.StatusBarMobileView", lpparam.classLoader)
+        val mobileView = XposedHelpers.findClass(MOBILE_VIEW_CLASS, lpparam.classLoader)
         val smallHd = optionalMobileIcon(mobileView, "mSmallHd")
         val hideMobileActivity = object : MethodHook() {
             private var initAction = false
@@ -3122,7 +2846,7 @@ object SystemUIStatusBarHooks {
                     }
                     if (!singleMobileType) {
                         val mMobileLeftContainer = XposedHelpers.getObjectField(callback.getThisObject(), "mMobileLeftContainer") as View
-                        mMobileLeftContainer.visibility = if (mMobileType.visibility == View.GONE && mLeftInOut.visibility == View.GONE) View.GONE else View.VISIBLE
+                        mMobileLeftContainer.isGone = mMobileType.isGone && mLeftInOut.isGone
                     }
                 }
                 if (!updateStateMethod) {

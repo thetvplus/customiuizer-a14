@@ -60,7 +60,8 @@ R8 保留入口、Hooker、JNI、ServiceLoader 及设置进程与 compileOnly AP
 | --- | --- |
 | `MainModule`、`installers`、`mods/utils/feature` | 入口、路由、稳定 ID 和安装目录 |
 | `mods/island` | `DynamicIslandActivities` ROM 接入；Controller 持有安全 / 会话 / 租约，View / Motion / Sizing 呈现；输入容器只管 touchableRegion |
-| `mods/duostatusbar`、`mods/clock`、`mods/statusicons` | 独立功能状态与 View |
+| `mods/duostatusbar`、`mods/clock`、`mods/statusicons` | 独立功能状态与 View。双排信号由每次安装的绑定持有两张 SIM 的状态和图标缓存，数字信号与双排图标共用移动数据指示字段。 |
+| `mods/volume` | 静音 / 勿扰快捷键按插件安装结果选择经典或侧边样式。偏好快照和观察者属于进程，颜色及布局恢复记录属于对应的原生按钮和面板。 |
 | `mods/systemserver` | 多个 system_server 功能共用的宿主线程入口，使用调用方的 ClassLoader 取得系统 Handler。 |
 | `mods/openwith` | 打开方式过滤与设置页共同使用的已持久化 MIME 位标志。 |
 | `mods/animationscale` | 窗口、过渡和 Animator 的广播编号、系统设置键与滑条偏好键。页面读取当前值，已授权的桥接接收器负责写入。 |

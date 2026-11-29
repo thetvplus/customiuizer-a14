@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.mods.statusicons.DualRowSignalHooks
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.ColorStateList
@@ -180,13 +181,13 @@ class DualRowSignalBindingTest {
         assertEquals(emptyList<Int>(), view.mSmallRoaming.resourceWrites)
     }
 
-    private fun binding(hasTintAssets: Boolean = true) = SystemUIStatusBarHooks.DualRowSignalBinding(
+    private fun binding(hasTintAssets: Boolean = true) = DualRowSignalHooks.DualRowSignalBinding(
         IconController::class.java, MobileView::class.java, IconState::class.java,
         Array(2) { slot -> Array(6) { level -> IntArray(3) { mode -> (slot + 1) * 100 + level * 10 + mode } } },
         hasTintAssets,
     )
 
-    private fun publishPair(binding: SystemUIStatusBarHooks.DualRowSignalBinding, secondarySignalId: Int = 2): IconState {
+    private fun publishPair(binding: DualRowSignalHooks.DualRowSignalBinding, secondarySignalId: Int = 2): IconState {
         val primary = IconState(7, 4)
         binding.capturePair.intercept(Chain(controller(SignalResources()), listOf(primary, IconState(9, secondarySignalId))))
         return primary

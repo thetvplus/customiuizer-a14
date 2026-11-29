@@ -207,7 +207,8 @@ Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析�
 
 ## 代码职责与告警复核
 
-- 设置应用目录、图标和系统后台 Handler 的消费者见[功能所有权](../../ARCHITECTURE.md#功能所有权与源码位置)。状态栏仍在同一对象维护网速采样、文字样式和图标位置，控制中心也同时维护音量弹窗、磁贴和手势。后续修改对应功能时，应连同快照、观察者、挂载与释放一起拆出；独立 Feature 的声明继续按安装阶段在目录内聚合。
+- 双排信号和音量快捷键的状态归属见[功能所有权](../../ARCHITECTURE.md#功能所有权与源码位置)。插件重载后，已安装的回调继续使用各自的经典或侧边样式。状态栏还同时维护网速采样、文字样式和图标位置，控制中心还维护音量弹窗、磁贴和手势。后续拆分随对应功能的快照、挂载与释放一起进行。
+- 信号图标按 SIM、等级、明暗和用户样式选取，音量面板子 View 的 ID 由宿主提供。相关资源名在首次需要时解析，保留 `DiscouragedApi` 告警以便 ROM 变化时复核。状态栏和控制中心的可见性判断已使用现有 KTX 扩展，编译后直接读取或设置原生 View 的可见性。
 - Debug Lint 的私有 AppCompat 搜索文案已有公开系统资源可替代。其他私有图形和无障碍描述随库升级验证。灵动岛单击由 GestureDetector 在抬起或双击判定结束后调用 performClick；直接在触摸回调补调会重复派发。系统服务 Context 的 StaticFieldLeak 告警应沿服务替换、关闭及回调释放逐条核实。
 - 生产构建沿用 Kotlin 2.4.21。2.5.0-RC2 的独立候选验证覆盖语言与 API 级别 2.4，切换语言级别仍需独立验证。DECK 的 JVM 测试直接使用已有 AndroidX DynamicAnimation 依赖中的 FloatPropertyCompat。[Kotlin 发行记录](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0-RC2)
 - 普通应用查询已使用 API 34 可用的类型化 PackageManager flags。Fragment 的结果回传仍跨页面依赖请求码、目标 Fragment 与重建时机，迁移需要发送端和接收端一起验证。独立源码风险扫描的指纹包含行号，已有基线发生漂移；复核时先与同输入的父版本比对，保留原 disposition。

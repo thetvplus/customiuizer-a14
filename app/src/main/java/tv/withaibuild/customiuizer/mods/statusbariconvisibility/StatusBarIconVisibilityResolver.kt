@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods.statusbariconvisibility
 
+import tv.withaibuild.customiuizer.mods.statusicons.MOBILE_VIEW_CLASS
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.reflect.Field
@@ -17,7 +18,6 @@ import java.lang.reflect.Method
  */
 internal object StatusBarIconVisibilityResolver {
 
-    private const val STATUS_BAR_MOBILE_VIEW_CLASS = "com.android.systemui.statusbar.StatusBarMobileView"
 
     private const val FIELD_MSTATE = "mState"
     private const val FIELD_WIFI_AVAILABLE = "wifiAvailable"
@@ -38,7 +38,7 @@ internal object StatusBarIconVisibilityResolver {
      */
     @JvmStatic
     fun resolve(classLoader: ClassLoader?): StatusBarIconVisibilityAbi? =
-        resolveInternal(classLoader, STATUS_BAR_MOBILE_VIEW_CLASS)
+        resolveInternal(classLoader, MOBILE_VIEW_CLASS)
 
     /**
      * Testable overload that allows the caller to specify the StatusBarMobileView

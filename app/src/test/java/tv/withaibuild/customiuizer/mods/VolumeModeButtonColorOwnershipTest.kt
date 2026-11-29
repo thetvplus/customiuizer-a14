@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtons
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -54,12 +55,12 @@ class VolumeModeButtonColorOwnershipTest {
     fun directAndSmoothChildAreMutatedBeforeAnyFillWrite() {
         val original = colors(0xff123456.toInt())
         val direct = Gradient(original)
-        assertSame(direct, SystemUIControlCenterHooks.volumeModeGradientDrawable(direct, null))
+        assertSame(direct, VolumeModeButtons.volumeModeGradientDrawable(direct, null))
         assertEquals(1, direct.mutations)
         assertSame(original, direct.fill)
         val child = Gradient(original)
         val smooth = Smooth(child)
-        assertSame(child, SystemUIControlCenterHooks.volumeModeGradientDrawable(
+        assertSame(child, VolumeModeButtons.volumeModeGradientDrawable(
             smooth, Smooth::class.java.getDeclaredMethod("getChildDrawable")))
         assertEquals(1, child.mutations)
         assertSame(original, child.fill)
@@ -72,7 +73,7 @@ class VolumeModeButtonColorOwnershipTest {
         val gradient = Gradient(custom)
         val icon = Icon()
         val romFilter = filter(0xff555555.toInt())
-        val state = SystemUIControlCenterHooks.VolumeModeButtonColorState(Helper(icon))
+        val state = VolumeModeButtons.VolumeModeButtonColorState(Helper(icon))
         state.coloredDrawableRef = WeakReference(gradient)
         state.originalBackgroundColors = original
         state.appliedBackgroundColors = custom
@@ -99,7 +100,7 @@ class VolumeModeButtonColorOwnershipTest {
         val gradient = Gradient(newRom)
         val icon = Icon()
         val newRomFilter = filter(4)
-        val state = SystemUIControlCenterHooks.VolumeModeButtonColorState(Helper(icon))
+        val state = VolumeModeButtons.VolumeModeButtonColorState(Helper(icon))
         state.coloredDrawableRef = WeakReference(gradient)
         state.originalBackgroundColors = original
         state.appliedBackgroundColors = custom
@@ -115,8 +116,8 @@ class VolumeModeButtonColorOwnershipTest {
 
     @Test
     fun unsupportedShapeFailsOpen() {
-        assertNull(SystemUIControlCenterHooks.volumeModeGradientDrawable(null, null))
-        assertNull(SystemUIControlCenterHooks.volumeModeGradientDrawable(Smooth(Smooth(Gradient(colors(1)))), null))
+        assertNull(VolumeModeButtons.volumeModeGradientDrawable(null, null))
+        assertNull(VolumeModeButtons.volumeModeGradientDrawable(Smooth(Smooth(Gradient(colors(1)))), null))
     }
 
     @Test
@@ -131,7 +132,7 @@ class VolumeModeButtonColorOwnershipTest {
         }
         val method = smooth.javaClass.getDeclaredMethod("getChildDrawable").apply { isAccessible = true }
         try {
-            SystemUIControlCenterHooks.volumeModeGradientDrawable(smooth, method)
+            VolumeModeButtons.volumeModeGradientDrawable(smooth, method)
             throw AssertionError("fatal child getter was swallowed")
         } catch (_: ThreadDeath) {}
     }

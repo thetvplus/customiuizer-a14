@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods.utils.feature
 
+import tv.withaibuild.customiuizer.mods.statusicons.DualRowSignalHooks
 import tv.withaibuild.customiuizer.mods.island.IslandSizing
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import tv.withaibuild.customiuizer.mods.Controls
@@ -1997,7 +1998,7 @@ internal class DualRowSignalFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemUIStatusBarHooks.DualRowSignalHook(lpparam)
+    override fun installHook() = DualRowSignalHooks.install(lpparam)
 }
 
 internal class DualRowsStatusbarFeature(
