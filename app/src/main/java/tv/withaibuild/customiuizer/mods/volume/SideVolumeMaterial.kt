@@ -20,7 +20,6 @@ internal object SideVolumeMaterial {
     const val KEY = "system_side_volume_blur"
     const val DEFAULT = -1
     private const val PACKAGE = "com.android.systemui.miui.volume."
-    private const val DRAWABLE_RADIUS = "customiuizer_side_volume_drawable_radius"
     private val backgroundTag = ResourceHooks.getFakeResId("side_volume_original_background")
     private val miBlurTag = ResourceHooks.getFakeResId("side_volume_original_mi_blur")
     private val noBlendColors = intArrayOf()
@@ -43,7 +42,7 @@ internal object SideVolumeMaterial {
         val util = XposedHelpers.findClass(PACKAGE + "Util", loader)
         val blurView = XposedHelpers.findClass(PACKAGE + "widget.VolumeBlurFrameLayout", loader)
         val entries = mutableListOf<Pair<Method, MethodHook>>()
-        prepareWindowDrawableHook(util, loader, percent)?.let(entries::add)
+        prepareWindowDrawableHooks(util, loader, percent, entries)
         prepareMiViewBlurHook(util, loader, blurView, percent)?.let(entries::add)
         if (percent == 0) {
             val setEnabled = blurView.getMethod("setBlurEnabled", Boolean::class.javaPrimitiveType)
@@ -128,10 +127,22 @@ internal object SideVolumeMaterial {
         }
     }
 
-    private fun prepareWindowDrawableHook(util: Class<*>, loader: ClassLoader, percent: Int): Pair<Method, MethodHook>? {
+    private fun prepareWindowDrawableHooks(
+        util: Class<*>, loader: ClassLoader, percent: Int, entries: MutableList<Pair<Method, MethodHook>>
+    ) {
         val method = XposedHelpers.findMethodExactIfExists(util, "setViewBlurForS", View::class.java,
-            Context::class.java, Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType) ?: return null
-        if (percent == 0) return method to object : MethodHook() {
+            Context::class.java, Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType) ?: return
+        if (percent != 0) {
+            val drawable = XposedHelpers.findClassIfExists(
+                "com.android.internal.graphics.drawable.BackgroundBlurDrawable", loader
+            ) ?: return
+            val dialog = XposedHelpers.findClassIfExists(PACKAGE + "MiuiVolumeDialogImpl", loader)
+            val compat = XposedHelpers.findClassIfExists("miui.systemui.util.MiBlurCompat", loader)
+            val blurOpened = compat?.let { XposedHelpers.findMethodExactIfExists(it, "getBackgroundBlurOpened", Context::class.java) }
+            SideVolumeWindowBlur.prepare(method, drawable, percent, dialog, blurOpened, entries)
+            return
+        }
+        entries += method to object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
                 if (callback.getArg(2) != false) return
                 val view = callback.getArg(0) as? View ?: return
@@ -142,26 +153,6 @@ internal object SideVolumeMaterial {
             override fun after(callback: AfterHookCallback) {
                 if (callback.getThrowable() == null && !callback.isSkipped) {
                     setTransparentBackground(callback.getArg(0) as? View, false)
-                }
-            }
-        }
-        val drawable = XposedHelpers.findClassIfExists(
-            "com.android.internal.graphics.drawable.BackgroundBlurDrawable", loader
-        ) ?: return null
-        val getRadius = XposedHelpers.findFieldIfExists(drawable, "mBlurRadius") ?: return null
-        val setRadius = XposedHelpers.findMethodExactIfExists(drawable, "setBlurRadius", Int::class.javaPrimitiveType)
-            ?: return null
-        return method to object : MethodHook() {
-            override fun after(callback: AfterHookCallback) {
-                if (callback.getThrowable() != null || callback.getArg(2) != false) return
-                val background = (callback.getArg(0) as? View)?.background
-                if (!drawable.isInstance(background)) return
-                val nativeRadius = getRadius.getInt(background)
-                if (XposedHelpers.getAdditionalInstanceField(background, DRAWABLE_RADIUS) == nativeRadius) return
-                val radius = scaledRadius(nativeRadius, percent)
-                if (nativeRadius != radius) {
-                    setRadius.invoke(background, radius)
-                    XposedHelpers.setAdditionalInstanceField(background, DRAWABLE_RADIUS, radius)
                 }
             }
         }
