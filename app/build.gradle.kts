@@ -64,8 +64,8 @@ if (officialRelease) {
     }
 }
 
-val lastVersion = 313
-val lastVersionName = "r14.27.11"
+val lastVersion = 314
+val lastVersionName = "r14.27.12"
 
 fun resolveBuildRevision(): String {
     val prop = project.findProperty("buildRevision")?.toString()

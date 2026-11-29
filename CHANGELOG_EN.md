@@ -4,6 +4,19 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r14.27.12 — 2026-11-29
+
+versionCode 314. Changes since r14.27.11-313:
+
+### User changes
+
+- After the volume plugin reloads, the mute and Do Not Disturb shortcuts follow the classic or side-panel style selected for that panel.
+
+### Engineering notes
+
+- Dual-SIM indicators, network speed and volume shortcuts each manage their own state. Network speed sampling and text styling share a preference observer.
+- The settings UI uses updated Compose libraries and builds against Android SDK 37.1. Android 14 remains the installation and runtime target.
+
 ## r14.27.11-313 — 2026-11-28
 
 versionCode 313. Changes since r14.27.10:
