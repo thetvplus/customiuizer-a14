@@ -170,28 +170,12 @@ internal object SideVolumeMaterial {
     private fun prepareTransparentBackgroundHooks(loader: ClassLoader, entries: MutableList<Pair<Method, MethodHook>>) {
         val dialog = XposedHelpers.findClass(PACKAGE + "MiuiVolumeDialogImpl", loader)
         val column = XposedHelpers.findClass(PACKAGE + "MiuiVolumeDialogImpl\$VolumeColumn", loader)
-        val expanded = XposedHelpers.findField(dialog, "mExpanded")
-        val columns = XposedHelpers.findField(dialog, "mColumns")
-        val temp = XposedHelpers.findField(dialog, "mTempColumn")
-        val columnView = XposedHelpers.findField(column, "view")
-        val slider = XposedHelpers.findField(column, "slider")
-        fun updateColumn(columnOwner: Any?, transparent: Boolean) {
-            if (columnOwner == null) return
-            setTransparentBackground(columnView.get(columnOwner) as? View, transparent)
-            setTransparentBackground(slider.get(columnOwner) as? View, transparent)
-        }
+        val backgrounds = ColumnBackgrounds(dialog, column)
         val update = XposedHelpers.findMethodExact(dialog, "updateColumnH", column)
         val updateTemp = XposedHelpers.findMethodExact(dialog, "updateTempColumnH",
             Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
-        entries += update to afterNative { owner ->
-            val transparent = !expanded.getBoolean(owner)
-            val all = columns.get(owner) as? List<*> ?: return@afterNative
-            for (i in all.indices) updateColumn(all[i], transparent)
-            updateColumn(temp.get(owner), transparent)
-        }
-        entries += updateTemp to afterNative { owner ->
-            updateColumn(temp.get(owner), !expanded.getBoolean(owner))
-        }
+        entries += update to afterNative(backgrounds::updateAll)
+        entries += updateTemp to afterNative(backgrounds::updateTemp)
         val buttons = XposedHelpers.findClass(PACKAGE + "MiuiRingerModeLayout\$RingerButtonHelper", loader)
         val buttonsExpanded = XposedHelpers.findField(buttons, "mExpanded")
         val buttonBlur = XposedHelpers.findField(buttons, "mBlurView")
@@ -203,6 +187,34 @@ internal object SideVolumeMaterial {
         }
         entries += XposedHelpers.findMethodExact(buttons, "onExpanded", Boolean::class.javaPrimitiveType) to updateButton
         entries += buttons.getDeclaredMethod("updateState").apply { isAccessible = true } to updateButton
+    }
+
+    internal class ColumnBackgrounds(dialog: Class<*>, column: Class<*>) {
+        private val expanded = XposedHelpers.findField(dialog, "mExpanded")
+        private val columns = XposedHelpers.findField(dialog, "mColumns")
+        private val temp = XposedHelpers.findField(dialog, "mTempColumn")
+        private val tempContainer = XposedHelpers.findFieldIfExists(dialog, "mTempColumnContainer")
+        private val columnView = XposedHelpers.findField(column, "view")
+        private val slider = XposedHelpers.findField(column, "slider")
+
+        fun updateAll(owner: Any) {
+            val transparent = !expanded.getBoolean(owner)
+            val all = columns.get(owner) as? List<*> ?: return
+            for (i in all.indices) updateColumn(all[i], transparent)
+            updateColumn(temp.get(owner), transparent)
+            // updateExpandedH sets the container's own background before calling updateColumnH.
+            setTransparentBackground(tempContainer?.get(owner) as? View, transparent)
+        }
+
+        fun updateTemp(owner: Any) {
+            updateColumn(temp.get(owner), !expanded.getBoolean(owner))
+        }
+
+        private fun updateColumn(column: Any?, transparent: Boolean) {
+            if (column == null) return
+            setTransparentBackground(columnView.get(column) as? View, transparent)
+            setTransparentBackground(slider.get(column) as? View, transparent)
+        }
     }
 
     private fun afterNative(apply: (Any) -> Unit) = object : MethodHook() {

@@ -1,11 +1,14 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.SeekBar
 import io.github.libxposed.api.XposedInterface
 import org.junit.After
 import org.junit.Assert.*
@@ -56,6 +59,53 @@ class VolumePanelRestorationTest {
         view.background = null
         SideVolumeMaterial.setTransparentBackground(view, false)
         assertNull(view.background)
+    }
+
+    @Test
+    fun firstFoldedUpdateClearsTheTemporaryColumnContainerAndPreservesTheNativeExpandedBackground() {
+        val dialog = SideDialog(activity.get())
+        val backgrounds = SideVolumeMaterial.ColumnBackgrounds(SideDialog::class.java, SideColumn::class.java)
+        val container = dialog.mTempColumnContainer
+        val slider = dialog.mTempColumn.slider
+        val progress = requireNotNull(slider.progressDrawable)
+        val collapsed = ColorDrawable(Color.DKGRAY)
+        container.background = collapsed
+        backgrounds.updateAll(dialog)
+        assertEquals("temporary container on first folded update", Color.TRANSPARENT,
+            (container.background as ColorDrawable).color)
+        assertEquals(Color.TRANSPARENT, (slider.background as ColorDrawable).color)
+        assertSame(progress, slider.progressDrawable)
+        assertEquals(Color.BLUE, (dialog.regularContainer.background as ColorDrawable).color)
+
+        val expanded = ColorDrawable(Color.LTGRAY)
+        dialog.mExpanded = true
+        container.background = expanded
+        backgrounds.updateAll(dialog)
+        assertSame(expanded, container.background)
+
+        dialog.mExpanded = false
+        container.background = collapsed
+        backgrounds.updateAll(dialog)
+        val transparent = container.background
+        backgrounds.updateTemp(dialog)
+        assertSame(transparent, container.background)
+        assertEquals(Color.TRANSPARENT, (transparent as ColorDrawable).color)
+    }
+
+    private class SideColumn(context: Context) {
+        @JvmField val slider = SeekBar(context).apply { setBackgroundColor(Color.DKGRAY) }
+        @JvmField val view = FrameLayout(context).apply { addView(slider) }
+    }
+
+    private class SideDialog(context: Context) {
+        @JvmField var mExpanded = false
+        @JvmField val mColumns = listOf(SideColumn(context))
+        @JvmField val mTempColumn = SideColumn(context)
+        @JvmField val mTempColumnContainer = FrameLayout(context).apply { addView(mTempColumn.view) }
+        val regularContainer = FrameLayout(context).apply {
+            setBackgroundColor(Color.BLUE)
+            addView(mColumns.single().view)
+        }
     }
 
     @After

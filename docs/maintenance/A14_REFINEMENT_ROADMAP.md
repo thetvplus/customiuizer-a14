@@ -101,7 +101,7 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 | Deck | 7603 / 8255 / 8604 的桌面与应用入口共用姿态换算。跟手与收回统一从原生窗口样本求邻卡边缘，保留松手的原生 scroller 和 Spring。缩略图轮廓由原 TaskView RenderNode 投影，90 项 Recents 回归通过。Android 14 独立硬件绘制样本已测深浅卡片的左右投影、缩放、位移与反向隐藏。历史设备证据覆盖慢滑 HOLD、松手、后卡打开、删除回填、反向取消、应用往返及真实横屏窗口 | 当前候选的 Launcher Hook、首次合成帧、长时间横屏 HOLD、POCO 真机、原机观感与可比性能仍待验，见 [#118](https://github.com/thetvplus/customiuizer-a14/issues/118) |
 | Dock | 原生材质、Overview、稳定几何与释放有回归；新增重挂载与陈旧场景回归能识别旧缺陷 | 当前修复的真实消失 / 失模糊、最近任务残留、返回闪现、动画中断及长程设备表现待验；缺少同设备可比性能对照 |
 | Duo、Home Indicator、音量 | 已核对样本的 ABI、状态 / 绘制 owner 与原生调用链；几何和部分状态有 Host / 短时设备证据 | 全状态、所有方向、快速中断、独立宿主、原机动态轨迹与设备性能，不由同签名推断通过 |
-| 普通 Toast 主题 | 四份 A14 样本的 SystemUI 材质分支会替换框架背景、文字颜色和垂直偏移。fuxi 国行、台版与 munch 的 ToastPresenter 还会通过 ToastStubImpl 在布局后替换背景，duchamp 的同一入口直接显示普通窗口。Host 回归覆盖首次布局保留主题背景、还原材质偏移和原生回退 | [#139](https://github.com/thetvplus/customiuizer-a14/issues/139) / [#144](https://github.com/thetvplus/customiuizer-a14/issues/144) 待实机核对默认主题大小、点九装饰与文字位置，以及切换深浅色、自定义位置和关闭选项后的表现 |
+| 普通 Toast 主题 | 四份 A14 样本的 SystemUI 材质分支会替换框架背景、文字颜色和垂直偏移。fuxi 国行、台版与 munch 的 ToastPresenter 还会通过 ToastStubImpl 在布局后替换背景，duchamp 的同一入口直接显示普通窗口。Host 回归覆盖首次布局保留主题背景、还原材质偏移和原生回退 | [#139 的主题需求](https://github.com/thetvplus/customiuizer-a14/issues/139) 已在 [#144 确认 313 版 Toast 显示正常](https://github.com/thetvplus/customiuizer-a14/issues/144#issuecomment-7249417190)。深浅色切换、自定义位置和关闭选项仍缺逐项验收 |
 | 侧边音量条背景 | 折叠音量柱和快捷键的局部背景由插件的音量模糊视图处理，百分比与窗口后方的模糊独立 | [#140](https://github.com/thetvplus/customiuizer-a14/issues/140) 验收默认、0%、中间值、100%、折叠往返、快捷键切换以及系统模糊关闭后的表现 |
 | 温度／电流、电源长按、最近任务菜单 | Host 已复现重复定时链、旧按压误触发和菜单任务残留；集成续审又复现两项按键功能同时启用时，电源先按、音量后按仍触发旧手电任务，已补取消交接及真实双 Hook / Handler 回归。复用既有身份与队列，不增加监听或采样 | 当前候选的目标 ROM 部署、实体按键交接、长期资源及性能；队列消息与保留链证据不等于设备 CPU / PSS 收益 |
 | Wi-Fi 共享入口 | 两项选项启用时原生拦截由 2→1，原生执行仍为一次且不物化参数数组；原回调对照保持正常行为。四份 A14 原件的方法 / 字段已核对，执行边界见[架构](../../ARCHITECTURE.md#api-102-安装与-service) | 当前候选与 Duo / 其它模块组合的实机表现、主线程耗时及功耗；不由 Host 调用数推断整机收益。移动信号的不同优先级、初始分支和嵌套更新继续独立 |
@@ -213,7 +213,7 @@ Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析�
 - 信号图标按 SIM、等级、明暗和用户样式选取，音量面板子 View 的 ID 由宿主提供。相关资源名在首次需要时解析，保留 `DiscouragedApi` 告警以便 ROM 变化时复核。状态栏和控制中心的可见性判断已使用现有 KTX 扩展，编译后直接读取或设置原生 View 的可见性。
 - Debug Lint 的私有 AppCompat 搜索文案已有公开系统资源可替代。其他私有图形和无障碍描述随库升级验证。灵动岛单击由 GestureDetector 在抬起或双击判定结束后调用 performClick；直接在触摸回调补调会重复派发。系统服务 Context 的 StaticFieldLeak 告警应沿服务替换、关闭及回调释放逐条核实。
 - 生产构建沿用 Kotlin 2.4.21。2.5.0-RC2 的独立候选验证覆盖语言与 API 级别 2.4，切换语言级别仍需独立验证。DECK 的 JVM 测试直接使用已有 AndroidX DynamicAnimation 依赖中的 FloatPropertyCompat。[Kotlin 发行记录](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0-RC2)
-- 已核对四份 A14 SystemUI 的控制中心展开路径。设置只缩放当前控制器的模糊调用，主题贴图透明度与切换进度继续使用原生值。侧边音量条区分跟随系统和显式 0%。原反馈主题的显示效果和首次输入后的宿主表现待实机复验。
+- 已核对四份 A14 ROM 及 [#148](https://github.com/thetvplus/customiuizer-a14/issues/148) 附带的 SystemUI、音量插件和完整主题。控制中心日夜主题使用同一点九图，贴图透明度和切换进度共用原生展开比例。模块仅缩放模糊调用。侧边音量条区分跟随系统与显式 0%。显式选择 0% 时，首次折叠也会清除临时音量柱父容器的独立底色。原主题视觉效果和首次输入后的宿主表现待反馈者复验。
 - 备份恢复先迁移历史值，按设置的存储类型校验后再替换本地偏好。应用选择器保留查询范围外的分身选择，只清理经核实已不存在的分身。
 - 普通应用查询已使用 API 34 可用的类型化 PackageManager flags。Fragment 的结果回传仍跨页面依赖请求码、目标 Fragment 与重建时机，迁移需要发送端和接收端一起验证。独立源码风险扫描的指纹包含行号，已有基线发生漂移；复核时先与同输入的父版本比对，保留原 disposition。
 
