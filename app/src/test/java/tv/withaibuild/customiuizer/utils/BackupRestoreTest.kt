@@ -243,16 +243,16 @@ class BackupRestoreTest {
     @Test
     fun unavailableAppCannotHideAnInvalidProfileTypeDuringRestore() {
         val prefs = FakeSharedPreferences().apply { put("pref_key_miuizer_locale", "en") }
-        val entries = mapOf<String, Any>(
+        val entries = hashMapOf<String, Any>(
             "pref_key_system_calendar_app" to "missing.app|Calendar",
             "pref_key_system_calendar_app_user" to "999",
         )
-        val result = BackupRestore.performRestore(
-            ByteArrayInputStream(BackupFormatV2.encode(entries)), prefs, setOf("available.app"),
-        )
-        assertEquals(BackupRestore.Status.FAILURE, result.status)
-        assertEquals(1, result.invalidSkipped)
-        assertTrue(prefs.commitSnapshots.isEmpty())
+        for (bytes in listOf(BackupFormatV2.encode(entries), serialize(entries))) {
+            val result = BackupRestore.performRestore(ByteArrayInputStream(bytes), prefs, setOf("available.app"))
+            assertEquals(BackupRestore.Status.FAILURE, result.status)
+            assertEquals(1, result.invalidSkipped)
+            assertTrue(prefs.commitSnapshots.isEmpty())
+        }
     }
 
     @Test
@@ -604,7 +604,7 @@ class BackupRestoreTest {
     fun performRestoreSanitizesAppSelectionsAndReportsRestoredCount() {
         val map = HashMap<String, Any?>()
         map["pref_key_system_clock_app"] = "com.missing|com.missing.Clock"
-        map["pref_key_system_clock_app_user"] = "123"
+        map["pref_key_system_clock_app_user"] = 0
         map["pref_key_system_blocktoasts_apps"] = HashSet<String>().apply {
             add("com.present")
             add("com.missing")
@@ -627,7 +627,7 @@ class BackupRestoreTest {
         assertEquals(2, result.restored)
         assertEquals("keep", prefs.getString("pref_key_miuizer_locale", null))
         assertNull(prefs.getString("pref_key_system_clock_app", null))
-        assertNull(prefs.getString("pref_key_system_clock_app_user", null))
+        assertFalse(prefs.contains("pref_key_system_clock_app_user"))
         @Suppress("UNCHECKED_CAST")
         val set = prefs.getStringSet("pref_key_system_blocktoasts_apps", emptySet()) as Set<String>
         assertEquals(setOf("com.present"), set)
