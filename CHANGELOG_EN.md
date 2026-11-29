@@ -11,6 +11,10 @@ versionCode 314. Changes since r14.27.11-313:
 ### User changes
 
 - After the volume plugin reloads, the mute and Do Not Disturb shortcuts follow the classic or side-panel style selected for that panel.
+- A backup with an incorrectly typed setting now leaves the current preferences and launcher icon state intact.
+- Opening settings, restoring a backup or opening the app picker preserves Dual Apps selections that the current package query cannot verify.
+- The status bar uses the actual sampling interval for network speed, avoiding inflated readings after sleep or a delayed refresh. Rebuilding a status bar recalculates icon placement and restores left-side icon visibility for that instance.
+- Removed the options to disable APK signature verification and allow legacy APK signature schemes. If either option was enabled, reboot after updating to restore the platform's signature checks. Both settings are ignored in old backups.
 
 ### Engineering notes
 

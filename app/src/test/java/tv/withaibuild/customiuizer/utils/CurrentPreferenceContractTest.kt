@@ -96,8 +96,9 @@ class CurrentPreferenceContractTest {
     }
 
     @Test
-    fun retiredMediaCardIsPrunedAfterEarlierMigrationsAndIgnoredOnRestore() {
-        val retired = listOf("system_media_ios_card", "pref_key_system_media_ios_card")
+    fun retiredSettingsArePrunedAfterEarlierMigrationsAndIgnoredOnRestore() {
+        val retired = listOf("system_media_ios_card", "system_apksign", "system_disableintegrity")
+            .flatMap { listOf(it, "pref_key_$it") }
         val retained = "pref_key_system_island_media"
         val entries = (retired + retained).associateWith { true }
         for (revision in listOf(0, CurrentPreferenceContract.CONTRACT_REVISION)) {

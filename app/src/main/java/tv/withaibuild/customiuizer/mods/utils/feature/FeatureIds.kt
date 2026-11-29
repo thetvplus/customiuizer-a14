@@ -119,14 +119,6 @@ data object FirstVolumePressFeatureId : FeatureId {
     override val id = 26
     override val name = "first_volume_press"
 }
-data object NoSignatureVerifyServiceFeatureId : FeatureId {
-    override val id = 27
-    override val name = "no_signature_verify_service"
-}
-data object DisableSystemIntegrityFeatureId : FeatureId {
-    override val id = 28
-    override val name = "disable_system_integrity"
-}
 data object MuffledVibrationFeatureId : FeatureId {
     override val id = 29
     override val name = "muffled_vibration"

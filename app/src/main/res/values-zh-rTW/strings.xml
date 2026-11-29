@@ -263,9 +263,6 @@
     <string name="system_other_wallpaper_scale_title">壁紙縮放級別</string>
     <string name="system_epm_title">擴展電源功能表</string>
     <string name="system_downgrade_title">允許降級</string>
-    <string name="system_apksign_title">禁用簽名認證</string>
-    <string name="system_disableintegrity_title">允許舊版 APK 簽章方案</string>
-    <string name="system_apksign_summ">APK簽名與已安裝應用不同時允許對其進行更新</string>
     <string name="system_nooverscroll_title">禁用彈性滾動</string>
     <string name="system_removesecure_title">禁用安全內容保護</string>
     <string name="system_remove_startactconfirm_title">移除啟動應用確認</string>

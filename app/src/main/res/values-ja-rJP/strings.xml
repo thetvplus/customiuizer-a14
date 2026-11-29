@@ -283,9 +283,6 @@
     <string name="system_epm_action_recovery_title">リカバリー</string>
     <string name="system_epm_action_recovery_confirm_title">リカバリーモードで再起動</string>
     <string name="system_downgrade_title">ダウングレードを許可する</string>
-    <string name="system_apksign_title">署名の検証を無効化する</string>
-    <string name="system_disableintegrity_title">システムの整合性の検証を無効化する</string>
-    <string name="system_apksign_summ">APKの署名がインストールされているアプリと異なる場合でもアップデートが可能になります</string>
     <string name="system_nooverscroll_title">オーバースクロールを無効化する</string>
     <string name="system_removesecure_title">セキュアコンテンツ保護を無効化する</string>
     <string name="system_remove_startactconfirm_title">アプリを開く確認を無効化</string>

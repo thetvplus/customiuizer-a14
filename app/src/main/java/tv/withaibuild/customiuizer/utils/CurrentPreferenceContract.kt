@@ -144,6 +144,7 @@ internal object CurrentPreferenceContract {
         // Narrow retirement even for users whose general contract migration is complete.
         // Existing backups are filtered by DROPPED_KEYS at import/export as well.
         val retiredAfterRevision = arrayOf(
+            "system_apksign", "system_disableintegrity",
             "system_island_expanded_width", "system_island_icons", "system_island_concise",
             "system_island_controls", "system_island_gestures", "system_island_gestures_horizontal",
             "system_island_gestures_vertical", "system_island_simplified",

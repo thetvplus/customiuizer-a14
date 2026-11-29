@@ -496,40 +496,6 @@ internal class FirstVolumePressFeature(
     override fun installHook() = SystemAudioHooks.FirstVolumePressHook(lpparam)
 }
 
-internal class NoSignatureVerifyServiceFeature(
-    lpparam: XposedModuleInterface.SystemServerStartingParam
-) : BaseSystemServerFeature(
-    lpparam,
-    NoSignatureVerifyServiceFeatureId,
-    "No Signature Verify Service",
-    "system_apksign"
-) {
-    companion object {
-        @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("system_apksign")
-    }
-
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemSecurityHooks.NoSignatureVerifyServiceHook(lpparam)
-}
-
-internal class DisableSystemIntegrityFeature(
-    lpparam: XposedModuleInterface.SystemServerStartingParam
-) : BaseSystemServerFeature(
-    lpparam,
-    DisableSystemIntegrityFeatureId,
-    "Disable System Integrity",
-    "system_disableintegrity"
-) {
-    companion object {
-        @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("system_disableintegrity")
-    }
-
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemSecurityHooks.DisableSystemIntegrityHook(lpparam)
-}
-
 internal class MuffledVibrationFeature(
     lpparam: XposedModuleInterface.SystemServerStartingParam
 ) : BaseSystemServerFeature(
@@ -1183,24 +1149,6 @@ object SystemServerFeatures {
             phase = InstallPhase.SYSTEM_SERVER_STARTING,
             enabled = { prefs -> FirstVolumePressFeature.evaluateEnabled(prefs) },
             factory = { FirstVolumePressFeature(lpparam) },
-        ),
-        LazyFeatureSpec(
-            id = NoSignatureVerifyServiceFeatureId,
-            name = "No Signature Verify Service",
-            preferenceKey = "system_apksign",
-            target = FeatureTarget.SYSTEM_SERVER,
-            phase = InstallPhase.SYSTEM_SERVER_STARTING,
-            enabled = { prefs -> NoSignatureVerifyServiceFeature.evaluateEnabled(prefs) },
-            factory = { NoSignatureVerifyServiceFeature(lpparam) },
-        ),
-        LazyFeatureSpec(
-            id = DisableSystemIntegrityFeatureId,
-            name = "Disable System Integrity",
-            preferenceKey = "system_disableintegrity",
-            target = FeatureTarget.SYSTEM_SERVER,
-            phase = InstallPhase.SYSTEM_SERVER_STARTING,
-            enabled = { prefs -> DisableSystemIntegrityFeature.evaluateEnabled(prefs) },
-            factory = { DisableSystemIntegrityFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = MuffledVibrationFeatureId,

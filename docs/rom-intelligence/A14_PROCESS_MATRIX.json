@@ -339,32 +339,6 @@
       "deniedProcess": ""
     },
     {
-      "featureIdInt": 27,
-      "featureIdName": "no_signature_verify_service",
-      "name": "No Signature Verify Service",
-      "preferenceKey": "system_apksign",
-      "target": "SYSTEM_SERVER",
-      "phase": "SYSTEM_SERVER_STARTING",
-      "installer": "SystemServerFeatures",
-      "installHook": "SystemSecurityHooks.NoSignatureVerifyServiceHook(lpparam)",
-      "enableCondition": "prefs.getBoolean(\"system_apksign\")",
-      "allowedProcess": "system_server",
-      "deniedProcess": ""
-    },
-    {
-      "featureIdInt": 28,
-      "featureIdName": "disable_system_integrity",
-      "name": "Disable System Integrity",
-      "preferenceKey": "system_disableintegrity",
-      "target": "SYSTEM_SERVER",
-      "phase": "SYSTEM_SERVER_STARTING",
-      "installer": "SystemServerFeatures",
-      "installHook": "SystemSecurityHooks.DisableSystemIntegrityHook(lpparam)",
-      "enableCondition": "prefs.getBoolean(\"system_disableintegrity\")",
-      "allowedProcess": "system_server",
-      "deniedProcess": ""
-    },
-    {
       "featureIdInt": 29,
       "featureIdName": "muffled_vibration",
       "name": "Muffled Vibration",

@@ -73,8 +73,6 @@ object SystemServerFirstEnableContract {
         lazyB("force_close", "system_forceclose", "SystemWindowHooks.ForceCloseHook", "prefs_system_other", "SYSTEMUI|SECURITY_CENTER"),
         lazyB("hide_proximity_warning", "system_hideproxywarn", "SystemDisplayHooks.HideProximityWarningHook", "prefs_system_screen", "SYSTEMUI"),
         lazyB("first_volume_press", "system_firstpress", "SystemAudioHooks.FirstVolumePressHook", "prefs_system_audio", "SYSTEMUI"),
-        lazyB("no_signature_verify_service", "system_apksign", "SystemSecurityHooks.NoSignatureVerifyServiceHook", "prefs_various_package_installer", "NONE"),
-        lazyB("disable_system_integrity", "system_disableintegrity", "SystemSecurityHooks.DisableSystemIntegrityHook", "prefs_system_other", "SYSTEMUI|SECURITY_CENTER"),
         lazyB("muffled_vibration", "system_vibration_amp", "SystemAudioHooks.MuffledVibrationHook", "prefs_system_vibration_amp", "NONE"),
         lazyB("clear_all_tasks", "system_clearalltasks", "SystemWindowHooks.ClearAllTasksHook", "prefs_system_recents", "LAUNCHER"),
         lazyB("force_dark_all_apps", "system_force_darken_allapps", "SystemDisplayHooks.ForceDarkAllAppsHook", "prefs_system_other", "SYSTEMUI|SECURITY_CENTER"),

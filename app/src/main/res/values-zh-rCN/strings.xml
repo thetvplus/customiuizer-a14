@@ -305,9 +305,6 @@
     <string name="system_epm_action_recovery_title">Recovery 模式</string>
     <string name="system_epm_action_recovery_confirm_title">重启至 Recovery 模式</string>
     <string name="system_downgrade_title">允许降级</string>
-    <string name="system_apksign_title">禁用签名认证</string>
-    <string name="system_disableintegrity_title">允许旧版 APK 签名方案</string>
-    <string name="system_apksign_summ">APK的签名与已安装的不相同时，也允许对其进行更新。APK须含V2或以上版本的签名</string>
     <string name="system_nooverscroll_title">禁用弹性滚动</string>
     <string name="system_removesecure_title">禁用安全内容保护</string>
     <string name="system_remove_startactconfirm_title">移除启动应用确认</string>

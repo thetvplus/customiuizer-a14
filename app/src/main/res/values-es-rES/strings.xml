@@ -260,9 +260,6 @@
     <string name="system_other_wallpaper_scale_title">Nivel de zoom de fondo de pantalla</string>
     <string name="system_epm_title">Menú de apagado extendido</string>
     <string name="system_downgrade_title">Permitir volver a la versión anterior</string>
-    <string name="system_apksign_title">Desactivar verificación de firmas</string>
-    <string name="system_disableintegrity_title">Desactivar verificación de integridad del sistema</string>
-    <string name="system_apksign_summ">Permitir actualizar apps aun cuando la firma del APK sea diferente a la instalada</string>
     <string name="system_nooverscroll_title">Desactivar desplazamiento excesivo</string>
     <string name="system_removesecure_title">Desactivar protección de contenido seguro</string>
     <string name="system_remove_startactconfirm_title">Remover confirmación de inicio en cadena</string>

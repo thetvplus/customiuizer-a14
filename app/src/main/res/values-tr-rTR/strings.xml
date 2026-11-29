@@ -244,9 +244,6 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_other_wallpaper_scale_title">Duvar kağıdı yakınlaştırma düzeyi</string>
     <string name="system_epm_title">Genişletilmiş güç menüsü</string>
     <string name="system_downgrade_title">Sürüm düşürmeye izin ver</string>
-    <string name="system_apksign_title">İmza doğrulamasını devre dışı bırak</string>
-    <string name="system_disableintegrity_title">Sistem bütünlüğü doğrulamasını devre dışı bırak</string>
-    <string name="system_apksign_summ">APK imzası yüklü olandan farklı olsa bile uygulama güncellemesine izin ver</string>
     <string name="system_nooverscroll_title">Fazla kaydırmayı devre dışı bırak</string>
     <string name="system_removesecure_title">Güvenli içerik korumasını devre dışı bırakın</string>
     <string name="system_remove_startactconfirm_title">Açık uygulamayı kaldırmayı onayla</string>

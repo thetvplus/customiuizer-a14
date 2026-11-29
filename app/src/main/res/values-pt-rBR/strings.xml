@@ -283,9 +283,6 @@
     <string name="system_epm_action_recovery_title">Recovery</string>
     <string name="system_epm_action_recovery_confirm_title">Reiniciar no modo recovery</string>
     <string name="system_downgrade_title">Permitir downgrade</string>
-    <string name="system_apksign_title">Desativar verificação de assinatura</string>
-    <string name="system_disableintegrity_title">Desativar verificação de integridade do sistema</string>
-    <string name="system_apksign_summ">Permite a atualização de apps mesmo quando a assinatura do APK for diferente da instalada</string>
     <string name="system_nooverscroll_title">Desativar rolagem além do limite</string>
     <string name="system_removesecure_title">Desativar proteção de conteúdo seguro</string>
     <string name="system_remove_startactconfirm_title">Remover confirmação de app aberto</string>

@@ -71,23 +71,6 @@
                     "android:title": "@string/system_downgrade_title",
                     "android:defaultValue": "false"
                   }
-                },
-                {
-                  "type": "toggle",
-                  "attributes": {
-                    "android:key": "pref_key_system_apksign",
-                    "android:title": "@string/system_apksign_title",
-                    "android:summary": "@string/system_apksign_summ",
-                    "android:defaultValue": "false"
-                  }
-                },
-                {
-                  "type": "toggle",
-                  "attributes": {
-                    "android:key": "pref_key_system_disableintegrity",
-                    "android:title": "@string/system_disableintegrity_title",
-                    "android:defaultValue": "false"
-                  }
                 }
               ]
             }

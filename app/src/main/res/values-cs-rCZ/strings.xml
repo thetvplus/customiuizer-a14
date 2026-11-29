@@ -278,9 +278,6 @@
     <string name="system_epm_action_recovery_title">Recovery</string>
     <string name="system_epm_action_recovery_confirm_title">Restartovat do režimu recovery</string>
     <string name="system_downgrade_title">Povolit downgrade</string>
-    <string name="system_apksign_title">Zakázat ověřování podpisů</string>
-    <string name="system_disableintegrity_title">Zakázat ověřování integrity systému</string>
-    <string name="system_apksign_summ">Povolit aktualizace aplikací, i když se podpis APK liší od nainstalovaného</string>
     <string name="system_nooverscroll_title">Zakázat přetažení</string>
     <string name="system_removesecure_title">Vypnout ochranu zabezpečení obsahu</string>
     <string name="system_remove_startactconfirm_title">Odstranit potvrzení o otevření aplikace</string>

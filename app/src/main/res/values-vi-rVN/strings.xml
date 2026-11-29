@@ -283,9 +283,6 @@
     <string name="system_epm_action_recovery_title">Recovery</string>
     <string name="system_epm_action_recovery_confirm_title">Khởi động lại vào chế độ recovery</string>
     <string name="system_downgrade_title">Cho phép cài ứng dụng hạ cấp</string>
-    <string name="system_apksign_title">Vô hiệu hóa xác thực chữ ký</string>
-    <string name="system_disableintegrity_title">Vô hiệu hóa xác minh tính toàn vẹn của hệ thống</string>
-    <string name="system_apksign_summ">Cho phép cập nhật APK khi chữ ký của APK khác với ứng dụng đã cài đặt</string>
     <string name="system_nooverscroll_title">Vô hiệu hóa cuộn đàn hồi</string>
     <string name="system_removesecure_title">Vô hiệu hóa bảo vệ nội dung an toàn</string>
     <string name="system_remove_startactconfirm_title">Xóa xác nhận ứng dụng đang mở</string>
