@@ -23,9 +23,11 @@ def build(sdk: Path, output: Path) -> Path:
     windows = sys.platform == "win32"
     java_bin = Path(env["JAVA_HOME"]) / "bin" if env.get("JAVA_HOME") else Path()
     tools = sdk / "build-tools/36.0.0"
-    platform = sdk / "platforms/android-37.0/android.jar"
+    platform = sdk / "platforms/android-37.1/android.jar"
     def run(args):
-        result = subprocess.run([str(a) for a in args], capture_output=True, text=True, env=env, timeout=90)
+        result = subprocess.run(
+            [str(a) for a in args], capture_output=True, text=True, errors="replace", env=env, timeout=90
+        )
         if result.returncode:
             raise RuntimeError(f"Fixture tool failed: {Path(args[0]).name}\n{result.stderr[-2000:]}")
     output.mkdir(parents=True, exist_ok=False)
