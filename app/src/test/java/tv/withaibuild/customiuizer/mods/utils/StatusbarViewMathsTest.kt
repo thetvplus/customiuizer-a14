@@ -3,7 +3,7 @@ package tv.withaibuild.customiuizer.mods.utils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import tv.withaibuild.customiuizer.mods.resolveNetSpeedTypefaceStyle
+import tv.withaibuild.customiuizer.mods.networkspeed.resolveNetSpeedTypefaceStyle
 
 class StatusbarViewMathsTest {
 

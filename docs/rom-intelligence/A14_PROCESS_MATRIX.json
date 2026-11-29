@@ -1256,8 +1256,8 @@
       "target": "SYSTEM_UI",
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
-      "installHook": "SystemUIStatusBarHooks.DetailedNetSpeedHook(lpparam)",
-      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1",
+      "installHook": "NetworkSpeedControllerHooks.installDetailed(lpparam)",
+      "enableCondition": "NetworkSpeedMode.read(prefs) > NetworkSpeedMode.NATIVE",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -1269,8 +1269,8 @@
       "target": "SYSTEM_UI",
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
-      "installHook": "SystemUIStatusBarHooks.NetSpeedStyleHook(lpparam)",
-      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1 || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
+      "installHook": "NetworkSpeedStyle.install(lpparam)",
+      "enableCondition": "NetworkSpeedMode.read(prefs) > NetworkSpeedMode.NATIVE || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },

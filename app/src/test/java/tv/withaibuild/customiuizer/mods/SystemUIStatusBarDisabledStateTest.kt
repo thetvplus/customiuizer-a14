@@ -1,5 +1,8 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedPreferences
+import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedControllerHooks
+import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedStyle
 import io.github.libxposed.api.XposedModuleInterface
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,10 +43,7 @@ class SystemUIStatusBarDisabledStateTest {
 
     @Test
     fun allDisabled_netSpeedRuntimeState_isNull() {
-        val field = getSystemUiStatusBarField("netSpeedRuntimeState")
-        if (field != null) {
-            assertNull("B1/B2 holder must be null when no net-speed feature is installed", field.get(SystemUIStatusBarHooks))
-        }
+        assertNull("B1/B2 holder must be null when no net-speed feature is installed", netSpeedRuntimeField().get(NetworkSpeedPreferences))
         // Old implementation: the field does not exist, and the old eager fields are still present.
         assertNullField("currentNetSpeedTextStyleSnapshot")
         assertNullField("netSpeedSnapshotIdGenerator")
@@ -98,7 +98,7 @@ class SystemUIStatusBarDisabledStateTest {
 
     @Test
     fun b1Only_netSpeedStyleStateExists_detailedAndB3DoNot() {
-        SystemUIStatusBarHooks.NetSpeedStyleHook(fakePackageReadyParam())
+        NetworkSpeedStyle.install(fakePackageReadyParam())
 
         val netSpeedState = requireNetSpeedRuntimeState()
         assertNotNull("B1 styleState must exist after NetSpeedStyleHook", getFieldValue(netSpeedState, "styleState"))
@@ -108,7 +108,7 @@ class SystemUIStatusBarDisabledStateTest {
 
     @Test
     fun b2Only_detailedStateExists_styleAndB3DoNot() {
-        SystemUIStatusBarHooks.DetailedNetSpeedHook(fakePackageReadyParam())
+        NetworkSpeedControllerHooks.installDetailed(fakePackageReadyParam())
 
         val netSpeedState = requireNetSpeedRuntimeState()
         assertNotNull("B2 detailedState must exist after DetailedNetSpeedHook", getFieldValue(netSpeedState, "detailedState"))
@@ -122,7 +122,7 @@ class SystemUIStatusBarDisabledStateTest {
 
         val b3State = requireIconVisibilityRuntimeState()
         assertNotNull(b3State)
-        assertTrue("B1/B2 holder must still be null", getSystemUiStatusBarField("netSpeedRuntimeState")?.get(SystemUIStatusBarHooks) == null)
+        assertTrue("B1/B2 holder must still be null", netSpeedRuntimeField().get(NetworkSpeedPreferences) == null)
         assertTrue("layout holder must still be null", getSystemUiStatusBarField("layoutRuntimeState")?.get(SystemUIStatusBarHooks) == null)
     }
 
@@ -140,8 +140,8 @@ class SystemUIStatusBarDisabledStateTest {
 
     @Test
     fun b1AndB2_shareOneObserver() {
-        SystemUIStatusBarHooks.DetailedNetSpeedHook(fakePackageReadyParam())
-        SystemUIStatusBarHooks.NetSpeedStyleHook(fakePackageReadyParam())
+        NetworkSpeedControllerHooks.installDetailed(fakePackageReadyParam())
+        NetworkSpeedStyle.install(fakePackageReadyParam())
 
         val netSpeedState = requireNetSpeedRuntimeState()
         assertNotNull(getFieldValue(netSpeedState, "styleState"))
@@ -153,8 +153,8 @@ class SystemUIStatusBarDisabledStateTest {
 
     @Test
     fun b2AndB1_shareOneObserver() {
-        SystemUIStatusBarHooks.NetSpeedStyleHook(fakePackageReadyParam())
-        SystemUIStatusBarHooks.DetailedNetSpeedHook(fakePackageReadyParam())
+        NetworkSpeedStyle.install(fakePackageReadyParam())
+        NetworkSpeedControllerHooks.installDetailed(fakePackageReadyParam())
 
         val netSpeedState = requireNetSpeedRuntimeState()
         val observer = getFieldValue(netSpeedState, "observer") ?: fail("shared observer must exist")
@@ -196,7 +196,7 @@ class SystemUIStatusBarDisabledStateTest {
     private fun resetAllStatusBarRuntimeState() {
         // Unregister B1/B2 shared observer.
         try {
-            PreferenceObserverRegistry.unregisterPreferenceObserver(SystemUIStatusBarHooks)
+            PreferenceObserverRegistry.unregisterPreferenceObserver(NetworkSpeedPreferences)
         } catch (t: Throwable) {
             // ignore if not registered
         }
@@ -223,10 +223,13 @@ class SystemUIStatusBarDisabledStateTest {
         }
 
         // Null out holders.
-        getSystemUiStatusBarField("netSpeedRuntimeState")?.set(SystemUIStatusBarHooks, null)
+        netSpeedRuntimeField().set(NetworkSpeedPreferences, null)
         getSystemUiStatusBarField("iconVisibilityRuntimeState")?.set(SystemUIStatusBarHooks, null)
         getSystemUiStatusBarField("layoutRuntimeState")?.set(SystemUIStatusBarHooks, null)
     }
+
+    private fun netSpeedRuntimeField() =
+        NetworkSpeedPreferences::class.java.getDeclaredField("netSpeedRuntimeState").apply { isAccessible = true }
 
     private fun getSystemUiStatusBarField(name: String): Field? =
         try {
@@ -236,13 +239,10 @@ class SystemUIStatusBarDisabledStateTest {
         }
 
     private fun assertNullField(name: String) {
-        val field = try {
-            SystemUIStatusBarHooks::class.java.getDeclaredField(name).apply { isAccessible = true }
-        } catch (e: NoSuchFieldException) {
-            null
-        }
-        if (field != null) {
-            fail("Old eager field '$name' must not be a top-level field after C3; found $field")
+        for (owner in listOf(SystemUIStatusBarHooks::class.java, NetworkSpeedPreferences::class.java, NetworkSpeedStyle::class.java)) {
+            if (owner.declaredFields.any { it.name == name }) {
+                fail("Eager field '$name' on ${owner.simpleName}")
+            }
         }
     }
 
@@ -256,9 +256,7 @@ class SystemUIStatusBarDisabledStateTest {
     }
 
     private fun requireNetSpeedRuntimeState(): Any {
-        val f = getSystemUiStatusBarField("netSpeedRuntimeState")
-            ?: error("netSpeedRuntimeState field must exist")
-        return f.get(SystemUIStatusBarHooks)
+        return netSpeedRuntimeField().get(NetworkSpeedPreferences)
             ?: error("netSpeedRuntimeState must not be null after a net-speed hook is installed")
     }
 
