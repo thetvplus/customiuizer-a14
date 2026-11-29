@@ -60,11 +60,15 @@ R8 保留入口、Hooker、JNI、ServiceLoader 及设置进程与 compileOnly AP
 | --- | --- |
 | `MainModule`、`installers`、`mods/utils/feature` | 入口、路由、稳定 ID 和安装目录 |
 | `mods/island` | `DynamicIslandActivities` ROM 接入；Controller 持有安全 / 会话 / 租约，View / Motion / Sizing 呈现；输入容器只管 touchableRegion |
-| `mods/duostatusbar`、`clock`、`battery` | 独立功能状态与 View |
+| `mods/duostatusbar`、`mods/clock`、`mods/statusicons` | 独立功能状态与 View |
+| `mods/systemserver` | 多个 system_server 功能共用的宿主线程入口，使用调用方的 ClassLoader 取得系统 Handler。 |
+| `mods/openwith` | 打开方式过滤与设置页共同使用的已持久化 MIME 位标志。 |
+| `mods/animationscale` | 窗口、过渡和 Animator 的广播编号、系统设置键与滑条偏好键。页面读取当前值，已授权的桥接接收器负责写入。 |
 | `mods/vpn` | system_server 原生应用 / VPN 事件、单目标连接所有权；设置只读桥不传输 VPN 凭据 |
 | Launcher Dock Hook / 装饰 / 材质 | HotSeats 所有权及背景，见 [Dock](docs/features/dock/README.md) |
 | `mods/recents` | 卡片几何、命中、窗口票据及原生运动参数，见 [Deck](docs/features/ios18-recents-reference.md) |
 | `mods/utils` | 跨功能 Hook、安全、ClassLoader 缓存及生命周期机制 |
+| `ui/apps` | 设置进程的应用目录查询、图标解码及缓存。选择器持有当前列表，包变化和内存回收通过 SettingsMemoryTrim 使共享缓存失效。 |
 | `utils`、`prefs`、`subs` | 设置界面、持久化、页面控制器 |
 | `app/src/test` | 按对应功能包组织 JVM / Android 模型回归 |
 | `tools`、`tools/tests`、`.github/workflows` | 生成器、契约工具及 CI / 发布，见[工具索引](docs/TOOLS.md) |

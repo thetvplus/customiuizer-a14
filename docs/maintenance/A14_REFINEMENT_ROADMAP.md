@@ -205,6 +205,13 @@ Native 审计沿实际消费者区分计算与宿主工作，当前不增加生�
 
 Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析中影响最大的项目规则保护 626 个 Hooker 类的合并隔离，防止设置应用提前解析 compileOnly API；不为分析分数删除该合同。重复许可证、资源配置及 Open With 样本有来源或消费者，未按内容相同直接删除。最终入口、延迟边界、API 102、映射、资源与未签名产物检查的私有入口为 `.di-evidence/cold-start-artifact-receipt.json`。Host 状态项、产物差异及 R8 分数不换算设备启动毫秒、P95/P99 或持续内存收益。
 
+## 代码职责与告警复核
+
+- 设置应用目录、图标和系统后台 Handler 的消费者见[功能所有权](../../ARCHITECTURE.md#功能所有权与源码位置)。状态栏仍在同一对象维护网速采样、文字样式和图标位置，控制中心也同时维护音量弹窗、磁贴和手势。后续修改对应功能时，应连同快照、观察者、挂载与释放一起拆出；独立 Feature 的声明继续按安装阶段在目录内聚合。
+- Debug Lint 的私有 AppCompat 搜索文案已有公开系统资源可替代。其他私有图形和无障碍描述随库升级验证。灵动岛单击由 GestureDetector 在抬起或双击判定结束后调用 performClick；直接在触摸回调补调会重复派发。系统服务 Context 的 StaticFieldLeak 告警应沿服务替换、关闭及回调释放逐条核实。
+- 生产构建沿用 Kotlin 2.4.21。2.5.0-RC2 的独立候选验证覆盖语言与 API 级别 2.4，切换语言级别仍需独立验证。DECK 的 JVM 测试直接使用已有 AndroidX DynamicAnimation 依赖中的 FloatPropertyCompat。[Kotlin 发行记录](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0-RC2)
+- 普通应用查询已使用 API 34 可用的类型化 PackageManager flags。Fragment 的结果回传仍跨页面依赖请求码、目标 Fragment 与重建时机，迁移需要发送端和接收端一起验证。独立源码风险扫描的指纹包含行号，已有基线发生漂移；复核时先与同输入的父版本比对，保留原 disposition。
+
 ## 仓库安全待办
 
 - 独立依赖图在 [master 运行](https://github.com/thetvplus/customiuizer-a14/actions/runs/43043479358)完成生成与隔离提交。迁移前 [main 运行](https://github.com/thetvplus/customiuizer-a14/actions/runs/42529732427)保留首次验收依据。依赖输入变更后按 [CI 入口](../TESTING.md#ci)刷新。

@@ -1,14 +1,13 @@
 package tv.withaibuild.customiuizer.mods.appbehavior
 
 import android.content.pm.ActivityInfo
-import android.os.Handler
 import android.view.WindowManager
 import io.github.libxposed.api.XposedInterface
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.systemserver.systemBackgroundHandler
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
-import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 
@@ -23,7 +22,7 @@ internal object AppWindowBehaviorHooks {
             MainModule.mPrefs.getBoolean(AppBehaviorPolicy.PREFIX + "block")
         val handles = ArrayList<tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.CustomMethodUnhooker>()
         if (!rotation && !brightness) return
-        val handler = XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.android.internal.os.BackgroundThread", loader), "getHandler") as Handler
+        val handler = systemBackgroundHandler(loader)
         val common = CommonAccess(loader)
         var rotationAccess: WindowAccess? = null
         var brightnessAccess: WindowAccess? = null

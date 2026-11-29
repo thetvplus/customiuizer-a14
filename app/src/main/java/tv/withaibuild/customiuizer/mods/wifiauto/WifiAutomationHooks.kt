@@ -15,9 +15,9 @@ import android.net.wifi.WifiInfo
 import android.os.Handler
 import android.provider.Settings
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.systemserver.systemBackgroundHandler
 import tv.withaibuild.customiuizer.mods.utils.ContextResolver
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
-import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchHooks
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings as Config
 
 /** Uses the existing system context handoff. No new business Hook, service or thread. */
@@ -44,7 +44,7 @@ internal object WifiAutomationHooks {
     fun install(classLoader: ClassLoader) {
         if (installed) return
         loader = classLoader
-        handler = VpnAutoSwitchHooks.backgroundHandler(loader)
+        handler = systemBackgroundHandler(loader)
         installed = true
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) {

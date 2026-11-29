@@ -18,6 +18,7 @@ import java.util.HashMap
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedInterface
 import miui.security.SecurityManager
+import miui.securityspace.XSpaceUserHandle.USER_XSPACE
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
@@ -506,7 +507,7 @@ object Launcher {
                                         val mSecurityManager = context.getSystemService("security") as SecurityManager
                                         val privacyAppsMap = HashMap<Int, MutableList<String>>()
                                         privacyAppsMap[0] = mSecurityManager.getAllPrivacyApps(0) as MutableList<String>
-                                        privacyAppsMap[999] = mSecurityManager.getAllPrivacyApps(999) as MutableList<String>
+                                        privacyAppsMap[USER_XSPACE] = mSecurityManager.getAllPrivacyApps(USER_XSPACE) as MutableList<String>
                                         pushIntent.putExtra("privacyAppsMap", privacyAppsMap)
                                         ModuleHelper.sendBroadcastWithIdentity(context, pushIntent)
                                     } else if ("privacy_change" == datatype) {

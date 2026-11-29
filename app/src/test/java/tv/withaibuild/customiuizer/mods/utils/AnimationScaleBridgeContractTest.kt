@@ -7,17 +7,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
+import tv.withaibuild.customiuizer.mods.animationscale.AnimationScale
 import tv.withaibuild.customiuizer.mods.GlobalActions
 
 class AnimationScaleBridgeContractTest {
     @Test
     fun typeMappingIsExactAndBounded() {
-        assertEquals(Settings.Global.WINDOW_ANIMATION_SCALE, GlobalActionSystemServerHooks.resolveAnimationScaleKey(0))
-        assertEquals(Settings.Global.TRANSITION_ANIMATION_SCALE, GlobalActionSystemServerHooks.resolveAnimationScaleKey(1))
-        assertEquals(Settings.Global.ANIMATOR_DURATION_SCALE, GlobalActionSystemServerHooks.resolveAnimationScaleKey(2))
-        assertNull(GlobalActionSystemServerHooks.resolveAnimationScaleKey(-1))
-        assertNull(GlobalActionSystemServerHooks.resolveAnimationScaleKey(3))
+        assertEquals(Settings.Global.WINDOW_ANIMATION_SCALE, AnimationScale.fromWireId(0)?.setting)
+        assertEquals(Settings.Global.TRANSITION_ANIMATION_SCALE, AnimationScale.fromWireId(1)?.setting)
+        assertEquals(Settings.Global.ANIMATOR_DURATION_SCALE, AnimationScale.fromWireId(2)?.setting)
+        assertNull(AnimationScale.fromWireId(-1))
+        assertNull(AnimationScale.fromWireId(3))
     }
 
     @Test

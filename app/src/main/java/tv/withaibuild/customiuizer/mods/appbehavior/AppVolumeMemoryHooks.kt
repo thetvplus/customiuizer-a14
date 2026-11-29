@@ -7,11 +7,11 @@ import android.os.Binder
 import android.os.Handler
 import android.provider.Settings
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.systemserver.systemBackgroundHandler
 import tv.withaibuild.customiuizer.mods.utils.ContextResolver
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
-import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicLong
 
@@ -30,7 +30,7 @@ internal object AppVolumeMemoryHooks {
         val attrs = AppWindowBehaviorHooks.field(focus, "mAttributes")
         val gain = AppWindowBehaviorHooks.field(focus, "mFocusGainRequest")
         val manualFlags = AudioManager.FLAG_SHOW_UI or AppWindowBehaviorHooks.field(AudioManager::class.java, "FLAG_FROM_KEY").getInt(null)
-        val handler = XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.android.internal.os.BackgroundThread", loader), "getHandler") as Handler
+        val handler = systemBackgroundHandler(loader)
         val runtime = VolumeRuntime(loader, service, handler)
         val handles = ArrayList<tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.CustomMethodUnhooker>()
         fun hook(name: String, types: Array<Class<*>>, callback: MethodHook) {

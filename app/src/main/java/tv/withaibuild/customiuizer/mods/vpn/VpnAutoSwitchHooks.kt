@@ -5,16 +5,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Handler
 import android.os.SystemClock
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.systemserver.systemBackgroundHandler
 import tv.withaibuild.customiuizer.mods.utils.ContextResolver
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.CustomMethodUnhooker
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
-import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings as Settings
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -46,7 +45,7 @@ internal object VpnAutoSwitchHooks {
         val removeMethod = task.getDeclaredMethod("removedFromRecents").apply { isAccessible = true }
         val updateMethod = vpn.getDeclaredMethod("updateState", Class.forName("android.net.NetworkInfo\$DetailedState", false, loader), String::class.java)
             .apply { isAccessible = true }
-        val handler = backgroundHandler(loader)
+        val handler = systemBackgroundHandler(loader)
         val installed = ArrayList<CustomMethodUnhooker>()
         try {
             fun hook(method: java.lang.reflect.Method, callback: MethodHook) {
@@ -119,14 +118,11 @@ internal object VpnAutoSwitchHooks {
         return Runtime(context, loader, config).also { it.start(); runtime = it }
     }
 
-    internal fun backgroundHandler(loader: ClassLoader): Handler = XposedHelpers.callStaticMethod(
-        XposedHelpers.findClass("com.android.internal.os.BackgroundThread", loader), "getHandler") as Handler
-
     private class Runtime(private val context: Context, loader: ClassLoader, config: Settings.Options) {
         private val access = VpnAutoSwitchAccess(context, loader)
         private val coordinator = VpnAutoSwitchCoordinator(config, access)
         val policy: VpnAutoSwitchPolicy get() = coordinator.policy
-        private val handler = backgroundHandler(loader)
+        private val handler = systemBackgroundHandler(loader)
         private val currentUser = ActivityManager::class.java.getDeclaredMethod("getCurrentUser")
         @Volatile private var closed = false
         private val queued = AtomicBoolean()

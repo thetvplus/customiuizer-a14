@@ -18,7 +18,6 @@ import org.robolectric.annotation.LooperMode
 import tv.withaibuild.customiuizer.*
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.utils.AppHelper
-import tv.withaibuild.customiuizer.utils.Helpers
 import java.io.File
 import java.time.Duration
 
@@ -33,14 +32,13 @@ class ComposeEditorsUiTest {
     private val prefs get() = requireNotNull(AppHelper.appPrefs)
     @Before fun launch() {
         val app = RuntimeEnvironment.getApplication()
-        Helpers.withinAppContext = true; Helpers.appContentResolver = app.contentResolver
         AppHelper.appPrefs = app.getSharedPreferences(AppHelper.prefsName, 0).also { it.edit().clear().commit() }
         host = Robolectric.buildActivity(MainActivity::class.java).setup().visible()
         activity = host.get(); settle()
     }
     @After fun close() {
         host.pause().stop().destroy()
-        AppHelper.appPrefs = null; Helpers.appContentResolver = null; Helpers.withinAppContext = false
+        AppHelper.appPrefs = null
     }
     private fun page() = activity.supportFragmentManager.findFragmentById(R.id.fragment_container) as PreferenceFragmentBase
     private fun settle() {
