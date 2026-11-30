@@ -166,15 +166,88 @@ class DrawerBlurScopeTest {
     }
 
     @Test
-    fun controlPanelSetBlurRatioUsesSnapshot() {
-        MainModule.mPrefs.put(blurKey, 200)
+    fun controlPanelScalesOnlyTheBoundWindowBlur() {
+        val panel = SystemDisplayHooks.ControlPanelBlurBinding()
+        val receiver = Any()
+        val owner = Any()
+        val window = Any()
+        panel.bind(owner, receiver, window)
+
+        for (percent in listOf(0, 44, 100)) {
+            MainModule.mPrefs.put(blurKey, percent)
+            SystemDisplayHooks.onDrawerBlurPreferenceChanged(blurKey)
+            val blur = FakeApplyBlurChain(1f, receiver, view = window)
+            val otherWindow = FakeApplyBlurChain(1f, receiver, view = Any())
+            val otherReceiver = FakeApplyBlurChain(1f, Any(), view = window)
+
+            assertEquals("ok", SystemDisplayHooks.onApplyBlur(blur, panel))
+            assertEquals(percent / 100f, blur.lastProceedArgs[1])
+            assertEquals(1f, blur.getArg(1))
+            assertEquals(1, blur.proceedCount)
+            assertEquals(if (percent == 100) 0 else 1, blur.argumentListReads)
+
+            for (unrelated in listOf(otherWindow, otherReceiver)) {
+                SystemDisplayHooks.onApplyBlur(unrelated, panel)
+                assertEquals(1f, unrelated.lastProceedArgs[1])
+                assertEquals(0, unrelated.argumentListReads)
+            }
+        }
+    }
+
+    @Test
+    fun switchingShadeKeepsNativeProgressAndScalesTheBlurOnce() {
+        MainModule.mPrefs.put(blurKey, 44)
         SystemDisplayHooks.refreshDrawerBlurSnapshot()
+        val panel = SystemDisplayHooks.ControlPanelBlurBinding()
+        val owner = Any()
+        val receiver = Any()
+        val window = Any()
+        panel.bind(owner, receiver, window)
+        val controlPanelBlur = FakeApplyBlurChain(0.5f, receiver, view = window)
+        val shadeBlur = FakeApplyBlurChain(0.5f, receiver, view = Any())
+        val switch = FakeShadeSwitchChain(0.5f) { progress ->
+            assertEquals(0.5f, progress)
+            SystemDisplayHooks.onApplyBlur(shadeBlur, panel)
+            SystemDisplayHooks.onApplyBlur(controlPanelBlur, panel)
+        }
 
-        val chain = FakeControlPanelChain(originalRatio = 0.5f)
-        val result = SystemDisplayHooks.onControlPanelSetBlurRatio(chain)
+        assertEquals("ok", SystemDisplayHooks.proceedWithShadeBlur(switch, 44, WeakReference(receiver)))
+        assertEquals(1, switch.proceedCount)
+        for (blur in listOf(shadeBlur, controlPanelBlur)) {
+            assertEquals(0.22f, blur.lastProceedArgs[1])
+            assertEquals(1, blur.proceedCount)
+        }
 
-        assertEquals("ok", result)
-        assertEquals(1.0f, chain.lastProceedArgs[0])
+        val after = FakeApplyBlurChain(0.5f, receiver)
+        SystemDisplayHooks.onApplyBlur(after, panel)
+        assertEquals(0.5f, after.lastProceedArgs[1])
+    }
+
+    @Test
+    fun controlPanelRebindingIgnoresLateRemovalOfThePreviousOwner() {
+        MainModule.mPrefs.put(blurKey, 0)
+        SystemDisplayHooks.refreshDrawerBlurSnapshot()
+        val panel = SystemDisplayHooks.ControlPanelBlurBinding()
+        val oldOwner = Any()
+        val oldWindow = Any()
+        val newOwner = Any()
+        val newWindow = Any()
+        val receiver = Any()
+        panel.bind(oldOwner, receiver, oldWindow)
+        panel.bind(newOwner, receiver, newWindow)
+        panel.clear(oldOwner)
+
+        val old = FakeApplyBlurChain(1f, receiver, view = oldWindow)
+        val active = FakeApplyBlurChain(1f, receiver, view = newWindow)
+        SystemDisplayHooks.onApplyBlur(old, panel)
+        SystemDisplayHooks.onApplyBlur(active, panel)
+        assertEquals(1f, old.lastProceedArgs[1])
+        assertEquals(0f, active.lastProceedArgs[1])
+
+        panel.clear(newOwner)
+        val closed = FakeApplyBlurChain(1f, receiver, view = newWindow)
+        SystemDisplayHooks.onApplyBlur(closed, panel)
+        assertEquals(1f, closed.lastProceedArgs[1])
     }
 
     @Test
@@ -358,13 +431,14 @@ class DrawerBlurScopeTest {
         val originalRatio: Float,
         val target: Any? = null,
         private val failure: Throwable? = null,
+        view: Any? = null,
     ) : XposedInterface.Chain {
 
         var proceedCount = 0
         var originalProceedCount = 0
         var argumentListReads = 0
         var replacementArgs: Array<Any?>? = null
-        private val originalArgs: List<Any?> = listOf(null, originalRatio, true)
+        private val originalArgs: List<Any?> = listOf(view, originalRatio, true)
         lateinit var lastProceedArgs: List<Any?>
 
         override fun getExecutable(): Executable = error("not used")
@@ -429,24 +503,23 @@ class DrawerBlurScopeTest {
         override fun proceedWith(p0: Any, p1: Array<Any>): Any? = error("not used")
     }
 
-    private class FakeControlPanelChain(val originalRatio: Float) : XposedInterface.Chain {
+    private class FakeShadeSwitchChain(
+        val originalRatio: Float, private val onProceed: (Float) -> Unit
+    ) : XposedInterface.Chain {
 
         var proceedCount = 0
-        lateinit var lastProceedArgs: Array<Any?>
-
         override fun getExecutable(): Executable = error("not used")
         override fun getThisObject(): Any? = null
-        override fun getArgs(): List<Any?> = listOf(originalRatio, true)
+        override fun getArgs(): List<Any?> = listOf(originalRatio)
         override fun getArg(index: Int): Any? = getArgs()[index]
 
-        override fun proceed(): Any? = error("must use proceed(args)")
-
-        override fun proceed(args: Array<Any?>): Any? {
+        override fun proceed(): Any? {
             proceedCount++
-            lastProceedArgs = args
+            onProceed(originalRatio)
             return "ok"
         }
 
+        override fun proceed(args: Array<Any?>): Any? = error("must use proceed()")
         override fun proceedWith(p0: Any): Any? = error("not used")
         override fun proceedWith(p0: Any, p1: Array<Any>): Any? = error("not used")
     }

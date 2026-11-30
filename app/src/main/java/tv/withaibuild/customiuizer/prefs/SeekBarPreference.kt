@@ -12,6 +12,7 @@ import java.util.Locale
 class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: AttributeSet?,
     defStyleAttr: Int = androidx.preference.R.attr.preferenceStyle) : Preference(context, attrs, defStyleAttr), PreferenceState {
     private var defaultValue = 0
+    private var legacyDefaultValue: Int? = null
     private var minValue = 0
     private var maxValue = 10
     private var stepValue = 1
@@ -30,11 +31,13 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
     /** Typed settings definitions configure the same storage lattice without XML inflation. */
     internal fun configureComposeValues(minimum: Int, maximum: Int, step: Int, initial: Int,
         shift: Int, divider: Int, useDivider: Boolean, displayFormat: String?, disabledText: String?, valueNote: String?, plus: Boolean,
+        legacyDefault: Int? = null,
     ) {
         minValue = minimum.coerceAtMost(Int.MAX_VALUE - 1)
         maxValue = maximum.coerceAtLeast(minValue + 1)
         stepValue = step.coerceAtLeast(1)
         defaultValue = initial.coerceIn(minValue, maxValue)
+        legacyDefaultValue = legacyDefault
         negativeShift = shift.coerceAtLeast(0)
         displayDividerValue = divider.coerceAtLeast(1)
         useDisplayDividerValue = useDivider
@@ -152,8 +155,12 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
         setFormat(context.resources.getString(formatResId))
     }
 
-    fun getValue(): Int = currentValue ?: values.bounded(AppHelper.getIntOfAppPrefs(key, defaultValue))
-        .also { currentValue = it }
+    fun getValue(): Int {
+        currentValue?.let { return it }
+        val stored = AppHelper.getIntOfAppPrefs(key, defaultValue)
+        return values.bounded(if (stored == legacyDefaultValue) defaultValue else stored)
+            .also { currentValue = it }
+    }
 
     fun setValue(value: Int) = setValue(value, false)
 

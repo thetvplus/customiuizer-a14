@@ -83,6 +83,9 @@ def _page_body(root: ET.Element) -> list[str]:
             show_plus = attributes.pop(U + "showplus", "false")
             arguments = [*numbers[:3], default or "0", *numbers[3:], str(has_divider).lower(),
                          *("null" if value is None else text(value, as_string=True) for value in strings), show_plus]
+            legacy_default = attributes.pop(U + "legacyDefaultValue", None)
+            if legacy_default is not None:
+                arguments.append(f"legacyDefault = {int(legacy_default)}")
             lines.append(f"{indent}configureComposeValues({', '.join(arguments)})")
         elif default is not None:
             if kind == "CheckBoxPreferenceEx":

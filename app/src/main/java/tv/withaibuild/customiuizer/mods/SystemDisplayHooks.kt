@@ -16,6 +16,7 @@ import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.HookUtils
 import java.lang.ref.WeakReference
@@ -324,8 +325,19 @@ object SystemDisplayHooks {
     }
 
     internal fun onDoFrame(chain: XposedInterface.Chain): Any? {
-        val targetRef = resolveDrawerBlurTargetRef(chain.getThisObject())
-        DrawerBlurScope.enter(drawerBlurModifierPct, targetRef)
+        val modifier = drawerBlurModifierPct
+        if (modifier == 100) return chain.proceed()
+        val targetRef = resolveDrawerBlurTargetRef(chain.getThisObject()) { callback ->
+            findBlurUtilsExt(XposedHelpers.getSurroundingThis(callback))
+        }
+        return proceedWithShadeBlur(chain, modifier, targetRef)
+    }
+
+    internal fun proceedWithShadeBlur(
+        chain: XposedInterface.Chain, modifier: Int, targetRef: WeakReference<Any>?
+    ): Any? {
+        if (targetRef == null) return chain.proceed()
+        DrawerBlurScope.enter(modifier, targetRef)
         return try {
             chain.proceed()
         } finally {
@@ -333,40 +345,63 @@ object SystemDisplayHooks {
         }
     }
 
-    internal fun onApplyBlur(chain: XposedInterface.Chain): Any? {
-        val state = DrawerBlurScope.current
-        if (state.depth > 0 && state.targetRef?.get() === chain.getThisObject()) {
-            val args = XposedHelpers.getArgsArray(chain)
-            val ratio = args[1] as Float
-            args[1] = ratio * state.modifier / 100f
-            return chain.proceed(args)
+    internal class ControlPanelBlurBinding {
+        private data class Target(
+            val owner: WeakReference<Any>,
+            val blurUtils: WeakReference<Any>,
+            val root: WeakReference<Any>,
+        )
+
+        @Volatile
+        private var target: Target? = null
+
+        fun bind(owner: Any, blurUtils: Any, root: Any) {
+            target = Target(WeakReference(owner), WeakReference(blurUtils), WeakReference(root))
         }
-        return chain.proceed()
+
+        fun clear(owner: Any) {
+            if (target?.owner?.get() === owner) target = null
+        }
+
+        fun matches(chain: XposedInterface.Chain): Boolean {
+            val bound = target ?: return false
+            if (bound.blurUtils.get() !== chain.getThisObject()) return false
+            return bound.root.get()?.let { it === chain.getArg(0) } == true
+        }
     }
 
-    private fun resolveDrawerBlurTargetRef(callback: Any?): WeakReference<Any>? {
-        if (callback == null) return null
+    internal fun onApplyBlur(
+        chain: XposedInterface.Chain, panel: ControlPanelBlurBinding? = null
+    ): Any? {
+        val state = DrawerBlurScope.current
+        val snapshot = drawerBlurModifierPct
+        val modifier = when {
+            state.depth > 0 && state.targetRef?.get()?.let { it === chain.getThisObject() } == true -> state.modifier
+            snapshot != 100 && panel?.matches(chain) == true -> snapshot
+            else -> return chain.proceed()
+        }
+        val args = XposedHelpers.getArgsArray(chain)
+        val ratio = args[1] as Float
+        args[1] = ratio * modifier / 100f
+        return chain.proceed(args)
+    }
 
-        val cached = XposedHelpers.getAdditionalInstanceField(callback, DRAWER_BLUR_TARGET_KEY) as? WeakReference<*>
+    private inline fun resolveDrawerBlurTargetRef(
+        owner: Any?, resolve: (Any) -> Any?
+    ): WeakReference<Any>? {
+        if (owner == null) return null
+
+        val cached = XposedHelpers.getAdditionalInstanceField(owner, DRAWER_BLUR_TARGET_KEY) as? WeakReference<*>
         if (cached != null) {
             @Suppress("UNCHECKED_CAST")
-            return if (cached.get() != null) cached as WeakReference<Any> else null
+            if (cached.get() != null) return cached as WeakReference<Any>
         }
 
-        return try {
-            val controller = XposedHelpers.getSurroundingThis(callback)
-            val target = findBlurUtilsExt(controller)
-            if (target != null) {
-                val ref = WeakReference<Any>(target)
-                XposedHelpers.setAdditionalInstanceField(callback, DRAWER_BLUR_TARGET_KEY, ref)
-                ref
-            } else {
-                null
+        return ModuleHelper.guarded<WeakReference<Any>?>(null) {
+            val target = resolve(owner) ?: return@guarded null
+            WeakReference(target).also {
+                XposedHelpers.setAdditionalInstanceField(owner, DRAWER_BLUR_TARGET_KEY, it)
             }
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            XposedHelpers.log(t)
-            null
         }
     }
 
@@ -420,34 +455,76 @@ object SystemDisplayHooks {
             value.javaClass.name.startsWith("com.android.systemui.statusbar.policy.BlurUtils")
     }
 
-    internal fun onControlPanelSetBlurRatio(chain: XposedInterface.Chain): Any? {
-        val args = XposedHelpers.getArgsArray(chain)
-        val ratio = args[0] as Float
-        args[0] = ratio * drawerBlurModifierPct / 100f
-        return chain.proceed(args)
+    private fun bindControlPanelBlur(loader: ClassLoader, binding: ControlPanelBlurBinding) {
+        val center = XposedHelpers.findClass("com.android.systemui.controlcenter.ControlCenter", loader)
+        val windowManager = XposedHelpers.findField(center, "controlPanelWindowManager")
+        val windowView = XposedHelpers.findField(windowManager.type, "windowView")
+        val blurUtils = XposedHelpers.findField(windowManager.type, "blurUtils")
+        val asView = windowView.type.getMethod("asView")
+        val add = center.getDeclaredMethod("addControlPanelWindow").apply { isAccessible = true }
+        val remove = center.getDeclaredMethod("removeControlPanelWindow").apply { isAccessible = true }
+        val added = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val result = chain.proceed()
+                ModuleHelper.guarded {
+                    val owner = chain.getThisObject() ?: return@guarded
+                    binding.clear(owner)
+                    val manager = windowManager.get(owner) ?: return@guarded
+                    val window = windowView.get(manager) ?: return@guarded
+                    val root = asView.invoke(window) as? View ?: return@guarded
+                    val receiver = blurUtils.get(manager) ?: return@guarded
+                    binding.bind(owner, receiver, root)
+                }
+                return result
+            }
+        }
+        val removed = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val result = chain.proceed()
+                chain.getThisObject()?.let(binding::clear)
+                return result
+            }
+        }
+        PreparedHookBatch().install(listOf(add to added, remove to removed))
+    }
+
+    private fun hookShadeSwitchBlur(loader: ClassLoader) {
+        val controller = XposedHelpers.findClass("com.android.systemui.controlcenter.policy.NCSwitchController", loader)
+        val depth = XposedHelpers.findField(controller, "depthController")
+        val blurUtils = XposedHelpers.findField(depth.type, "blurUtilsExt")
+        ModuleHelper.findAndHookMethod(controller, "changePanelState", Float::class.javaPrimitiveType!!, object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val modifier = drawerBlurModifierPct
+                if (modifier == 100) return chain.proceed()
+                val targetRef = resolveDrawerBlurTargetRef(chain.getThisObject()) { owner ->
+                    depth.get(owner)?.let(blurUtils::get)
+                }
+                return proceedWithShadeBlur(chain, modifier, targetRef)
+            }
+        })
     }
 
     @JvmStatic
     fun DrawerBlurRatioHook(lpparam: PackageReadyParam) {
         installDrawerBlurSnapshot()
+        val loader = lpparam.classLoader
+        val panel = ControlPanelBlurBinding()
 
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.NotificationShadeDepthController\$updateBlurCallback\$1", lpparam.classLoader, "doFrame", Long::class.javaPrimitiveType!!, object : MethodHook() {
+        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.NotificationShadeDepthController\$updateBlurCallback\$1", loader, "doFrame", Long::class.javaPrimitiveType!!, object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
                 return onDoFrame(chain)
             }
         })
 
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.policy.BlurUtilsExt", lpparam.classLoader, "applyBlur", View::class.java, Float::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
+        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.policy.BlurUtilsExt", loader, "applyBlur", View::class.java, Float::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                return onApplyBlur(chain)
+                return onApplyBlur(chain, panel)
             }
         })
 
-        ModuleHelper.findAndHookMethod("com.android.systemui.controlcenter.phone.ControlPanelWindowManager", lpparam.classLoader, "setBlurRatio", Float::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                return onControlPanelSetBlurRatio(chain)
-            }
-        })
+        // setBlurRatio also controls theme alpha and native panel switching. Bind only its blur target.
+        ModuleHelper.guarded { bindControlPanelBlur(loader, panel) }
+        ModuleHelper.guarded { hookShadeSwitchBlur(loader) }
     }
 
     @JvmStatic

@@ -58,6 +58,31 @@ class SeekBarPreferenceInputTest {
         assertTrue(p.submitComposeInput(p.composeDefaultInput!!)); assertEquals(20, p.getValue())
         assertEquals("Default", p.composeDisplay())
     }
+    @Test fun sideVolumeFirstDragCommitsZeroAndLegacyDefaultReadsAsFullStrength() {
+        val key = "pref_key_system_side_volume_blur"
+        fun sideVolume() = SeekBarPreference(context, null).apply {
+            this.key = key
+            configureComposeValues(0, 100, 1, 100, 0, 1, false, "%d%%", null, null, false,
+                legacyDefault = -1)
+        }
+        val prefs = AppHelper.appPrefs!!
+        val fresh = sideVolume()
+        assertEquals("100%", fresh.composeDisplay())
+        assertEquals(100, fresh.composeProgress)
+        assertFalse(prefs.contains(key))
+
+        prefs.edit().putInt(key, -1).commit()
+        val upgraded = sideVolume()
+        assertEquals("100%", upgraded.composeDisplay())
+        assertEquals(-1, prefs.getInt(key, -2))
+
+        upgraded.previewComposeValue(0)
+        assertTrue(upgraded.finishComposeChange())
+        assertEquals(0, prefs.getInt(key, -2))
+        assertEquals("0%", sideVolume().composeDisplay())
+        assertTrue(upgraded.submitComposeInput(upgraded.composeDefaultInput!!))
+        assertEquals(100, prefs.getInt(key, -2))
+    }
     @Test fun aNamedNonzeroDefaultIsNotInventedAsNumericZero() {
         val p = preference(min = 45, max = 200, shift = 0, divider = 100, default = 45, off = "Default", step = 5)
         assertFalse(p.submitComposeInput("0")); assertEquals(45, p.getValue())
