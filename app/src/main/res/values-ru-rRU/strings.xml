@@ -274,13 +274,7 @@
     <string name="system_epm_action_recovery_title">Восстановление</string>
     <string name="system_epm_action_recovery_confirm_title">Перезагрузка в режим восстановления</string>
     <string name="system_downgrade_title">Разрешить понижение версии</string>
-    <string name="system_apksign_title">Отключить проверку подписи</string>
-    <string name="system_disableintegrity_title">Отключить проверку целостности системы</string>
-    <string name="system_apksign_summ">Разрешает обновление приложений, даже если подпись в APK не совпадает с установленной</string>
     <string name="system_nooverscroll_title">Отключить избыточную прокрутку</string>
-    <string name="system_removesecure_title">Отключить защиту контента</string>
-    <string name="system_remove_startactconfirm_title">Подтвердить удаление открытых приложений</string>
-    <string name="system_removesecure_summ">Позволяет записывать видео и делать скриншоты любого приложения</string>
     <string name="system_hidelowbatwarn_title">Скрыть предупреждение о низком заряде батареи</string>
     <string name="system_hidelowbatwarn_summ">Не показывать диалог, предлагающий переключиться в режим экономии энергии</string>
     <string name="system_hideproxywarn_title">Скрыть предупреждение об отключенных касаниях</string>
@@ -356,9 +350,6 @@
     <string name="system_applock_timeout_title">Задержка блокировки приложений</string>
     <string name="system_applock_timeout_summ">Временной интервал между закрытием приложения и его блокировкой</string>
     <string name="system_applock_list_title">Список приложений для защиты</string>
-    <string name="system_applock_skip_title">Пропуск защиты</string>
-    <string name="system_applock_skip_summ">Разрешить выбранным компонентам обходить защиту</string>
-    <string name="system_applock_activities">Выбранные компоненты</string>
     <string name="system_mods_cc">Быстрые настройки</string>
     <string name="system_qsgridcolumns_title">Число колонок</string>
     <string name="system_qs_hideoperator_title">Скрыть имя оператора</string>
@@ -1272,11 +1263,6 @@
     <string name="app_disabled">Приложение отключено</string>
     <string name="a14_selection_allow">Разрешить</string>
     <string name="a14_selection_block">Блокировать</string>
-    <string name="a14_add_item">Добавить элемент</string>
-    <string name="a14_remove_item">Удалить элемент</string>
-    <string name="a14_move_up">Переместить вверх</string>
-    <string name="a14_move_down">Переместить вниз</string>
-    <string name="a14_reorder_item">Изменить порядок</string>
     <string name="wifi_refresh">Обновить сети</string>
     <string name="wifi_scan_unavailable">Сканирование недоступно. Показаны сохранённые сети; повторите попытку позже.</string>
     <string name="screenshot_directory_invalid">Выберите доступную папку в локальном хранилище</string>
@@ -1362,7 +1348,7 @@
     <string name="a14_app_filter_third_party">Сторонние приложения</string>
     <string name="a14_app_filter_empty">Нет подходящих приложений.</string>
     <string name="system_side_volume_blur_title">Размытие фона боковой панели громкости</string>
-    <string name="system_side_volume_blur_summary" formatted="false">Настраивает фон системной панели громкости и её кнопок в свёрнутом виде. При 0% фон прозрачный. После изменения перезапустите системный интерфейс.</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Крайнее левое положение соответствует системной настройке. Чтобы сделать фон свёрнутой панели громкости и её кнопок прозрачным, нажмите на значение и введите 0. После изменения перезапустите системный интерфейс.</string>
     <string name="system_toast_follow_theme_title">Обычные уведомления Toast используют системную тему</string>
     <string name="system_toast_follow_theme_summary">Применяет текущую системную тему к обычным текстовым уведомлениям Toast. После изменения перезапустите системный интерфейс.</string>
 </resources>

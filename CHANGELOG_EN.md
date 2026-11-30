@@ -4,6 +4,26 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r14.27.12 — 2026-11-30
+
+versionCode 314. Changes since r14.27.11-313:
+
+### User changes
+
+- Lowering notification center blur preserves the native opacity of control center theme artwork and the progress of panel transitions.
+- The leftmost side volume blur setting now reads “System”. Tap the value and enter 0 to make the collapsed volume bar and shortcut backgrounds transparent. With system background blur off, 0% also clears the temporary column background. On devices using window blur, expanding and collapsing the panel restores the selected intermediate blur strength.
+- After the volume plugin reloads, the mute and Do Not Disturb shortcuts follow the classic or side-panel style selected for that panel.
+- A backup with an incorrectly typed setting now leaves the current preferences and launcher icon state intact.
+- Opening settings, restoring a backup or opening the app picker preserves Dual Apps selections that the current package query cannot verify.
+- The status bar uses the actual sampling interval for network speed, avoiding inflated readings after sleep or a delayed refresh. Rebuilding a status bar recalculates icon placement and restores left-side icon visibility for that instance.
+- Removed the options to disable APK signature verification and allow legacy APK signature schemes. To install an older version of the same app, enable “Allow downgrade”. The APK signatures must match.
+- Removed the options to skip App Lock for selected activities, suppress app launch confirmation, and capture protected windows. If any of these or the APK signature options were enabled, reboot after updating so Android can enforce its protections. Restore ignores the retired settings and App Lock exceptions.
+
+### Engineering notes
+
+- Dual-SIM indicators, network speed and volume shortcuts each manage their own state. Network speed sampling and text styling share a preference observer.
+- The settings UI uses updated Compose libraries and builds against Android SDK 37.1. Android 14 remains the installation and runtime target.
+
 ## r14.27.11-313 — 2026-11-28
 
 versionCode 313. Changes since r14.27.10:

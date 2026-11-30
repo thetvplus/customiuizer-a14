@@ -24,11 +24,12 @@ import tv.withaibuild.customiuizer.SubFragmentWithSearch
 import tv.withaibuild.customiuizer.utils.selectedAppsFirst
 import tv.withaibuild.customiuizer.mods.GlobalActions
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import tv.withaibuild.customiuizer.ui.apps.AppCatalog
 import tv.withaibuild.customiuizer.utils.AppData
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.AppSelectionSanitizer
 import tv.withaibuild.customiuizer.utils.DynamicAppScope
-import tv.withaibuild.customiuizer.utils.Helpers
+import tv.withaibuild.customiuizer.mods.openwith.OpenWithMimeFlags
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 
 class AppSelector : SubFragmentWithSearch() {
@@ -36,7 +37,7 @@ class AppSelector : SubFragmentWithSearch() {
     override val showAppTypeFilter = true
     private var sourceApps: List<AppData> = emptyList()
     private val lockedApps = HashSet<String>()
-    private var initialized = false
+    private var availableApps: List<AppData>? = null
     private var standalone = false
     private var multi = false
     private var bwlist = false
@@ -50,6 +51,14 @@ class AppSelector : SubFragmentWithSearch() {
     private var receiverContext: Context? = null
     private var key: String? = null
     private var mPrivacyAppsMap: HashMap<Int, ArrayList<String>>? = null
+
+    private val catalog: AppCatalog
+        get() = when {
+            openwith -> AppCatalog.OPEN_WITH
+            share -> AppCatalog.SHARE
+            privacy || applock || selectActivity || multi -> AppCatalog.INSTALLED
+            else -> AppCatalog.LAUNCHABLE
+        }
 
     private val configReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -67,7 +76,6 @@ class AppSelector : SubFragmentWithSearch() {
                     validated[user] = ArrayList(apps.filterIsInstance<String>())
                 }
                 configFetched = true
-                initialized = true
                 mPrivacyAppsMap = validated
                 if (view != null) viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
                     if (isAdded) setupList()
@@ -96,58 +104,49 @@ class AppSelector : SubFragmentWithSearch() {
     override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        if (initialized) {
+        if (availableApps != null && availableApps === catalog.current() && (!privacy || configFetched)) {
             setupList()
         } else {
-            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            availableApps = null
+            val ctx = requireContext().applicationContext
+            viewLifecycleOwner.lifecycleScope.launch {
                 delay(animDur.toLong())
-                loadApps()
-                if (privacy && !configFetched) return@launch
-                initialized = true
-                withContext(Dispatchers.Main) {
-                    if (isAdded) setupList()
+                val apps = withContext(Dispatchers.IO) {
+                    try {
+                        catalog.load(ctx)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        AppHelper.log(error)
+                        null
+                    }
+                } ?: return@launch
+                if (applock) {
+                    val locked = withContext(Dispatchers.IO) { readLockedApps(ctx, apps) }
+                    lockedApps.clear()
+                    lockedApps.addAll(locked)
                 }
+                availableApps = apps
+                if (!privacy || configFetched) setupList()
             }
             registerReceivers()
         }
     }
 
-    private fun loadApps() {
-        val ctx = context ?: return
-        try {
-            if (selectActivity || privacy || applock || (multi && key != null)) {
-                if (openwith) {
-                    if (Helpers.openWithAppsList == null) {
-                        Helpers.getOpenWithApps(ctx)
-                    }
-                } else if (share) {
-                    if (Helpers.shareAppsList == null) {
-                        Helpers.getShareApps(ctx)
-                    }
-                } else {
-                    if (AppHelper.installedAppsList == null) {
-                        Helpers.getInstalledApps(ctx)
-                    }
-                }
-            } else {
-                if (Helpers.launchableAppsList == null) {
-                    Helpers.getLaunchableApps(ctx)
+    private fun readLockedApps(ctx: Context, apps: List<AppData>): Set<String> {
+        return try {
+            val manager = ctx.getSystemService("security") ?: return emptySet()
+            val method = manager.javaClass.getDeclaredMethod("getApplicationAccessControlEnabledAsUser",
+                String::class.java, Int::class.javaPrimitiveType).apply { isAccessible = true }
+            buildSet {
+                for (app in apps) {
+                    if (method.invoke(manager, app.pkgName, app.user) == true) add("${app.pkgName}|${app.user}")
                 }
             }
-            if (applock) {
-                val manager = ctx.getSystemService("security")
-                val method = manager?.javaClass?.getDeclaredMethod("getApplicationAccessControlEnabledAsUser",
-                    String::class.java, Int::class.javaPrimitiveType)?.apply { isAccessible = true }
-                val result = HashSet<String>()
-                for (app in AppHelper.installedAppsList.orEmpty()) {
-                    if (method?.invoke(manager, app.pkgName, app.user) == true) result.add("${app.pkgName}|${app.user}")
-                }
-                synchronized(lockedApps) { lockedApps.clear(); lockedApps.addAll(result) }
-            }
-        } catch (e: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(e)
-            if (e is CancellationException) throw e
-            e.printStackTrace()
+        } catch (error: Exception) {
+            FatalErrors.unwrapAndRethrowIfFatal(error)
+            AppHelper.log(error)
+            emptySet()
         }
     }
 
@@ -155,13 +154,10 @@ class AppSelector : SubFragmentWithSearch() {
         val context = context ?: return
         if (!isAdded) return
 
+        val apps = availableApps ?: return
         val currentKey = key ?: ""
-        if (multi && currentKey != "") {
-            val apps = when {
-                openwith -> Helpers.openWithAppsList ?: return
-                share -> Helpers.shareAppsList ?: return
-                else -> AppHelper.installedAppsList ?: return
-            }
+        val catalogResult = if (multi && currentKey.isNotEmpty()) catalog.currentResult() else null
+        if (catalogResult != null && apps === catalogResult.rows) {
             val multiUser = openwith || share
             val availableIdentifiers = HashSet<String>(apps.size * 4 / 3 + 1)
             for (app in apps) {
@@ -176,6 +172,8 @@ class AppSelector : SubFragmentWithSearch() {
                     availableIdentifiers,
                     multiUser,
                     bwlist,
+                    catalogResult.primaryComplete,
+                    catalogResult.absentClonePackages,
                 )
             }
             if (DynamicAppScope.requiresTargetAppScope(currentKey)) {
@@ -187,18 +185,11 @@ class AppSelector : SubFragmentWithSearch() {
             }
 
         }
-        val available = when {
-            openwith -> Helpers.openWithAppsList
-            share -> Helpers.shareAppsList
-            privacy || applock || selectActivity || multi -> AppHelper.installedAppsList
-            else -> Helpers.launchableAppsList
-        } ?: return
-        sourceApps = available.filter { !(multi && !share && !openwith ||
-            selectActivity && currentKey.contains("pref_key_system_applock_skip_activities")) || it.user == 0 }
+        val primaryUserOnly = multi && !share && !openwith
+        sourceApps = if (primaryUserOnly) apps.filter { it.user == 0 } else apps
         if (standalone && !multi && currentKey.isNotEmpty()) sourceApps = listOf(AppData().apply {
             label = getString(R.string.array_default); enabled = true; prepareForList()
         }) + sourceApps
-        sourceApps.forEach { it.prepareForList() }
         refreshRows(sort = true)
         loading = false
     }
@@ -282,16 +273,10 @@ class AppSelector : SubFragmentWithSearch() {
                 selectedApps.add(identifier)
                 if (openwith) {
                     val mimeKey = key + "_" + app.pkgName + "|" + app.user
-                    val mimeFlags = AppHelper.getIntOfAppPrefs(mimeKey, Helpers.MimeType.ALL)
-                    val checkedTypes = booleanArrayOf(
-                        (mimeFlags and Helpers.MimeType.IMAGE) == Helpers.MimeType.IMAGE,
-                        (mimeFlags and Helpers.MimeType.AUDIO) == Helpers.MimeType.AUDIO,
-                        (mimeFlags and Helpers.MimeType.VIDEO) == Helpers.MimeType.VIDEO,
-                        (mimeFlags and Helpers.MimeType.DOCUMENT) == Helpers.MimeType.DOCUMENT,
-                        (mimeFlags and Helpers.MimeType.ARCHIVE) == Helpers.MimeType.ARCHIVE,
-                        (mimeFlags and Helpers.MimeType.LINK) == Helpers.MimeType.LINK,
-                        (mimeFlags and Helpers.MimeType.OTHERS) == Helpers.MimeType.OTHERS
-                    )
+                    val mimeFlags = AppHelper.getIntOfAppPrefs(mimeKey, OpenWithMimeFlags.ALL)
+                    val checkedTypes = BooleanArray(OpenWithMimeFlags.ALL.countOneBits()) { index ->
+                        mimeFlags and (1 shl index) != 0
+                    }
                     val builder = AlertDialog.Builder(requireActivity())
                     builder.setTitle(R.string.system_cleanopenwith_datatype)
                     builder.setMultiChoiceItems(R.array.mimetypes, checkedTypes) { _, which, isChecked ->
@@ -299,13 +284,11 @@ class AppSelector : SubFragmentWithSearch() {
                     }
                     builder.setCancelable(true)
                     builder.setPositiveButton(android.R.string.ok) { _, _ ->
-                        var sum = 0
-                        var order = 0
-                        for (checkedType in checkedTypes) {
-                            if (checkedType) sum += 1 shl order
-                            order++
+                        var flags = 0
+                        for (index in checkedTypes.indices) {
+                            if (checkedTypes[index]) flags = flags or (1 shl index)
                         }
-                        AppHelper.appPrefs!!.edit().putInt(mimeKey, sum).apply()
+                        AppHelper.appPrefs!!.edit().putInt(mimeKey, flags).apply()
                     }
                     builder.show()
                 }

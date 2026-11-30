@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.mods.networkspeed.formatNetSpeedValue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Locale

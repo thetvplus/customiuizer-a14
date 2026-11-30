@@ -1633,25 +1633,6 @@
                     "android:key": "pref_key_system_applock_list",
                     "android:title": "@string/system_applock_list_title"
                   }
-                },
-                {
-                  "type": "toggle",
-                  "attributes": {
-                    "android:key": "pref_key_system_applock_skip",
-                    "android:title": "@string/system_applock_skip_title",
-                    "android:summary": "@string/system_applock_skip_summ",
-                    "android:defaultValue": "false"
-                  }
-                },
-                {
-                  "type": "action",
-                  "attributes": {
-                    "android:title": "@string/system_applock_activities",
-                    "android:key": "pref_key_system_applock_skip_activities",
-                    "android:dependency": "pref_key_system_applock_skip",
-                    "app:dynamic": "true",
-                    "app:indentLevel": "1"
-                  }
                 }
               ]
             }

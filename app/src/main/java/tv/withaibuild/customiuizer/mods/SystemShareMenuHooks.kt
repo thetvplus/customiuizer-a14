@@ -9,11 +9,12 @@ import android.view.View
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
+import miui.securityspace.XSpaceUserHandle.USER_XSPACE
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
-import tv.withaibuild.customiuizer.utils.Helpers.MimeType
+import tv.withaibuild.customiuizer.mods.openwith.OpenWithMimeFlags
 import tv.withaibuild.customiuizer.utils.HookUtils
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 
@@ -83,7 +84,7 @@ object SystemShareMenuHooks {
                     val appResId1 = HookUtils.getResId(mContext.resources, "app1", "id", "android.miui")
                     val appResId2 = HookUtils.getResId(mContext.resources, "app2", "id", "android.miui")
                     val removeOriginal = selectedApps.contains(mAimPackageName) || selectedApps.contains(mAimPackageName + "|0")
-                    val removeDual = selectedApps.contains(mAimPackageName + "|999")
+                    val removeDual = selectedApps.contains("$mAimPackageName|$USER_XSPACE")
                     val originalApp = mRootView.findViewById<View>(appResId1)
                     val dualApp = mRootView.findViewById<View>(appResId2)
                     if (removeOriginal) dualApp?.performClick()
@@ -106,16 +107,16 @@ object SystemShareMenuHooks {
     }
 
     private fun hideMimeType(mimeFlags: Int, mimeType: String?): Boolean {
-        var dataType = MimeType.OTHERS
+        var dataType = OpenWithMimeFlags.OTHERS
         if (mimeType != null) {
-            if (mimeType.startsWith("image/")) dataType = MimeType.IMAGE
-            else if (mimeType.startsWith("audio/")) dataType = MimeType.AUDIO
-            else if (mimeType.startsWith("video/")) dataType = MimeType.VIDEO
+            if (mimeType.startsWith("image/")) dataType = OpenWithMimeFlags.IMAGE
+            else if (mimeType.startsWith("audio/")) dataType = OpenWithMimeFlags.AUDIO
+            else if (mimeType.startsWith("video/")) dataType = OpenWithMimeFlags.VIDEO
             else if (mimeType.startsWith("text/") ||
                 mimeType.startsWith("application/pdf") ||
                 mimeType.startsWith("application/msword") ||
                 mimeType.startsWith("application/vnd.ms-") ||
-                mimeType.startsWith("application/vnd.openxmlformats-")) dataType = MimeType.DOCUMENT
+                mimeType.startsWith("application/vnd.openxmlformats-")) dataType = OpenWithMimeFlags.DOCUMENT
             else if (mimeType.startsWith("application/vnd.android.package-archive") ||
                 mimeType.startsWith("application/zip") ||
                 mimeType.startsWith("application/x-zip") ||
@@ -128,8 +129,8 @@ object SystemShareMenuHooks {
                 mimeType.startsWith("application/x-lz") ||
                 mimeType.startsWith("application/x-compress") ||
                 mimeType.startsWith("application/x-7z") ||
-                mimeType.startsWith("application/java-archive")) dataType = MimeType.ARCHIVE
-            else if (mimeType.startsWith("link/")) dataType = MimeType.LINK
+                mimeType.startsWith("application/java-archive")) dataType = OpenWithMimeFlags.ARCHIVE
+            else if (mimeType.startsWith("link/")) dataType = OpenWithMimeFlags.LINK
         }
         return (mimeFlags and dataType) == dataType
     }
@@ -145,20 +146,14 @@ object SystemShareMenuHooks {
         return mimeType
     }
 
-    private fun isRemoveApp(isDynamic: Boolean, context: Context, pkgName: String, selectedApps: Set<String>, mimeType: String?): Pair<Boolean, Boolean> {
-        val key = "system_cleanopenwith_apps"
-        val mimeFlags0: Int
-        val mimeFlags999: Int
-        if (isDynamic) {
-            mimeFlags0 = MainModule.mPrefs.getInt("${key}_${pkgName}|0", MimeType.ALL)
-            mimeFlags999 = MainModule.mPrefs.getInt("${key}_${pkgName}|999", MimeType.ALL)
-        } else {
-            mimeFlags0 = MainModule.mPrefs.getInt("${key}_${pkgName}|0", MimeType.ALL)
-            mimeFlags999 = MainModule.mPrefs.getInt("${key}_${pkgName}|999", MimeType.ALL)
-        }
-        val removeOriginal = (selectedApps.contains(pkgName) || selectedApps.contains(pkgName + "|0")) && hideMimeType(mimeFlags0, mimeType)
-        val removeDual = selectedApps.contains(pkgName + "|999") && hideMimeType(mimeFlags999, mimeType)
-        return Pair(removeOriginal, removeDual)
+    private fun openWithRemoval(pkg: String, selected: Set<String>, mime: String?): Pair<Boolean, Boolean> {
+        val primary = "$pkg|0"
+        val dual = "$pkg|$USER_XSPACE"
+        val removePrimary = (pkg in selected || primary in selected) &&
+            hideMimeType(MainModule.mPrefs.getInt("system_cleanopenwith_apps_$primary", OpenWithMimeFlags.ALL), mime)
+        val removeDual = dual in selected &&
+            hideMimeType(MainModule.mPrefs.getInt("system_cleanopenwith_apps_$dual", OpenWithMimeFlags.ALL), mime)
+        return Pair(removePrimary, removeDual)
     }
 
     @JvmStatic
@@ -187,7 +182,7 @@ object SystemShareMenuHooks {
                     if (mAimPackageName == null) { return XposedHelpers.throwOrReturn(throwable, result) }
                     val selectedApps = cleanOpenWithApps
                     val mimeType = getContentType(mContext, mOriginalIntent)
-                    val isRemove = isRemoveApp(true, mContext, mAimPackageName, selectedApps, mimeType)
+                    val isRemove = openWithRemoval(mAimPackageName, selectedApps, mimeType)
 
                     val mRootView = XposedHelpers.getObjectField(thisObject, "mRootView") as View
                     val appResId1 = HookUtils.getResId(mContext.resources, "app1", "id", "android.miui")
@@ -236,10 +231,10 @@ object SystemShareMenuHooks {
                 val context = XposedHelpers.getObjectField(chain.thisObject, "mContext") as Context
                 val mime = if (openWith) getContentType(context, intent) else null
                 filterResolvedActivities(resolved, { pkg ->
-                    if (openWith) isRemoveApp(false, context, pkg, selected, mime)
-                    else Pair(pkg in selected || "$pkg|0" in selected, "$pkg|999" in selected)
+                    if (openWith) openWithRemoval(pkg, selected, mime)
+                    else Pair(pkg in selected || "$pkg|0" in selected, "$pkg|$USER_XSPACE" in selected)
                 }, { pkg ->
-                    try { XposedHelpers.callMethod(context.packageManager, "getPackageInfoAsUser", pkg, 0, 999) != null }
+                    try { XposedHelpers.callMethod(context.packageManager, "getPackageInfoAsUser", pkg, 0, USER_XSPACE) != null }
                     catch (t: Throwable) { FatalErrors.unwrapAndRethrowIfFatal(t); false }
                 })
             } catch (t: Throwable) {

@@ -1,5 +1,9 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.mods.networkspeed.DetailedNetSpeedFormatSnapshot
+import tv.withaibuild.customiuizer.mods.networkspeed.formatNetSpeedValue
+import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedPreferences
+import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedControllerHooks
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.util.DisplayMetrics
@@ -17,7 +21,9 @@ import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.testsupport.installPreferenceReadProbe
 import tv.withaibuild.customiuizer.utils.PrefMap
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 private class DetailedCountingMap : AbstractMap<String, Any>() {
     private val delegate = HashMap<String, Any>()
@@ -59,13 +65,12 @@ class DetailedNetSpeedHotPathTest {
 
     @Before
     fun setUp() {
-        SystemUIStatusBarHooks.DetailedNetSpeedHook(fakePackageReadyParam())
-        resetDetailedNetSpeedFormatSnapshotState()
+        resetNetSpeedState()
+        NetworkSpeedControllerHooks.installDetailed(fakePackageReadyParam())
     }
 
     @After
     fun tearDown() {
-        resetDetailedNetSpeedFormatSnapshotState()
         resetNetSpeedState()
         MainModule.mPrefs.clear()
     }
@@ -88,8 +93,8 @@ class DetailedNetSpeedHotPathTest {
     }
 
     private fun getNetSpeedRuntimeState(): Any? {
-        val field = SystemUIStatusBarHooks::class.java.getDeclaredField("netSpeedRuntimeState").apply { isAccessible = true }
-        return field.get(SystemUIStatusBarHooks)
+        val field = NetworkSpeedPreferences::class.java.getDeclaredField("netSpeedRuntimeState").apply { isAccessible = true }
+        return field.get(NetworkSpeedPreferences)
     }
 
     private fun getDetailedState(): Any? {
@@ -98,27 +103,19 @@ class DetailedNetSpeedHotPathTest {
         return field.get(runtimeState)
     }
 
-    private fun resetDetailedNetSpeedFormatSnapshotState() {
-        val detailedState = getDetailedState() ?: return
-        val snapshotField = detailedState::class.java.getDeclaredField("currentSnapshot").apply { isAccessible = true }
-        (snapshotField.get(detailedState) as? AtomicReference<DetailedNetSpeedFormatSnapshot?>)?.set(null)
-        val idField = detailedState::class.java.getDeclaredField("idGenerator").apply { isAccessible = true }
-        (idField.get(detailedState) as? java.util.concurrent.atomic.AtomicLong)?.set(0)
-    }
-
     private fun resetNetSpeedState() {
         try {
-            tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry.unregisterPreferenceObserver(SystemUIStatusBarHooks)
+            tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry.unregisterPreferenceObserver(NetworkSpeedPreferences)
         } catch (_: Throwable) {
             // ignore if not registered
         }
-        val field = SystemUIStatusBarHooks::class.java.getDeclaredField("netSpeedRuntimeState").apply { isAccessible = true }
-        field.set(SystemUIStatusBarHooks, null)
+        val field = NetworkSpeedPreferences::class.java.getDeclaredField("netSpeedRuntimeState").apply { isAccessible = true }
+        field.set(NetworkSpeedPreferences, null)
     }
 
     private fun buildSnapshot(values: Map<String, Any>): DetailedNetSpeedFormatSnapshot {
         val prefs = prefMapWith(values)
-        return SystemUIStatusBarHooks.buildDetailedNetSpeedFormatSnapshot(prefs)
+        return NetworkSpeedPreferences.buildDetailedNetSpeedFormatSnapshot(prefs)
     }
 
     private fun defaultSnapshot() = buildSnapshot(defaultValues())
@@ -138,7 +135,7 @@ class DetailedNetSpeedHotPathTest {
         val prefs = PrefMap().apply { installPreferenceReadProbe(countingMap) }
         countingMap.reset()
 
-        SystemUIStatusBarHooks.buildDetailedNetSpeedFormatSnapshot(prefs)
+        NetworkSpeedPreferences.buildDetailedNetSpeedFormatSnapshot(prefs)
 
         assertEquals(5, countingMap.readCount())
         assertTrue(countingMap.reads.contains("system_detailednetspeed_low"))
@@ -152,7 +149,7 @@ class DetailedNetSpeedHotPathTest {
     @Test
     fun humanReadableByteCount_zero() {
         val modRes = FakeModuleResources()
-        assertEquals("0.0KB/s", SystemUIStatusBarHooks.humanReadableByteCount(0L, defaultSnapshot(), modRes))
+        assertEquals("0.0KB/s", NetworkSpeedControllerHooks.humanReadableByteCount(0L, defaultSnapshot(), modRes))
     }
 
     // 3. 小于 1 KB
@@ -160,8 +157,8 @@ class DetailedNetSpeedHotPathTest {
     fun humanReadableByteCount_subKilobyte() {
         val modRes = FakeModuleResources()
         val snapshot = defaultSnapshot()
-        assertEquals("0.5KB/s", SystemUIStatusBarHooks.humanReadableByteCount(512L, snapshot, modRes))
-        assertEquals("0.9KB/s", SystemUIStatusBarHooks.humanReadableByteCount(950L, snapshot, modRes))
+        assertEquals("0.5KB/s", NetworkSpeedControllerHooks.humanReadableByteCount(512L, snapshot, modRes))
+        assertEquals("0.9KB/s", NetworkSpeedControllerHooks.humanReadableByteCount(950L, snapshot, modRes))
     }
 
     // 4. 1 KB 边界
@@ -169,8 +166,8 @@ class DetailedNetSpeedHotPathTest {
     fun humanReadableByteCount_kilobyteBoundary() {
         val modRes = FakeModuleResources()
         val snapshot = defaultSnapshot()
-        assertEquals("1.0KB/s", SystemUIStatusBarHooks.humanReadableByteCount(1024L, snapshot, modRes))
-        assertEquals("999KB/s", SystemUIStatusBarHooks.humanReadableByteCount(999L * 1024L, snapshot, modRes))
+        assertEquals("1.0KB/s", NetworkSpeedControllerHooks.humanReadableByteCount(1024L, snapshot, modRes))
+        assertEquals("999KB/s", NetworkSpeedControllerHooks.humanReadableByteCount(999L * 1024L, snapshot, modRes))
     }
 
     // 5. KB 到 MB 边界 (f > 999 -> MB)
@@ -179,9 +176,9 @@ class DetailedNetSpeedHotPathTest {
         val modRes = FakeModuleResources()
         val snapshot = defaultSnapshot()
         // 1000 KB -> 0.976 MB, displayed as 1.0M by formatNetSpeedValue
-        assertEquals("1.0MB/s", SystemUIStatusBarHooks.humanReadableByteCount(1_000L * 1024L, snapshot, modRes))
-        assertEquals("1.0MB/s", SystemUIStatusBarHooks.humanReadableByteCount(1_024L * 1024L, snapshot, modRes))
-        assertEquals("999MB/s", SystemUIStatusBarHooks.humanReadableByteCount(999L * 1024L * 1024L, snapshot, modRes))
+        assertEquals("1.0MB/s", NetworkSpeedControllerHooks.humanReadableByteCount(1_000L * 1024L, snapshot, modRes))
+        assertEquals("1.0MB/s", NetworkSpeedControllerHooks.humanReadableByteCount(1_024L * 1024L, snapshot, modRes))
+        assertEquals("999MB/s", NetworkSpeedControllerHooks.humanReadableByteCount(999L * 1024L * 1024L, snapshot, modRes))
     }
 
     // 6. MB 到 GB 边界：原实现只除以 1024 一次，因此 GB 值仍显示为 MB（保持旧语义）
@@ -190,7 +187,7 @@ class DetailedNetSpeedHotPathTest {
         val modRes = FakeModuleResources()
         val snapshot = defaultSnapshot()
         val bytes = 2L * 1024L * 1024L * 1024L // 2 GB
-        val result = SystemUIStatusBarHooks.humanReadableByteCount(bytes, snapshot, modRes)
+        val result = NetworkSpeedControllerHooks.humanReadableByteCount(bytes, snapshot, modRes)
         // bytes / 1024 = 2M KB, then / 1024 => 2048M (formatNetSpeedValue returns whole number for >=100)
         assertEquals("2048MB/s", result)
     }
@@ -200,7 +197,7 @@ class DetailedNetSpeedHotPathTest {
     fun humanReadableByteCount_largeLong() {
         val modRes = FakeModuleResources()
         val snapshot = defaultSnapshot()
-        val result = SystemUIStatusBarHooks.humanReadableByteCount(Long.MAX_VALUE, snapshot, modRes)
+        val result = NetworkSpeedControllerHooks.humanReadableByteCount(Long.MAX_VALUE, snapshot, modRes)
         assertTrue(result.isNotEmpty())
     }
 
@@ -209,7 +206,7 @@ class DetailedNetSpeedHotPathTest {
     fun humanReadableByteCount_negativeFallsBack() {
         val modRes = FakeModuleResources()
         val snapshot = defaultSnapshot()
-        val result = SystemUIStatusBarHooks.humanReadableByteCount(-512L, snapshot, modRes)
+        val result = NetworkSpeedControllerHooks.humanReadableByteCount(-512L, snapshot, modRes)
         // Old logic produces a non-empty text for negative values; we keep it to avoid changing semantics.
         assertTrue(result.isNotEmpty())
     }
@@ -219,7 +216,7 @@ class DetailedNetSpeedHotPathTest {
     fun humanReadableByteCount_hideSecUnit() {
         val modRes = FakeModuleResources()
         val snapshot = buildSnapshot(defaultValues() + ("system_detailednetspeed_secunit" to true))
-        assertEquals("0.0K", SystemUIStatusBarHooks.humanReadableByteCount(0L, snapshot, modRes))
+        assertEquals("0.0K", NetworkSpeedControllerHooks.humanReadableByteCount(0L, snapshot, modRes))
     }
 
     // 10. 单行模式（rx only）
@@ -227,7 +224,7 @@ class DetailedNetSpeedHotPathTest {
     fun formatDetailedNetSpeedText_singleLine_rxOnly() {
         val modRes = FakeModuleResources()
         val snapshot = defaultSnapshot()
-        val result = SystemUIStatusBarHooks.formatDetailedNetSpeedText(txSpeed = 0L, rxSpeed = 1_024L, snapshot, modRes)
+        val result = NetworkSpeedControllerHooks.formatDetailedNetSpeedText(txSpeed = 0L, rxSpeed = 1_024L, snapshot, modRes)
         assertEquals("1.0KB/s", result[0])
         assertEquals("", result[1])
     }
@@ -237,7 +234,7 @@ class DetailedNetSpeedHotPathTest {
     fun formatDetailedNetSpeedText_dualLine_txAndRx() {
         val modRes = FakeModuleResources()
         val snapshot = buildSnapshot(defaultValues() + ("system_detailednetspeed_style" to 2))
-        val result = SystemUIStatusBarHooks.formatDetailedNetSpeedText(txSpeed = 2_048L, rxSpeed = 1_024L, snapshot, modRes)
+        val result = NetworkSpeedControllerHooks.formatDetailedNetSpeedText(txSpeed = 2_048L, rxSpeed = 1_024L, snapshot, modRes)
         assertEquals("2.0KB/s▲", result[0]?.substringBefore("\n"))
         assertEquals("1.0KB/s▼", result[0]?.substringAfter("\n"))
         assertEquals("", result[1])
@@ -248,7 +245,7 @@ class DetailedNetSpeedHotPathTest {
     fun formatDetailedNetSpeedText_hideLow_singleLine() {
         val modRes = FakeModuleResources()
         val snapshot = buildSnapshot(defaultValues() + ("system_detailednetspeed_low" to true) + ("system_detailednetspeed_lowlevel" to 2))
-        val result = SystemUIStatusBarHooks.formatDetailedNetSpeedText(txSpeed = 1_024L, rxSpeed = 512L, snapshot, modRes)
+        val result = NetworkSpeedControllerHooks.formatDetailedNetSpeedText(txSpeed = 1_024L, rxSpeed = 512L, snapshot, modRes)
         assertEquals("", result[0])
     }
 
@@ -263,7 +260,7 @@ class DetailedNetSpeedHotPathTest {
                 "system_detailednetspeed_style" to 2,
             )
         )
-        val result = SystemUIStatusBarHooks.formatDetailedNetSpeedText(txSpeed = 4_096L, rxSpeed = 512L, snapshot, modRes)
+        val result = NetworkSpeedControllerHooks.formatDetailedNetSpeedText(txSpeed = 4_096L, rxSpeed = 512L, snapshot, modRes)
         assertEquals("4.0KB/s▲\n", result[0])
     }
 
@@ -272,7 +269,7 @@ class DetailedNetSpeedHotPathTest {
     fun formatDetailedNetSpeedText_iconMode3() {
         val modRes = FakeModuleResources()
         val snapshot = buildSnapshot(defaultValues() + mapOf("system_detailednetspeed_style" to 2, "system_detailednetspeed_icon" to 3))
-        val result = SystemUIStatusBarHooks.formatDetailedNetSpeedText(txSpeed = 2_048L, rxSpeed = 1_024L, snapshot, modRes)
+        val result = NetworkSpeedControllerHooks.formatDetailedNetSpeedText(txSpeed = 2_048L, rxSpeed = 1_024L, snapshot, modRes)
         assertTrue(result[0]?.contains(" ☗") == true)
         assertTrue(result[0]?.contains(" ⛊") == true)
     }
@@ -281,12 +278,12 @@ class DetailedNetSpeedHotPathTest {
     @Test
     fun formatDetailedNetSpeedText_100Calls_zeroPrefReads() {
         val countingMap = countingMainPrefs(defaultValues())
-        val snapshot = SystemUIStatusBarHooks.buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs)
+        val snapshot = NetworkSpeedPreferences.buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs)
         val initialReads = countingMap.readCount()
 
         val modRes = FakeModuleResources()
         repeat(100) {
-            SystemUIStatusBarHooks.formatDetailedNetSpeedText(
+            NetworkSpeedControllerHooks.formatDetailedNetSpeedText(
                 txSpeed = (it * 1024L),
                 rxSpeed = (it * 2048L),
                 snapshot,
@@ -301,12 +298,12 @@ class DetailedNetSpeedHotPathTest {
     @Test
     fun humanReadableByteCount_100Calls_zeroPrefReads() {
         val countingMap = countingMainPrefs(defaultValues())
-        val snapshot = SystemUIStatusBarHooks.buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs)
+        val snapshot = NetworkSpeedPreferences.buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs)
         val initialReads = countingMap.readCount()
 
         val modRes = FakeModuleResources()
         repeat(100) {
-            SystemUIStatusBarHooks.humanReadableByteCount(it * 1024L, snapshot, modRes)
+            NetworkSpeedControllerHooks.humanReadableByteCount(it * 1024L, snapshot, modRes)
         }
 
         assertEquals(initialReads, countingMap.readCount())
@@ -316,8 +313,7 @@ class DetailedNetSpeedHotPathTest {
     @Test
     fun netSpeedTextStyleObserver_irrelevantKey_keepsDetailedSnapshot() {
         val countingMap = countingMainPrefs(defaultValues())
-        val snapshot = SystemUIStatusBarHooks.buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs)
-        setCurrentDetailedSnapshot(snapshot)
+        val snapshot = NetworkSpeedPreferences.formatSnapshot()
 
         val observer = getNetSpeedTextStyleObserver()
         observer.onChange("system_statusbar_clock_style")
@@ -331,8 +327,7 @@ class DetailedNetSpeedHotPathTest {
     @Test
     fun netSpeedTextStyleObserver_relevantKey_invalidatesDetailedSnapshot() {
         val countingMap = countingMainPrefs(defaultValues())
-        val snapshot = SystemUIStatusBarHooks.buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs)
-        setCurrentDetailedSnapshot(snapshot)
+        val snapshot = NetworkSpeedPreferences.formatSnapshot()
 
         val observer = getNetSpeedTextStyleObserver()
         observer.onChange("system_detailednetspeed_low")
@@ -341,17 +336,52 @@ class DetailedNetSpeedHotPathTest {
         assertNull(current)
 
         countingMap.reset()
-        val rebuilt = SystemUIStatusBarHooks.buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs)
+        val rebuilt = NetworkSpeedPreferences.formatSnapshot()
         assertNotEquals(snapshot.id, rebuilt.id)
         assertEquals(5, countingMap.readCount())
+    }
+
+    @Test
+    fun preferenceChangeDuringFirstReadCannotRepublishTheOldGeneration() {
+        NetworkSpeedPreferences.installStyle()
+        fun checkOverlap(changedKey: String, read: () -> Boolean) {
+            val entered = CountDownLatch(1)
+            val resume = CountDownLatch(1)
+            val original = mapOf<String, Any>(changedKey to false)
+            MainModule.mPrefs.installPreferenceReadProbe(object : Map<String, Any> by original {
+                override fun get(key: String): Any? {
+                    val result = original[key]
+                    if (key == changedKey) {
+                        entered.countDown()
+                        check(resume.await(10, TimeUnit.SECONDS))
+                    }
+                    return result
+                }
+            })
+            val worker = Executors.newSingleThreadExecutor()
+            try {
+                val first = worker.submit<Boolean> { read() }
+                assertTrue(entered.await(10, TimeUnit.SECONDS))
+                MainModule.mPrefs.put(changedKey, true)
+                getNetSpeedTextStyleObserver().onChange(changedKey)
+                resume.countDown()
+                assertEquals(false, first.get(10, TimeUnit.SECONDS))
+                assertTrue(read())
+            } finally {
+                resume.countDown()
+                worker.shutdownNow()
+            }
+        }
+        checkOverlap("system_detailednetspeed_low") { NetworkSpeedPreferences.formatSnapshot().hideLow }
+        checkOverlap("system_netspeed_boldfont") { NetworkSpeedPreferences.styleSnapshot().bold }
     }
 
     // 19. 并发构建只产生完整旧或新 snapshot：同一配置多次 build 产生不同 id 和相同字段值
     @Test
     fun buildDetailedNetSpeedFormatSnapshot_atomicPublication() {
         val prefs = prefMapWith(defaultValues())
-        val first = SystemUIStatusBarHooks.buildDetailedNetSpeedFormatSnapshot(prefs)
-        val second = SystemUIStatusBarHooks.buildDetailedNetSpeedFormatSnapshot(prefs)
+        val first = NetworkSpeedPreferences.buildDetailedNetSpeedFormatSnapshot(prefs)
+        val second = NetworkSpeedPreferences.buildDetailedNetSpeedFormatSnapshot(prefs)
 
         assertNotEquals(first.id, second.id)
         assertEquals(first.hideLow, second.hideLow)
@@ -370,12 +400,8 @@ class DetailedNetSpeedHotPathTest {
     private fun getCurrentDetailedSnapshot(): DetailedNetSpeedFormatSnapshot? {
         val detailedState = getDetailedState() ?: return null
         val field = detailedState::class.java.getDeclaredField("currentSnapshot").apply { isAccessible = true }
-        return (field.get(detailedState) as? AtomicReference<DetailedNetSpeedFormatSnapshot?>)?.get()
+        val snapshot = field.get(detailedState) as Lazy<*>
+        return snapshot.takeIf { it.isInitialized() }?.value as? DetailedNetSpeedFormatSnapshot
     }
 
-    private fun setCurrentDetailedSnapshot(snapshot: DetailedNetSpeedFormatSnapshot?) {
-        val detailedState = getDetailedState() ?: return
-        val field = detailedState::class.java.getDeclaredField("currentSnapshot").apply { isAccessible = true }
-        (field.get(detailedState) as? AtomicReference<DetailedNetSpeedFormatSnapshot?>)?.set(snapshot)
-    }
 }

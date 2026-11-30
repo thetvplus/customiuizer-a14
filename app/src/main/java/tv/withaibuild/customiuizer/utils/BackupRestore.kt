@@ -56,6 +56,9 @@ object BackupRestore {
 
     /** SharedPreferences storage keys removed in the A14/HyperOS 1 line. */
     val DROPPED_KEYS = setOf(
+        "pref_key_system_apksign", "pref_key_system_disableintegrity",
+        "pref_key_system_removesecure", "pref_key_system_remove_startactconfirm",
+        "pref_key_system_applock_skip", "pref_key_system_applock_skip_activities",
         "pref_key_system_media_ios_card",
         "pref_key_system_island_simplified",
         "pref_key_system_island_media_return_apps",
@@ -566,14 +569,30 @@ object BackupRestore {
 
         val (entriesAfterValidation, validationCounts) = validateAndNormalizeEntries(rawRoot)
         val invalidSkipped = validationCounts.invalidSkipped
+        if (invalidSkipped > 0 && rawRoot.keys.any { key ->
+                key is String && key !in entriesAfterValidation &&
+                    CurrentPreferenceContract.classify(key) == CurrentPreferenceContract.Kind.CURRENT
+            }) {
+            return@use validationCounts.copy(restored = 0)
+        }
         val deprecatedIgnored = validationCounts.deprecatedIgnored
         val unknownIgnored = validationCounts.unknownIgnored
         val migrated = validationCounts.migrated
         var restored = validationCounts.restored
 
+        val migratedEntries = entriesAfterValidation.toMutableMap()
+        IslandPreferenceDefaults.migrate(migratedEntries)
+        // Validate the persisted representation after historical migrations and before opening
+        // the clear-and-replace transaction. Uncatalogued keys keep their existing wire contract.
+        val incompatible = migratedEntries.count { (key, value) ->
+            PreferenceValueTypes.resolve(key)?.accepts(value) == false
+        }
+        if (incompatible > 0) {
+            return@use validationCounts.copy(restored = 0, invalidSkipped = invalidSkipped + incompatible)
+        }
         val (sanitizedEntries, appSelectionsSanitized) = try {
             val sanitized = AppSelectionSanitizer.sanitizeRestoredEntries(
-                entriesAfterValidation,
+                migratedEntries,
                 installedPackages,
             )
             Pair(sanitized.entries, sanitized.changedPrimaryCount)
@@ -594,15 +613,13 @@ object BackupRestore {
             )
         }
 
-        val migratedEntries = sanitizedEntries.toMutableMap()
-        IslandPreferenceDefaults.migrate(migratedEntries)
-        restored = sanitizedEntries.size
+        restored = entriesAfterValidation.keys.count(sanitizedEntries::containsKey)
 
         val snapshot = capturePreRestoreSnapshot(prefs)
 
         val primaryEditor = prefs.edit()
         primaryEditor.clear()
-        putSupportedPreferenceEntries(primaryEditor, migratedEntries)
+        putSupportedPreferenceEntries(primaryEditor, sanitizedEntries)
         AppLocaleController.stageReconcileMarker(primaryEditor)
         primaryEditor.putInt(
             CurrentPreferenceContract.CONTRACT_REVISION_KEY,

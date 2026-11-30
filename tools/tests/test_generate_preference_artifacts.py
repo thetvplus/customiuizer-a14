@@ -515,6 +515,9 @@ class GeneratePreferenceArtifactsTest(unittest.TestCase):
         self.assertIn("PreferenceValueType.BOOLEAN", catalog)
         self.assertIn("PreferenceValueType.STRING_SET", catalog)
         self.assertIn('"pref_key_system_island_live_kinds" to PreferenceValueType.STRING_SET', catalog)
+        for key in ("pref_key_system_calendar_app", "pref_key_controls_powerdt_action"):
+            self.assertIn(f'"{key}"', catalog)
+            self.assertNotIn(f'"{key}" to PreferenceValueType.BOOLEAN', catalog)
         self.assertNotIn('"pref_key_..."', catalog)
         self.assertNotIn("val ALL_VALID_KEYS", catalog)
         for retired_key in RETIRED_A14_KEYS:

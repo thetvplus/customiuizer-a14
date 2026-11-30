@@ -55,7 +55,7 @@ class RomInventoryTest(unittest.TestCase):
             encoding="utf-8",
         )
         tools = sdk / "build-tools/36.0.0"
-        platform = sdk / "platforms/android-37.0/android.jar"
+        platform = sdk / "platforms/android-37.1/android.jar"
         cls.apk = fixture / "sample.apk"
         commands = [
             [javac, "--release", "8", "-d", str(fixture), str(source)],
@@ -63,7 +63,7 @@ class RomInventoryTest(unittest.TestCase):
             [str(tools / ("aapt2.exe" if windows else "aapt2")), "link", "-I", str(platform), "--manifest", str(manifest), "-o", str(cls.apk)],
         ]
         for command in commands:
-            result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=60)
             if result.returncode:
                 raise AssertionError(f"Fixture build failed: {result.stdout} {result.stderr}")
         with zipfile.ZipFile(cls.apk, "a") as archive:

@@ -65,8 +65,8 @@ class SystemServerFeaturesWiringTest {
         val features = SystemServerFeatures.all(fakeSystemServerStartingParam())
 
         assertEquals(
-            "All 59 supported system_server features should be present",
-            59,
+            "All 54 supported system_server features should be present",
+            54,
             features.size
         )
         val uniqueIds = features.map { it.id }.toSet()

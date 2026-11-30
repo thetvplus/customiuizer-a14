@@ -1,38 +1,28 @@
 package tv.withaibuild.customiuizer.utils
 
-import android.annotation.SuppressLint
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
-import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.pm.ResolveInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
-import android.net.Uri
-import android.provider.Settings
-import android.util.LruCache
 import android.view.View
-import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.xmlpull.v1.XmlPullParser
 import tv.withaibuild.customiuizer.BuildConfig
-import tv.withaibuild.customiuizer.PrefsProvider
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.io.File
-import java.lang.reflect.Method
 
 @Suppress("WeakerAccess")
 object Helpers {
@@ -46,15 +36,6 @@ object Helpers {
     const val CREDENTIALS_LAUNCHER_ALIAS_NAME = "tv.withaibuild.customiuizer.CredentialsLauncher"
 
     const val NEW_MODS_SEARCH_QUERY = "\uD83C\uDD95"
-
-    @JvmField
-    var shareAppsList: ArrayList<AppData>? = null
-
-    @JvmField
-    var openWithAppsList: ArrayList<AppData>? = null
-
-    @JvmField
-    var launchableAppsList: ArrayList<AppData>? = null
 
     @Volatile
     var allModsList: List<ModData> = emptyList()
@@ -73,38 +54,8 @@ object Helpers {
 
     const val REQUEST_PERMISSIONS_BLUETOOTH = 5
 
-    @Volatile
-    @JvmField
-    var withinAppContext = false
-
-    @Volatile
-    @JvmField
-    var appContentResolver: ContentResolver? = null
-
-    private val ICON_CACHE_KB = (
-        Runtime.getRuntime().maxMemory() / 1024 / 16
-        ).toInt().coerceIn(512, 8 * 1024)
-
-    @JvmField
-    val memoryCache: LruCache<String, Bitmap> = object : LruCache<String, Bitmap>(ICON_CACHE_KB) {
-        override fun sizeOf(key: String, icon: Bitmap): Int {
-            return icon.allocationByteCount / 1024
-        }
-    }
-
     @JvmField
     val newMods = HashSet<String>()
-
-    object MimeType {
-        const val IMAGE = 1
-        const val AUDIO = 2
-        const val VIDEO = 4
-        const val DOCUMENT = 8
-        const val ARCHIVE = 16
-        const val LINK = 32
-        const val OTHERS = 64
-        const val ALL = IMAGE or AUDIO or VIDEO or DOCUMENT or ARCHIVE or LINK or OTHERS
-    }
 
     fun interface InputCallback {
         fun onInputFinished(key: String?, text: String?)
@@ -170,228 +121,6 @@ object Helpers {
             .setMessage(text)
             .setPositiveButton(android.R.string.ok, null)
             .show()
-    }
-
-    @JvmStatic
-    @JvmOverloads
-    fun getChildViewsRecursive(view: View?, includeContainers: Boolean = true): ArrayList<View> {
-        view ?: return ArrayList()
-        return if (view is ViewGroup) {
-            val list = ArrayList<View>()
-            for (i in 0 until view.childCount) {
-                val child = view.getChildAt(i)
-                if (includeContainers) list.add(view)
-                list.addAll(getChildViewsRecursive(child, includeContainers))
-            }
-            list
-        } else {
-            val list = ArrayList<View>()
-            list.add(view)
-            list
-        }
-    }
-
-    private fun checkMultiUserPermission(context: Context): Boolean {
-        return context.packageManager.checkPermission("android.permission.INTERACT_ACROSS_USERS", modulePkg) == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun getAppContentResolver(): ContentResolver? {
-        val cached = appContentResolver
-        if (cached != null) return cached
-        try {
-            val appGlobals = Class.forName("android.app.AppGlobals")
-            val app = appGlobals.getMethod("getInitialApplication").invoke(null)
-            if (app is Context) {
-                appContentResolver = app.contentResolver
-                return app.contentResolver
-            }
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-        }
-        try {
-            val activityThread = Class.forName("android.app.ActivityThread")
-            val app = activityThread.getMethod("currentApplication").invoke(null)
-            if (app is Context) {
-                appContentResolver = app.contentResolver
-                return app.contentResolver
-            }
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-        }
-        return null
-    }
-
-    private fun getAnimationScaleKey(type: Int): String {
-        return when (type) {
-            0 -> Settings.Global.WINDOW_ANIMATION_SCALE
-            1 -> Settings.Global.TRANSITION_ANIMATION_SCALE
-            2 -> Settings.Global.ANIMATOR_DURATION_SCALE
-            else -> Settings.Global.WINDOW_ANIMATION_SCALE
-        }
-    }
-
-    @JvmStatic
-    fun getAnimationScale(type: Int): Float {
-        val resolver = getAppContentResolver() ?: return 1.0f
-        return try {
-            Settings.Global.getFloat(resolver, getAnimationScaleKey(type), 1.0f)
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            XposedHelpers.log(t)
-            1.0f
-        }
-    }
-
-    @SuppressLint("DiscouragedPrivateApi")
-    private fun getPackageInfoAsUser(): Method? {
-        return try {
-            PackageManager::class.java.getMethod("getPackageInfoAsUser", String::class.java, Integer.TYPE, Integer.TYPE)
-        } catch (t: Throwable) {
-            XposedHelpers.log(t)
-            null
-        }
-    }
-
-    private val appLabelComparator = Comparator<AppData> { a, b ->
-        a.label.compareTo(b.label, ignoreCase = true)
-    }
-
-    private fun getDualUserPackageInfoMethod(context: Context): Method? {
-        return if (checkMultiUserPermission(context)) getPackageInfoAsUser() else null
-    }
-
-    private fun addAppWithDualUser(
-        result: ArrayList<AppData>,
-        app: AppData,
-        pm: PackageManager,
-        dualUserMethod: Method?
-    ) {
-        result.add(app)
-        dualUserMethod ?: return
-        try {
-            if (dualUserMethod.invoke(pm, app.pkgName, 0, 999) != null) {
-                val appDual = AppData().apply {
-                    enabled = app.enabled
-                    isSystemApp = app.isSystemApp
-                    label = app.label
-                    pkgName = app.pkgName
-                    actName = app.actName
-                    user = 999
-                }
-                result.add(appDual)
-            }
-        } catch (ignore: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(ignore)
-        }
-    }
-
-    @JvmStatic
-    fun getInstalledApps(context: Context) {
-        val pm = context.packageManager
-        val dualUserMethod = getDualUserPackageInfoMethod(context)
-
-        val packs = pm.getInstalledApplications(PackageManager.GET_META_DATA or PackageManager.MATCH_DISABLED_COMPONENTS)
-        val installedApps = ArrayList<AppData>()
-        for (pack in packs) try {
-            val app = AppData().apply {
-                enabled = pack.enabled
-                isSystemApp = isSystemApplication(pack.flags)
-                label = pack.loadLabel(pm).toString()
-                pkgName = pack.packageName
-                actName = "-"
-            }
-            addAppWithDualUser(installedApps, app, pm, dualUserMethod)
-        } catch (e: Throwable) {
-            XposedHelpers.log(e)
-        }
-        installedApps.sortWith(appLabelComparator)
-        AppHelper.installedAppsList = installedApps
-    }
-
-    @JvmStatic
-    fun getLaunchableApps(context: Context) {
-        val pm = context.packageManager
-        val dualUserMethod = getDualUserPackageInfoMethod(context)
-
-        val mainIntent = Intent(Intent.ACTION_MAIN, null)
-        mainIntent.addCategory(Intent.CATEGORY_LAUNCHER)
-        val packs = pm.queryIntentActivities(mainIntent, 0)
-        val launchable = ArrayList<AppData>()
-        for (pack in packs) try {
-            val app = AppData().apply {
-                pkgName = pack.activityInfo.applicationInfo.packageName
-                actName = pack.activityInfo.name
-                enabled = pack.activityInfo.enabled
-                isSystemApp = isSystemApplication(pack.activityInfo.applicationInfo.flags)
-                label = pack.loadLabel(pm).toString()
-            }
-            addAppWithDualUser(launchable, app, pm, dualUserMethod)
-        } catch (t: Throwable) {
-            t.printStackTrace()
-        }
-        launchable.sortWith(appLabelComparator)
-        launchableAppsList = launchable
-    }
-
-    private fun buildUniquePackageAppList(
-        pm: PackageManager,
-        packs: List<ResolveInfo>,
-        dualUserMethod: Method?
-    ): ArrayList<AppData> {
-        val result = ArrayList<AppData>()
-        val seenPackages = HashSet<String>(packs.size)
-        for (pack in packs) try {
-            val packageName = pack.activityInfo.applicationInfo.packageName
-            if (packageName in seenPackages) continue
-            val app = AppData().apply {
-                pkgName = packageName
-                actName = "-"
-                enabled = pack.activityInfo.applicationInfo.enabled
-                isSystemApp = isSystemApplication(pack.activityInfo.applicationInfo.flags)
-                label = pack.activityInfo.applicationInfo.loadLabel(pm).toString()
-            }
-            seenPackages.add(packageName)
-            addAppWithDualUser(result, app, pm, dualUserMethod)
-        } catch (e: Throwable) {
-            e.printStackTrace()
-        }
-        result.sortWith(appLabelComparator)
-        return result
-    }
-
-    @JvmStatic
-    fun getShareApps(context: Context) {
-        val pm = context.packageManager
-        val dualUserMethod = getDualUserPackageInfoMethod(context)
-
-        val mainIntent = Intent().apply {
-            action = Intent.ACTION_SEND
-            type = "*/*"
-            putExtra("CustoMIUIzer", true)
-        }
-        val packs = pm.queryIntentActivities(mainIntent, PackageManager.MATCH_ALL or PackageManager.MATCH_DISABLED_COMPONENTS)
-        shareAppsList = buildUniquePackageAppList(pm, packs, dualUserMethod)
-    }
-
-    @JvmStatic
-    fun getOpenWithApps(context: Context) {
-        val pm = context.packageManager
-        val dualUserMethod = getDualUserPackageInfoMethod(context)
-
-        val mainIntent = Intent().apply {
-            action = Intent.ACTION_VIEW
-            setDataAndType(Uri.parse("content://${PrefsProvider.AUTHORITY}/test/5"), "*/*")
-            putExtra("CustoMIUIzer", true)
-        }
-        val mainIntent2 = Intent().apply {
-            action = Intent.ACTION_VIEW
-            data = Uri.parse("https://github.com")
-            putExtra("CustoMIUIzer", true)
-        }
-        val packs = pm.queryIntentActivities(mainIntent, PackageManager.MATCH_ALL or PackageManager.MATCH_DISABLED_COMPONENTS).toMutableList()
-        packs.addAll(pm.queryIntentActivities(mainIntent2, PackageManager.MATCH_ALL))
-
-        openWithAppsList = buildUniquePackageAppList(pm, packs, dualUserMethod)
     }
 
     @JvmStatic

@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedControllerHooks
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -20,7 +21,7 @@ class NetSpeedDeltaTest {
     // 1. 首个样本（基线为 0）报告 0，并记录新基线
     @Test
     fun firstSample_reportsZeroAndStoresBaseline() {
-        val delta = SystemUIStatusBarHooks.computeNetSpeedDelta(
+        val delta = NetworkSpeedControllerHooks.computeNetSpeedDelta(
             newTxBytes = 5_000L,
             newRxBytes = 9_000L,
             prevTxTotal = 0L,
@@ -37,7 +38,7 @@ class NetSpeedDeltaTest {
     // 2. 常规增量按经过时间换算为每秒速度
     @Test
     fun steadySample_computesPerSecondSpeed() {
-        val delta = SystemUIStatusBarHooks.computeNetSpeedDelta(
+        val delta = NetworkSpeedControllerHooks.computeNetSpeedDelta(
             newTxBytes = 3_000L,
             newRxBytes = 11_000L,
             prevTxTotal = 1_000L,
@@ -51,10 +52,22 @@ class NetSpeedDeltaTest {
         assertEquals(11_000L, delta.rxTotal)
     }
 
+    @Test
+    fun delayedAndNonpositiveIntervalsUseTheActualSampleWindow() {
+        fun sample(elapsed: Long) = NetworkSpeedControllerHooks.computeNetSpeedDelta(
+            21_000L, 42_000L, 1_000L, 2_000L, elapsed,
+        )
+        assertEquals(1_000L, sample(20 * oneSecond).txSpeed)
+        assertEquals(2_000L, sample(20 * oneSecond).rxSpeed)
+        for (elapsed in listOf(0L, -oneSecond)) {
+            assertEquals(NetworkSpeedControllerHooks.NetSpeedDelta(0, 0, 21_000, 42_000), sample(elapsed))
+        }
+    }
+
     // 3. 计数器回绕/重置产生负增量时报告 0，但仍记录新基线
     @Test
     fun counterReset_reportsZeroButRebaselines() {
-        val delta = SystemUIStatusBarHooks.computeNetSpeedDelta(
+        val delta = NetworkSpeedControllerHooks.computeNetSpeedDelta(
             newTxBytes = 10L,
             newRxBytes = 10L,
             prevTxTotal = 9_999L,
@@ -71,7 +84,7 @@ class NetSpeedDeltaTest {
     // 4. 不可用样本（负值）报告 0 且不得写入负基线
     @Test
     fun unavailableSample_doesNotStoreNegativeBaseline() {
-        val delta = SystemUIStatusBarHooks.computeNetSpeedDelta(
+        val delta = NetworkSpeedControllerHooks.computeNetSpeedDelta(
             newTxBytes = -1L,
             newRxBytes = -1L,
             prevTxTotal = 500_000L,
@@ -88,7 +101,7 @@ class NetSpeedDeltaTest {
     // 5. 单侧不可用同样触发重新基线，避免另一侧被污染
     @Test
     fun partiallyUnavailableSample_rebaselinesBothDirections() {
-        val delta = SystemUIStatusBarHooks.computeNetSpeedDelta(
+        val delta = NetworkSpeedControllerHooks.computeNetSpeedDelta(
             newTxBytes = 700_000L,
             newRxBytes = -1L,
             prevTxTotal = 500_000L,
@@ -105,7 +118,7 @@ class NetSpeedDeltaTest {
     // 6. 回归核心：不可用样本之后的正常样本不得被当成一整秒的累计流量
     @Test
     fun sampleAfterUnavailableSample_doesNotReportCumulativeSpike() {
-        val unavailable = SystemUIStatusBarHooks.computeNetSpeedDelta(
+        val unavailable = NetworkSpeedControllerHooks.computeNetSpeedDelta(
             newTxBytes = -1L,
             newRxBytes = -1L,
             prevTxTotal = 4_000_000_000L,
@@ -113,7 +126,7 @@ class NetSpeedDeltaTest {
             elapsedNanos = oneSecond,
         )
 
-        val next = SystemUIStatusBarHooks.computeNetSpeedDelta(
+        val next = NetworkSpeedControllerHooks.computeNetSpeedDelta(
             newTxBytes = 4_000_001_000L,
             newRxBytes = 4_000_002_000L,
             prevTxTotal = unavailable.txTotal,
@@ -131,7 +144,7 @@ class NetSpeedDeltaTest {
     // 7. 重新基线后的下一次样本恢复正常速度计算
     @Test
     fun sampleAfterRebaseline_resumesNormalSpeed() {
-        val delta = SystemUIStatusBarHooks.computeNetSpeedDelta(
+        val delta = NetworkSpeedControllerHooks.computeNetSpeedDelta(
             newTxBytes = 4_000_003_000L,
             newRxBytes = 4_000_005_000L,
             prevTxTotal = 4_000_001_000L,

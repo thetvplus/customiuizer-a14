@@ -2,6 +2,7 @@ package tv.withaibuild.customiuizer.utils
 
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import miui.securityspace.XSpaceUserHandle.USER_XSPACE
 
 /**
  * Removes package selections that cannot exist on the current device.
@@ -21,6 +22,14 @@ object AppSelectionSanitizer {
     internal fun isSingleAppSelectionKey(key: String): Boolean =
         key.endsWith("_app") || key.endsWith("_activity")
 
+    // PackageManager enumerates the primary profile. A secondary profile can have packages
+    // and handlers absent from that result, even when individual clone lookups succeed.
+    private fun selectionUser(identifier: String): Int =
+        identifier.substringAfterLast('|', "").toIntOrNull() ?: 0
+
+    private fun missingPrimaryComponent(component: String, user: Any?, installed: Set<String>): Boolean =
+        component.isEmpty() || ((user as? Int ?: 0) == 0 && component.substringBefore('|') !in installed)
+
     @JvmStatic
     internal fun sanitizeSelection(
         selected: Set<String>,
@@ -29,7 +38,7 @@ object AppSelectionSanitizer {
         val sanitized = LinkedHashSet<String>(selected.size)
         for (identifier in selected) {
             val packageName = identifier.substringBefore('|')
-            if (packageName in installedPackages) sanitized.add(identifier)
+            if (packageName in installedPackages || selectionUser(identifier) > 0) sanitized.add(identifier)
         }
         return sanitized
     }
@@ -39,15 +48,22 @@ object AppSelectionSanitizer {
         selected: Set<String>,
         availableIdentifiers: Set<String>,
         multiUser: Boolean,
+        primaryComplete: Boolean = true,
+        absentClonePackages: Set<String> = emptySet(),
     ): LinkedHashSet<String> {
         val sanitized = LinkedHashSet<String>(selected.size)
         for (identifier in selected) {
             if (multiUser) {
                 val normalized = if ('|' in identifier) identifier else "$identifier|0"
-                if (normalized in availableIdentifiers) sanitized.add(normalized)
+                val missing = when (selectionUser(normalized)) {
+                    0 -> primaryComplete && normalized !in availableIdentifiers
+                    USER_XSPACE -> normalized.substringBefore('|') in absentClonePackages
+                    else -> false
+                }
+                if (!missing) sanitized.add(normalized)
             } else {
                 val packageName = identifier.substringBefore('|')
-                if (packageName in availableIdentifiers) sanitized.add(packageName)
+                if (!primaryComplete || packageName in availableIdentifiers) sanitized.add(packageName)
             }
         }
         return sanitized
@@ -79,8 +95,7 @@ object AppSelectionSanitizer {
                     }
                 }
                 isSingleAppSelectionKey(key) && value is String -> {
-                    val packageName = value.substringBefore('|')
-                    if (packageName.isEmpty() || packageName !in installedPackages) {
+                    if (missingPrimaryComponent(value, entries[key + "_user"], installedPackages)) {
                         sanitized.remove(key)
                         sanitized.remove(key + "_user")
                         changedPrimaryCount++
@@ -124,8 +139,7 @@ object AppSelectionSanitizer {
                     }
                 }
                 isSingleAppSelectionKey(key) && value is String -> {
-                    val packageName = value.substringBefore('|')
-                    if (packageName.isEmpty() || packageName !in installedPackages) {
+                    if (missingPrimaryComponent(value, current[key + "_user"], installedPackages)) {
                         editor.remove(key)
                         editor.remove(key + "_user")
                         changed++
@@ -138,7 +152,7 @@ object AppSelectionSanitizer {
     }
 
     /**
-     * Prunes one open selector against the exact list it displays. SharedPreferences.apply
+     * Prunes primary selections against the current list and preserves secondary profile entries. SharedPreferences.apply
      * updates the in-memory value synchronously, so the adapter and outer count agree on the
      * same frame while disk I/O remains asynchronous.
      */
@@ -149,9 +163,11 @@ object AppSelectionSanitizer {
         availableIdentifiers: Set<String>,
         multiUser: Boolean,
         blackAndWhite: Boolean,
+        primaryComplete: Boolean = true,
+        absentClonePackages: Set<String> = emptySet(),
     ) {
         val selected = prefs.getStringSet(key, emptySet()) ?: emptySet()
-        val sanitized = sanitizeAvailableSelection(selected, availableIdentifiers, multiUser)
+        val sanitized = sanitizeAvailableSelection(selected, availableIdentifiers, multiUser, primaryComplete, absentClonePackages)
         val editor = prefs.edit()
         var changed = false
         if (sanitized != selected) {
@@ -166,6 +182,7 @@ object AppSelectionSanitizer {
                 selectedBlack,
                 availableIdentifiers,
                 multiUser = false,
+                primaryComplete = primaryComplete,
             )
             if (sanitizedBlack != selectedBlack) {
                 editor.putStringSet(blackKey, sanitizedBlack)

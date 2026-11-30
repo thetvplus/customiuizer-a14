@@ -6,6 +6,7 @@ import android.view.ViewGroup
 /** Only the fields and signature used by the two fuxi ROMs, without vendor implementation code. */
 @Suppress("UNUSED_PARAMETER")
 class ControlPanelWindowManager {
+    @JvmField val blurUtils = Any()
     @JvmField var added = true
     @JvmField val controlCenterController = Controller()
     @JvmField var downX = -1f

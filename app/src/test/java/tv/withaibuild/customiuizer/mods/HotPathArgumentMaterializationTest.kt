@@ -12,7 +12,7 @@ class HotPathArgumentMaterializationTest {
             .section("fun FixAnimHook", "fun NoUnlockAnimationHook")
         assertAfter(launcher, "if (scale == 1.0f)", "val args = XposedHelpers.getArgsArray(chain)")
         assertTrue(launcher.contains("ValueAnimator.getDurationScale()"))
-        assertTrue(!launcher.contains("Helpers.getAnimationScale"))
+        assertTrue(!launcher.contains("Settings.Global.getFloat"))
         assertTrue(launcher.contains("com.miui.home.launcher.animate.SpringAnimator"))
         assertTrue(launcher.contains("chain.proceed(args)"))
         assertTrue(!launcher.contains("RectFSpringAnim"))

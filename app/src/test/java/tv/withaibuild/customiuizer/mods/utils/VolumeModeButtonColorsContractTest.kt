@@ -10,21 +10,20 @@ class VolumeModeButtonColorsContractTest {
     @Test
     fun colorsArePreparedAsSnapshotAndReappliedAtTheRomStateBoundary() {
         val source = source(
-            "app/src/main/java/tv/withaibuild/customiuizer/mods/SystemUIControlCenterHooks.kt"
+            "app/src/main/java/tv/withaibuild/customiuizer/mods/volume/VolumeModeButtons.kt"
         )
-        val section = source.substringAfter("fun VolumeModeButtonColorsHook(")
-            .substringBefore("fun ControlCenterPluginHook(")
+        val section = source.substringAfter("fun install(")
 
         // The hook must refresh the process-owned snapshot at install time and register the
         // process-owned preference observer exactly once through a single helper.
-        assertTrue(section.contains("installVolumeModeButtonColorSnapshot()"))
+        assertTrue(section.contains("VolumeModeButtonPreferences.install()"))
 
         // The ROM helper must still be hooked at constructor and updateState boundaries.
         assertTrue(section.contains("MiuiRingerModeLayout\\\$RingerButtonHelper"))
         assertTrue(section.contains("\"updateState\""))
 
         // The hot callback must read from the prepared snapshot, not from preferences.
-        assertTrue(section.contains("colorState.snapshot = volumeModeButtonColorSnapshot"))
+        assertTrue(section.contains("colorState.snapshot = VolumeModeButtonPreferences.colors"))
         assertTrue(section.contains("if (!snapshot.enabled)"))
 
         // Preserve the ROM's blur/outline pipeline and smooth drawable mask. Selected blend

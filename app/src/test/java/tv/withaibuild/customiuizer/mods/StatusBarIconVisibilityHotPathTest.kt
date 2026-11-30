@@ -1,5 +1,7 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedPreferences
+import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedStyle
 import io.github.libxposed.api.XposedModuleInterface
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -86,7 +88,7 @@ class StatusBarIconVisibilityHotPathTest {
     private fun resetStatusBarIconVisibilitySnapshot() {
         val state = getIconVisibilityRuntimeState() ?: return
         val field = state::class.java.getDeclaredField("currentSnapshot").apply { isAccessible = true }
-        (field.get(state) as? AtomicReference<StatusBarIconVisibilitySnapshot?>)?.set(null)
+        (field.get(state) as? AtomicReference<*>)?.set(null)
     }
 
     private fun statusBarIconVisibilitySnapshotIdGenerator(): AtomicLong {
@@ -98,7 +100,7 @@ class StatusBarIconVisibilityHotPathTest {
     private fun getCurrentSnapshot(): StatusBarIconVisibilitySnapshot? {
         val state = getIconVisibilityRuntimeState() ?: return null
         val field = state::class.java.getDeclaredField("currentSnapshot").apply { isAccessible = true }
-        return (field.get(state) as? AtomicReference<StatusBarIconVisibilitySnapshot?>)?.get()
+        return (field.get(state) as? AtomicReference<*>)?.get() as? StatusBarIconVisibilitySnapshot
     }
 
     private fun setCurrentSnapshot(snapshot: StatusBarIconVisibilitySnapshot?) {
@@ -121,8 +123,8 @@ class StatusBarIconVisibilityHotPathTest {
     }
 
     private fun getNetSpeedRuntimeState(): Any? {
-        val field = SystemUIStatusBarHooks::class.java.getDeclaredField("netSpeedRuntimeState").apply { isAccessible = true }
-        return field.get(SystemUIStatusBarHooks)
+        val field = NetworkSpeedPreferences::class.java.getDeclaredField("netSpeedRuntimeState").apply { isAccessible = true }
+        return field.get(NetworkSpeedPreferences)
     }
 
     private fun defaultSnapshot(): StatusBarIconVisibilitySnapshot {
@@ -563,9 +565,10 @@ class StatusBarIconVisibilityHotPathTest {
 
     // 24. B3 observer owner 与 B1/B2 owner 不同
     @Test
-    fun statusBarIconVisibilityObserverOwner_isNotSystemUIStatusBarHooks() {
+    fun statusBarIconVisibilityObserverHasItsOwnOwner() {
         val b3Owner = getStatusBarIconVisibilityObserverOwner()
         assertTrue(b3Owner !== SystemUIStatusBarHooks)
+        assertTrue(b3Owner !== NetworkSpeedPreferences)
     }
 
     // 25. 注册 B3 observer 不会替换 B1/B2 observer
@@ -577,7 +580,7 @@ class StatusBarIconVisibilityHotPathTest {
         ModuleHelper.observePreferenceChange(b3Observer, b3Owner)
 
         val netSpeedObserver = getNetSpeedTextStyleObserver()
-        ModuleHelper.observePreferenceChange(netSpeedObserver, SystemUIStatusBarHooks)
+        ModuleHelper.observePreferenceChange(netSpeedObserver, NetworkSpeedPreferences)
 
         // Both observers should still be callable; verify by invoking and checking no crash.
         netSpeedObserver.onChange("system_detailednetspeed_style")
@@ -615,7 +618,7 @@ class StatusBarIconVisibilityHotPathTest {
         val b3Observer = getStatusBarIconVisibilityObserver()
         val netSpeedObserver = getNetSpeedTextStyleObserver()
 
-        ModuleHelper.observePreferenceChange(netSpeedObserver, SystemUIStatusBarHooks)
+        ModuleHelper.observePreferenceChange(netSpeedObserver, NetworkSpeedPreferences)
         ModuleHelper.observePreferenceChange(b3Observer, b3Owner)
 
         // B1/B2 observer should not respond to B3 key.
@@ -636,7 +639,7 @@ class StatusBarIconVisibilityHotPathTest {
 
     private fun getNetSpeedTextStyleObserver(): ModuleHelper.PreferenceObserver {
         if (getNetSpeedRuntimeState() == null) {
-            SystemUIStatusBarHooks.NetSpeedStyleHook(fakePackageReadyParam())
+            NetworkSpeedStyle.install(fakePackageReadyParam())
         }
         val runtimeState = getNetSpeedRuntimeState() ?: error("net speed runtime state not installed")
         val field = runtimeState::class.java.getDeclaredField("observer").apply { isAccessible = true }

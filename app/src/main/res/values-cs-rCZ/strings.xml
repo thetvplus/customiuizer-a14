@@ -278,13 +278,7 @@
     <string name="system_epm_action_recovery_title">Recovery</string>
     <string name="system_epm_action_recovery_confirm_title">Restartovat do režimu recovery</string>
     <string name="system_downgrade_title">Povolit downgrade</string>
-    <string name="system_apksign_title">Zakázat ověřování podpisů</string>
-    <string name="system_disableintegrity_title">Zakázat ověřování integrity systému</string>
-    <string name="system_apksign_summ">Povolit aktualizace aplikací, i když se podpis APK liší od nainstalovaného</string>
     <string name="system_nooverscroll_title">Zakázat přetažení</string>
-    <string name="system_removesecure_title">Vypnout ochranu zabezpečení obsahu</string>
-    <string name="system_remove_startactconfirm_title">Odstranit potvrzení o otevření aplikace</string>
-    <string name="system_removesecure_summ">Umožnit pořizovat snímky obrazovky a nahrávat video z libovolné aplikace</string>
     <string name="system_hidelowbatwarn_title">Skrýt upozornění na nízký stav baterie</string>
     <string name="system_hidelowbatwarn_summ">Nezobrazovat dialogové okno s výstrahou pro zapnutí spořiče baterie</string>
     <string name="system_hideproxywarn_title">Skrýt upozornění na zakázané dotyky</string>
@@ -361,9 +355,6 @@
     <string name="system_applock_timeout_title">Časový limit zámku aplikace</string>
     <string name="system_applock_timeout_summ">Časový interval, po který zůstane aplikace po ukončení odemčená</string>
     <string name="system_applock_list_title">Seznam aplikací k uzamčení</string>
-    <string name="system_applock_skip_title">Přeskočit zámek aplikace</string>
-    <string name="system_applock_skip_summ">Povolit vybraným činnostem obejít zámek aplikace</string>
-    <string name="system_applock_activities">Vybrané činnosti</string>
     <string name="system_mods_cc">Centrum Ovládání</string>
     <string name="system_qsgridcolumns_title">Počet sloupců</string>
     <string name="system_qs_hideoperator_title">Skrýt název operátora</string>
@@ -1280,11 +1271,6 @@
     <string name="app_disabled">Aplikace je zakázána</string>
     <string name="a14_selection_allow">Povolit</string>
     <string name="a14_selection_block">Blokovat</string>
-    <string name="a14_add_item">Přidat položku</string>
-    <string name="a14_remove_item">Odebrat položku</string>
-    <string name="a14_move_up">Přesunout nahoru</string>
-    <string name="a14_move_down">Přesunout dolů</string>
-    <string name="a14_reorder_item">Změnit pořadí</string>
     <string name="wifi_refresh">Obnovit sítě</string>
     <string name="wifi_scan_unavailable">Skenování není dostupné. Zobrazeny jsou uložené sítě; zkuste to později.</string>
     <string name="screenshot_directory_invalid">Vyberte dostupnou složku v místním úložišti</string>
@@ -1370,7 +1356,7 @@
     <string name="a14_app_filter_third_party">Aplikace třetích stran</string>
     <string name="a14_app_filter_empty">Žádné odpovídající aplikace.</string>
     <string name="system_side_volume_blur_title">Rozostření pozadí bočního panelu hlasitosti</string>
-    <string name="system_side_volume_blur_summary" formatted="false">Upravuje pozadí sbaleného systémového panelu hlasitosti a jeho zkratek. Při 0 % je pozadí průhledné. Po změně restartujte systémové rozhraní.</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Krajní levá poloha použije nastavení systému. Pro průhledné pozadí sbaleného panelu hlasitosti a jeho zkratek klepněte na hodnotu a zadejte 0. Po změně restartujte systémové rozhraní.</string>
     <string name="system_toast_follow_theme_title">Běžná oznámení Toast podle systémového motivu</string>
     <string name="system_toast_follow_theme_summary">Použije aktuální systémový motiv pro běžná textová oznámení Toast. Po změně restartujte systémové rozhraní.</string>
 </resources>

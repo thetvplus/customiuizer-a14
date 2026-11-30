@@ -1,5 +1,7 @@
 package tv.withaibuild.customiuizer
 
+import tv.withaibuild.customiuizer.ui.apps.AppCatalog
+import tv.withaibuild.customiuizer.testsupport.seedRows
 import android.app.Application
 import android.animation.AnimatorSet
 import android.content.BroadcastReceiver
@@ -104,8 +106,6 @@ class PreferenceNavigationUiTest {
     @Before
     fun launchSettings() {
         val application = RuntimeEnvironment.getApplication()
-        Helpers.withinAppContext = true
-        Helpers.appContentResolver = application.contentResolver
         AppHelper.appPrefs = application.getSharedPreferences(AppHelper.prefsName, 0)
         miui.os.Build.IS_INTERNATIONAL_BUILD = false
         Settings.Global.putFloat(application.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
@@ -121,8 +121,6 @@ class PreferenceNavigationUiTest {
         maintenanceReceiver?.let { activity.unregisterReceiver(it) }
         if (::controller.isInitialized) controller.pause().stop().destroy()
         AppHelper.appPrefs = null
-        Helpers.appContentResolver = null
-        Helpers.withinAppContext = false
         miui.os.Build.IS_INTERNATIONAL_BUILD = false
     }
 
@@ -589,10 +587,9 @@ class PreferenceNavigationUiTest {
             isSystemApp = index % 2 == 0
             prepareForList()
         } }
-        val originalApps = AppHelper.installedAppsList
         try {
             // Feed the real async loader; replacing appRows can race its pending result.
-            AppHelper.installedAppsList = ArrayList(apps)
+            AppCatalog.INSTALLED.seedRows(apps)
             requireNotNull(gestures.findPreference<Preference>("pref_key_system_island_media_apps")).performClick()
             settleNavigation()
             val selector = currentPage() as tv.withaibuild.customiuizer.subs.AppSelector
@@ -650,7 +647,7 @@ class PreferenceNavigationUiTest {
             compose.onNode(target).assertIsDisplayed()
             assertEquals(setOf("example.62"), AppHelper.getStringSetOfAppPrefs("pref_key_system_island_media_apps", emptySet()))
         } finally {
-            AppHelper.installedAppsList = originalApps
+            AppCatalog.INSTALLED.invalidate()
         }
     }
 

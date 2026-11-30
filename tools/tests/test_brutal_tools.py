@@ -397,21 +397,26 @@ jobs:
         repo = Path(__file__).resolve().parents[2]
         self.assertEqual([], ci_contract_scan.scan_compile_sdk_contract(repo))
 
-    def test_integer_compile_sdk_rejects_different_platform_minor(self):
-        for installed, expected in (("37.0", False), ("37.1", True)):
-            with self.subTest(installed=installed), tempfile.TemporaryDirectory() as td:
+    def test_compile_sdk_minor_must_match_pinned_platform(self):
+        for minor_setting, installed, expected_mismatch in (
+            ("", "37.0", False),
+            ("", "37.1", True),
+            ("compileSdkMinor = 1\n", "37.1", False),
+            ("compileSdkMinor = 1\n", "37.0", True),
+        ):
+            with self.subTest(minor_setting=minor_setting, installed=installed), tempfile.TemporaryDirectory() as td:
                 root = Path(td)
                 (root / "app").mkdir()
                 (root / "tools").mkdir()
                 (root / "app/build.gradle.kts").write_text(
-                    'compileSdk = 37\nbuildToolsVersion = "36.0.0"\n', encoding="utf-8"
+                    f'compileSdk = 37\n{minor_setting}buildToolsVersion = "36.0.0"\n', encoding="utf-8"
                 )
                 (root / "tools/ci_install_android_sdk.sh").write_text(
                     f'PLATFORM_PACKAGE="platforms;android-{installed}"\n'
                     'BUILD_TOOLS_PACKAGE="build-tools;36.0.0"\n', encoding="utf-8"
                 )
                 errors = ci_contract_scan.scan_compile_sdk_contract(root)
-                if expected:
+                if expected_mismatch:
                     self.assertIn("CI_SDK_COMPILE_MINOR", "\n".join(errors))
                 else:
                     self.assertEqual([], errors)

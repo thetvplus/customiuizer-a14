@@ -15,7 +15,7 @@ class SystemServerFirstEnableLifecycleContractTest {
     @Test
     fun everySystemServerFeatureIsClassified() {
         val features = SystemServerFeatures.all(fakeSystemServerStartingParam())
-        assertEquals(59, features.size)
+        assertEquals(54, features.size)
         assertFalse("Retired global channel policy has no lifecycle entry", features.any { it.id.id == 38 })
         assertEquals(features.map { it.id.name }.toSet(), SystemServerFirstEnableContract.names())
     }

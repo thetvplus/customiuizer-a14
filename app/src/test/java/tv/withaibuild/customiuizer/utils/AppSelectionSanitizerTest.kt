@@ -37,7 +37,9 @@ class AppSelectionSanitizerTest {
                 "com.example.missing",
             ),
             "pref_key_system_clock_app" to "com.example.missing|com.example.Clock",
-            "pref_key_system_clock_app_user" to 999,
+            "pref_key_system_clock_app_user" to 0,
+            "pref_key_system_calendar_app" to "com.example.clone|Calendar",
+            "pref_key_system_calendar_app_user" to 999,
             "pref_key_controls_powerdt" to linkedSetOf("not", "an", "app-list"),
         )
 
@@ -54,6 +56,8 @@ class AppSelectionSanitizerTest {
         assertEquals(emptySet<String>(), sanitized["pref_key_system_betterpopups_allowfloat_apps_black"])
         assertFalse(sanitized.containsKey("pref_key_system_clock_app"))
         assertFalse(sanitized.containsKey("pref_key_system_clock_app_user"))
+        assertEquals("com.example.clone|Calendar", sanitized["pref_key_system_calendar_app"])
+        assertEquals(999, sanitized["pref_key_system_calendar_app_user"])
         assertEquals(linkedSetOf("not", "an", "app-list"), sanitized["pref_key_controls_powerdt"])
         assertTrue(result.changedPrimaryCount > 0)
     }
@@ -76,6 +80,33 @@ class AppSelectionSanitizerTest {
             linkedSetOf("com.example.primary|0", "com.example.dual|999"),
             sanitized,
         )
+    }
+
+    @Test
+    fun primaryUserQueriesPreserveUnverifiedSecondarySelections() {
+        val key = "pref_key_system_cleanshare_apps"
+        val clone = "com.example.clone|999"
+        val prefs = FakeSharedPreferences().apply {
+            put(key, setOf(clone, "com.example.present", "com.example.gone|0"))
+        }
+        AppSelectionSanitizer.sanitizeOpenSelector(prefs, key, setOf("com.example.present|0"), true, false)
+        val expected = setOf(clone, "com.example.present|0")
+        assertEquals(expected, prefs.getStringSet(key, null))
+        AppSelectionSanitizer.sanitizeStoredSelections(prefs, setOf("com.example.present"))
+        assertEquals(expected, prefs.getStringSet(key, null))
+        assertEquals(expected, AppSelectionSanitizer.sanitizeRestoredEntries(
+            mapOf(key to expected), setOf("com.example.present")
+        ).entries[key])
+    }
+
+    @Test
+    fun partialResultsOnlyPruneClonesIndividuallyConfirmedMissing() {
+        val selected = setOf("primary|0", "unknownClone|999", "removedClone|999", "removedClone|10")
+        val kept = AppSelectionSanitizer.sanitizeAvailableSelection(
+            selected, emptySet(), multiUser = true, primaryComplete = false,
+            absentClonePackages = setOf("removedClone"),
+        )
+        assertEquals(selected - "removedClone|999", kept)
     }
 
     @Test

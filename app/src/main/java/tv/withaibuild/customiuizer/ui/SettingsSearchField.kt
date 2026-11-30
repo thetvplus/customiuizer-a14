@@ -59,7 +59,7 @@ fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier
     val description = stringResource(R.string.search_input_description)
     OutlinedTextField(query, onQueryChange, modifier.focusRequester(focus).onGloballyPositioned { laidOut = true }
         .semantics { contentDescription = description }, singleLine = true,
-        placeholder = { Text(stringResource(androidx.appcompat.R.string.abc_search_hint)) },
+        placeholder = { Text(stringResource(android.R.string.search_go)) },
         leadingIcon = {
             if (onClose != null) IconButton(onClick = onClose) {
                 Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_ab_back_material),
