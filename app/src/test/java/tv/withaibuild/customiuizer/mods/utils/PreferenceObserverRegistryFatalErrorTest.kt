@@ -73,6 +73,19 @@ class PreferenceObserverRegistryFatalErrorTest {
     }
 
     @Test
+    fun proxyWrappedLinkageStopsDispatchWithTheOriginalError() {
+        val fatal = TestLinkageError()
+        val next = RecordingObserver()
+        ModuleHelper.observePreferenceChange(ThrowingObserver(java.lang.reflect.UndeclaredThrowableException(fatal)))
+        ModuleHelper.observePreferenceChange(next)
+        val thrown = org.junit.Assert.assertThrows(LinkageError::class.java) {
+            ModuleHelper.handlePreferenceChanged("proxy")
+        }
+        assertSame(fatal, thrown)
+        assertTrue(next.received.isEmpty())
+    }
+
+    @Test
     fun processObserver_linkageError_isRethrownAndStopsDispatch() {
         val fatal = TestLinkageError()
         val first = RecordingObserver()

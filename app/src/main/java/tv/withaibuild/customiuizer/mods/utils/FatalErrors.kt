@@ -36,11 +36,15 @@ object FatalErrors {
      */
     @JvmStatic
     @JvmOverloads
-    fun unwrapAndRethrowIfFatal(t: Throwable, maxDepth: Int = 4): Throwable {
+    fun unwrapAndRethrowIfFatal(t: Throwable, maxDepth: Int = 4): Throwable =
+        checkWrappedFailure(t, maxDepth, linkageIsFatal = false)
+
+    internal fun checkWrappedFailure(t: Throwable, maxDepth: Int = 4, linkageIsFatal: Boolean): Throwable {
         var current: Throwable? = t
         var depth = 0
         while (current != null && depth < maxDepth) {
             rethrowIfFatal(current)
+            if (linkageIsFatal && current is LinkageError) throw current
             current = when (current) {
                 is InvocationTargetException -> current.cause
                 is UndeclaredThrowableException -> current.undeclaredThrowable
