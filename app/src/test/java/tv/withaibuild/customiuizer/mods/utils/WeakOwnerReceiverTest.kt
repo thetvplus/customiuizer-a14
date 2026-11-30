@@ -9,7 +9,6 @@ import android.os.Handler
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.ref.WeakReference
@@ -87,7 +86,7 @@ class WeakOwnerReceiverTest {
         val context = TrackableContext()
         val intent = Intent()
 
-        val receiver = ReceiverRegistry.WeakOwnerReceiver(owner) { _, o, _, _ ->
+        val receiver = register(context, owner) { _, o, _, _ ->
             calls++
             receivedOwner = o
         }
@@ -105,7 +104,7 @@ class WeakOwnerReceiverTest {
         val context = TrackableContext()
         val intent = Intent()
 
-        val receiver = ReceiverRegistry.WeakOwnerReceiver(owner) { _, _, _, _ ->
+        val receiver = register(context, owner) { _, _, _, _ ->
             calls++
         }
 
@@ -213,12 +212,13 @@ class WeakOwnerReceiverTest {
         assertEquals("only the new registration must be tracked", 1, list?.size ?: 0)
         assertFalse(
             "old receiver must not be tracked",
-            list?.any { getReceiverFromRegistration(it) === receiver1 } == true
+            list?.any { it === receiver1 } == true
         )
 
-        // Deliver a broadcast to the stale (still-framework-registered) old receiver.
-        // It must detect that it is no longer tracked, self-unregister, and not deliver.
-        receiver1.onReceive(context, Intent())
+        // Broadcast delivery may supply a different Context from the one that registered it.
+        val deliveryContext = TrackableContext()
+        receiver1.onReceive(deliveryContext, Intent())
+        assertTrue(deliveryContext.unregisteredReceivers.isEmpty())
 
         assertEquals("stale callback must not be delivered", 0, oldCalls)
         assertTrue("stale receiver must be unregistered", context.unregisteredReceivers.contains(receiver1))
@@ -259,7 +259,7 @@ class WeakOwnerReceiverTest {
         val ownedReceivers = getOwnedReceiversMap()
         val list = ownedReceivers["testConcurrent"]
         assertEquals("only the new registration must remain for the key", 1, list?.size ?: 0)
-        val remainingReceiver = list?.firstOrNull()?.let { getReceiverFromRegistration(it) }
+        val remainingReceiver = list?.firstOrNull()
         assertTrue("remaining receiver must be the new one", remainingReceiver === receiver2)
     }
 
@@ -272,7 +272,7 @@ class WeakOwnerReceiverTest {
         val context = TrackableContext()
         val intent = Intent()
 
-        val receiver = ReceiverRegistry.WeakOwnerReceiver(owner!!) { _, callbackOwner, _, _ ->
+        val receiver = register(context, owner!!) { _, callbackOwner, _, _ ->
             calls++
             // The callback must receive the passed owner. We hold it only through a WeakReference
             // so this test does not itself create a strong reference cycle.
@@ -300,7 +300,7 @@ class WeakOwnerReceiverTest {
     @Test
     fun weakOwnerReceiver_storesWeakReferenceNotStrong() {
         val owner = Any()
-        val receiver = ReceiverRegistry.WeakOwnerReceiver(owner) { _, _, _, _ -> }
+        val receiver = register(TrackableContext(), owner) { _, _, _, _ -> }
 
         val ownerRef = receiver.javaClass.getDeclaredField("ownerRef")
             .apply { isAccessible = true }
@@ -369,7 +369,7 @@ class WeakOwnerReceiverTest {
             val ownedReceivers = getOwnedReceiversMap()
             val list = ownedReceivers[key]
             assertEquals("iteration $i: exactly one registration must remain", 1, list?.size ?: 0)
-            val remainingReceiver = list?.firstOrNull()?.let { getReceiverFromRegistration(it) }
+            val remainingReceiver = list?.firstOrNull()
             assertTrue("iteration $i: remaining receiver must be the new one", remainingReceiver === newReceiver)
 
             // The old receiver must have been unregistered; the new one must not have been.
@@ -431,29 +431,26 @@ class WeakOwnerReceiverTest {
         val ownedReceivers = getOwnedReceiversMap()
         val list = ownedReceivers[key]
         assertEquals("only one registration must remain for the same owner/key", 1, list?.size ?: 0)
-        val remainingReceiver = list?.firstOrNull()?.let { getReceiverFromRegistration(it) }
+        val remainingReceiver = list?.firstOrNull()
 
-        // The winner is whichever thread completed registerReceiver last (A in the described scenario).
-        // The key assertion is that the loser is unregistered and the winner is tracked.
-        assertNotNull("a receiver must remain", remainingReceiver)
+        // B replaced A while A was registering with the framework.
+        assertTrue("the replacement must remain", remainingReceiver != null && remainingReceiver === receiverB)
         assertTrue("losing receiver must be unregistered", context.unregisteredReceivers.contains(receiverA))
         assertFalse("remaining receiver must not be unregistered", context.unregisteredReceivers.contains(remainingReceiver))
 
         // There must be no success-register-but-untracked receiver.
-        val trackedReceivers = list?.mapNotNull { getReceiverFromRegistration(it) }?.toSet()
+        val trackedReceivers = list?.toSet()
         assertTrue("receiver A must not be registered successfully without being tracked", receiverA !in trackedReceivers!!)
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun getOwnedReceiversMap(): ConcurrentHashMap<String, CopyOnWriteArrayList<*>> {
+    private fun getOwnedReceiversMap(): ConcurrentHashMap<String, List<BroadcastReceiver>> {
         val field = ReceiverRegistry::class.java.getDeclaredField("ownedReceivers")
             .apply { isAccessible = true }
-        return field.get(null) as ConcurrentHashMap<String, CopyOnWriteArrayList<*>>
+        return field.get(null) as ConcurrentHashMap<String, List<BroadcastReceiver>>
     }
 
-    private fun getReceiverFromRegistration(registration: Any): BroadcastReceiver? {
-        val field = registration.javaClass.getDeclaredField("receiver")
-            .apply { isAccessible = true }
-        return field.get(registration) as? BroadcastReceiver
-    }
+    private fun register(context: Context, owner: Any, callback: ReceiverRegistry.OwnedReceiverCallback) =
+        ReceiverRegistry.registerOwnedReceiver(context, owner, "ownerTest", IntentFilter("test"),
+            Context.RECEIVER_NOT_EXPORTED, callback = callback)
 }

@@ -8,7 +8,6 @@ import android.os.Process
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedDeque
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -244,13 +243,8 @@ object ReceiverRegistry {
         }
     }
 
-    private class OwnedReceiver(
-        val ownerRef: WeakReference<Any>,
-        val contextRef: WeakReference<Context>,
-        val receiver: WeakOwnerReceiver
-    )
-
-    private val ownedReceivers = ConcurrentHashMap<String, CopyOnWriteArrayList<OwnedReceiver>>()
+    // A replacement builds its list inside compute; published snapshots are read-only.
+    private val ownedReceivers = ConcurrentHashMap<String, List<WeakOwnerReceiver>>()
 
     /**
      * Callback for [registerOwnedReceiver]. The receiver is passed so callers can call
@@ -271,26 +265,28 @@ object ReceiverRegistry {
      * [OwnedReceiverCallback]. If the owner has been collected, the broadcast is ignored and the
      * receiver will be unregistered by the next [registerOwnedReceiver] sweep for this key.
      */
-    internal class WeakOwnerReceiver(
+    private class WeakOwnerReceiver(
         owner: Any,
-        private val registeredKey: String? = null,
+        context: Context,
+        private val registeredKey: String,
         private val callback: OwnedReceiverCallback
     ) : BroadcastReceiver() {
-        private val ownerRef = WeakReference(owner)
-        private val active = java.util.concurrent.atomic.AtomicBoolean(true)
+        val ownerRef = WeakReference(owner)
+        private val registrationContext = WeakReference(context)
+        @Volatile private var active = true
 
         internal fun markInactive() {
-            active.set(false)
+            active = false
         }
 
         override fun onReceive(context: Context, intent: Intent) = ModuleHelper.guarded {
-            if (!active.get()) {
+            if (!active) {
                 cleanupIfOwnerGone(context)
                 return@guarded
             }
             val owner = ownerRef.get()
             if (owner == null) {
-                active.set(false)
+                active = false
                 cleanupIfOwnerGone(context)
                 return@guarded
             }
@@ -298,57 +294,24 @@ object ReceiverRegistry {
         }
 
         private fun cleanupIfOwnerGone(fallbackContext: Context) {
-            // Remove this receiver from the ownedReceivers registry. Always try to unregister;
-            // a previous cleanup may have failed or the registry may already be gone. Failure is
-            // logged and ignored so the host process never crashes because the owner was
-            // collected before the broadcast arrived.
-            val receiver = this
-            val registration = removeOwnedRegistration(receiver)
+            removeOwnedRegistration(registeredKey, this)
+            release(fallbackContext)
+        }
 
-            // Prefer the Context that was used at registration time; fall back to the Context
-            // supplied by the broadcast delivery.
-            val context = registration?.contextRef?.get() ?: fallbackContext
+        fun release(fallbackContext: Context? = null) {
+            val context = registrationContext.get() ?: fallbackContext ?: return
             try {
-                context.unregisterReceiver(receiver)
+                context.unregisterReceiver(this)
             } catch (t: Throwable) {
                 FatalErrors.unwrapAndRethrowIfFatal(t)
-                // A failed cleanup remains inactive; the next broadcast will retry.
                 XposedHelpers.log(t)
             }
         }
+    }
 
-        private fun removeOwnedRegistration(receiver: WeakOwnerReceiver): OwnedReceiver? {
-            val key = registeredKey
-            return if (key != null) {
-                removeOwnedRegistrationForKey(key, receiver)
-            } else {
-                // Fallback for receivers created without a key (unit tests).
-                removeOwnedRegistrationFallback(receiver)
-            }
-        }
-
-        private fun removeOwnedRegistrationForKey(key: String, receiver: WeakOwnerReceiver): OwnedReceiver? {
-            val removedRef = java.util.concurrent.atomic.AtomicReference<OwnedReceiver?>(null)
-            ownedReceivers.compute(key) { _, list ->
-                val newList = list?.let { CopyOnWriteArrayList(it) }
-                val found = newList?.find { it.receiver === receiver }
-                if (found != null) {
-                    newList.remove(found)
-                    removedRef.set(found)
-                }
-                if (newList.isNullOrEmpty()) null else newList
-            }
-            return removedRef.get()
-        }
-
-        private fun removeOwnedRegistrationFallback(receiver: WeakOwnerReceiver): OwnedReceiver? {
-            // Tests may create WeakOwnerReceiver directly without a key. In that case we still
-            // need to find and remove the registration, but the list of keys is small.
-            for ((key, _) in ownedReceivers) {
-                val found = removeOwnedRegistrationForKey(key, receiver)
-                if (found != null) return found
-            }
-            return null
+    private fun removeOwnedRegistration(key: String, receiver: WeakOwnerReceiver) {
+        ownedReceivers.computeIfPresent(key) { _, list ->
+            if (receiver !in list) list else (list - receiver).ifEmpty { null }
         }
     }
 
@@ -374,49 +337,34 @@ object ReceiverRegistry {
         permission: String? = null,
         callback: OwnedReceiverCallback
     ): BroadcastReceiver {
-        val receiver = WeakOwnerReceiver(owner, key, callback)
-        val newReg = OwnedReceiver(WeakReference(owner), WeakReference(context), receiver)
-
-        // Atomically replace stale / same-owner registrations and add the new one.
-        // No Android framework calls are made inside the remapping function.
-        val removedRef = java.util.concurrent.atomic.AtomicReference<List<OwnedReceiver>>(emptyList())
-        ownedReceivers.compute(key) { _, oldList ->
-            val toRemove = ArrayList<OwnedReceiver>()
-            val newList = CopyOnWriteArrayList<OwnedReceiver>()
-            if (oldList != null) {
-                for (reg in oldList) {
-                    val regOwner = reg.ownerRef.get()
-                    // Keep live registrations that belong to a different owner. Remove stale
-                    // owners (collected) and any previous registration for the same owner/key
-                    // so the same hook target only has one receiver at a time.
-                    if (regOwner != null && regOwner !== owner) {
-                        newList.add(reg)
-                    } else {
-                        reg.receiver.markInactive()
-                        toRemove.add(reg)
-                    }
+        val receiver = WeakOwnerReceiver(owner, context, key, callback)
+        val displaced = ArrayList<WeakOwnerReceiver>()
+        ownedReceivers.compute(key) { _, previous ->
+            val next = ArrayList<WeakOwnerReceiver>((previous?.size ?: 0) + 1)
+            previous?.forEach { existing ->
+                val existingOwner = existing.ownerRef.get()
+                if (existingOwner != null && existingOwner !== owner) {
+                    next.add(existing)
+                } else {
+                    existing.markInactive()
+                    displaced.add(existing)
                 }
             }
-            newList.add(newReg)
-            removedRef.set(toRemove)
-            newList
+            next.add(receiver)
+            next
         }
 
-        // Unregister whatever the atomic update displaced. This is safe to do outside the
-        // compute because the map already reflects the new state.
         return try {
-            for (reg in removedRef.get()) {
-                releaseReceiver(reg.contextRef, reg.receiver)
-            }
+            for (old in displaced) old.release()
             context.registerReceiver(receiver, filter, permission, null, flags)
 
             // Another thread may have replaced this same-owner registration while this thread
-            // was inside registerReceiver. If newReg is no longer in the map, we are the loser
+            // was inside registerReceiver. If this receiver is no longer in the map, we are the loser
             // and must self-unregister so the winner is the only tracked receiver.
-            val stillTracked = ownedReceivers[key]?.any { it === newReg } == true
+            val stillTracked = ownedReceivers[key]?.contains(receiver) == true
             if (!stillTracked) {
                 receiver.markInactive()
-                releaseReceiver(newReg.contextRef, receiver)
+                receiver.release()
             }
 
             receiver
@@ -424,11 +372,7 @@ object ReceiverRegistry {
             receiver.markInactive()
             // Framework registration failed; undo the map entry so we do not keep a dead
             // receiver around and can retry on the next hook.
-            ownedReceivers.compute(key) { _, list ->
-                val newList = list?.let { CopyOnWriteArrayList(it) }
-                newList?.remove(newReg)
-                if (newList.isNullOrEmpty()) null else newList
-            }
+            removeOwnedRegistration(key, receiver)
             FatalErrors.unwrapAndRethrowIfFatal(t)
             XposedHelpers.log(t)
             receiver
@@ -443,23 +387,16 @@ object ReceiverRegistry {
         key: String,
         expectedReceiver: BroadcastReceiver? = null
     ) {
-        val removedRef = java.util.concurrent.atomic.AtomicReference<OwnedReceiver?>(null)
-        ownedReceivers.compute(key) { _, list ->
-            if (list == null) return@compute null
-            val newList = CopyOnWriteArrayList<OwnedReceiver>()
-            for (reg in list) {
-                val regOwner = reg.ownerRef.get()
-                if (regOwner === owner && (expectedReceiver == null || reg.receiver === expectedReceiver)) {
-                    reg.receiver.markInactive()
-                    removedRef.set(reg)
-                } else {
-                    newList.add(reg)
-                }
-            }
-            if (newList.isEmpty()) null else newList
+        var removed: WeakOwnerReceiver? = null
+        ownedReceivers.computeIfPresent(key) { _, list ->
+            val receiver = list.firstOrNull {
+                it.ownerRef.get() === owner && (expectedReceiver == null || it === expectedReceiver)
+            } ?: return@computeIfPresent list
+            receiver.markInactive()
+            removed = receiver
+            (list - receiver).ifEmpty { null }
         }
-        val reg = removedRef.get() ?: return
-        releaseReceiver(reg.contextRef, reg.receiver)
+        removed?.release()
     }
 
     private class ModuleRegistration(
@@ -580,15 +517,6 @@ object ReceiverRegistry {
         }
     }
 
-    private fun releaseReceiver(contextRef: WeakReference<Context>, receiver: BroadcastReceiver) {
-        val context = contextRef.get() ?: return
-        try {
-            context.unregisterReceiver(receiver)
-        } catch (t: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(t)
-            XposedHelpers.log(t)
-        }
-    }
     private fun processName() = HookDiagnostics.currentProcessName
         ?: ModuleHelper.currentPackageName
         ?: Process.myPid().toString()
