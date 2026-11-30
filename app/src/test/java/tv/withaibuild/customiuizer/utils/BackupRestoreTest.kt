@@ -220,6 +220,54 @@ class BackupRestoreTest {
         assertNull(prefs.getString("pref_key_removed_old_feature", null))
     }
 
+    @Test
+    fun incompatibleStoredTypeLeavesAllPreferencesAndLauncherUntouched() {
+        val prefs = FakeSharedPreferences().apply { put("pref_key_miuizer_locale", "en") }
+        val original = prefs.all
+        val entries = hashMapOf<String, Any?>(
+            "pref_key_miuizer_locale" to "fr",
+            "pref_key_miuizer_launchericon" to "false",
+        )
+        for (bytes in listOf(BackupFormatV2.encode(entries), serialize(entries))) {
+            val result = BackupRestore.performRestore(ByteArrayInputStream(bytes), prefs, emptySet()) {
+                error("Launcher must only be reconciled after a valid restore")
+            }
+            assertEquals(BackupRestore.Status.FAILURE, result.status)
+            assertEquals(1, result.invalidSkipped)
+            assertFalse(result.commitSucceeded)
+            assertEquals(original, prefs.all)
+            assertTrue(prefs.commitSnapshots.isEmpty())
+        }
+    }
+
+    @Test
+    fun unavailableAppCannotHideAnInvalidProfileTypeDuringRestore() {
+        val prefs = FakeSharedPreferences().apply { put("pref_key_miuizer_locale", "en") }
+        val entries = hashMapOf<String, Any>(
+            "pref_key_system_calendar_app" to "missing.app|Calendar",
+            "pref_key_system_calendar_app_user" to "999",
+        )
+        for (bytes in listOf(BackupFormatV2.encode(entries), serialize(entries))) {
+            val result = BackupRestore.performRestore(ByteArrayInputStream(bytes), prefs, setOf("available.app"))
+            assertEquals(BackupRestore.Status.FAILURE, result.status)
+            assertEquals(1, result.invalidSkipped)
+            assertTrue(prefs.commitSnapshots.isEmpty())
+        }
+    }
+
+    @Test
+    fun malformedCurrentSelectionInLegacyBackupLeavesExistingPreferencesIntact() {
+        val prefs = FakeSharedPreferences().apply { put("pref_key_miuizer_locale", "en") }
+        val backup = hashMapOf<String, Any>(
+            "pref_key_system_blocktoasts_apps" to hashSetOf("example.app", 1),
+            "pref_key_miuizer_locale" to "fr",
+        )
+        val result = BackupRestore.performRestore(ByteArrayInputStream(serialize(backup)), prefs, emptySet())
+        assertEquals(BackupRestore.Status.FAILURE, result.status)
+        assertEquals("en", prefs.getString("pref_key_miuizer_locale", null))
+        assertTrue(prefs.commitSnapshots.isEmpty())
+    }
+
     @Test fun musicReturnBackupKeepsItsExplicitAppSetAndOffSwitch() {
         val input = ByteArrayInputStream(serialize(hashMapOf<String, Any?>(
             "pref_key_system_island_media_return" to false,
@@ -556,7 +604,7 @@ class BackupRestoreTest {
     fun performRestoreSanitizesAppSelectionsAndReportsRestoredCount() {
         val map = HashMap<String, Any?>()
         map["pref_key_system_clock_app"] = "com.missing|com.missing.Clock"
-        map["pref_key_system_clock_app_user"] = "123"
+        map["pref_key_system_clock_app_user"] = 0
         map["pref_key_system_blocktoasts_apps"] = HashSet<String>().apply {
             add("com.present")
             add("com.missing")
@@ -579,7 +627,7 @@ class BackupRestoreTest {
         assertEquals(2, result.restored)
         assertEquals("keep", prefs.getString("pref_key_miuizer_locale", null))
         assertNull(prefs.getString("pref_key_system_clock_app", null))
-        assertNull(prefs.getString("pref_key_system_clock_app_user", null))
+        assertFalse(prefs.contains("pref_key_system_clock_app_user"))
         @Suppress("UNCHECKED_CAST")
         val set = prefs.getStringSet("pref_key_system_blocktoasts_apps", emptySet()) as Set<String>
         assertEquals(setOf("com.present"), set)
