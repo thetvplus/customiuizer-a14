@@ -61,4 +61,4 @@ jobs:
           path: |
             codeql-results/*.sarif
             ${{ runner.temp }}/codeql_databases/java/codeql-database.yml
-          retention-days: 7
+          retention-days: 14

@@ -69,13 +69,13 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 
 普通 CI 在 master push、PR、`r14.*` tag 与手动触发。master 纯 Markdown 跳过构建，tag 不受路径过滤影响。Python、JDK 与依赖安装方式见[开发环境](DEVELOPMENT.md#环境)。[ci_scope.py](../tools/ci_scope.py)按完整 diff 选择额外工具门禁。
 
-同一 job 执行 Python / 源码契约、Full、一次 Develop 和 fatal lint；所有成功运行保留唯一 Develop APK 与 mapping，R8 输出始终检查。工具 / CI / catalog / matrix、tag 和手动运行另做矩阵确定性与必需独立 mutation。需要诊断可重复性时才做两次隔离构建与 `apk_semantic_diff.py`，不加入日常 CI。
+同一 job 执行 Python / 源码契约、Full、一次 Develop 和 fatal lint；成功运行保留唯一 Develop APK、R8 检查文件和 Debug Lint XML。工具 / CI / catalog / matrix、tag 和手动运行另做矩阵确定性与必需独立 mutation。需要诊断可重复性时才做两次隔离构建与 `apk_semantic_diff.py`，不加入日常 CI。
 
-CodeQL Default setup 持续扫描 Python 和 Actions。master 上的手动 [Kotlin CodeQL](../.github/workflows/a14-codeql-kotlin.yml) 使用项目 JDK、SDK 和 Gradle 编译生产 Kotlin / Java，由 `check_codeql_extraction.py` 核对主源码提取及 Kotlin 代码指标，SARIF 保留 7 天。Java/Kotlin 的持续告警接入仍待 Advanced setup，迁移前保留现有默认扫描。提取试验和待办见[路线图](maintenance/A14_REFINEMENT_ROADMAP.md#仓库安全待办)。
+CodeQL Default setup 持续扫描 Python 和 Actions。master 上的手动 [Kotlin CodeQL](../.github/workflows/a14-codeql-kotlin.yml) 使用项目 JDK、SDK 和 Gradle 编译生产 Kotlin / Java，由 `check_codeql_extraction.py` 核对主源码提取及 Kotlin 代码指标，SARIF 请求保留 14 天。Java/Kotlin 的持续告警接入仍待 Advanced setup，迁移前保留现有默认扫描。提取试验和待办见[路线图](maintenance/A14_REFINEMENT_ROADMAP.md#仓库安全待办)。
 
 [依赖图](../.github/workflows/a14-dependency-graph.yml) 单独手动运行，只解析依赖并由隔离作业提交，不重复 CI 或构建 APK。仓库 Actions 白名单须同时允许 `setup-gradle` 与 `dependency-submission`，不能只允许前者而留下失效入口。
 
-master / PR 新提交取消旧运行，tag 正常完成。产物请求保留期见 [CI 配置](../.github/workflows/a14-ci.yml)，实际到期时间以 GitHub 的 `expires_at` 为准。正式发布与恢复见 [RELEASE](RELEASE.md)，运行与产物的保留依据见 [Actions 清理](RELEASE.md#actions产物与证明清理)。
+master / PR 新提交取消旧运行，tag 正常完成。[CI](../.github/workflows/a14-ci.yml) 的成功产物和失败诊断均请求保留 14 天，实际到期时间以 GitHub 的 `expires_at` 为准。正式发布与恢复见 [RELEASE](RELEASE.md)，运行与产物的保留依据见 [Actions 清理](RELEASE.md#actions产物与证明清理)。
 
 Python 的 CI 命令使用 unittest buffer：成功测试的模拟发布 / 故障输出被收起，测试数量、跳过和失败摘要保留；失败时仍显示该测试的 stdout / stderr。Hermetic 命令还清空继承的 Actions 摘要 / 输出 / 环境 / 路径 / 状态文件位置，避免模拟发布污染真实工作流；测试可显式设置自己的临时输出文件。日志中的模拟发布链接不代表真实发行。
 

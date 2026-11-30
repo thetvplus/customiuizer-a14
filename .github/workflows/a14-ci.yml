@@ -92,11 +92,12 @@ jobs:
       - name: Develop build and fatal lint
         run: ./gradlew --no-daemon :app:assembleDevelop :app:lintVitalDevelop
 
-      - name: Require optimized inspection files
+      - name: Require build inspection files
         run: |
           test -s app/build/outputs/mapping/develop/mapping.txt
           test -f app/build/outputs/mapping/develop/usage.txt
           test -s app/build/outputs/mapping/develop/configuration.txt
+          test -s app/build/reports/lint-results-debug.xml
 
       - name: Upload develop artifacts for inspection
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -107,8 +108,9 @@ jobs:
             app/build/outputs/mapping/develop/mapping.txt
             app/build/outputs/mapping/develop/usage.txt
             app/build/outputs/mapping/develop/configuration.txt
+            app/build/reports/lint-results-debug.xml
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
 
       - name: Upload failure diagnostics
         if: failure()
@@ -119,4 +121,4 @@ jobs:
             app/build/reports/
             app/build/test-results/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 14
