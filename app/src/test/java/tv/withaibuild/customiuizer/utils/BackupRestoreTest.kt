@@ -927,16 +927,7 @@ class BackupRestoreTest {
         map["string"] = "hello"
         map["set"] = HashSet<String>().apply { add("a"); add("b") }
 
-        val decoded = BackupRestore.decodeLegacyBackup(serialize(map)) as Map<String, Any?>
-
-        assertEquals(true, decoded["bool"])
-        assertEquals(42, decoded["int"])
-        assertEquals(1234567890123L, decoded["long"])
-        assertEquals(3.14f, decoded["float"])
-        assertEquals("hello", decoded["string"])
-        @Suppress("UNCHECKED_CAST")
-        val set = decoded["set"] as Set<String>
-        assertEquals(setOf("a", "b"), set)
+        assertEquals(map, BackupRestore.decodeLegacyBackup(serialize(map)))
     }
 
     @Test
