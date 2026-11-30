@@ -5,7 +5,7 @@ import android.os.Looper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.preference.Preference
 import androidx.preference.PreferenceManager
 import org.junit.*
@@ -79,10 +79,18 @@ class PreferenceSummaryRecyclingTest {
         render(p)
         var writes = 0
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == p.key) writes++ }
-        AppHelper.appPrefs!!.registerOnSharedPreferenceChangeListener(listener)
-        compose.onNodeWithTag(p.key).assertIsOff().performClick().assertIsOn()
-        assertTrue(p.isChecked); assertTrue(AppHelper.appPrefs!!.getBoolean(p.key, false)); assertEquals(1, writes)
-        AppHelper.appPrefs!!.unregisterOnSharedPreferenceChangeListener(listener)
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        try {
+            compose.onNodeWithTag(p.key).assertIsOff().performClick().assertIsOn()
+            compose.runOnIdle {
+                assertTrue(p.isChecked)
+                assertTrue(prefs.getBoolean(p.key, false))
+                assertEquals(1, writes)
+            }
+        } finally {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
     }
     @Test fun numericDialogKeepsFocusValidatesRawInputAndCommitsThroughImeDone() {
         val p = SeekBarPreference(context, null).apply {

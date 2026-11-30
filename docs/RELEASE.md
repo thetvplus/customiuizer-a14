@@ -114,7 +114,7 @@ Release Notes 优先使用候选 exact source SHA 中独立撰写的双语「发
 | Release 标题 | `<versionName>` |
 | APK | `CustoMIUIzer-A14-<versionName>.apk`，两仓完全同一二进制 |
 | 其他公开附件 | `build-metadata.json` |
-| 内部候选 | `a14-signed-<run-id>-<attempt>`，请求保留 30 天，实际期限以 Artifact 的 `expires_at` 为准 |
+| 内部候选 | `a14-signed-<run-id>-<attempt>`，请求保留 14 天，实际期限以 Artifact 的 `expires_at` 为准 |
 
 APK 检查 applicationId、版本、SDK 34、arm64-v8a、不可调试、16 KB zipalign、V2 签名、历史证书及内嵌 sourceCommit。metadata 记录 APK 名称 / SHA-256 / 大小、平台身份、构建检查、完整 source SHA、仓库 / ref / workflow / run / attempt 及链接、UTC 记录时间和两项公开资产契约；不再生成 Attestation 字段。
 
@@ -158,7 +158,7 @@ gh workflow run a14-promote-release.yml --ref master -f destination=docs-only -f
 
 ## 本地正式签名与设备证据
 
-本地正式构建另需任务明确授权，密钥和 properties 放在仓库外，保持当前 JDK 27 与构建工具；不在工作流写入本机路径。使用 `-PcustomiuizerA14KeystoreProperties` 或 `CUSTOMIUIZER_A14_KEYSTORE_PROPERTIES` 指定绝对路径，properties 包含 storeFile、storePassword、keyAlias、keyPassword；相对 storeFile 按 app/ 解析，Windows 路径建议正斜杠。
+本地正式构建另需任务明确授权，使用[开发环境](DEVELOPMENT.md#环境)中的 JDK、Python、Gradle 与 SDK。密钥和 properties 放在仓库外，工作流使用 runner 的临时路径。通过 `-PcustomiuizerA14KeystoreProperties` 或 `CUSTOMIUIZER_A14_KEYSTORE_PROPERTIES` 指定 properties 的绝对路径。配置包含 `storeFile`、`storePassword`、`keyAlias` 和 `keyPassword`。相对 `storeFile` 按 `app/` 解析，Windows 路径建议使用正斜杠。
 
 ```powershell
 .\scripts\check-signing-config.ps1 -RequireSigning -KeystoreProperties "<external-absolute-path>/keystore.properties"

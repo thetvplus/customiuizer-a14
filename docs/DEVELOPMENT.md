@@ -45,7 +45,7 @@ GitHub CLI / API 仅作为已有 Git 网络故障证据下的备用路径。先�
 
 - 使用已安装安全补丁的 JDK 27，`JAVA_HOME` 指向 JDK 根目录。Gradle daemon 与 Java toolchain 使用 27，Kotlin 2.4.21 的 Java / Kotlin 字节码目标统一为 26。D8 / R8、Host 测试和 A14 运行期 API 分别验证。
 - Gradle Wrapper 固定发行包版本和官方 SHA-256。更新 JDK 后核对 daemon、编译工具链及 JVM 测试实际选择的运行时。CI 的 Temurin 安装保留强制下载和签名验证。
-- Python 3.12+：`python -m pip install -r tools/requirements.txt`。Windows 可设置 `$env:PYTHONUTF8='1'` 统一子进程编码。
+- [`.python-version`](../.python-version) 固定 CI 和签名作业使用的 Python。本地推荐使用同版解释器。用 `python -m pip install --require-hashes --only-binary=:all: -r tools/requirements.txt` 安装已锁定摘要的 PyYAML wheel。Windows 可设置 `$env:PYTHONUTF8='1'` 统一子进程编码。
 - Android SDK 安装项以 [ci_install_android_sdk.sh](../tools/ci_install_android_sdk.sh) 为准；本机 `local.properties` 的 `sdk.dir` 指向 SDK 根目录，不入库。compileSdk 不改变 minSdk / targetSdk 34 的运行边界。
 - 使用仓库 wrapper；版本以 [libs.versions.toml](../gradle/libs.versions.toml)、[根构建](../build.gradle.kts)、[app 构建](../app/build.gradle.kts) 和 [wrapper 配置](../gradle/wrapper/gradle-wrapper.properties) 为准。
 - PowerShell 按目录与 `rg -g '*.kt'` 等过滤器检索，不向工具传入未展开的路径通配符。经 Python / 受管执行器启动 Gradle 时使用绝对 `gradlew.bat` 路径（`verify.py` 已处理），避免把 POSIX 的 `./gradlew` 传入 Windows 子进程。

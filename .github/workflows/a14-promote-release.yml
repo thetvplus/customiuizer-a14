@@ -52,6 +52,10 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
       - name: Check native source
         run: python tools/signed_release.py source-policy
       - name: Set up Android SDK
@@ -95,6 +99,10 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Install pinned Android SDK packages
         run: bash tools/ci_install_android_sdk.sh
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
       - name: Publish the original verified candidate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,6 +134,10 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
       - name: Synchronize already published documents
         env:
           GH_TOKEN: ${{ github.token }}

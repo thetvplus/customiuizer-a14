@@ -6,7 +6,6 @@ import tv.withaibuild.customiuizer.utils.PrefMap
 /** Immutable configuration, prepared only on preference publication. No host objects are retained. */
 internal data class AppBehaviorPolicy(
     val rotation: Set<String> = emptySet(),
-    val volume: Set<String> = emptySet(),
     val brightness: Set<String> = emptySet(),
     val levels: Map<String, Int> = emptyMap(),
     val blocked: Set<String> = emptySet(),
@@ -37,17 +36,22 @@ internal data class AppBehaviorPolicy(
 
     companion object {
         const val PREFIX = "system_appbehavior_"
-        fun read(prefs: PrefMap, includeVolume: Boolean = true): AppBehaviorPolicy {
-            fun apps(name: String) = if (prefs.getBoolean(PREFIX + name))
-                prefs.getStringSet(PREFIX + name + "_apps").take(256).toSet() else emptySet()
-            return AppBehaviorPolicy(apps("rotation"), if (includeVolume) apps("volume") else emptySet(), apps("brightness"),
-                decodeLevels(prefs.getString(PREFIX + "brightness_values", "")), apps("block"),
+        fun isVolumeKey(key: String?) = key == PREFIX + "volume" || key == PREFIX + "volume_apps"
+
+        private fun apps(prefs: PrefMap, name: String) = if (prefs.getBoolean(PREFIX + name))
+            prefs.getStringSet(PREFIX + name + "_apps").take(256).toSet() else emptySet()
+
+        fun volumeApps(prefs: PrefMap) = apps(prefs, "volume")
+
+        fun read(prefs: PrefMap): AppBehaviorPolicy {
+            return AppBehaviorPolicy(apps(prefs, "rotation"), apps(prefs, "brightness"),
+                decodeLevels(prefs.getString(PREFIX + "brightness_values", "")), apps(prefs, "block"),
                 prefs.getInt(PREFIX + "block_limit", 0).coerceIn(0, 100),
-                prefs.getString(PREFIX + "exceptions", "").take(32768).split(',', '\n').asSequence()
+                prefs.getString(PREFIX + "exceptions", "").take(32768).splitToSequence(',', '\n')
                     .map(String::trim).filter { '/' in it }.take(128).toSet())
         }
 
-        fun decodeLevels(value: String): Map<String, Int> = value.take(32768).split(';').asSequence()
+        fun decodeLevels(value: String): Map<String, Int> = value.take(32768).splitToSequence(';')
             .take(256).mapNotNull { entry ->
                 val at = entry.indexOf('=')
                 if (at <= 0) return@mapNotNull null

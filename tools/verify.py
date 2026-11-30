@@ -25,11 +25,11 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import eol_check
-
 try:
+    from tools import eol_check
     from tools.git_changes import changed_paths
 except ModuleNotFoundError:
+    import eol_check
     from git_changes import changed_paths
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

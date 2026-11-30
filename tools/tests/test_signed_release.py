@@ -1345,6 +1345,19 @@ class ProtectedWorkflowTest(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertTrue(self.scan(self.workflow(filename).replace(original, changed), filename))
 
+    def test_document_recovery_python_setup_is_pinned_and_has_no_extra_fields(self):
+        filename = "a14-promote-release.yml"
+        before, docs = self.workflow(filename).split("\n  docs:\n", 1)
+        version = "          python-version-file: '.python-version'\n"
+        for replacement in (
+            "          python-version: '3.x'\n",
+            version + "        env: {EXTRA: true}\n",
+        ):
+            with self.subTest(replacement=replacement):
+                changed = before + "\n  docs:\n" + docs.replace(version, replacement)
+                self.assertTrue(any("only the pinned Python setup step" in error
+                                    for error in self.scan(changed, filename)))
+
 
 class FormalTargetAndNotesTest(unittest.TestCase):
     def test_repository_target_matches_the_designated_version(self):

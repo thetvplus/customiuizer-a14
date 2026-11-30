@@ -57,6 +57,9 @@ from tools.brutal_gate_protocol import (
 
 def run(argv: Sequence[str], cwd: Path, timeout: int, env: dict[str, str] | None = None) -> tuple[int, str]:
     """Execute a command without a shell and return (exit_code, output)."""
+    if argv and argv[0] == "python":
+        # Keep the active interpreter and its packages, including on Windows venvs.
+        argv = [sys.executable, *argv[1:]]
     return protocol.run_command(argv, cwd, timeout, env)
 
 
@@ -864,6 +867,9 @@ def hermeticity(
     # Tests may exercise release summaries / workflow outputs. Never let inherited
     # runner file commands turn a simulated publication into real job metadata.
     command_env = dict(os.environ)
+    # Hermetic test repositories do not need the caller's injected Git config.
+    command_env["GIT_CONFIG_COUNT"] = "0"
+    command_env["GIT_CONFIG_PARAMETERS"] = ""
     for key in ("GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE"):
         # run_command merges overrides with the parent environment; an explicit empty
         # destination disables these channels instead of inheriting the removed key.
