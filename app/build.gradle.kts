@@ -244,6 +244,8 @@ android {
         // Generated settings pages own real resource references and must participate
         // in analysis; skipping them misclassifies live titles and arrays as unused.
         checkGeneratedSources = true
+        // Host hooks intentionally call platform APIs directly.
+        disable += "UseKtx"
         // Supported translations intentionally fall back to the base strings when incomplete.
         warning += "MissingTranslation"
     }

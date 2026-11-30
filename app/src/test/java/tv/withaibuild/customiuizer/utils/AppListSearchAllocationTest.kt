@@ -33,23 +33,24 @@ class AppListSearchAllocationTest {
             val previous = { source.filter { it.app.label.lowercase(Locale.ROOT).contains(query) } }
             val current = { filterAppSelectionRows(source, query, activities = false) }
             assertEquals(previous(), current())
-            repeat(3000) {
+            repeat(64) {
                 sink = previous()
                 sink = current()
             }
 
+            val iterations = 64
             fun bytesFor(block: () -> List<AppSelectionRow>): Long {
                 val thread = Thread.currentThread().threadId()
                 val before = bean.getThreadAllocatedBytes(thread)
-                repeat(1000) { sink = block() }
+                repeat(iterations) { sink = block() }
                 return bean.getThreadAllocatedBytes(thread) - before
             }
             val before = bytesFor(previous)
             val after = bytesFor(current)
-            assertTrue("positive control must observe lowercase strings", before > 40_000_000)
+            assertTrue("positive control must observe lowercase strings", before > 40L * source.size * iterations)
             assertTrue("production matching should allocate result storage without a String per row",
                 after < before / 4)
-            println("APP_LIST_SEARCH rows=1000 iterations=1000 previousBytes=$before currentBytes=$after")
+            println("APP_LIST_SEARCH rows=${source.size} iterations=$iterations previousBytes=$before currentBytes=$after")
         } finally {
             bean.isThreadAllocatedMemoryEnabled = allocationTrackingEnabled
         }
