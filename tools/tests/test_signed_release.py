@@ -1363,13 +1363,14 @@ class FormalTargetAndNotesTest(unittest.TestCase):
     def test_repository_target_matches_the_designated_version(self):
         policy = json.loads((REPO_ROOT / "tools/release-policy.json").read_text(encoding="utf-8"))
         name, code = release.source_version((REPO_ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
-        self.assertEqual(("r14.27.11", 313), (name, code))
+        self.assertEqual(("r14.27.13", 315), (name, code))
         retired_targets = (
             ("r14.25.5", 254), ("r14.25.6", 255), ("r14.25.7", 256), ("r14.25.8", 257),
             ("r14.25.9", 258), ("r14.25.11", 260), ("r14.26.1", 261), ("r14.26.3", 263),
             ("r14.26.5", 265), ("r14.26.7", 267), ("r14.26.9", 269), ("r14.26.11", 281),
             ("r14.26.17", 277), ("r14.27.1", 301), ("r14.27.3", 304), ("r14.27.5", 305),
             ("r14.27.7", 307), ("r14.27.9", 310), ("r14.27.10", 311),
+            ("r14.27.11", 313), ("r14.27.12", 314),
         )
         with patch.object(release, "POLICY", policy):
             release.release_target(name, code)

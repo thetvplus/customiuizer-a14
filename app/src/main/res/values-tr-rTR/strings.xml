@@ -244,13 +244,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_other_wallpaper_scale_title">Duvar kağıdı yakınlaştırma düzeyi</string>
     <string name="system_epm_title">Genişletilmiş güç menüsü</string>
     <string name="system_downgrade_title">Sürüm düşürmeye izin ver</string>
-    <string name="system_apksign_title">İmza doğrulamasını devre dışı bırak</string>
-    <string name="system_disableintegrity_title">Sistem bütünlüğü doğrulamasını devre dışı bırak</string>
-    <string name="system_apksign_summ">APK imzası yüklü olandan farklı olsa bile uygulama güncellemesine izin ver</string>
     <string name="system_nooverscroll_title">Fazla kaydırmayı devre dışı bırak</string>
-    <string name="system_removesecure_title">Güvenli içerik korumasını devre dışı bırakın</string>
-    <string name="system_remove_startactconfirm_title">Açık uygulamayı kaldırmayı onayla</string>
-    <string name="system_removesecure_summ">Herhangi bir uygulamanın ekran görüntüsünü almaya ve video kaydetmeye izin ver</string>
     <string name="system_hidelowbatwarn_title">Düşük pil seviyesiyle ilgili uyarıyı gizle</string>
     <string name="system_hidelowbatwarn_summ">Pil tasarrufunu açmanızı isteyen bir uyarı iletişim kutusu görüntüleme</string>
     <string name="system_hideproxywarn_title">Devre dışı bırakılmış dokunuşlarla ilgili uyarıyı gizle</string>
@@ -321,9 +315,6 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_applock_timeout_title">Uygulama kilidi zaman aşımı</string>
     <string name="system_applock_timeout_summ">Çıkıştan sonra uygulama kilidinin açık kaldığı zaman aralığı</string>
     <string name="system_applock_list_title">Kilitlenecek uygulamaların listesi</string>
-    <string name="system_applock_skip_title">Uygulama kilidini atla</string>
-    <string name="system_applock_skip_summ">Seçilen etkinliklerin uygulama kilidini atlamasına izin ver</string>
-    <string name="system_applock_activities">Seçilmiş etkinlikler</string>
     <string name="system_mods_cc">Kontrol Merkezi</string>
     <string name="system_qsgridcolumns_title">Sütun sayısı</string>
     <string name="system_qs_hideoperator_title">Taşıyıcı adını gizle</string>
@@ -1279,11 +1270,6 @@ ss - iki basamaklı saniye(09)</string>
     <string name="app_disabled">Uygulama devre dışı</string>
     <string name="a14_selection_allow">İzin ver</string>
     <string name="a14_selection_block">Engelle</string>
-    <string name="a14_add_item">Öğe ekle</string>
-    <string name="a14_remove_item">Öğeyi kaldır</string>
-    <string name="a14_move_up">Yukarı taşı</string>
-    <string name="a14_move_down">Aşağı taşı</string>
-    <string name="a14_reorder_item">Sırayı değiştir</string>
     <string name="wifi_refresh">Ağları yenile</string>
     <string name="wifi_scan_unavailable">Tarama kullanılamıyor. Kayıtlı ağlar gösteriliyor; daha sonra tekrar deneyin.</string>
     <string name="screenshot_directory_invalid">Yerel depolamada kullanılabilir bir klasör seçin</string>

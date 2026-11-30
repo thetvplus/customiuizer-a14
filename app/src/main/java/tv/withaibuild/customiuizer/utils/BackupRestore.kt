@@ -56,6 +56,9 @@ object BackupRestore {
 
     /** SharedPreferences storage keys removed in the A14/HyperOS 1 line. */
     val DROPPED_KEYS = setOf(
+        "pref_key_system_apksign", "pref_key_system_disableintegrity",
+        "pref_key_system_removesecure", "pref_key_system_remove_startactconfirm",
+        "pref_key_system_applock_skip", "pref_key_system_applock_skip_activities",
         "pref_key_system_media_ios_card",
         "pref_key_system_island_simplified",
         "pref_key_system_island_media_return_apps",

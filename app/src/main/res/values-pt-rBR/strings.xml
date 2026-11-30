@@ -283,13 +283,7 @@
     <string name="system_epm_action_recovery_title">Recovery</string>
     <string name="system_epm_action_recovery_confirm_title">Reiniciar no modo recovery</string>
     <string name="system_downgrade_title">Permitir downgrade</string>
-    <string name="system_apksign_title">Desativar verificação de assinatura</string>
-    <string name="system_disableintegrity_title">Desativar verificação de integridade do sistema</string>
-    <string name="system_apksign_summ">Permite a atualização de apps mesmo quando a assinatura do APK for diferente da instalada</string>
     <string name="system_nooverscroll_title">Desativar rolagem além do limite</string>
-    <string name="system_removesecure_title">Desativar proteção de conteúdo seguro</string>
-    <string name="system_remove_startactconfirm_title">Remover confirmação de app aberto</string>
-    <string name="system_removesecure_summ">Permite captura de tela e gravação de vídeo de qualquer app</string>
     <string name="system_hidelowbatwarn_title">Ocultar aviso sobre baixo nível de bateria</string>
     <string name="system_hidelowbatwarn_summ">Não exibir uma caixa de diálogo de aviso que solicita ativar a Economia de bateria</string>
     <string name="system_hideproxywarn_title">Ocultar aviso sobre toques desativados</string>
@@ -366,9 +360,6 @@
     <string name="system_applock_timeout_title">Tempo limite do Bloqueio de apps</string>
     <string name="system_applock_timeout_summ">Intervalo de tempo durante o qual o app permanece desbloqueado após a saída</string>
     <string name="system_applock_list_title">Lista de apps para bloquear</string>
-    <string name="system_applock_skip_title">Ignorar Bloqueio de apps</string>
-    <string name="system_applock_skip_summ">Permite que as atividades selecionadas ignorem o Bloqueio de apps</string>
-    <string name="system_applock_activities">Atividades selecionadas</string>
     <string name="system_mods_cc">Centro de controle</string>
     <string name="system_qsgridcolumns_title">Número de colunas</string>
     <string name="system_qs_hideoperator_title">Ocultar nome da operadora</string>
@@ -1273,11 +1264,6 @@
     <string name="app_disabled">Aplicativo desativado</string>
     <string name="a14_selection_allow">Permitir</string>
     <string name="a14_selection_block">Bloquear</string>
-    <string name="a14_add_item">Adicionar item</string>
-    <string name="a14_remove_item">Remover item</string>
-    <string name="a14_move_up">Mover para cima</string>
-    <string name="a14_move_down">Mover para baixo</string>
-    <string name="a14_reorder_item">Reordenar item</string>
     <string name="wifi_refresh">Atualizar redes</string>
     <string name="wifi_scan_unavailable">Busca indisponível. Exibindo redes salvas; tente novamente mais tarde.</string>
     <string name="screenshot_directory_invalid">Escolha uma pasta disponível no armazenamento local</string>

@@ -400,7 +400,6 @@ class System : SubFragment() {
                     openLockedAppEdit(this, 0)
                     true
                 }
-                findPreference<Preference>("pref_key_system_applock_skip_activities")?.setOnPreferenceClickListener(openActivitiesList)
             }
             "pref_key_system_cat_lockscreen" -> {
                 findPreference<Preference>("pref_key_system_noscreenlock_cat")?.setOnPreferenceClickListener {

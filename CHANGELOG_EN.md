@@ -4,7 +4,7 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
-## r14.27.13 — 2026-11-30
+## r14.27.13 — 2026-12-01
 
 versionCode 315. Changes since r14.27.11-313:
 
@@ -12,6 +12,8 @@ versionCode 315. Changes since r14.27.11-313:
 
 - Adjusting notification shade blur now preserves the control center theme opacity and the native panel transition.
 - The left end of the side volume blur slider selects transparent 0%. The previous default appears as 100% and uses the system material. The temporary volume column now clears its background when folded at 0%.
+- Adjusting the volume manually cancels the pending restore for that audio focus owner. When storage fills up, the most recent complete records are retained.
+- Removed overrides for APK signature verification, legacy APK signatures, app lock, launch confirmation and secure content protection. Restart the device after upgrading if you used any of these options. Related settings from older backups are ignored.
 
 ### Engineering notes
 

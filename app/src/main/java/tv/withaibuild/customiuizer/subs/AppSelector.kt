@@ -193,8 +193,7 @@ class AppSelector : SubFragmentWithSearch() {
             privacy || applock || selectActivity || multi -> AppHelper.installedAppsList
             else -> Helpers.launchableAppsList
         } ?: return
-        sourceApps = available.filter { !(multi && !share && !openwith ||
-            selectActivity && currentKey.contains("pref_key_system_applock_skip_activities")) || it.user == 0 }
+        sourceApps = if (multi && !share && !openwith) available.filter { it.user == 0 } else available
         if (standalone && !multi && currentKey.isNotEmpty()) sourceApps = listOf(AppData().apply {
             label = getString(R.string.array_default); enabled = true; prepareForList()
         }) + sourceApps
