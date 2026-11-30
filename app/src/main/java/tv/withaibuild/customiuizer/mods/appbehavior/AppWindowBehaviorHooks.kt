@@ -17,12 +17,12 @@ internal object AppWindowBehaviorHooks {
     @Volatile private var policy = AppBehaviorPolicy()
 
     fun install(loader: ClassLoader) {
-        val initial = AppBehaviorPolicy.read(MainModule.mPrefs, includeVolume = false)
         val rotation = MainModule.mPrefs.getBoolean(AppBehaviorPolicy.PREFIX + "rotation")
         val brightness = MainModule.mPrefs.getBoolean(AppBehaviorPolicy.PREFIX + "brightness") ||
             MainModule.mPrefs.getBoolean(AppBehaviorPolicy.PREFIX + "block")
-        val handles = ArrayList<tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.CustomMethodUnhooker>()
         if (!rotation && !brightness) return
+        val initial = AppBehaviorPolicy.read(MainModule.mPrefs)
+        val handles = ArrayList<tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.CustomMethodUnhooker>()
         val handler = XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.android.internal.os.BackgroundThread", loader), "getHandler") as Handler
         val common = CommonAccess(loader)
         var rotationAccess: WindowAccess? = null
@@ -80,9 +80,9 @@ internal object AppWindowBehaviorHooks {
         policy = initial
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) {
-                if (key != null && !key.startsWith(AppBehaviorPolicy.PREFIX)) return
+                if (key != null && (!key.startsWith(AppBehaviorPolicy.PREFIX) || AppBehaviorPolicy.isVolumeKey(key))) return
                 handler.post { ModuleHelper.guarded {
-                    val next = AppBehaviorPolicy.read(MainModule.mPrefs, includeVolume = false)
+                    val next = AppBehaviorPolicy.read(MainModule.mPrefs)
                     if (next == policy) return@guarded
                     policy = next
                     // No window snapshot to restore: request a native traversal with the new policy.

@@ -14,17 +14,17 @@ import tv.withaibuild.customiuizer.utils.PrefMap
 class AppBehaviorPolicyTest {
     @Test fun audioConfigurationDoesNotInvalidateWindowPolicy() {
         val prefs = PrefMap()
-        val before = AppBehaviorPolicy.read(prefs, includeVolume = false)
+        val before = AppBehaviorPolicy.read(prefs)
         prefs.put("system_appbehavior_volume", true)
         prefs.put("system_appbehavior_volume_apps", setOf("music"))
-        assertEquals(before, AppBehaviorPolicy.read(prefs, includeVolume = false))
-        assertEquals(setOf("music"), AppBehaviorPolicy.read(prefs).volume)
+        assertEquals(before, AppBehaviorPolicy.read(prefs))
+        assertEquals(setOf("music"), AppBehaviorPolicy.volumeApps(prefs))
     }
     @Test fun disabledDoesNotChangeAnyNativeRequest() {
         val policy = AppBehaviorPolicy.read(PrefMap())
         for (orientation in -2..14) assertEquals(orientation, policy.orientation("app", orientation))
         for (value in listOf(-1f, 0f, .3f, 1f)) assertEquals(value, policy.brightness("app", "Camera", value))
-        assertTrue(policy.volume.isEmpty())
+        assertTrue(AppBehaviorPolicy.volumeApps(PrefMap()).isEmpty())
     }
 
     @Test fun rotationPreservesExplicitLocksAndNativeIgnoreSentinels() {
