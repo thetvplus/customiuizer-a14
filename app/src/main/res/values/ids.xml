@@ -10,6 +10,7 @@
     <item type="id" name="prefs_app_selector" />
     <item type="id" name="prefs_bt_networks" />
     <item type="id" name="prefs_multiaction" />
+    <item type="id" name="prefs_sortable_list" />
     <item type="id" name="prefs_wifi_networks" />
     <item type="id" name="about" />
     <item type="id" name="backuprestore" />

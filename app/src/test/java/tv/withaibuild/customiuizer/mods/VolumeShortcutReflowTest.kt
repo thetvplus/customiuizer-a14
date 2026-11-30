@@ -1,7 +1,5 @@
 package tv.withaibuild.customiuizer.mods
 
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtonPreferences
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtons
 import android.app.Application
 import android.content.ContextWrapper
 import android.content.res.Resources
@@ -54,13 +52,13 @@ class VolumeShortcutReflowTest {
                 }
             }
         } as XposedInterface
-        VolumeModeButtons.install(requireNotNull(javaClass.classLoader), classicVolumeInstalled = false)
+        SystemUIControlCenterHooks.VolumeModeButtonColorsHook(requireNotNull(javaClass.classLoader))
     }
 
     @After fun restore() {
         XposedHelpers.moduleInst = previousModule
         MainModule.mPrefs.replaceSnapshot(savedPrefs)
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
         PreferenceObserverRegistry.observerOwners.clear()
     }
 
@@ -175,7 +173,7 @@ class VolumeShortcutReflowTest {
     private fun setHidden(mute: Boolean, dnd: Boolean) {
         MainModule.mPrefs.put(muteKey, mute)
         MainModule.mPrefs.put(dndKey, dnd)
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
     }
 
     @Test fun nativeStateWritesReflowEveryCombinationAcrossExpansionRotationAndRecreation() {
@@ -212,36 +210,24 @@ class VolumeShortcutReflowTest {
     }
 
     @Test fun classicVolumeHidesOnlyTheCollapsedModeGroup() {
-        VolumeModeButtons.install(requireNotNull(javaClass.classLoader), classicVolumeInstalled = true)
-        for ((mute, dnd) in listOf(false to false, true to false, false to true, true to true)) {
-            setHidden(mute, dnd)
-            val panel = Panel()
-            for (land in listOf(false, true)) {
-                panel.applyNative(false, land)
-                assertEquals(View.GONE, panel.mode.visibility)
-                assertEquals(View.VISIBLE, panel.root.more.visibility)
-                panel.applyNative(true, land)
-                panel.assertCompact(false, false, land)
+        val classic = SystemUIControlCenterHooks::class.java.getDeclaredField("classicVolumeInstalled")
+        classic.isAccessible = true
+        classic.setBoolean(SystemUIControlCenterHooks, true)
+        try {
+            for ((mute, dnd) in listOf(false to false, true to false, false to true, true to true)) {
+                setHidden(mute, dnd)
+                val panel = Panel()
+                for (land in listOf(false, true)) {
+                    panel.applyNative(false, land)
+                    assertEquals(View.GONE, panel.mode.visibility)
+                    assertEquals(View.VISIBLE, panel.root.more.visibility)
+                    panel.applyNative(true, land)
+                    panel.assertCompact(false, false, land)
+                }
             }
+        } finally {
+            classic.setBoolean(SystemUIControlCenterHooks, false)
         }
-    }
-
-    @Test fun reinstallKeepsEachPluginsShortcutPolicy() {
-        val sideHooks = hooks.toMap()
-        VolumeModeButtons.install(requireNotNull(javaClass.classLoader), classicVolumeInstalled = true)
-        val classicHooks = hooks.toMap()
-        setHidden(true, true)
-
-        // Each set of callbacks represents the hooks retained by that plugin installation.
-        hooks.putAll(sideHooks)
-        val side = Panel()
-        side.applyNative(true, false)
-        side.assertCompact(true, true, false)
-
-        hooks.putAll(classicHooks)
-        val classic = Panel()
-        classic.applyNative(true, false)
-        classic.assertCompact(false, false, false)
     }
 
     @Test fun unchangedHelperUpdatesDoNotRequestAnotherLayoutAndUnownedDimensionsSurviveRestore() {

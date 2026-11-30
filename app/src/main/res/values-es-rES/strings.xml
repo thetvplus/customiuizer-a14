@@ -260,7 +260,13 @@
     <string name="system_other_wallpaper_scale_title">Nivel de zoom de fondo de pantalla</string>
     <string name="system_epm_title">Menú de apagado extendido</string>
     <string name="system_downgrade_title">Permitir volver a la versión anterior</string>
+    <string name="system_apksign_title">Desactivar verificación de firmas</string>
+    <string name="system_disableintegrity_title">Desactivar verificación de integridad del sistema</string>
+    <string name="system_apksign_summ">Permitir actualizar apps aun cuando la firma del APK sea diferente a la instalada</string>
     <string name="system_nooverscroll_title">Desactivar desplazamiento excesivo</string>
+    <string name="system_removesecure_title">Desactivar protección de contenido seguro</string>
+    <string name="system_remove_startactconfirm_title">Remover confirmación de inicio en cadena</string>
+    <string name="system_removesecure_summ">Permitir capturas de pantalla y video de cualquier app</string>
     <string name="system_hidelowbatwarn_title">Ocultar el aviso de nivel de batería baja</string>
     <string name="system_hidelowbatwarn_summ">No mostrar el cuadro de diálogo que pide encender ahorro de batería</string>
     <string name="system_hideproxywarn_title">Ocultar el aviso sobre toques deshabilitados</string>
@@ -332,6 +338,9 @@
     <string name="system_applock_timeout_title">Tiempo de espera de bloqueo de app</string>
     <string name="system_applock_timeout_summ">Intervalo durante la app permanece desbloqueada después de cerrarla</string>
     <string name="system_applock_list_title">Lista de aplicaciones a bloquear</string>
+    <string name="system_applock_skip_title">Omitir bloque de app</string>
+    <string name="system_applock_skip_summ">Permitir las actividades seleccionadas omitan el bloqueo de app</string>
+    <string name="system_applock_activities">Actividades seleccionadas</string>
     <string name="system_mods_cc">Centro de Control</string>
     <string name="system_qsgridcolumns_title">Número de columnas</string>
     <string name="system_qs_hideoperator_title">Ocultar nombre de la operadora</string>
@@ -1263,6 +1272,11 @@
     <string name="app_disabled">Aplicación desactivada</string>
     <string name="a14_selection_allow">Permitir</string>
     <string name="a14_selection_block">Bloquear</string>
+    <string name="a14_add_item">Añadir elemento</string>
+    <string name="a14_remove_item">Eliminar elemento</string>
+    <string name="a14_move_up">Subir</string>
+    <string name="a14_move_down">Bajar</string>
+    <string name="a14_reorder_item">Reordenar elemento</string>
     <string name="wifi_refresh">Actualizar redes</string>
     <string name="wifi_scan_unavailable">Escaneo no disponible. Se muestran redes guardadas; inténtalo más tarde.</string>
     <string name="screenshot_directory_invalid">Elige una carpeta disponible en el almacenamiento local</string>
@@ -1348,7 +1362,7 @@
     <string name="a14_app_filter_third_party">Aplicaciones de terceros</string>
     <string name="a14_app_filter_empty">No hay aplicaciones que coincidan.</string>
     <string name="system_side_volume_blur_title">Desenfoque del fondo de la barra lateral de volumen</string>
-    <string name="system_side_volume_blur_summary" formatted="false">En el extremo izquierdo se usa el ajuste del sistema. Para que el fondo de la barra de volumen contraída y sus accesos directos sea transparente, toca el valor e introduce 0. Reinicia la interfaz del sistema después del cambio.</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Ajusta el fondo de la barra de volumen del sistema y de sus accesos directos cuando está contraída. Al 0 %, el fondo es transparente. Reinicia la interfaz del sistema después del cambio.</string>
     <string name="system_toast_follow_theme_title">Los avisos Toast estándar siguen el tema del sistema</string>
     <string name="system_toast_follow_theme_summary">Aplica el tema actual del sistema a los avisos Toast de texto estándar. Reinicia la interfaz del sistema después del cambio.</string>
 </resources>

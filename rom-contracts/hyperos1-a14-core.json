@@ -108,8 +108,8 @@
     {
       "target": "systemui",
       "class": "Lcom/android/systemui/statusbar/views/NetworkSpeedView;",
-      "sourceFile": "app/src/main/java/tv/withaibuild/customiuizer/mods/networkspeed/NetworkSpeedStyle.kt",
-      "sourceHookFunction": "install",
+      "sourceFile": "app/src/main/java/tv/withaibuild/customiuizer/mods/SystemUIStatusBarHooks.kt",
+      "sourceHookFunction": "NetSpeedStyleHook",
       "targetProcessPackage": "com.android.systemui",
       "methods": [
         { "name": "onFinishInflate", "descriptor": "()V", "required": true, "description": "Network speed view setup." }

@@ -1,7 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.view.View
-import com.android.systemui.controlcenter.phone.ControlPanelWindowManager
 import io.github.libxposed.api.XposedInterface
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -87,39 +86,16 @@ class DrawerBlurScopeTest {
 
         val target = Any()
         val chain = FakeApplyBlurChain(originalRatio = 0.5f, target = target)
-        val outer = SystemDisplayHooks.DrawerBlurScope.enter(50, WeakReference(target))
-        val inner = SystemDisplayHooks.DrawerBlurScope.enter(50, WeakReference(target))
+        SystemDisplayHooks.DrawerBlurScope.enter(50, WeakReference(target))
+        SystemDisplayHooks.DrawerBlurScope.enter(50, WeakReference(target))
         try {
             SystemDisplayHooks.onApplyBlur(chain)
         } finally {
-            SystemDisplayHooks.DrawerBlurScope.exit(inner)
-            assertSame(target, SystemDisplayHooks.DrawerBlurScope.getTargetRef()?.get())
-            SystemDisplayHooks.DrawerBlurScope.exit(outer)
+            SystemDisplayHooks.DrawerBlurScope.exit()
+            SystemDisplayHooks.DrawerBlurScope.exit()
         }
 
         assertEquals(0.25f, chain.lastProceedArgs[1])
-    }
-
-    @Test
-    fun nestedPanelRestoresTheShadeControllerAfterHostFailure() {
-        val shadeBlur = Any()
-        val panel = ControlPanelWindowManager()
-        val failure = IllegalStateException("panel")
-        val frame = FakeDoFrameChain(Any(), WeakReference(shadeBlur), "done", onProceed = {
-            val transition = FakeControlPanelChain(panel, 1f) {
-                assertSame(panel.blurUtils, SystemDisplayHooks.DrawerBlurScope.getTargetRef()?.get())
-                throw failure
-            }
-            try {
-                SystemDisplayHooks.onControlPanelSetBlurRatio(transition)
-                fail("expected original failure")
-            } catch (e: IllegalStateException) {
-                assertSame(failure, e)
-            }
-            assertSame(shadeBlur, SystemDisplayHooks.DrawerBlurScope.getTargetRef()?.get())
-        })
-        assertEquals("done", SystemDisplayHooks.onDoFrame(frame))
-        assertFalse(SystemDisplayHooks.DrawerBlurScope.isActive())
     }
 
     @Test
@@ -190,28 +166,15 @@ class DrawerBlurScopeTest {
     }
 
     @Test
-    fun controlPanelPreservesThemeAlphaAndSwitchProgressWhileScalingOnlyItsOwnBlur() {
-        val owner = ControlPanelWindowManager()
-        val controllerBlur = owner.blurUtils
-        for (modifier in listOf(0, 44, 100)) {
-            MainModule.mPrefs.put(blurKey, modifier)
-            SystemDisplayHooks.refreshDrawerBlurSnapshot()
-            for (expansion in listOf(0f, 0.5f, 1f)) {
-                val panel = FakeControlPanelChain(owner, expansion) { hostRatio ->
-                    // The ROM sets themeBg.alpha and drives panel switching with this same value.
-                    assertEquals(expansion, hostRatio)
-                    val material = FakeApplyBlurChain(hostRatio, controllerBlur)
-                    val other = FakeApplyBlurChain(hostRatio, Any())
-                    SystemDisplayHooks.onApplyBlur(material)
-                    SystemDisplayHooks.onApplyBlur(other)
-                    assertEquals(expansion * modifier / 100f, material.lastProceedArgs[1])
-                    assertEquals(expansion, other.lastProceedArgs[1])
-                }
-                assertEquals("ok", SystemDisplayHooks.onControlPanelSetBlurRatio(panel))
-                assertEquals(1, panel.proceedCount)
-                assertFalse(SystemDisplayHooks.DrawerBlurScope.isActive())
-            }
-        }
+    fun controlPanelSetBlurRatioUsesSnapshot() {
+        MainModule.mPrefs.put(blurKey, 200)
+        SystemDisplayHooks.refreshDrawerBlurSnapshot()
+
+        val chain = FakeControlPanelChain(originalRatio = 0.5f)
+        val result = SystemDisplayHooks.onControlPanelSetBlurRatio(chain)
+
+        assertEquals("ok", result)
+        assertEquals(1.0f, chain.lastProceedArgs[0])
     }
 
     @Test
@@ -466,20 +429,21 @@ class DrawerBlurScopeTest {
         override fun proceedWith(p0: Any, p1: Array<Any>): Any? = error("not used")
     }
 
-    private class FakeControlPanelChain(
-        private val owner: Any, private val expansion: Float, private val nativeBody: (Float) -> Unit,
-    ) : XposedInterface.Chain {
+    private class FakeControlPanelChain(val originalRatio: Float) : XposedInterface.Chain {
+
         var proceedCount = 0
+        lateinit var lastProceedArgs: Array<Any?>
+
         override fun getExecutable(): Executable = error("not used")
-        override fun getThisObject(): Any = owner
-        override fun getArgs(): List<Any?> = listOf(expansion, true)
+        override fun getThisObject(): Any? = null
+        override fun getArgs(): List<Any?> = listOf(originalRatio, true)
         override fun getArg(index: Int): Any? = getArgs()[index]
 
-        override fun proceed(): Any = runNative(expansion)
-        override fun proceed(args: Array<Any?>): Any = runNative(args[0] as Float)
-        private fun runNative(ratio: Float): Any {
+        override fun proceed(): Any? = error("must use proceed(args)")
+
+        override fun proceed(args: Array<Any?>): Any? {
             proceedCount++
-            nativeBody(ratio)
+            lastProceedArgs = args
             return "ok"
         }
 

@@ -11,9 +11,10 @@ import java.lang.reflect.Constructor
  *
  * AOSP 12+ constructs the surface from a Builder and has no flags argument; mutating
  * `args[2]` there would rewrite `windowType`. Unknown shapes fail closed: the hook
- * proceeds unchanged.
+ * proceeds unchanged and `setSecure` remains the FLAG_SECURE path.
  */
 internal object WindowSurfaceControlArgs {
+    const val FLAG_SECURE = 0x80
     const val SKIP_SCREENSHOT = 0x40
 
     private val INT = Int::class.javaPrimitiveType!!

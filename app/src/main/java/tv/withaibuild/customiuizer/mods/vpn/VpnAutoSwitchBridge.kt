@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import tv.withaibuild.customiuizer.MainModule
-import tv.withaibuild.customiuizer.mods.systemserver.systemBackgroundHandler
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings
@@ -19,7 +18,7 @@ internal object VpnAutoSwitchBridge {
                 if (intent.action != VpnAutoSwitchSettings.OPTIONS || getSentFromUid() / 100000 != 0 ||
                     !ModuleHelper.isTrustedBroadcast(this, Helpers.modulePkg)) return
                 val pending = goAsync()
-                systemBackgroundHandler(loader).post {
+                VpnAutoSwitchHooks.backgroundHandler(loader).post {
                     try {
                         ModuleHelper.guarded {
                             val profiles = VpnAutoSwitchAccess(context, loader).profiles()

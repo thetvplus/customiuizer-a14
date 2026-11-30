@@ -6,23 +6,14 @@ enum class PreferenceValueType {
     LONG,
     FLOAT,
     STRING,
-    STRING_SET;
-
-    internal fun accepts(value: Any?): Boolean = when (this) {
-        BOOLEAN -> value is Boolean
-        INT -> value is Int
-        LONG -> value is Long
-        FLOAT -> value is Float
-        STRING -> value is String
-        STRING_SET -> value is Set<*> && value.all { it is String }
-    }
+    STRING_SET,
 }
 
 /**
  * Resolves the persisted type of a preference key from generated catalog metadata.
  *
- * Action selectors also persist typed child keys. Families without a known storage
- * contract return null and use the caller's existing untyped fallback.
+ * Unknown and dynamic keys return null so the caller can take a cold [SharedPreferences.getAll]
+ * fallback for that key only.
  */
 internal object PreferenceValueTypes {
 
@@ -35,16 +26,12 @@ internal object PreferenceValueTypes {
     }
 
     private fun inferDynamic(storage: String): PreferenceValueType? {
-        return when {
-            // This feature-only toggle has no preference widget declaring its storage type.
-            storage == "pref_key_system_ls_force_systemfonts" -> PreferenceValueType.BOOLEAN
-            storage.startsWith("pref_key_launcher_renameapps_list:") -> PreferenceValueType.STRING
-            storage.startsWith("pref_key_system_cleanopenwith_apps_") && '|' in storage -> PreferenceValueType.INT
-            storage.endsWith("_apps") || storage.endsWith("_black") -> PreferenceValueType.STRING_SET
-            storage.endsWith("_app") || storage.endsWith("_activity") || storage.endsWith("_shortcut") ||
-                storage.endsWith("_shortcut_intent") || storage.endsWith("_shortcut_name") -> PreferenceValueType.STRING
-            storage.endsWith("_action") || storage.endsWith("_toggle") || storage.endsWith("_user") -> PreferenceValueType.INT
-            else -> null
+        if (storage.endsWith("_apps") || storage.endsWith("_black")) {
+            return PreferenceValueType.STRING_SET
         }
+        if ('|' in storage) {
+            return PreferenceValueType.INT
+        }
+        return null
     }
 }

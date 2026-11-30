@@ -1,6 +1,5 @@
 package tv.withaibuild.customiuizer.mods
 
-import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedControllerHooks
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
@@ -18,7 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedControllerHooks.NetSpeedTickAccess
+import tv.withaibuild.customiuizer.mods.SystemUIStatusBarHooks.NetSpeedTickAccess
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -30,7 +29,7 @@ class NativeNetworkSpeedHookTest {
         val tick = checkNotNull(NetSpeedTickAccess.resolve(Controller::class.java))
         for (delay in listOf(4000L, 0L, -1000L)) {
             val before = handler.enqueues
-            val hook = NetworkSpeedControllerHooks.createNetSpeedIntervalHook(tick) { delay }
+            val hook = SystemUIStatusBarHooks.createNetSpeedIntervalHook(tick) { delay }
             val result = Any()
             val chain = Chain(handler, Message.obtain(handler, TICK)) {
                 handler.sendEmptyMessageDelayed(TICK, 4000L)
@@ -52,7 +51,7 @@ class NativeNetworkSpeedHookTest {
     fun customIntervalReplacesOnlyTheSuccessfulOwnedBackgroundTick() {
         val owner = Controller()
         val tick = checkNotNull(NetSpeedTickAccess.resolve(Controller::class.java))
-        val hook = NetworkSpeedControllerHooks.createNetSpeedIntervalHook(tick) { 1000L }
+        val hook = SystemUIStatusBarHooks.createNetSpeedIntervalHook(tick) { 1000L }
         val failure = IllegalStateException("native tick")
         val background = owner.mBgHandler
         val other = TickHandler(owner)
@@ -80,7 +79,7 @@ class NativeNetworkSpeedHookTest {
         val owner = Controller()
         val custom = arrayOf<String?>("custom", "")
         var formats = 0
-        val hook = NetworkSpeedControllerHooks.createDetailedNetSpeedTextHook(
+        val hook = SystemUIStatusBarHooks.createDetailedNetSpeedTextHook(
             field(Controller::class.java, "EMPTY"),
             field(Controller::class.java, "mNetworkSpeedState"),
             field(NativeState::class.java, "visible"),

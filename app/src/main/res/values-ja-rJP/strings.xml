@@ -283,7 +283,13 @@
     <string name="system_epm_action_recovery_title">リカバリー</string>
     <string name="system_epm_action_recovery_confirm_title">リカバリーモードで再起動</string>
     <string name="system_downgrade_title">ダウングレードを許可する</string>
+    <string name="system_apksign_title">署名の検証を無効化する</string>
+    <string name="system_disableintegrity_title">システムの整合性の検証を無効化する</string>
+    <string name="system_apksign_summ">APKの署名がインストールされているアプリと異なる場合でもアップデートが可能になります</string>
     <string name="system_nooverscroll_title">オーバースクロールを無効化する</string>
+    <string name="system_removesecure_title">セキュアコンテンツ保護を無効化する</string>
+    <string name="system_remove_startactconfirm_title">アプリを開く確認を無効化</string>
+    <string name="system_removesecure_summ">あらゆるアプリのスクリーンショットやスクリーンレコードを可能にします</string>
     <string name="system_hidelowbatwarn_title">バッテリー残量低下の警告を非表示にする</string>
     <string name="system_hidelowbatwarn_summ">バッテリーセーバーをオンにするように求める警告ダイアログを表示しないようにします</string>
     <string name="system_hideproxywarn_title">タッチ操作不可の警告を非表示にする</string>
@@ -360,6 +366,9 @@
     <string name="system_applock_timeout_title">アプリロックのタイムアウト</string>
     <string name="system_applock_timeout_summ">アプリの終了後にロックの解除をしたままにするまでの間隔</string>
     <string name="system_applock_list_title">アプリ一覧からロック</string>
+    <string name="system_applock_skip_title">アプリロックをスキップする</string>
+    <string name="system_applock_skip_summ">選択をしたアクティビティでアプリロックをスキップします</string>
+    <string name="system_applock_activities">選択されたアクティビティ</string>
     <string name="system_mods_cc">コントロールセンター</string>
     <string name="system_qsgridcolumns_title">カラムの数</string>
     <string name="system_qs_hideoperator_title">通信事業者名を非表示にする</string>
@@ -1264,6 +1273,11 @@
     <string name="app_disabled">アプリは無効です</string>
     <string name="a14_selection_allow">許可</string>
     <string name="a14_selection_block">ブロック</string>
+    <string name="a14_add_item">項目を追加</string>
+    <string name="a14_remove_item">項目を削除</string>
+    <string name="a14_move_up">上へ移動</string>
+    <string name="a14_move_down">下へ移動</string>
+    <string name="a14_reorder_item">並べ替え</string>
     <string name="wifi_refresh">ネットワークを更新</string>
     <string name="wifi_scan_unavailable">スキャンできません。保存済みのネットワークを表示しています。しばらくしてから再試行してください。</string>
     <string name="screenshot_directory_invalid">ローカルストレージの利用可能なフォルダを選択してください</string>
@@ -1349,7 +1363,7 @@
     <string name="a14_app_filter_third_party">サードパーティ製アプリ</string>
     <string name="a14_app_filter_empty">条件に一致するアプリがありません。</string>
     <string name="system_side_volume_blur_title">サイド音量バーの背景ぼかし</string>
-    <string name="system_side_volume_blur_summary" formatted="false">左端ではシステム設定に従います。折りたたんだ音量バーとショートカットの背景を透明にするには、数値をタップして 0 を入力してください。変更後はシステム UI を再起動してください。</string>
+    <string name="system_side_volume_blur_summary" formatted="false">折りたたみ時のシステム音量バーとショートカットの背景を調整します。0% にすると背景が透明になります。変更後はシステム UI を再起動してください。</string>
     <string name="system_toast_follow_theme_title">通常のトーストをシステムテーマに合わせる</string>
     <string name="system_toast_follow_theme_summary">通常のテキストトーストに現在のシステムテーマを適用します。変更後はシステム UI を再起動してください。</string>
 </resources>

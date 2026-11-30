@@ -1,7 +1,7 @@
 package tv.withaibuild.customiuizer.installers
 
 import io.github.libxposed.api.XposedModuleInterface
-import tv.withaibuild.customiuizer.testsupport.repositorySource as source
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -79,7 +79,7 @@ class SystemUiInstallerTest {
             install.parameterTypes[1]
         )
 
-        val installer = source("app/src/main/java/tv/withaibuild/customiuizer/installers/SystemUiInstaller.kt")
+        val installer = source("app/src/main/java/tv/withaibuild/customiuizer/installers/SystemUiInstaller.java")
         assertFalse(
             "installer must not reference legacy Xposed package",
             installer.contains("de.robv.android.xposed")
@@ -88,6 +88,29 @@ class SystemUiInstallerTest {
             "installer must not use legacy XC_LoadPackage",
             installer.contains("XC_LoadPackage")
         )
+    }
+
+    private fun source(relativePath: String): String {
+        var directory = File(System.getProperty("user.dir").orEmpty()).absoluteFile
+        val candidates = when {
+            relativePath.endsWith(".java") -> listOf(
+                relativePath.replace(".java", ".kt"),
+                relativePath
+            )
+            relativePath.endsWith(".kt") -> listOf(
+                relativePath,
+                relativePath.replace(".kt", ".java")
+            )
+            else -> listOf(relativePath)
+        }
+        while (true) {
+            for (path in candidates) {
+                val candidate = File(directory, path)
+                if (candidate.isFile) return candidate.readText()
+            }
+            directory = directory.parentFile
+                ?: error("Repository root not found while locating $relativePath")
+        }
     }
 
     private fun String.section(start: String, end: String): String {

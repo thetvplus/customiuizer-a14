@@ -1,6 +1,5 @@
 package tv.withaibuild.customiuizer.mods
 
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtons
 import android.view.View
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,9 +10,9 @@ class VolumeModeButtonVisibilityOwnershipTest {
 
     @Test
     fun visibleBaselineHidesAndRestoresExactly() {
-        val ownership = VolumeModeButtons.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
+        val ownership = SystemUIControlCenterHooks.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
 
-        val first = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val first = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = true,
             currentVisibility = View.VISIBLE
@@ -22,7 +21,7 @@ class VolumeModeButtonVisibilityOwnershipTest {
         assertTrue(ownership.customHidden)
         assertEquals(View.VISIBLE, ownership.romVisibility)
 
-        val second = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val second = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = false,
             currentVisibility = View.GONE
@@ -33,9 +32,9 @@ class VolumeModeButtonVisibilityOwnershipTest {
 
     @Test
     fun invisibleBaselineHidesAndRestoresInvisible() {
-        val ownership = VolumeModeButtons.VolumeModeButtonVisibilityOwnership(View.INVISIBLE)
+        val ownership = SystemUIControlCenterHooks.VolumeModeButtonVisibilityOwnership(View.INVISIBLE)
 
-        val first = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val first = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = true,
             currentVisibility = View.INVISIBLE
@@ -44,7 +43,7 @@ class VolumeModeButtonVisibilityOwnershipTest {
         assertTrue(ownership.customHidden)
         assertEquals(View.INVISIBLE, ownership.romVisibility)
 
-        val second = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val second = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = false,
             currentVisibility = View.GONE
@@ -55,47 +54,47 @@ class VolumeModeButtonVisibilityOwnershipTest {
 
     @Test
     fun romAlreadyGoneIsNotClaimedByModule() {
-        val ownership = VolumeModeButtons.VolumeModeButtonVisibilityOwnership(View.GONE)
+        val ownership = SystemUIControlCenterHooks.VolumeModeButtonVisibilityOwnership(View.GONE)
 
-        val first = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val first = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = true,
             currentVisibility = View.GONE
         )
-        assertEquals(VolumeModeButtons.NO_VISIBILITY_WRITE, first)
+        assertEquals(SystemUIControlCenterHooks.NO_VISIBILITY_WRITE, first)
         assertFalse(ownership.customHidden)
         assertEquals(View.GONE, ownership.romVisibility)
 
-        val second = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val second = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = false,
             currentVisibility = View.GONE
         )
-        assertEquals(VolumeModeButtons.NO_VISIBILITY_WRITE, second)
+        assertEquals(SystemUIControlCenterHooks.NO_VISIBILITY_WRITE, second)
         assertFalse(ownership.customHidden)
     }
 
     @Test
     fun keepHiddenDoesNotRepeatWrite() {
-        val ownership = VolumeModeButtons.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
+        val ownership = SystemUIControlCenterHooks.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
         ownership.customHidden = true
 
-        val result = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val result = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = true,
             currentVisibility = View.GONE
         )
-        assertEquals(VolumeModeButtons.NO_VISIBILITY_WRITE, result)
+        assertEquals(SystemUIControlCenterHooks.NO_VISIBILITY_WRITE, result)
         assertTrue(ownership.customHidden)
         assertEquals(View.VISIBLE, ownership.romVisibility)
     }
 
     @Test
     fun externalChangeWhileHiddenAdoptsAndRehides() {
-        val ownership = VolumeModeButtons.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
+        val ownership = SystemUIControlCenterHooks.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
         ownership.customHidden = true
 
-        val result = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val result = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = true,
             currentVisibility = View.INVISIBLE
@@ -104,7 +103,7 @@ class VolumeModeButtonVisibilityOwnershipTest {
         assertTrue(ownership.customHidden)
         assertEquals(View.INVISIBLE, ownership.romVisibility)
 
-        val restore = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val restore = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = false,
             currentVisibility = View.GONE
@@ -115,15 +114,15 @@ class VolumeModeButtonVisibilityOwnershipTest {
 
     @Test
     fun externalRestoreBeforeUnhideAdoptsAndDoesNotOverride() {
-        val ownership = VolumeModeButtons.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
+        val ownership = SystemUIControlCenterHooks.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
         ownership.customHidden = true
 
-        val result = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val result = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = false,
             currentVisibility = View.INVISIBLE
         )
-        assertEquals(VolumeModeButtons.NO_VISIBILITY_WRITE, result)
+        assertEquals(SystemUIControlCenterHooks.NO_VISIBILITY_WRITE, result)
         assertFalse(ownership.customHidden)
         assertEquals(View.INVISIBLE, ownership.romVisibility)
     }
@@ -131,15 +130,15 @@ class VolumeModeButtonVisibilityOwnershipTest {
     @Test
     fun noOpDisabledDoesNotWriteAnything() {
         for (current in listOf(View.VISIBLE, View.INVISIBLE, View.GONE)) {
-            val ownership = VolumeModeButtons.VolumeModeButtonVisibilityOwnership(current)
-            val result = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+            val ownership = SystemUIControlCenterHooks.VolumeModeButtonVisibilityOwnership(current)
+            val result = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
                 ownership,
                 shouldHide = false,
                 currentVisibility = current
             )
             assertEquals(
                 "disabled with visibility $current must not write",
-                VolumeModeButtons.NO_VISIBILITY_WRITE,
+                SystemUIControlCenterHooks.NO_VISIBILITY_WRITE,
                 result
             )
             assertFalse(ownership.customHidden)
@@ -148,10 +147,10 @@ class VolumeModeButtonVisibilityOwnershipTest {
 
     @Test
     fun disabledAfterModuleHideReleasesAndRestoresOriginal() {
-        val ownership = VolumeModeButtons.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
+        val ownership = SystemUIControlCenterHooks.VolumeModeButtonVisibilityOwnership(View.VISIBLE)
         ownership.customHidden = true
 
-        val result = VolumeModeButtons.reconcileVolumeModeButtonVisibility(
+        val result = SystemUIControlCenterHooks.reconcileVolumeModeButtonVisibility(
             ownership,
             shouldHide = false,
             currentVisibility = View.GONE

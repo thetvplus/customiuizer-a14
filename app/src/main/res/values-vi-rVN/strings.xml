@@ -283,7 +283,13 @@
     <string name="system_epm_action_recovery_title">Recovery</string>
     <string name="system_epm_action_recovery_confirm_title">Khởi động lại vào chế độ recovery</string>
     <string name="system_downgrade_title">Cho phép cài ứng dụng hạ cấp</string>
+    <string name="system_apksign_title">Vô hiệu hóa xác thực chữ ký</string>
+    <string name="system_disableintegrity_title">Vô hiệu hóa xác minh tính toàn vẹn của hệ thống</string>
+    <string name="system_apksign_summ">Cho phép cập nhật APK khi chữ ký của APK khác với ứng dụng đã cài đặt</string>
     <string name="system_nooverscroll_title">Vô hiệu hóa cuộn đàn hồi</string>
+    <string name="system_removesecure_title">Vô hiệu hóa bảo vệ nội dung an toàn</string>
+    <string name="system_remove_startactconfirm_title">Xóa xác nhận ứng dụng đang mở</string>
+    <string name="system_removesecure_summ">Cho phép chụp ảnh màn hình và ghi lại màn hình của bất kỳ ứng dụng nào</string>
     <string name="system_hidelowbatwarn_title">Ẩn cảnh báo pin yếu</string>
     <string name="system_hidelowbatwarn_summ">Không hiện hộp thoại cảnh báo bật chế độ tiết kiệm pin</string>
     <string name="system_hideproxywarn_title">Ẩn cảnh báo cho cảm ứng bị vô hiệu hóa</string>
@@ -360,6 +366,9 @@
     <string name="system_applock_timeout_title">Hết thời gian khóa ứng dụng</string>
     <string name="system_applock_timeout_summ">Khoảng thời gian giữ trạng thái mở khóa sau khi thoát ứng dụng</string>
     <string name="system_applock_list_title">Khóa danh sách ứng dụng</string>
+    <string name="system_applock_skip_title">Bỏ qua khóa ứng dụng</string>
+    <string name="system_applock_skip_summ">Cho phép các hoạt động đã chọn bỏ qua khóa ứng dụng</string>
+    <string name="system_applock_activities">Hoạt động đã chọn</string>
     <string name="system_mods_cc">Trung tâm điều khiển</string>
     <string name="system_qsgridcolumns_title">Số cột</string>
     <string name="system_qs_hideoperator_title">Ẩn tên nhà mạng</string>
@@ -1264,6 +1273,11 @@
     <string name="app_disabled">Ứng dụng đã tắt</string>
     <string name="a14_selection_allow">Cho phép</string>
     <string name="a14_selection_block">Chặn</string>
+    <string name="a14_add_item">Thêm mục</string>
+    <string name="a14_remove_item">Xóa mục</string>
+    <string name="a14_move_up">Di chuyển lên</string>
+    <string name="a14_move_down">Di chuyển xuống</string>
+    <string name="a14_reorder_item">Sắp xếp mục</string>
     <string name="wifi_refresh">Làm mới mạng</string>
     <string name="wifi_scan_unavailable">Không thể quét. Đang hiển thị các mạng đã lưu; hãy thử lại sau.</string>
     <string name="screenshot_directory_invalid">Chọn thư mục khả dụng trên bộ nhớ cục bộ</string>
@@ -1349,7 +1363,7 @@
     <string name="a14_app_filter_third_party">Ứng dụng bên thứ ba</string>
     <string name="a14_app_filter_empty">Không tìm thấy ứng dụng phù hợp.</string>
     <string name="system_side_volume_blur_title">Làm mờ nền thanh âm lượng bên cạnh</string>
-    <string name="system_side_volume_blur_summary" formatted="false">Vị trí ngoài cùng bên trái dùng thiết lập của hệ thống. Để nền của thanh âm lượng thu gọn và các nút tắt trong suốt, hãy nhấn vào giá trị rồi nhập 0. Khởi động lại giao diện hệ thống sau khi thay đổi.</string>
+    <string name="system_side_volume_blur_summary" formatted="false">Điều chỉnh nền của thanh âm lượng hệ thống và các nút truy cập nhanh khi thu gọn. Ở mức 0%, nền trong suốt. Hãy khởi động lại giao diện hệ thống sau khi thay đổi.</string>
     <string name="system_toast_follow_theme_title">Thông báo Toast thông thường theo chủ đề hệ thống</string>
     <string name="system_toast_follow_theme_summary">Áp dụng chủ đề hệ thống hiện tại cho thông báo Toast dạng văn bản thông thường. Hãy khởi động lại giao diện hệ thống sau khi thay đổi.</string>
 </resources>

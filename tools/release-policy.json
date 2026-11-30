@@ -9,14 +9,13 @@
   "community_url": "https://t.me/customiuizerA14",
   "repository_description": "米客 A14｜CustoMIUIzer A14｜HyperOS 1 / Android 14",
   "release_target": {
-    "version_name": "r14.27.12",
-    "minimum_version_code": 314
+    "version_name": "r14.27.11",
+    "minimum_version_code": 313
   },
   "correction_builds": {"r14.27.11": [313]},
   "cumulative_releases": {},
   "published_notes_revisions": {
-    "r14.27.9": "9224160f6b13be43a9dd4a6da8a1ff92a0e795c0",
-    "r14.27.11-313": "9c9634e4d217de2407db4ab42bc8005e58b3ece8"
+    "r14.27.9": "9224160f6b13be43a9dd4a6da8a1ff92a0e795c0"
   },
   "commit_identity": {
     "name": "thetvplus",

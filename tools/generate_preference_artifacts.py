@@ -425,9 +425,10 @@ def generate(
         _write_xml(values_dir / "compose_pages.xml", ids)
         keys, types = _storage_catalog(source_pages)
         if java_dir is not None:
-            # A feature may be enabled by a saved component, action ID or toggle.
-            # Its registration declares a key, without declaring its storage type.
-            keys.update(collect_feature_storage_keys(java_dir))
+            feature_keys = collect_feature_storage_keys(java_dir)
+            keys.update(feature_keys)
+            for key in feature_keys:
+                types.setdefault(key, "BOOLEAN")
         write_preference_catalog(catalog_output, keys, types)
 
 

@@ -33,8 +33,8 @@ internal object ClassicSignalHooks {
         val loader = param.classLoader
         val leftSpacing = MainModule.mPrefs.getInt("system_statusbar_signal_dots_leftmargin", 0)
         val rightSpacing = MainModule.mPrefs.getInt("system_statusbar_signal_dots_rightmargin", 0)
-        val host = Class.forName(MOBILE_VIEW_CLASS, false, loader)
-        val state = Class.forName(MOBILE_ICON_STATE_CLASS, false, loader)
+        val host = Class.forName("com.android.systemui.statusbar.StatusBarMobileView", false, loader)
+        val state = Class.forName("com.android.systemui.statusbar.phone.StatusBarSignalPolicy\$MobileIconState", false, loader)
         val icons = Class.forName("com.android.systemui.statusbar.mobile.TelephonyIcons", false, loader)
         val tableField = icons.getDeclaredField("TELEPHONY_SIGNAL_STRENGTH").apply {
             require(type == IntArray::class.java && Modifier.isStatic(modifiers)); isAccessible = true
@@ -135,7 +135,7 @@ internal object ClassicSignalHooks {
         }
         private fun apply() {
             if (image.drawable !== ink) native = image.drawable
-            val nextSlot = StatusIconSpacing.slot(image, MOBILE_VIEW_CLASS)
+            val nextSlot = StatusIconSpacing.slot(image, "com.android.systemui.statusbar.StatusBarMobileView")
             if (slot !== nextSlot) { slot?.let(StatusIconSpacing::restore); slot = nextSlot }
             var parent = image.parent
             var lock = false

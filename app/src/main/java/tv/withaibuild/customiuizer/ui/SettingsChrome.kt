@@ -114,7 +114,7 @@ class SettingsActionBar(private val context: Context) {
 
 /** Menus are declared alongside their renderer, without a second XML UI definition. */
 fun populateSettingsMenu(menu: Menu) {
-    menu.add(0, R.id.search_btn, 0, android.R.string.search_go).isVisible = false
+    menu.add(0, R.id.search_btn, 0, androidx.appcompat.R.string.abc_search_hint).isVisible = false
     menu.add(0, R.id.edit_confirm, 1, android.R.string.ok).isVisible = false
     val restart = menu.addSubMenu(0, R.id.restart_menu, 2, R.string.restart_menu)
     for ((id, title) in listOf(R.id.restartlauncher to R.string.restart_launcher,
@@ -148,7 +148,7 @@ fun SettingsToolbar(bar: SettingsActionBar, onBack: () -> Unit, onAction: (MenuI
                 IconButton(onClick = { onAction(item) }, enabled = item.isEnabled,
                     modifier = Modifier.testTag("search.expand")) {
                     Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_search_api_material),
-                        item.title.toString())
+                        stringResource(androidx.appcompat.R.string.abc_search_hint))
                 }
             }
             actions.firstOrNull { it.itemId == R.id.edit_confirm }?.let { item ->

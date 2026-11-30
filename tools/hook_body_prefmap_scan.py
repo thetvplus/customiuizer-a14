@@ -50,10 +50,8 @@ OBSERVER_ONCHANGE = re.compile(r"override\s+fun\s+onChange\b")
 
 # Process heat: higher = migrate first when counts tie.
 PROCESS_HEAT: dict[str, int] = {
-    **dict.fromkeys((
-        "SystemUIStatusBarHooks.kt", "DualRowSignalHooks.kt", "NetworkSpeedControllerHooks.kt", "NetworkSpeedStyle.kt",
-    ), 100),
-    **dict.fromkeys(("SystemUIControlCenterHooks.kt", "VolumeModeButtons.kt"), 95),
+    "SystemUIStatusBarHooks.kt": 100,
+    "SystemUIControlCenterHooks.kt": 95,
     "SystemClockHooks.kt": 90,
     "SystemUIStrongToastHooks.kt": 90,
     "SystemUIBatteryHooks.kt": 85,

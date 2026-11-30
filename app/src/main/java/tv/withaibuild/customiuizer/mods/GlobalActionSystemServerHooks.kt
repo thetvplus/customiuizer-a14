@@ -1,6 +1,5 @@
 package tv.withaibuild.customiuizer.mods
 
-import tv.withaibuild.customiuizer.mods.animationscale.AnimationScale
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.BroadcastReceiver
@@ -127,7 +126,7 @@ object GlobalActionSystemServerHooks {
                                         GlobalActions.EXTRA_ANIMATION_SCALE_VALUE,
                                         Float.NaN
                                     )
-                                    val key = AnimationScale.fromWireId(type)?.setting
+                                    val key = resolveAnimationScaleKey(type)
                                     if (key != null && value.isFinite() && value in 0f..10f) {
                                         handled = Settings.Global.putFloat(
                                             context.contentResolver,
@@ -570,6 +569,14 @@ object GlobalActionSystemServerHooks {
             state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
             state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
             state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+
+    @JvmStatic
+    internal fun resolveAnimationScaleKey(type: Int): String? = when (type) {
+        0 -> Settings.Global.WINDOW_ANIMATION_SCALE
+        1 -> Settings.Global.TRANSITION_ANIMATION_SCALE
+        2 -> Settings.Global.ANIMATOR_DURATION_SCALE
+        else -> null
+    }
 
     private var cachedMarkShortcutTriggered: java.lang.reflect.Method? = null
     private var cachedInjectEvent: java.lang.reflect.Method? = null

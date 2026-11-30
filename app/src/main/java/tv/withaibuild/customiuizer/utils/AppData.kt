@@ -29,7 +29,7 @@ class AppData {
     @JvmField
     var actNameLower: String = ""
 
-    /** Stable cache key for settings icon lookup. */
+    /** Stable cache key for [Helpers.memoryCache] and icon loaders. */
     @JvmField
     var iconKey: String = ""
 

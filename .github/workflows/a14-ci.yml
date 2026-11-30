@@ -47,7 +47,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: '3.15.2'
+          python-version: '3.12'
 
       - name: Select additional checks
         id: scope
@@ -108,7 +108,7 @@ jobs:
             app/build/outputs/mapping/develop/usage.txt
             app/build/outputs/mapping/develop/configuration.txt
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
       - name: Upload failure diagnostics
         if: failure()

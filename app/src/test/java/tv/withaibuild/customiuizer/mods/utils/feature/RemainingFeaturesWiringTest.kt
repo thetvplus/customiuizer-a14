@@ -8,7 +8,7 @@ import org.junit.Test
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
 import tv.withaibuild.customiuizer.utils.PrefMap
-import tv.withaibuild.customiuizer.testsupport.repositorySource as source
+import java.io.File
 import java.lang.reflect.Proxy
 
 class RemainingFeaturesWiringTest {
@@ -54,17 +54,17 @@ class RemainingFeaturesWiringTest {
     @Test
     fun installersNoLongerContainDirectPreferenceChecks() {
         val installers = listOf(
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/LauncherInstaller.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/InputMethodInstaller.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/SettingsInstaller.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/SecurityCenterInstaller.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/PhoneInstaller.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/PowerKeeperInstaller.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/GuardProviderInstaller.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/PackageInstallerRouter.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/MediaInstaller.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/AndroidPackageInstaller.kt",
-            "app/src/main/java/tv/withaibuild/customiuizer/installers/GenericAppInstaller.kt",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/LauncherInstaller.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/InputMethodInstaller.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/SettingsInstaller.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/SecurityCenterInstaller.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/PhoneInstaller.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/PowerKeeperInstaller.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/GuardProviderInstaller.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/PackageInstallerRouter.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/MediaInstaller.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/AndroidPackageInstaller.java",
+            "app/src/main/java/tv/withaibuild/customiuizer/installers/GenericAppInstaller.java",
         )
         for (path in installers) {
             val src = source(path)
@@ -126,7 +126,7 @@ class RemainingFeaturesWiringTest {
 
     @Test
     fun genericAppInstallerCreatesOnlyRoutedSpecsInsideAttachCallback() {
-        val installer = source("app/src/main/java/tv/withaibuild/customiuizer/installers/GenericAppInstaller.kt")
+        val installer = source("app/src/main/java/tv/withaibuild/customiuizer/installers/GenericAppInstaller.java")
         val callback = installer.indexOf("after(")
         val registry = installer.indexOf("FeatureInstallRegistry()")
         assertTrue("generic registry must be short-lived inside Application.attach", callback >= 0 && registry > callback)
@@ -216,5 +216,32 @@ class RemainingFeaturesWiringTest {
                 else -> null
             }
         } as XposedModuleInterface.PackageReadyParam
+    }
+
+    private fun source(relativePath: String): String {
+        var directory = File(System.getProperty("user.dir").orEmpty()).absoluteFile
+        val candidates = when {
+            relativePath.endsWith(".java") -> {
+                listOf(
+                    relativePath.replace(".java", ".kt"),
+                    relativePath
+                )
+            }
+            relativePath.endsWith(".kt") -> {
+                listOf(
+                    relativePath,
+                    relativePath.replace(".kt", ".java")
+                )
+            }
+            else -> listOf(relativePath)
+        }
+        while (true) {
+            for (path in candidates) {
+                val candidate = File(directory, path)
+                if (candidate.isFile) return candidate.readText()
+            }
+            directory = directory.parentFile
+                ?: error("Repository root not found while locating $relativePath")
+        }
     }
 }

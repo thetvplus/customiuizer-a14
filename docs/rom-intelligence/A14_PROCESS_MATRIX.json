@@ -105,6 +105,32 @@
       "deniedProcess": ""
     },
     {
+      "featureIdInt": 9,
+      "featureIdName": "remove_secure",
+      "name": "Remove Secure",
+      "preferenceKey": "system_removesecure",
+      "target": "SYSTEM_SERVER",
+      "phase": "SYSTEM_SERVER_STARTING",
+      "installer": "SystemServerFeatures",
+      "installHook": "SystemSecurityHooks.RemoveSecureHook(lpparam)",
+      "enableCondition": "prefs.getBoolean(\"system_removesecure\")",
+      "allowedProcess": "system_server",
+      "deniedProcess": ""
+    },
+    {
+      "featureIdInt": 10,
+      "featureIdName": "remove_act_start_confirm",
+      "name": "Remove Act Start Confirm",
+      "preferenceKey": "system_remove_startactconfirm",
+      "target": "SYSTEM_SERVER",
+      "phase": "SYSTEM_SERVER_STARTING",
+      "installer": "SystemServerFeatures",
+      "installHook": "SystemSecurityHooks.RemoveActStartConfirmHook(lpparam)",
+      "enableCondition": "prefs.getBoolean(\"system_remove_startactconfirm\")",
+      "allowedProcess": "system_server",
+      "deniedProcess": ""
+    },
+    {
       "featureIdInt": 11,
       "featureIdName": "enhanced_security",
       "name": "Enhanced Security",
@@ -235,6 +261,19 @@
       "deniedProcess": ""
     },
     {
+      "featureIdInt": 21,
+      "featureIdName": "skip_app_lock",
+      "name": "Skip App Lock",
+      "preferenceKey": "system_applock_skip",
+      "target": "SYSTEM_SERVER",
+      "phase": "SYSTEM_SERVER_STARTING",
+      "installer": "SystemServerFeatures",
+      "installHook": "SystemLockScreenHooks.SkipAppLockHook(lpparam)",
+      "enableCondition": "prefs.getBoolean(\"system_applock_skip\")",
+      "allowedProcess": "system_server",
+      "deniedProcess": ""
+    },
+    {
       "featureIdInt": 22,
       "featureIdName": "alarm_compat_service",
       "name": "Alarm Compat Service",
@@ -296,6 +335,32 @@
       "installer": "SystemServerFeatures",
       "installHook": "SystemAudioHooks.FirstVolumePressHook(lpparam)",
       "enableCondition": "prefs.getBoolean(\"system_firstpress\")",
+      "allowedProcess": "system_server",
+      "deniedProcess": ""
+    },
+    {
+      "featureIdInt": 27,
+      "featureIdName": "no_signature_verify_service",
+      "name": "No Signature Verify Service",
+      "preferenceKey": "system_apksign",
+      "target": "SYSTEM_SERVER",
+      "phase": "SYSTEM_SERVER_STARTING",
+      "installer": "SystemServerFeatures",
+      "installHook": "SystemSecurityHooks.NoSignatureVerifyServiceHook(lpparam)",
+      "enableCondition": "prefs.getBoolean(\"system_apksign\")",
+      "allowedProcess": "system_server",
+      "deniedProcess": ""
+    },
+    {
+      "featureIdInt": 28,
+      "featureIdName": "disable_system_integrity",
+      "name": "Disable System Integrity",
+      "preferenceKey": "system_disableintegrity",
+      "target": "SYSTEM_SERVER",
+      "phase": "SYSTEM_SERVER_STARTING",
+      "installer": "SystemServerFeatures",
+      "installHook": "SystemSecurityHooks.DisableSystemIntegrityHook(lpparam)",
+      "enableCondition": "prefs.getBoolean(\"system_disableintegrity\")",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },
@@ -1191,8 +1256,8 @@
       "target": "SYSTEM_UI",
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
-      "installHook": "NetworkSpeedControllerHooks.installDetailed(lpparam)",
-      "enableCondition": "NetworkSpeedMode.read(prefs) > NetworkSpeedMode.NATIVE",
+      "installHook": "SystemUIStatusBarHooks.DetailedNetSpeedHook(lpparam)",
+      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -1204,8 +1269,8 @@
       "target": "SYSTEM_UI",
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
-      "installHook": "NetworkSpeedStyle.install(lpparam)",
-      "enableCondition": "NetworkSpeedMode.read(prefs) > NetworkSpeedMode.NATIVE || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
+      "installHook": "SystemUIStatusBarHooks.NetSpeedStyleHook(lpparam)",
+      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1 || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -1620,7 +1685,7 @@
       "target": "SYSTEM_UI",
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
-      "installHook": "DualRowSignalHooks.install(lpparam)",
+      "installHook": "SystemUIStatusBarHooks.DualRowSignalHook(lpparam)",
       "enableCondition": "!prefs.getBoolean(\"system_statusbar_mobile_digital_signal\") && prefs.getBoolean(\"system_statusbar_dualsimin2rows\")",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"

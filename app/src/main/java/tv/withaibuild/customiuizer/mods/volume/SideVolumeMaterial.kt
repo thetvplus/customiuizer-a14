@@ -20,6 +20,7 @@ internal object SideVolumeMaterial {
     const val KEY = "system_side_volume_blur"
     const val DEFAULT = -1
     private const val PACKAGE = "com.android.systemui.miui.volume."
+    private const val DRAWABLE_RADIUS = "customiuizer_side_volume_drawable_radius"
     private val backgroundTag = ResourceHooks.getFakeResId("side_volume_original_background")
     private val miBlurTag = ResourceHooks.getFakeResId("side_volume_original_mi_blur")
     private val noBlendColors = intArrayOf()
@@ -42,7 +43,7 @@ internal object SideVolumeMaterial {
         val util = XposedHelpers.findClass(PACKAGE + "Util", loader)
         val blurView = XposedHelpers.findClass(PACKAGE + "widget.VolumeBlurFrameLayout", loader)
         val entries = mutableListOf<Pair<Method, MethodHook>>()
-        prepareWindowDrawableHooks(util, loader, percent, entries)
+        prepareWindowDrawableHook(util, loader, percent)?.let(entries::add)
         prepareMiViewBlurHook(util, loader, blurView, percent)?.let(entries::add)
         if (percent == 0) {
             val setEnabled = blurView.getMethod("setBlurEnabled", Boolean::class.javaPrimitiveType)
@@ -127,22 +128,10 @@ internal object SideVolumeMaterial {
         }
     }
 
-    private fun prepareWindowDrawableHooks(
-        util: Class<*>, loader: ClassLoader, percent: Int, entries: MutableList<Pair<Method, MethodHook>>
-    ) {
+    private fun prepareWindowDrawableHook(util: Class<*>, loader: ClassLoader, percent: Int): Pair<Method, MethodHook>? {
         val method = XposedHelpers.findMethodExactIfExists(util, "setViewBlurForS", View::class.java,
-            Context::class.java, Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType) ?: return
-        if (percent != 0) {
-            val drawable = XposedHelpers.findClassIfExists(
-                "com.android.internal.graphics.drawable.BackgroundBlurDrawable", loader
-            ) ?: return
-            val dialog = XposedHelpers.findClassIfExists(PACKAGE + "MiuiVolumeDialogImpl", loader)
-            val compat = XposedHelpers.findClassIfExists("miui.systemui.util.MiBlurCompat", loader)
-            val blurOpened = compat?.let { XposedHelpers.findMethodExactIfExists(it, "getBackgroundBlurOpened", Context::class.java) }
-            SideVolumeWindowBlur.prepare(method, drawable, percent, dialog, blurOpened, entries)
-            return
-        }
-        entries += method to object : MethodHook() {
+            Context::class.java, Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType) ?: return null
+        if (percent == 0) return method to object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
                 if (callback.getArg(2) != false) return
                 val view = callback.getArg(0) as? View ?: return
@@ -156,17 +145,53 @@ internal object SideVolumeMaterial {
                 }
             }
         }
+        val drawable = XposedHelpers.findClassIfExists(
+            "com.android.internal.graphics.drawable.BackgroundBlurDrawable", loader
+        ) ?: return null
+        val getRadius = XposedHelpers.findFieldIfExists(drawable, "mBlurRadius") ?: return null
+        val setRadius = XposedHelpers.findMethodExactIfExists(drawable, "setBlurRadius", Int::class.javaPrimitiveType)
+            ?: return null
+        return method to object : MethodHook() {
+            override fun after(callback: AfterHookCallback) {
+                if (callback.getThrowable() != null || callback.getArg(2) != false) return
+                val background = (callback.getArg(0) as? View)?.background
+                if (!drawable.isInstance(background)) return
+                val nativeRadius = getRadius.getInt(background)
+                if (XposedHelpers.getAdditionalInstanceField(background, DRAWABLE_RADIUS) == nativeRadius) return
+                val radius = scaledRadius(nativeRadius, percent)
+                if (nativeRadius != radius) {
+                    setRadius.invoke(background, radius)
+                    XposedHelpers.setAdditionalInstanceField(background, DRAWABLE_RADIUS, radius)
+                }
+            }
+        }
     }
 
     private fun prepareTransparentBackgroundHooks(loader: ClassLoader, entries: MutableList<Pair<Method, MethodHook>>) {
         val dialog = XposedHelpers.findClass(PACKAGE + "MiuiVolumeDialogImpl", loader)
         val column = XposedHelpers.findClass(PACKAGE + "MiuiVolumeDialogImpl\$VolumeColumn", loader)
-        val backgrounds = ColumnBackgrounds(dialog, column)
+        val expanded = XposedHelpers.findField(dialog, "mExpanded")
+        val columns = XposedHelpers.findField(dialog, "mColumns")
+        val temp = XposedHelpers.findField(dialog, "mTempColumn")
+        val columnView = XposedHelpers.findField(column, "view")
+        val slider = XposedHelpers.findField(column, "slider")
+        fun updateColumn(columnOwner: Any?, transparent: Boolean) {
+            if (columnOwner == null) return
+            setTransparentBackground(columnView.get(columnOwner) as? View, transparent)
+            setTransparentBackground(slider.get(columnOwner) as? View, transparent)
+        }
         val update = XposedHelpers.findMethodExact(dialog, "updateColumnH", column)
         val updateTemp = XposedHelpers.findMethodExact(dialog, "updateTempColumnH",
             Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
-        entries += update to afterNative(backgrounds::updateAll)
-        entries += updateTemp to afterNative(backgrounds::updateTemp)
+        entries += update to afterNative { owner ->
+            val transparent = !expanded.getBoolean(owner)
+            val all = columns.get(owner) as? List<*> ?: return@afterNative
+            for (i in all.indices) updateColumn(all[i], transparent)
+            updateColumn(temp.get(owner), transparent)
+        }
+        entries += updateTemp to afterNative { owner ->
+            updateColumn(temp.get(owner), !expanded.getBoolean(owner))
+        }
         val buttons = XposedHelpers.findClass(PACKAGE + "MiuiRingerModeLayout\$RingerButtonHelper", loader)
         val buttonsExpanded = XposedHelpers.findField(buttons, "mExpanded")
         val buttonBlur = XposedHelpers.findField(buttons, "mBlurView")
@@ -178,34 +203,6 @@ internal object SideVolumeMaterial {
         }
         entries += XposedHelpers.findMethodExact(buttons, "onExpanded", Boolean::class.javaPrimitiveType) to updateButton
         entries += buttons.getDeclaredMethod("updateState").apply { isAccessible = true } to updateButton
-    }
-
-    internal class ColumnBackgrounds(dialog: Class<*>, column: Class<*>) {
-        private val expanded = XposedHelpers.findField(dialog, "mExpanded")
-        private val columns = XposedHelpers.findField(dialog, "mColumns")
-        private val temp = XposedHelpers.findField(dialog, "mTempColumn")
-        private val tempContainer = XposedHelpers.findFieldIfExists(dialog, "mTempColumnContainer")
-        private val columnView = XposedHelpers.findField(column, "view")
-        private val slider = XposedHelpers.findField(column, "slider")
-
-        fun updateAll(owner: Any) {
-            val transparent = !expanded.getBoolean(owner)
-            val all = columns.get(owner) as? List<*> ?: return
-            for (i in all.indices) updateColumn(all[i], transparent)
-            updateColumn(temp.get(owner), transparent)
-            // updateExpandedH sets the container's own background before calling updateColumnH.
-            setTransparentBackground(tempContainer?.get(owner) as? View, transparent)
-        }
-
-        fun updateTemp(owner: Any) {
-            updateColumn(temp.get(owner), !expanded.getBoolean(owner))
-        }
-
-        private fun updateColumn(column: Any?, transparent: Boolean) {
-            if (column == null) return
-            setTransparentBackground(columnView.get(column) as? View, transparent)
-            setTransparentBackground(slider.get(column) as? View, transparent)
-        }
     }
 
     private fun afterNative(apply: (Any) -> Unit) = object : MethodHook() {

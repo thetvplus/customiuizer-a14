@@ -1,9 +1,5 @@
 package tv.withaibuild.customiuizer.mods.utils.feature
 
-import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedControllerHooks
-import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedMode
-import tv.withaibuild.customiuizer.mods.networkspeed.NetworkSpeedStyle
-import tv.withaibuild.customiuizer.mods.statusicons.DualRowSignalHooks
 import tv.withaibuild.customiuizer.mods.island.IslandSizing
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import tv.withaibuild.customiuizer.mods.Controls
@@ -1332,11 +1328,11 @@ internal class DetailedNetSpeedFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = NetworkSpeedMode.read(prefs) > NetworkSpeedMode.NATIVE
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_detailednetspeed_style", 1) > 1
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = NetworkSpeedControllerHooks.installDetailed(lpparam)
+    override fun installHook() = SystemUIStatusBarHooks.DetailedNetSpeedHook(lpparam)
 }
 
 internal class NetSpeedStyleFeature(
@@ -1351,7 +1347,7 @@ internal class NetSpeedStyleFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = NetworkSpeedMode.read(prefs) > NetworkSpeedMode.NATIVE ||
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_detailednetspeed_style", 1) > 1 ||
         prefs.getBoolean("system_netspeed_boldfont") ||
         prefs.getBoolean("system_netspeed_use_clock_style") ||
         prefs.getInt("system_netspeed_fontsize", 13) > 13 ||
@@ -1363,7 +1359,7 @@ internal class NetSpeedStyleFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = NetworkSpeedStyle.install(lpparam)
+    override fun installHook() = SystemUIStatusBarHooks.NetSpeedStyleHook(lpparam)
 }
 
 internal class TapToUnlockFeature(
@@ -2001,7 +1997,7 @@ internal class DualRowSignalFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = DualRowSignalHooks.install(lpparam)
+    override fun installHook() = SystemUIStatusBarHooks.DualRowSignalHook(lpparam)
 }
 
 internal class DualRowsStatusbarFeature(

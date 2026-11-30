@@ -305,7 +305,13 @@
     <string name="system_epm_action_recovery_title">Recovery 模式</string>
     <string name="system_epm_action_recovery_confirm_title">重启至 Recovery 模式</string>
     <string name="system_downgrade_title">允许降级</string>
+    <string name="system_apksign_title">禁用签名认证</string>
+    <string name="system_disableintegrity_title">允许旧版 APK 签名方案</string>
+    <string name="system_apksign_summ">APK的签名与已安装的不相同时，也允许对其进行更新。APK须含V2或以上版本的签名</string>
     <string name="system_nooverscroll_title">禁用弹性滚动</string>
+    <string name="system_removesecure_title">禁用安全内容保护</string>
+    <string name="system_remove_startactconfirm_title">移除启动应用确认</string>
+    <string name="system_removesecure_summ">允许对任意应用进行截图和录屏</string>
     <string name="system_hidelowbatwarn_title">隐藏低电量警告</string>
     <string name="system_hidelowbatwarn_summ">不显示打开省电模式的警告对话框</string>
     <string name="system_hideproxywarn_title">隐藏禁用触摸的警告</string>
@@ -382,6 +388,9 @@
     <string name="system_applock_timeout_title">应用锁超时</string>
     <string name="system_applock_timeout_summ">应用退出后保持解锁状态的时间间隔</string>
     <string name="system_applock_list_title">锁定应用列表</string>
+    <string name="system_applock_skip_title">跳过应用锁定</string>
+    <string name="system_applock_skip_summ">允许选中的活动跳过应用锁定</string>
+    <string name="system_applock_activities">已选中活动</string>
     <string name="system_mods_cc">控制中心</string>
     <string name="system_qsgridcolumns_title">列数</string>
     <string name="system_qs_hideoperator_title">隐藏运营商名称</string>
@@ -391,7 +400,7 @@
     <string name="system_mods_other">高级设置</string>
     <string name="system_volumeblur_collapsed_title">折叠对话框</string>
     <string name="system_side_volume_blur_title">侧边音量条背景模糊</string>
-    <string name="system_side_volume_blur_summary" formatted="false">最左端跟随系统。要让折叠音量条和快捷按钮的背景透明，点按右侧数值并输入 0。修改后重启 SystemUI。</string>
+    <string name="system_side_volume_blur_summary" formatted="false">调整系统音量条折叠时的音量柱和快捷按钮背景。0% 时背景透明。修改后需重启 SystemUI。</string>
     <string name="system_volumeblur_expanded_title">展开对话框</string>
     <string name="system_animationscale_window_title">窗口</string>
     <string name="system_animationscale_transition_title">过渡</string>
@@ -1282,6 +1291,11 @@
     <string name="app_disabled">应用已停用</string>
     <string name="a14_selection_allow">允许</string>
     <string name="a14_selection_block">拦截</string>
+    <string name="a14_add_item">添加项目</string>
+    <string name="a14_remove_item">移除项目</string>
+    <string name="a14_move_up">上移</string>
+    <string name="a14_move_down">下移</string>
+    <string name="a14_reorder_item">调整顺序</string>
     <string name="wifi_refresh">刷新网络</string>
     <string name="wifi_scan_unavailable">暂时无法扫描。正在显示缓存网络，请稍后重试。</string>
     <string name="screenshot_directory_invalid">请选择可用的本地存储文件夹</string>

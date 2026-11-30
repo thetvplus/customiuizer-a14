@@ -1,8 +1,8 @@
 package tv.withaibuild.customiuizer
 
-import tv.withaibuild.customiuizer.testsupport.repositorySource as source
 import org.junit.Assert.*
 import org.junit.Test
+import tv.withaibuild.customiuizer.testsupport.repositorySource as source
 
 class SubFragmentWithSearchLifecycleTest {
     @Test fun searchWorkAndIconWorkBelongToTheFragmentViewComposition() {
@@ -13,8 +13,8 @@ class SubFragmentWithSearchLifecycleTest {
         assertTrue(page.contains("remember(filter, type)"))
         assertTrue(page.contains("LaunchedEffect(source, filter, type)"))
         assertTrue(page.contains("withContext(Dispatchers.Default)"))
-        assertTrue(page.contains("produceState(AppIconLoader.cached(app.iconKey), app.iconKey)"))
-        assertTrue(page.contains("withContext(appMetadataDispatcher)"))
+        assertTrue(page.contains("produceState(Helpers.memoryCache[app.iconKey], app.iconKey)"))
+        assertTrue(page.contains("withContext(AppIconLoader.dispatcher)"))
         assertFalse(page.contains("ListView"))
         assertFalse(page.contains("Thread("))
     }

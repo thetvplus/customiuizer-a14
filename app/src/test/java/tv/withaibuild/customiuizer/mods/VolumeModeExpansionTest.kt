@@ -1,7 +1,5 @@
 package tv.withaibuild.customiuizer.mods
 
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtonPreferences
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtons
 import android.app.Application
 import android.view.View
 import com.android.systemui.miui.volume.MiuiVolumeDialogView
@@ -39,15 +37,15 @@ class VolumeModeExpansionTest {
                     }
                 }
             } as XposedInterface
-            VolumeModeButtons.install(requireNotNull(javaClass.classLoader), classicVolumeInstalled = false)
+            SystemUIControlCenterHooks.VolumeModeButtonColorsHook(requireNotNull(javaClass.classLoader))
             val method=MiuiVolumeDialogView::class.java.getDeclaredMethod("updateFooterVisibility",Boolean::class.javaPrimitiveType)
             for(mute in listOf(false,true)) for(dnd in listOf(false,true)) {
                 MainModule.mPrefs.put("system_volume_hide_mute_shortcut",mute)
                 MainModule.mPrefs.put("system_volume_hide_dnd_shortcut",dnd)
-                VolumeModeButtonPreferences.onChange(null)
+                SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
                 val dialog=MiuiVolumeDialogView(RuntimeEnvironment.getApplication())
                 val layout=dialog.mRingerModeLayout
-                val state=VolumeModeButtons.VolumeModeSharedVisibilityState(layout)
+                val state=SystemUIControlCenterHooks.VolumeModeSharedVisibilityState(layout)
                 XposedHelpers.setAdditionalInstanceField(layout,"customiuizer_volumeModeSharedVisibilityState",state)
                 for(show in listOf(true,false,true)) {
                 val chain=object: XposedInterface.Chain {
@@ -69,7 +67,7 @@ class VolumeModeExpansionTest {
         } finally {
             XposedHelpers.moduleInst=previous
             MainModule.mPrefs.replaceSnapshot(prefs)
-            VolumeModeButtonPreferences.onChange(null)
+            SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
         }
     }
 }

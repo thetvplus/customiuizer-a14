@@ -1,7 +1,5 @@
 package tv.withaibuild.customiuizer.utils
 
-import tv.withaibuild.customiuizer.ui.apps.AppCatalog
-import tv.withaibuild.customiuizer.testsupport.seedRows
 import android.app.Application
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
@@ -36,8 +34,8 @@ class AppDataOrderingUiTest {
     private val controller = Robolectric.buildActivity(AppCompatActivity::class.java)
     private val activity by lazy { controller.get().apply { setTheme(R.style.AppTheme) }; controller.setup().visible().get() }
     private fun selector(rows: ArrayList<AppData>, multi: Boolean, key: String, blackWhite: Boolean = false): AppSelector {
-        AppCatalog.INSTALLED.seedRows(rows)
-        AppCatalog.LAUNCHABLE.seedRows(rows)
+        AppHelper.installedAppsList = rows
+        Helpers.launchableAppsList = rows
         val page = AppSelector().apply { arguments = Bundle().apply {
             putInt("settingsType", AppHelper.SettingsType.Edit.ordinal)
             putInt("abType", AppHelper.ActionBarType.HomeUp.ordinal)
@@ -45,9 +43,8 @@ class AppDataOrderingUiTest {
             putString("key", key); putBoolean("multi", multi); putBoolean("standalone", !multi)
             putBoolean("bw", blackWhite); putBoolean("share", key == "pref_key_system_cleanshare_apps")
         } }
-        if (key == "pref_key_system_cleanshare_apps") AppCatalog.SHARE.seedRows(rows)
+        if (key == "pref_key_system_cleanshare_apps") Helpers.shareAppsList = rows
         activity.supportFragmentManager.beginTransaction().replace(android.R.id.content, page).commitNow()
-        ReflectionHelpers.setField(page, "availableApps", rows)
         ReflectionHelpers.callInstanceMethod<Unit>(page, "setupList")
         return page
     }
@@ -57,8 +54,8 @@ class AppDataOrderingUiTest {
     }
     @After fun clean() {
         controller.pause().stop().destroy()
-        AppHelper.appPrefs = null
-        AppCatalog.entries.forEach { it.invalidate() }
+        AppHelper.appPrefs = null; AppHelper.installedAppsList = null
+        Helpers.launchableAppsList = null; Helpers.shareAppsList = null
     }
 
     @Test fun positiveNegativeAndUserSelectionsKeepStableGroupsAcrossFiltering() {

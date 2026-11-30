@@ -1,8 +1,5 @@
 package tv.withaibuild.customiuizer.mods
 
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtonPreferences
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtonVisibilitySnapshot
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtons
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +24,8 @@ class VolumeModeButtonVisibilitySnapshotTest {
         MainModule.mPrefs.clear()
         PreferenceObserverRegistry.observers.clear()
         PreferenceObserverRegistry.observerOwners.clear()
-        VolumeModeButtonPreferences.onChange(null)
+        setVolumeModeButtonObserverRegistered(false)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
     }
 
     @After
@@ -40,26 +38,41 @@ class VolumeModeButtonVisibilitySnapshotTest {
         }
         PreferenceObserverRegistry.observers.clear()
         PreferenceObserverRegistry.observerOwners.clear()
-        VolumeModeButtonPreferences.onChange(null)
+        setVolumeModeButtonObserverRegistered(false)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
+    }
+
+    private fun setVolumeModeButtonObserverRegistered(value: Boolean) {
+        val field = SystemUIControlCenterHooks::class.java.getDeclaredField("volumeModeButtonObserverRegistered")
+        field.isAccessible = true
+        field.set(null, value)
     }
 
     @Test
     fun defaultSnapshotMatchesPreferenceDefaults() {
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
         assertFalse(snapshot.hideMute)
         assertFalse(snapshot.hideDnd)
     }
 
     @Test
     fun installedClassicHudUsesNativeExpandedButtonsWithoutChangingSavedChoices() {
+        val installed = SystemUIControlCenterHooks::class.java.getDeclaredField("classicVolumeInstalled")
+            .apply { isAccessible = true }
         MainModule.mPrefs.put(hideMuteKey, true)
         MainModule.mPrefs.put(hideDndKey, true)
-        VolumeModeButtonPreferences.onChange(null)
-        val classic = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = true))
-        assertFalse(classic.hideMute || classic.hideDnd)
-        assertTrue(MainModule.mPrefs.getBoolean(hideMuteKey))
-        assertTrue(MainModule.mPrefs.getBoolean(hideDndKey))
-        val side = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        try {
+            installed.setBoolean(null, true)
+            SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
+            val classic = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
+            assertFalse(classic.hideMute || classic.hideDnd)
+            assertTrue(MainModule.mPrefs.getBoolean(hideMuteKey))
+            assertTrue(MainModule.mPrefs.getBoolean(hideDndKey))
+        } finally {
+            installed.setBoolean(null, false)
+            SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
+        }
+        val side = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
         assertTrue(side.hideMute && side.hideDnd)
     }
 
@@ -67,9 +80,9 @@ class VolumeModeButtonVisibilitySnapshotTest {
     fun hideMuteLiveRefreshUpdatesSnapshot() {
         MainModule.mPrefs.put(hideMuteKey, true)
         MainModule.mPrefs.put(hideDndKey, false)
-        VolumeModeButtonPreferences.onChange(hideMuteKey)
+        SystemUIControlCenterHooks.onVolumeModeButtonVisibilityPreferenceChanged(hideMuteKey)
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
         assertTrue(snapshot.hideMute)
         assertFalse(snapshot.hideDnd)
     }
@@ -78,9 +91,9 @@ class VolumeModeButtonVisibilitySnapshotTest {
     fun hideDndLiveRefreshUpdatesSnapshot() {
         MainModule.mPrefs.put(hideMuteKey, false)
         MainModule.mPrefs.put(hideDndKey, true)
-        VolumeModeButtonPreferences.onChange(hideDndKey)
+        SystemUIControlCenterHooks.onVolumeModeButtonVisibilityPreferenceChanged(hideDndKey)
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
         assertFalse(snapshot.hideMute)
         assertTrue(snapshot.hideDnd)
     }
@@ -89,9 +102,9 @@ class VolumeModeButtonVisibilitySnapshotTest {
     fun enabledBothLiveRefreshUpdatesSnapshot() {
         MainModule.mPrefs.put(hideMuteKey, true)
         MainModule.mPrefs.put(hideDndKey, true)
-        VolumeModeButtonPreferences.onChange(hideMuteKey)
+        SystemUIControlCenterHooks.onVolumeModeButtonVisibilityPreferenceChanged(hideMuteKey)
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
         assertTrue(snapshot.hideMute)
         assertTrue(snapshot.hideDnd)
     }
@@ -100,9 +113,9 @@ class VolumeModeButtonVisibilitySnapshotTest {
     fun nullKeyRefreshesAll() {
         MainModule.mPrefs.put(hideMuteKey, true)
         MainModule.mPrefs.put(hideDndKey, true)
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.onVolumeModeButtonVisibilityPreferenceChanged(null)
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
         assertTrue(snapshot.hideMute)
         assertTrue(snapshot.hideDnd)
     }
@@ -111,13 +124,13 @@ class VolumeModeButtonVisibilitySnapshotTest {
     fun unrelatedKeyDoesNotRefreshSnapshot() {
         MainModule.mPrefs.put(hideMuteKey, true)
         MainModule.mPrefs.put(hideDndKey, false)
-        VolumeModeButtonPreferences.onChange(hideMuteKey)
+        SystemUIControlCenterHooks.onVolumeModeButtonVisibilityPreferenceChanged(hideMuteKey)
 
         MainModule.mPrefs.put(hideMuteKey, false)
         MainModule.mPrefs.put(hideDndKey, true)
-        VolumeModeButtonPreferences.onChange("system_some_other_key")
+        SystemUIControlCenterHooks.onVolumeModeButtonVisibilityPreferenceChanged("system_some_other_key")
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
         assertTrue(snapshot.hideMute)
         assertFalse(snapshot.hideDnd)
     }
@@ -127,10 +140,10 @@ class VolumeModeButtonVisibilitySnapshotTest {
         MainModule.mPrefs.put(hideMuteKey, true)
         MainModule.mPrefs.put(hideDndKey, false)
 
-        val observed = AtomicReference<VolumeModeButtonVisibilitySnapshot>()
+        val observed = AtomicReference<SystemUIControlCenterHooks.VolumeModeButtonVisibilitySnapshot>()
         val thread = Thread {
-            VolumeModeButtonPreferences.onChange(null)
-            observed.set(requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false)))
+            SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
+            observed.set(SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot())
         }
         thread.start()
         thread.join()
@@ -144,9 +157,9 @@ class VolumeModeButtonVisibilitySnapshotTest {
     fun callbackReadsAllFieldsFromOneSnapshot() {
         MainModule.mPrefs.put(hideMuteKey, true)
         MainModule.mPrefs.put(hideDndKey, true)
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
         val hideMuteRead = snapshot.hideMute
         val hideDndRead = snapshot.hideDnd
 
@@ -160,15 +173,15 @@ class VolumeModeButtonVisibilitySnapshotTest {
     fun refreshReplacesSnapshot() {
         MainModule.mPrefs.put(hideMuteKey, false)
         MainModule.mPrefs.put(hideDndKey, false)
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
 
-        val first = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        val first = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
 
         MainModule.mPrefs.put(hideMuteKey, true)
         MainModule.mPrefs.put(hideDndKey, true)
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonVisibilitySnapshot()
 
-        val second = requireNotNull(VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled = false))
+        val second = SystemUIControlCenterHooks.getVolumeModeButtonVisibilitySnapshot()
         assertNotSame(first, second)
         assertTrue(second.hideMute)
         assertTrue(second.hideDnd)
@@ -178,11 +191,11 @@ class VolumeModeButtonVisibilitySnapshotTest {
     fun installVolumeModeButtonVisibilitySnapshotRegistersObserverOnce() {
         val before = PreferenceObserverRegistry.observers.size
 
-        VolumeModeButtonPreferences.install()
+        SystemUIControlCenterHooks.installVolumeModeButtonVisibilitySnapshot()
         val afterFirst = PreferenceObserverRegistry.observers.size
         assertEquals("observer must be registered exactly once", before + 1, afterFirst)
 
-        VolumeModeButtonPreferences.install()
+        SystemUIControlCenterHooks.installVolumeModeButtonVisibilitySnapshot()
         val afterSecond = PreferenceObserverRegistry.observers.size
         assertEquals("second install must not register another observer", before + 1, afterSecond)
     }
@@ -190,24 +203,24 @@ class VolumeModeButtonVisibilitySnapshotTest {
     @Test
     fun roleFromIsZenFalseIsMute() {
         assertEquals(
-            VolumeModeButtons.VolumeModeButtonRole.MUTE,
-            VolumeModeButtons.volumeModeButtonRoleFromIsZen(false)
+            SystemUIControlCenterHooks.VolumeModeButtonRole.MUTE,
+            SystemUIControlCenterHooks.volumeModeButtonRoleFromIsZen(false)
         )
     }
 
     @Test
     fun roleFromIsZenTrueIsDnd() {
         assertEquals(
-            VolumeModeButtons.VolumeModeButtonRole.DND,
-            VolumeModeButtons.volumeModeButtonRoleFromIsZen(true)
+            SystemUIControlCenterHooks.VolumeModeButtonRole.DND,
+            SystemUIControlCenterHooks.volumeModeButtonRoleFromIsZen(true)
         )
     }
 
     @Test
     fun roleFromMissingIsZenIsUnknown() {
         assertEquals(
-            VolumeModeButtons.VolumeModeButtonRole.UNKNOWN,
-            VolumeModeButtons.volumeModeButtonRoleFromIsZen(null)
+            SystemUIControlCenterHooks.VolumeModeButtonRole.UNKNOWN,
+            SystemUIControlCenterHooks.volumeModeButtonRoleFromIsZen(null)
         )
     }
 }

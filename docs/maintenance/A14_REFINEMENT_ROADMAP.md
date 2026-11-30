@@ -45,8 +45,6 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 
 ## 当前维护边界
 
-- 从 r14.27.12 起，APK 签名、应用锁例外判定、跨应用启动确认和受保护窗口截屏均由系统负责。升级时清理已退役的开关及应用锁例外条目，恢复备份时过滤相应键。
-
 - 以当前有效工作分支及未提交成果为准，不回退历史候选。正式发行状态只维护在 [RELEASE](../RELEASE.md#当前正式版本)，用户变化只维护在双语 CHANGELOG。
 - Wi-Fi 自动化及 5G、悬浮时间磁贴在停用时移除通用注册槽。清理失败沿用有界重试，内容观察者只捕获磁贴实例。目标 ROM 的停用与重建行为继续按实机证据验收。
 - 保留源码 catalog、生成地图 / 进程矩阵、偏好与备份合同、行为回归、ROM Catalog / SQL 和有效缓存。已退役的手工语义镜像、开发采样与旧玻璃实现不恢复；退役依据见[功能退役](A14_FEATURE_RETIREMENTS.md)。
@@ -101,7 +99,7 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 | Deck | 7603 / 8255 / 8604 的桌面与应用入口共用姿态换算。跟手与收回统一从原生窗口样本求邻卡边缘，保留松手的原生 scroller 和 Spring。缩略图轮廓由原 TaskView RenderNode 投影，90 项 Recents 回归通过。Android 14 独立硬件绘制样本已测深浅卡片的左右投影、缩放、位移与反向隐藏。历史设备证据覆盖慢滑 HOLD、松手、后卡打开、删除回填、反向取消、应用往返及真实横屏窗口 | 当前候选的 Launcher Hook、首次合成帧、长时间横屏 HOLD、POCO 真机、原机观感与可比性能仍待验，见 [#118](https://github.com/thetvplus/customiuizer-a14/issues/118) |
 | Dock | 原生材质、Overview、稳定几何与释放有回归；新增重挂载与陈旧场景回归能识别旧缺陷 | 当前修复的真实消失 / 失模糊、最近任务残留、返回闪现、动画中断及长程设备表现待验；缺少同设备可比性能对照 |
 | Duo、Home Indicator、音量 | 已核对样本的 ABI、状态 / 绘制 owner 与原生调用链；几何和部分状态有 Host / 短时设备证据 | 全状态、所有方向、快速中断、独立宿主、原机动态轨迹与设备性能，不由同签名推断通过 |
-| 普通 Toast 主题 | 四份 A14 样本的 SystemUI 材质分支会替换框架背景、文字颜色和垂直偏移。fuxi 国行、台版与 munch 的 ToastPresenter 还会通过 ToastStubImpl 在布局后替换背景，duchamp 的同一入口直接显示普通窗口。Host 回归覆盖首次布局保留主题背景、还原材质偏移和原生回退 | [#139 的主题需求](https://github.com/thetvplus/customiuizer-a14/issues/139) 已在 [#144 确认 313 版 Toast 显示正常](https://github.com/thetvplus/customiuizer-a14/issues/144#issuecomment-7249417190)。深浅色切换、自定义位置和关闭选项仍缺逐项验收 |
+| 普通 Toast 主题 | 四份 A14 样本的 SystemUI 材质分支会替换框架背景、文字颜色和垂直偏移。fuxi 国行、台版与 munch 的 ToastPresenter 还会通过 ToastStubImpl 在布局后替换背景，duchamp 的同一入口直接显示普通窗口。Host 回归覆盖首次布局保留主题背景、还原材质偏移和原生回退 | [#139](https://github.com/thetvplus/customiuizer-a14/issues/139) / [#144](https://github.com/thetvplus/customiuizer-a14/issues/144) 待实机核对默认主题大小、点九装饰与文字位置，以及切换深浅色、自定义位置和关闭选项后的表现 |
 | 侧边音量条背景 | 折叠音量柱和快捷键的局部背景由插件的音量模糊视图处理，百分比与窗口后方的模糊独立 | [#140](https://github.com/thetvplus/customiuizer-a14/issues/140) 验收默认、0%、中间值、100%、折叠往返、快捷键切换以及系统模糊关闭后的表现 |
 | 温度／电流、电源长按、最近任务菜单 | Host 已复现重复定时链、旧按压误触发和菜单任务残留；集成续审又复现两项按键功能同时启用时，电源先按、音量后按仍触发旧手电任务，已补取消交接及真实双 Hook / Handler 回归。复用既有身份与队列，不增加监听或采样 | 当前候选的目标 ROM 部署、实体按键交接、长期资源及性能；队列消息与保留链证据不等于设备 CPU / PSS 收益 |
 | Wi-Fi 共享入口 | 两项选项启用时原生拦截由 2→1，原生执行仍为一次且不物化参数数组；原回调对照保持正常行为。四份 A14 原件的方法 / 字段已核对，执行边界见[架构](../../ARCHITECTURE.md#api-102-安装与-service) | 当前候选与 Duo / 其它模块组合的实机表现、主线程耗时及功耗；不由 Host 调用数推断整机收益。移动信号的不同优先级、初始分支和嵌套更新继续独立 |
@@ -207,26 +205,15 @@ Native 审计沿实际消费者区分计算与宿主工作，当前不增加生�
 
 Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析中影响最大的项目规则保护 626 个 Hooker 类的合并隔离，防止设置应用提前解析 compileOnly API；不为分析分数删除该合同。重复许可证、资源配置及 Open With 样本有来源或消费者，未按内容相同直接删除。最终入口、延迟边界、API 102、映射、资源与未签名产物检查的私有入口为 `.di-evidence/cold-start-artifact-receipt.json`。Host 状态项、产物差异及 R8 分数不换算设备启动毫秒、P95/P99 或持续内存收益。
 
-## 代码职责与告警复核
-
-- 双排信号、网速和音量快捷键的状态归属见[功能所有权](../../ARCHITECTURE.md#功能所有权与源码位置)。插件重载后，已安装的回调继续使用各自的经典或侧边样式。网速采样和文字样式已有独立入口，状态栏保留按显示器分发第二行网速的职责。图标屏蔽名单从 ROM 初始值派生，左侧容器的可见性跟随所属状态栏。网速格式和样式按偏好代次更新，速率使用样本实际间隔。锁屏和多显示器重建仍待实机验收。音量百分比、磁贴和手势共用控制中心入口。后续拆分随对应功能的快照、挂载与释放一起进行。
-- 信号图标按 SIM、等级、明暗和用户样式选取，音量面板子 View 的 ID 由宿主提供。相关资源名在首次需要时解析，保留 `DiscouragedApi` 告警以便 ROM 变化时复核。状态栏和控制中心的可见性判断已使用现有 KTX 扩展，编译后直接读取或设置原生 View 的可见性。
-- Debug Lint 的私有 AppCompat 搜索文案已有公开系统资源可替代。其他私有图形和无障碍描述随库升级验证。灵动岛单击由 GestureDetector 在抬起或双击判定结束后调用 performClick；直接在触摸回调补调会重复派发。系统服务 Context 的 StaticFieldLeak 告警应沿服务替换、关闭及回调释放逐条核实。
-- 生产构建沿用 Kotlin 2.4.21。2.5.0-RC2 的独立候选验证覆盖语言与 API 级别 2.4，切换语言级别仍需独立验证。DECK 的 JVM 测试直接使用已有 AndroidX DynamicAnimation 依赖中的 FloatPropertyCompat。[Kotlin 发行记录](https://github.com/JetBrains/kotlin/releases/tag/v2.5.0-RC2)
-- 已核对四份 A14 ROM 及 [#148](https://github.com/thetvplus/customiuizer-a14/issues/148) 附带的 SystemUI、音量插件和完整主题。控制中心日夜主题使用同一点九图，贴图透明度和切换进度共用原生展开比例。模块仅缩放模糊调用。侧边音量条区分跟随系统与显式 0%。显式选择 0% 时，首次折叠也会清除临时音量柱父容器的独立底色。窗口模糊路径在同一窗口重新折叠时，使用插件原有绘制方法恢复已被替换的背景。Host 回归覆盖 1%、50%、99%、重复折叠和原生材质分流。原主题视觉效果和首次输入后的宿主表现待反馈者复验。
-- 备份恢复先迁移历史值，按设置的存储类型校验后再替换本地偏好。应用选择器保留查询范围外的分身选择，只清理经核实已不存在的分身。
-- 普通应用查询已使用 API 34 可用的类型化 PackageManager flags。Fragment 的结果回传仍跨页面依赖请求码、目标 Fragment 与重建时机，迁移需要发送端和接收端一起验证。独立源码风险扫描的指纹包含行号，已有基线发生漂移；复核时先与同输入的父版本比对，保留原 disposition。
-
 ## 仓库安全待办
 
 - 独立依赖图在 [master 运行](https://github.com/thetvplus/customiuizer-a14/actions/runs/43043479358)完成生成与隔离提交。迁移前 [main 运行](https://github.com/thetvplus/customiuizer-a14/actions/runs/42529732427)保留首次验收依据。依赖输入变更后按 [CI 入口](../TESTING.md#ci)刷新。
 - 旧版 Guava、Bouncy Castle、Commons Lang 和 HttpClient 的告警曾来自 AGP 独立的 `androidLintTool`。补齐版本约束后，定向 Lint 通过，APK / JVM 测试运行时依赖清单与修复前一致。2026-11-18 仓库 API 返回 0 条开放的 Dependabot 告警，证据范围限于已提交的依赖图和 GitHub 当前告警状态。
 - Gradle Wrapper 升至 9.9.3，发行包和 Wrapper JAR 已按官方 SHA-256 核对。发行包内置 Guava 33.7.2-jre，已包含 CVE-2026-102554 的修复。工程版本使用 AGP 9.5.3、DexKit 2.3.1 和 Robolectric 4.18.1，可约束的宿主依赖继续使用 Guava 33.8.0-jre 和 Bouncy Castle 1.87。[Gradle 发行说明](https://docs.gradle.org/9.9.3/release-notes.html) · [Guava 修复版本](https://github.com/google/guava/releases/tag/v33.7.2)
-- 本机 Oracle JDK 与 CI Temurin 均使用 27.0.1.1。CI 保留发行包签名校验，JVM 目标为 26。[Oracle 发行说明](https://www.oracle.com/java/technologies/javase/27-0-1-1-relnotes.html) · [Temurin 发布](https://github.com/adoptium/temurin27-binaries/releases/tag/jdk-27.0.1.1%2B4)
-- Compose BOM 升至 2026.11.01。Compose UI 1.13.0 的 AAR 要求 compileSdk 37.1，Gradle、CI 和测试夹具同步使用该平台，APK 的 minSdk 和 targetSdk 仍为 34。设置页的 HyperOS 1 / Android 14 实机验收待补。[Compose 2026 年 11 月更新](https://developer.android.com/blog/posts/jetpack-compose-november-2026-release)
+- 本机 Oracle JDK 与 CI Temurin 均使用 27.0.1.1。CI 保留发行包签名校验，JVM 目标为 26。Compose BOM 2026.11.01 需要 compileSdk 37.1，当前工程继续使用 compileSdk 37。[Oracle 发行说明](https://www.oracle.com/java/technologies/javase/27-0-1-1-relnotes.html) · [Temurin 发布](https://github.com/adoptium/temurin27-binaries/releases/tag/jdk-27.0.1.1%2B4) · [Compose 2026 年 11 月更新](https://developer.android.com/blog/posts/jetpack-compose-november-2026-release)
 - 应用列表清理和最近任务旧值转换使用 `apply()` 发布内存值并异步持久化。偏好合同迁移继续同步提交并返回真实结果。系统保存提示对 `/sdcard/` 的处理仅识别宿主消息中的旧路径拼写。控制中心的步数 View 由插件创建，继续使用原生主题和 `TextView`，只在该类声明 AppCompat Lint 例外。
 - JDK 27 的 JVM 回归仍报告 DECK 测试夹具通过 `ReflectionHelpers` 写入 `final` 字段。后续用构造流程重建这些夹具，保留生产字段的只读合同与现有 JVM 访问限制。
-- Python 3.15.2 和 PyYAML 6.0.4 的本地验证通过 763 项工具测试。JDK 27.0.1.1 下通过 4,602 项 JVM 测试、完整 Debug Lint 和 Develop/R8。安装器源码读取收敛至共用入口并复跑 27 项接线断言。应用搜索分配回归直接调用生产筛选器，其结果对应本地 JVM 测量。
+- 本地使用 JDK 27.0.1.1 验证 4,613 项 JVM 测试、完整 Debug Lint、Develop/R8 和 APK Hook API 边界。Debug Lint 有 0 个错误、327 个警告。AGP、Lint、JVM 测试和 Develop 的实际依赖图已核对，Develop 运行时仅包含本轮更新的 Commons Lang。
 - CodeQL Default setup 当前保留 Python / Actions，JS 已停用；两份 JS 随无消费者的设计工具删除。候选 `c156bc45` 的两项真实扫描无告警；日志解析器的指数回溯有独立超时复现与修复回归，另三项旧告警属于已移除、仅支持 npm/PyPI/Go 的辅助工具，不手工关闭 main 的历史告警。Java/Kotlin 的原 autobuild 因缺 JDK 27 失败。[手动构建试验](https://github.com/thetvplus/customiuizer-a14/actions/runs/42510958785) 已用 JDK 27.0.1 / Kotlin 2.4.21 / CodeQL 2.27.4 实际提取全部 429 个 Kotlin、5 个 Java 主源码及 3 个生成文件，Kotlin/Java 代码指标为 87,476/1,340 行，分析无告警；不据此扩大到未测工具版本或 Hook 行为。保留按需入口与提取完整性门禁，不新增定时扫描或重复 Python/Actions；SARIF 暂不上传 Security，持续 Java/Kotlin 告警接入仍待主线 Advanced 迁移。
 
 ## 验证与证据

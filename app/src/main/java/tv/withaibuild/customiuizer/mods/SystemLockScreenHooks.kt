@@ -70,6 +70,7 @@ object SystemLockScreenHooks {
         val mode: Int = 1,
         val skip: Boolean = false,
         val req: Int = 1,
+        val skipActivities: Set<String> = emptySet(),
         val appLockTimeoutMinutes: Int = 1,
     )
 
@@ -82,15 +83,26 @@ object SystemLockScreenHooks {
         "system_noscreenlock",
         "system_noscreenlock_skip",
         "system_noscreenlock_req",
+        "system_applock_skip_activities",
         "system_applock_timeout",
     )
 
     internal fun refreshNoScreenLockSnapshot() {
         val prefs = MainModule.mPrefs
+        val skipKey = "system_applock_skip_activities"
+        val itemStr = prefs.getString(skipKey, "")
+        val pairs = HashSet<String>()
+        if (itemStr.isNotEmpty()) {
+            for (uuid in itemStr.trim().split(PrefPair.DELIMITER)) {
+                val pkgAct = prefs.getString(skipKey + "_" + uuid + "_activity", "")
+                if (pkgAct.isNotEmpty()) pairs.add(pkgAct)
+            }
+        }
         noScreenLockConfig = NoScreenLockSnapshot(
             mode = prefs.getStringAsInt("system_noscreenlock", 1),
             skip = prefs.getBoolean("system_noscreenlock_skip"),
             req = prefs.getStringAsInt("system_noscreenlock_req", 1),
+            skipActivities = pairs,
             appLockTimeoutMinutes = prefs.getInt("system_applock_timeout", 1).coerceIn(1, 60),
         )
     }
@@ -102,7 +114,7 @@ object SystemLockScreenHooks {
         noScreenLockObserverRegistered = true
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null || key in NO_SCREEN_LOCK_KEYS) {
+                if (key == null || key in NO_SCREEN_LOCK_KEYS || key.startsWith("system_applock_skip_activities_")) {
                     refreshNoScreenLockSnapshot()
                 }
             }
@@ -1537,6 +1549,27 @@ object SystemLockScreenHooks {
                 return XposedHelpers.throwOrReturn(throwable, result)
             }
         })
+    }
+
+    @JvmStatic
+    fun SkipAppLockHook(lpparam: SystemServerStartingParam) {
+        installNoScreenLockSnapshot()
+        ModuleHelper.hookAllMethods("com.miui.server.AccessController", lpparam.classLoader, "skipActivity", skipAppLockResultHook())
+    }
+
+    internal fun skipAppLockResultHook() = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            if (result != false) return result
+            return try {
+                val component = (chain.getArg(0) as? Intent)?.component ?: return result
+                if ("${component.packageName}|${component.className}" in noScreenLockConfig.skipActivities) true else result
+            } catch (t: Throwable) {
+                FatalErrors.unwrapAndRethrowIfFatal(t)
+                XposedHelpers.log(t)
+                result
+            }
+        }
     }
 
     @JvmStatic

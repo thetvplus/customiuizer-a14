@@ -1,7 +1,5 @@
 package tv.withaibuild.customiuizer.mods
 
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtonPreferences
-import tv.withaibuild.customiuizer.mods.volume.VolumeModeButtonColorSnapshot
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,7 +24,8 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.clear()
         PreferenceObserverRegistry.observers.clear()
         PreferenceObserverRegistry.observerOwners.clear()
-        VolumeModeButtonPreferences.onChange(null)
+        setVolumeModeButtonObserverRegistered(false)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonColorSnapshot()
     }
 
     @After
@@ -39,12 +38,19 @@ class VolumeModeButtonColorSnapshotTest {
         }
         PreferenceObserverRegistry.observers.clear()
         PreferenceObserverRegistry.observerOwners.clear()
-        VolumeModeButtonPreferences.onChange(null)
+        setVolumeModeButtonObserverRegistered(false)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonColorSnapshot()
+    }
+
+    private fun setVolumeModeButtonObserverRegistered(value: Boolean) {
+        val field = SystemUIControlCenterHooks::class.java.getDeclaredField("volumeModeButtonObserverRegistered")
+        field.isAccessible = true
+        field.set(null, value)
     }
 
     @Test
     fun defaultSnapshotMatchesPreferenceDefaults() {
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.colors)
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
         assertFalse(snapshot.enabled)
         assertEquals(0xffffffff.toInt(), snapshot.backgroundColor)
         assertEquals(0xff277af7.toInt(), snapshot.iconColor)
@@ -55,9 +61,9 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.put(enabledKey, true)
         MainModule.mPrefs.put(backgroundKey, 0xff123456.toInt())
         MainModule.mPrefs.put(iconKey, 0xff654321.toInt())
-        VolumeModeButtonPreferences.onChange(backgroundKey)
+        SystemUIControlCenterHooks.onVolumeModeButtonColorPreferenceChanged(backgroundKey)
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.colors)
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
         assertTrue(snapshot.enabled)
         assertEquals(0xff123456.toInt(), snapshot.backgroundColor)
         assertEquals(0xff654321.toInt(), snapshot.iconColor)
@@ -68,9 +74,9 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.put(enabledKey, true)
         MainModule.mPrefs.put(backgroundKey, 0xffabcdef.toInt())
         MainModule.mPrefs.put(iconKey, 0xfffedcba.toInt())
-        VolumeModeButtonPreferences.onChange(iconKey)
+        SystemUIControlCenterHooks.onVolumeModeButtonColorPreferenceChanged(iconKey)
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.colors)
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
         assertEquals(0xffabcdef.toInt(), snapshot.backgroundColor)
         assertEquals(0xfffedcba.toInt(), snapshot.iconColor)
     }
@@ -80,9 +86,9 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.put(enabledKey, true)
         MainModule.mPrefs.put(backgroundKey, 0xff111111.toInt())
         MainModule.mPrefs.put(iconKey, 0xff222222.toInt())
-        VolumeModeButtonPreferences.onChange(enabledKey)
+        SystemUIControlCenterHooks.onVolumeModeButtonColorPreferenceChanged(enabledKey)
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.colors)
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
         assertTrue(snapshot.enabled)
         assertEquals(0xff111111.toInt(), snapshot.backgroundColor)
         assertEquals(0xff222222.toInt(), snapshot.iconColor)
@@ -93,9 +99,9 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.put(enabledKey, true)
         MainModule.mPrefs.put(backgroundKey, 0xff333333.toInt())
         MainModule.mPrefs.put(iconKey, 0xff444444.toInt())
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.onVolumeModeButtonColorPreferenceChanged(null)
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.colors)
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
         assertTrue(snapshot.enabled)
         assertEquals(0xff333333.toInt(), snapshot.backgroundColor)
         assertEquals(0xff444444.toInt(), snapshot.iconColor)
@@ -106,12 +112,12 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.put(enabledKey, true)
         MainModule.mPrefs.put(backgroundKey, 0xff555555.toInt())
         MainModule.mPrefs.put(iconKey, 0xff666666.toInt())
-        VolumeModeButtonPreferences.onChange(backgroundKey)
+        SystemUIControlCenterHooks.onVolumeModeButtonColorPreferenceChanged(backgroundKey)
 
         MainModule.mPrefs.put(backgroundKey, 0xffffff00.toInt())
-        VolumeModeButtonPreferences.onChange("system_some_other_key")
+        SystemUIControlCenterHooks.onVolumeModeButtonColorPreferenceChanged("system_some_other_key")
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.colors)
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
         assertEquals(0xff555555.toInt(), snapshot.backgroundColor)
         assertEquals(0xff666666.toInt(), snapshot.iconColor)
     }
@@ -122,10 +128,10 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.put(backgroundKey, 0xff777777.toInt())
         MainModule.mPrefs.put(iconKey, 0xff888888.toInt())
 
-        val observed = AtomicReference<VolumeModeButtonColorSnapshot>()
+        val observed = AtomicReference<SystemUIControlCenterHooks.VolumeModeButtonColorSnapshot>()
         val thread = Thread {
-            VolumeModeButtonPreferences.onChange(null)
-            observed.set(requireNotNull(VolumeModeButtonPreferences.colors))
+            SystemUIControlCenterHooks.refreshVolumeModeButtonColorSnapshot()
+            observed.set(SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot())
         }
         thread.start()
         thread.join()
@@ -141,9 +147,9 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.put(enabledKey, true)
         MainModule.mPrefs.put(backgroundKey, 0xff999999.toInt())
         MainModule.mPrefs.put(iconKey, 0xffaaaaaa.toInt())
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonColorSnapshot()
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.colors)
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
         val enabledRead = snapshot.enabled
         val backgroundRead = snapshot.backgroundColor
         val iconRead = snapshot.iconColor
@@ -160,16 +166,16 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.put(enabledKey, false)
         MainModule.mPrefs.put(backgroundKey, 0xffbbbbbb.toInt())
         MainModule.mPrefs.put(iconKey, 0xffcccccc.toInt())
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonColorSnapshot()
 
-        val first = requireNotNull(VolumeModeButtonPreferences.colors)
+        val first = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
 
         MainModule.mPrefs.put(enabledKey, true)
         MainModule.mPrefs.put(backgroundKey, 0xffdddddd.toInt())
         MainModule.mPrefs.put(iconKey, 0xffeeeeee.toInt())
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonColorSnapshot()
 
-        val second = requireNotNull(VolumeModeButtonPreferences.colors)
+        val second = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
         assertNotSame(first, second)
         assertTrue(second.enabled)
         assertEquals(0xffdddddd.toInt(), second.backgroundColor)
@@ -181,9 +187,9 @@ class VolumeModeButtonColorSnapshotTest {
         MainModule.mPrefs.put(enabledKey, false)
         MainModule.mPrefs.put(backgroundKey, 0xff123456.toInt())
         MainModule.mPrefs.put(iconKey, 0xff654321.toInt())
-        VolumeModeButtonPreferences.onChange(null)
+        SystemUIControlCenterHooks.refreshVolumeModeButtonColorSnapshot()
 
-        val snapshot = requireNotNull(VolumeModeButtonPreferences.colors)
+        val snapshot = SystemUIControlCenterHooks.getVolumeModeButtonColorSnapshot()
         assertFalse(snapshot.enabled)
         assertEquals(0xff123456.toInt(), snapshot.backgroundColor)
         assertEquals(0xff654321.toInt(), snapshot.iconColor)
@@ -193,11 +199,11 @@ class VolumeModeButtonColorSnapshotTest {
     fun installVolumeModeButtonColorSnapshotRegistersObserverOnce() {
         val before = PreferenceObserverRegistry.observers.size
 
-        VolumeModeButtonPreferences.install()
+        SystemUIControlCenterHooks.installVolumeModeButtonColorSnapshot()
         val afterFirst = PreferenceObserverRegistry.observers.size
         assertEquals("observer must be registered exactly once", before + 1, afterFirst)
 
-        VolumeModeButtonPreferences.install()
+        SystemUIControlCenterHooks.installVolumeModeButtonColorSnapshot()
         val afterSecond = PreferenceObserverRegistry.observers.size
         assertEquals("second install must not register another observer", before + 1, afterSecond)
     }

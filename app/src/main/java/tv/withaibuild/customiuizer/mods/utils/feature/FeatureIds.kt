@@ -47,6 +47,14 @@ data object ToastTimeFeatureId : FeatureId {
     override val id = 8
     override val name = "toast_time"
 }
+data object RemoveSecureFeatureId : FeatureId {
+    override val id = 9
+    override val name = "remove_secure"
+}
+data object RemoveActStartConfirmFeatureId : FeatureId {
+    override val id = 10
+    override val name = "remove_act_start_confirm"
+}
 data object EnhancedSecurityFeatureId : FeatureId {
     override val id = 11
     override val name = "enhanced_security"
@@ -87,6 +95,10 @@ data object AppLockFeatureId : FeatureId {
     override val id = 20
     override val name = "app_lock"
 }
+data object SkipAppLockFeatureId : FeatureId {
+    override val id = 21
+    override val name = "skip_app_lock"
+}
 data object AlarmCompatServiceFeatureId : FeatureId {
     override val id = 22
     override val name = "alarm_compat_service"
@@ -106,6 +118,14 @@ data object HideProximityWarningFeatureId : FeatureId {
 data object FirstVolumePressFeatureId : FeatureId {
     override val id = 26
     override val name = "first_volume_press"
+}
+data object NoSignatureVerifyServiceFeatureId : FeatureId {
+    override val id = 27
+    override val name = "no_signature_verify_service"
+}
+data object DisableSystemIntegrityFeatureId : FeatureId {
+    override val id = 28
+    override val name = "disable_system_integrity"
 }
 data object MuffledVibrationFeatureId : FeatureId {
     override val id = 29

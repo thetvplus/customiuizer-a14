@@ -28,8 +28,8 @@ import kotlinx.coroutines.withContext
 import tv.withaibuild.customiuizer.ui.settingsView
 import tv.withaibuild.customiuizer.ui.SettingsSearchField
 import tv.withaibuild.customiuizer.utils.AppData
-import tv.withaibuild.customiuizer.ui.apps.appMetadataDispatcher
-import tv.withaibuild.customiuizer.ui.apps.AppIconLoader
+import tv.withaibuild.customiuizer.utils.Helpers
+import tv.withaibuild.customiuizer.utils.AppIconLoader
 import java.util.Locale
 
 data class AppSelectionRow(val app: AppData, val summary: String = "", val selected: Boolean? = null,
@@ -145,8 +145,8 @@ private fun AppTypeFilters(selected: AppTypeFilter, onSelect: (AppTypeFilter) ->
 @Composable
 private fun AppSelectionIcon(app: AppData) {
     val context = LocalContext.current.applicationContext
-    val bitmap by produceState(AppIconLoader.cached(app.iconKey), app.iconKey) {
-        value = withContext(appMetadataDispatcher) { AppIconLoader.loadIcon(context, app) }
+    val bitmap by produceState(Helpers.memoryCache[app.iconKey], app.iconKey) {
+        value = withContext(AppIconLoader.dispatcher) { AppIconLoader.loadIcon(context, app) }
     }
     val image = bitmap
     if (image != null) Image(image.asImageBitmap(), null, Modifier.size(40.dp))

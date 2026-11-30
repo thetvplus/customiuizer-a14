@@ -1,7 +1,5 @@
 package tv.withaibuild.customiuizer.utils
 
-import tv.withaibuild.customiuizer.ui.apps.AppCatalog
-import tv.withaibuild.customiuizer.ui.apps.AppIconLoader
 import android.content.ComponentCallbacks2
 
 /**
@@ -18,7 +16,10 @@ object SettingsMemoryTrim {
 
     @JvmStatic
     fun releaseRegenerableCaches() {
-        AppIconLoader.clearCache()
-        AppCatalog.entries.forEach { it.invalidate() }
+        Helpers.memoryCache.evictAll()
+        AppHelper.installedAppsList = null
+        Helpers.shareAppsList = null
+        Helpers.openWithAppsList = null
+        Helpers.launchableAppsList = null
     }
 }

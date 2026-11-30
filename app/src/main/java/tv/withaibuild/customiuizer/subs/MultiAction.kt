@@ -23,7 +23,7 @@ import java.io.File
 import java.io.IOException
 import android.widget.Toast
 import kotlinx.coroutines.withContext
-import tv.withaibuild.customiuizer.ui.apps.appMetadataDispatcher
+import tv.withaibuild.customiuizer.utils.AppIconLoader
 
 /** An explicit draft: selecting a target never persists until the toolbar Done action. */
 class MultiAction : SubFragment() {
@@ -122,7 +122,7 @@ class MultiAction : SubFragment() {
         val context = requireContext().applicationContext
         val fallback = getString(R.string.notselected)
         val label by produceState(fallback, context, target) {
-            value = withContext(appMetadataDispatcher) {
+            value = withContext(AppIconLoader.dispatcher) {
                 target?.takeIf { it.isNotEmpty() }?.let { Helpers.getAppName(context, it, true)?.toString() } ?: fallback
             }
         }

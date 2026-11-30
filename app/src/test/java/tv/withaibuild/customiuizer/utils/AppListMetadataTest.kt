@@ -54,13 +54,13 @@ class AppListMetadataTest {
 
     @Test fun composeListsLoadIconsOffMainAndReusePreparedKeys() {
         val source = Files.readString(Path.of("src/main/java/tv/withaibuild/customiuizer/SubFragmentWithSearch.kt"))
-        assertTrue(source.contains("AppIconLoader.cached(app.iconKey)"))
-        assertTrue(source.contains("withContext(appMetadataDispatcher)"))
+        assertTrue(source.contains("Helpers.memoryCache[app.iconKey]"))
+        assertTrue(source.contains("withContext(AppIconLoader.dispatcher)"))
         assertFalse(source.contains("loadLabel("))
         assertTrue(source.contains("app.labelLower.contains(filter)"))
-        val icon = Files.readString(Path.of("src/main/java/tv/withaibuild/customiuizer/ui/apps/AppIconLoader.kt"))
+        val icon = Files.readString(Path.of("src/main/java/tv/withaibuild/customiuizer/utils/AppIconLoader.kt"))
         assertTrue(icon.contains("Dispatchers.IO.limitedParallelism(4)"))
         assertTrue(icon.contains("coerceIn(1, 256)"))
-        assertTrue(icon.contains("currentCache.put(iconKey, bitmap)"))
+        assertTrue(icon.contains("Helpers.memoryCache.put(iconKey, bitmap)"))
     }
 }

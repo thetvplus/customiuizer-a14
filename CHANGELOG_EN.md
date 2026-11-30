@@ -4,33 +4,25 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
-## r14.27.12 — 2026-11-30
+## r14.27.11-313 — 2026-11-28
 
-versionCode 314. Changes since r14.27.11-313:
+versionCode 313. Changes since r14.27.11:
 
 ### User changes
 
-- Lowering notification center blur preserves the native opacity of control center theme artwork and the progress of panel transitions.
-- The leftmost side volume blur setting now reads “System”. Tap the value and enter 0 to make the collapsed volume bar and shortcut backgrounds transparent. With system background blur off, 0% also clears the temporary column background. On devices using window blur, expanding and collapsing the panel restores the selected intermediate blur strength.
-- After the volume plugin reloads, the mute and Do Not Disturb shortcuts follow the classic or side-panel style selected for that panel.
-- A backup with an incorrectly typed setting now leaves the current preferences and launcher icon state intact.
-- Opening settings, restoring a backup or opening the app picker preserves Dual Apps selections that the current package query cannot verify.
-- The status bar uses the actual sampling interval for network speed, avoiding inflated readings after sleep or a delayed refresh. Rebuilding a status bar recalculates icon placement and restores left-side icon visibility for that instance.
-- Removed the options to disable APK signature verification and allow legacy APK signature schemes. To install an older version of the same app, enable “Allow downgrade”. The APK signatures must match.
-- Removed the options to skip App Lock for selected activities, suppress app launch confirmation, and capture protected windows. If any of these or the APK signature options were enabled, reboot after updating so Android can enforce its protections. Restore ignores the retired settings and App Lock exceptions.
+- Corrective release. Fixed distorted backgrounds and excessive vertical offsets on themed text toasts.
 
 ### Engineering notes
 
-- Dual-SIM indicators, network speed and volume shortcuts each manage their own state. Network speed sampling and text styling share a preference observer.
-- The settings UI uses updated Compose libraries and builds against Android SDK 37.1. Android 14 remains the installation and runtime target.
+- Preserve the themed nine-patch on layout and use the ordinary toast offset for the current configuration.
 
-## r14.27.11-313 — 2026-11-28
+## r14.27.11 — 2026-11-28
 
-versionCode 313. Changes since r14.27.10:
+versionCode 312. Changes since r14.27.10:
 
 ### Release summary
 
-- **Text toasts** can use the system theme's background and text colors. This corrective release fixes distorted backgrounds and toasts appearing too high on screen.
+- **Text toasts**. Use the current system theme's background and text colors.
 - **Side volume bar**. Adjust the collapsed background blur separately. Set it to 0% for transparency or 100% for the native material.
 - **App picker**. Filter for system or third-party apps below the search field.
 - **Notification shade media**. Remove the experimental iOS-style media card and return to the system card.
@@ -39,14 +31,14 @@ Restart System UI after changing the toast or side volume bar settings.
 
 ### User changes
 
-- Enable **Standard toasts follow the system theme** in Toast settings to use the theme's background and text colors. The correction preserves nine-patch decorations and text padding and removes the extra vertical offset from the blur material.
+- Enable **Standard toasts follow the system theme** in Toast settings to apply the current theme's background and text colors to text toasts that use system blur.
 - Set a separate background blur level for the collapsed side volume bar in Volume panel settings. At 0%, the slider and shortcut backgrounds are transparent. Default and 100% use the native material.
 - Filter the app picker by All, System apps or Third-party apps and search by name at the same time. Selecting an app keeps the filter and scroll position.
 - The experimental iOS-style media card in the notification shade has been retired. The obsolete switch is cleared on upgrade, and media playback continues through the system card.
 
 ### Engineering notes
 
-- Text toasts keep the native presentation queue. Themed views skip the layout listener that would replace their background and use the ordinary toast offset for the current configuration. Side volume blur controls the local background of the collapsed panel independently.
+- Toast material changes preserve the native presentation queue. Side volume blur controls the local background of the collapsed panel independently.
 - App filtering uses Android package flags, so updated system apps still count as system apps. The retired media card preference is filtered on upgrade and backup restore.
 - Update Gradle, Android Gradle Plugin, DexKit, and Robolectric to their latest patch releases.
 - The toast and volume plugin call paths were checked on A14 samples and covered by targeted regressions. Foreground UI was checked in a local trial. Theme changes and volume panel transitions are tracked in the [refinement roadmap](docs/maintenance/A14_REFINEMENT_ROADMAP.md#待实机验收).

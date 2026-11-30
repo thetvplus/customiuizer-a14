@@ -2,7 +2,6 @@ package tv.withaibuild.customiuizer.prefs
 
 import android.app.Application
 import android.content.Context
-import androidx.preference.PreferenceManager
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -11,9 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.utils.AppHelper
-import tv.withaibuild.customiuizer.utils.PrefsMirror
 
 /** Storage, ownership and callback contracts shared by Compose drag and exact input. */
 @RunWith(RobolectricTestRunner::class)
@@ -84,24 +81,6 @@ class SeekBarPreferenceInputTest {
         assertEquals(400, first.getValue()); assertEquals(7, second.getValue())
         assertFalse(AppHelper.appPrefs!!.contains(first.key)); assertFalse(AppHelper.appPrefs!!.contains(second.key))
     }
-    @Test fun sideVolumeNativeDefaultAndExplicitFirstZeroSurvivePageRecreation() {
-        val key = "pref_key_system_side_volume_blur"
-        val prefs = requireNotNull(AppHelper.appPrefs)
-        fun slider(): SeekBarPreference {
-            val manager = PreferenceManager(context)
-            val page = ComposeSettingsPages.create(R.id.prefs_system_audio, context, manager)
-            return requireNotNull(page.findPreference(key))
-        }
-        assertFalse(prefs.contains(key))
-        assertEquals(context.getString(R.string.array_system_default), slider().composeDisplay())
-        for (input in listOf("0", "10", "0")) {
-            assertTrue(slider().submitComposeInput(input))
-            assertEquals(input.toInt(), prefs.getInt(key, -1))
-            assertEquals("$input%", slider().composeDisplay())
-            assertEquals(input.toInt(), PrefsMirror.plan(prefs.all, emptyMap(), emptySet()).puts[key])
-        }
-    }
-
     @Test fun disabledHiddenAndUnsupportedPreferencesCannotCommitAnOpenEditor() {
         for (mode in 0..2) {
             val p = preference()

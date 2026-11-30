@@ -12,7 +12,7 @@ import tv.withaibuild.customiuizer.mods.utils.FeatureInstallStateTestAccess
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
 import tv.withaibuild.customiuizer.utils.PrefMap
-import tv.withaibuild.customiuizer.testsupport.repositorySource as source
+import java.io.File
 import java.lang.reflect.Modifier
 import java.lang.reflect.Proxy
 
@@ -47,7 +47,7 @@ class SystemUiFeaturesWiringTest {
         )
 
         // 3. Auxiliary source checks: ensure the source still delegates to SystemUiFeatures and installAll.
-        val source = source("app/src/main/java/tv/withaibuild/customiuizer/installers/SystemUiInstaller.kt")
+        val source = source("app/src/main/java/tv/withaibuild/customiuizer/installers/SystemUiInstaller.java")
         assertFalse(
             "install() source should not directly read mPrefs",
             source.contains("mPrefs.get")
@@ -306,5 +306,28 @@ class SystemUiFeaturesWiringTest {
                 else -> null
             }
         } as XposedModuleInterface.PackageReadyParam
+    }
+
+    private fun source(relativePath: String): String {
+        var directory = File(System.getProperty("user.dir").orEmpty()).absoluteFile
+        val candidates = when {
+            relativePath.endsWith(".java") -> listOf(
+                relativePath.replace(".java", ".kt"),
+                relativePath
+            )
+            relativePath.endsWith(".kt") -> listOf(
+                relativePath,
+                relativePath.replace(".kt", ".java")
+            )
+            else -> listOf(relativePath)
+        }
+        while (true) {
+            for (path in candidates) {
+                val candidate = File(directory, path)
+                if (candidate.isFile) return candidate.readText()
+            }
+            directory = directory.parentFile
+                ?: error("Repository root not found while locating $relativePath")
+        }
     }
 }

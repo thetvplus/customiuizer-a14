@@ -12,12 +12,15 @@ import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.AppLocaleController
 import tv.withaibuild.customiuizer.utils.CurrentPreferenceContract
+import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.SettingsMemoryTrim
 import tv.withaibuild.customiuizer.utils.XposedServiceManager
 
 class MainApplication : Application() {
 
     override fun attachBaseContext(base: Context) {
+        Helpers.withinAppContext = true
+        Helpers.appContentResolver = base.contentResolver
         val sp: SharedPreferences = AppHelper.getSharedPrefs(base, false)
         AppHelper.appPrefs = sp
         super.attachBaseContext(base)

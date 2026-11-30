@@ -9,13 +9,14 @@ class VolumeModeButtonVisibilityContractTest {
     @Test
     fun visibilityIsPreparedAsSnapshotAndAppliedAtTheRomStateBoundary() {
         val source = source(
-            "app/src/main/java/tv/withaibuild/customiuizer/mods/volume/VolumeModeButtons.kt"
+            "app/src/main/java/tv/withaibuild/customiuizer/mods/SystemUIControlCenterHooks.kt"
         )
-        val section = source.substringAfter("fun install(")
+        val section = source.substringAfter("fun VolumeModeButtonColorsHook(")
+            .substringBefore("fun ControlCenterPluginHook(")
 
         // The hook must refresh the process-owned visibility snapshot at install time and register
         // the process-owned preference observer exactly once through a single helper.
-        assertTrue(section.contains("VolumeModeButtonPreferences.install()"))
+        assertTrue(section.contains("installVolumeModeButtonVisibilitySnapshot()"))
 
         // The ROM helper must still be hooked at constructor and updateState boundaries.
         assertTrue(section.contains("MiuiRingerModeLayout\\\$RingerButtonHelper"))
@@ -42,7 +43,7 @@ class VolumeModeButtonVisibilityContractTest {
         // The hot visibility callback must read from the prepared snapshot and pre-bound role/root.
         val visibilityBody = section.substringAfter("val applyVisibility = { helper: Any ->")
             .substringBefore("val applyColors = { helper: Any ->")
-        assertTrue(visibilityBody.contains("val snapshot = VolumeModeButtonPreferences.visibilitySnapshot(classicVolumeInstalled)"))
+        assertTrue(visibilityBody.contains("val snapshot = volumeModeButtonVisibilitySnapshot"))
         assertTrue(visibilityBody.contains("snapshot.hideMute"))
         assertTrue(visibilityBody.contains("snapshot.hideDnd"))
         assertTrue(visibilityBody.contains("reconcileVolumeModeButtonVisibility"))

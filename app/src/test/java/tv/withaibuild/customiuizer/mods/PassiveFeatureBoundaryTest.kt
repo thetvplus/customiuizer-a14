@@ -34,6 +34,7 @@ class PassiveFeatureBoundaryTest {
     private fun refresh() {
         LauncherLayoutHooks::class.java.getDeclaredMethod("refreshLayoutSnapshot").apply { isAccessible = true }.invoke(LauncherLayoutHooks)
         SystemDisplayHooks::class.java.getDeclaredMethod("refreshDisplaySnapshot").apply { isAccessible = true }.invoke(SystemDisplayHooks)
+        SystemLockScreenHooks.refreshNoScreenLockSnapshot()
         Launcher::class.java.getDeclaredMethod("refreshRecentsBlurPreferences").apply { isAccessible = true }.invoke(Launcher)
         LauncherIconHooks.refreshIconStyleSnapshot()
     }
@@ -120,6 +121,21 @@ class PassiveFeatureBoundaryTest {
         val failure = SecurityException("native")
         assertSame(failure, assertThrows(SecurityException::class.java) { hook.intercept(Chain(owner, failure = failure)) })
         assertEquals(9000, owner.mMaximumScreenDimDurationConfig); assertEquals(.3f, owner.mMaximumScreenDimRatioConfig)
+    }
+    @Test fun appLockSkipsOnlyTheSelectedComponentAfterASuccessfulNativeDecision() {
+        SystemLockScreenHooks.noScreenLockConfig = SystemLockScreenHooks.noScreenLockConfig.copy(skipActivities = setOf("example.app|example.app.Selected"))
+        val hook = SystemLockScreenHooks.skipAppLockResultHook()
+        for ((activity, expected) in listOf("Selected" to true, "Other" to false)) {
+            val intent = Intent().setComponent(ComponentName("example.app", "example.app.$activity"))
+            val chain = Chain(args = listOf(intent), result = false)
+            assertEquals(expected, hook.intercept(chain)); assertEquals(1, chain.calls)
+            val failure = SecurityException("native")
+            val failed = Chain(args = listOf(intent), failure = failure)
+            assertSame(failure, assertThrows(SecurityException::class.java) { hook.intercept(failed) })
+            assertEquals(0, failed.argReads)
+        }
+        val nativeAllowed = Chain(result = true)
+        assertEquals(true, hook.intercept(nativeAllowed)); assertEquals(0, nativeAllowed.argReads)
     }
     class Task(@JvmField val topActivity: ComponentName?, @JvmField val baseIntent: Intent?)
     class Group(@JvmField val mMainTaskInfo: Task)

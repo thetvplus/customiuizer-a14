@@ -36,7 +36,6 @@ APP_UI_DIRS = (
 # outside of StyleSpan(Typeface.ITALIC/BOLD).
 TYPEFACE_ALLOWLIST = {
     APP_ROOT / "java" / "tv" / "withaibuild" / "customiuizer" / "mods" / "SystemUIStatusBarHooks.kt",
-    APP_ROOT / "java" / "tv" / "withaibuild" / "customiuizer" / "mods" / "networkspeed" / "NetworkSpeedStyle.kt",
     APP_ROOT / "java" / "tv" / "withaibuild" / "customiuizer" / "mods" / "SystemClockHooks.kt",
     APP_ROOT / "java" / "tv" / "withaibuild" / "customiuizer" / "mods" / "SystemUIBatteryHooks.kt",
     APP_ROOT / "java" / "tv" / "withaibuild" / "customiuizer" / "mods" / "utils" / "StatusBarTextFit.kt",

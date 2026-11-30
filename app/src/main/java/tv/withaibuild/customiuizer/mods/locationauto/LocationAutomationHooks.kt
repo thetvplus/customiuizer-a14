@@ -13,12 +13,12 @@ import android.provider.Settings
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.appbehavior.AppWindowBehaviorHooks.field
 import tv.withaibuild.customiuizer.mods.appbehavior.AppWindowBehaviorHooks.method
-import tv.withaibuild.customiuizer.mods.systemserver.systemBackgroundHandler
 import tv.withaibuild.customiuizer.mods.utils.ContextResolver
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchHooks.backgroundHandler
 
 internal object LocationAutomationHooks {
     fun install(loader: ClassLoader) {
@@ -34,7 +34,7 @@ internal object LocationAutomationHooks {
         val taskUser = field(task, "mUserId")
         val setState = method(activity, "setState", state, String::class.java)
         val removedFromRecents = method(task, "removedFromRecents")
-        val runtime = Runtime(systemBackgroundHandler(loader))
+        val runtime = Runtime(backgroundHandler(loader))
         val resumeHandle = checkNotNull(ModuleHelper.hookMethod(setState, object : MethodHook() {
             override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
                 val options = runtime.options ?: return@guarded

@@ -43,6 +43,9 @@ object AppHelper {
     @JvmField
     var silentSync = false
 
+    @JvmField
+    var installedAppsList: ArrayList<AppData>? = null
+
     enum class SettingsType {
         Preference, Edit
     }
