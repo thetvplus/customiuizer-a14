@@ -473,8 +473,7 @@ public final class XposedHelpers {
         } catch (OutOfMemoryError oom) {
             throw oom;
         } catch (Throwable t) {
-            if (t instanceof VirtualMachineError) throw (VirtualMachineError) t;
-            if (t instanceof ThreadDeath) throw (ThreadDeath) t;
+            FatalErrors.unwrapAndRethrowIfFatal(t);
         }
         return null;
     }

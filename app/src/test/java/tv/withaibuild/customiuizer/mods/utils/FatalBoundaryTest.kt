@@ -5,6 +5,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -47,9 +49,9 @@ class FatalBoundaryTest {
         }
     }
 
-    private class VmThrowingClassLoader : ClassLoader(FatalBoundaryTest::class.java.classLoader) {
+    private class VmThrowingClassLoader(private val failure: Error) : ClassLoader(FatalBoundaryTest::class.java.classLoader) {
         override fun loadClass(name: String?, resolve: Boolean): Class<*> {
-            if (name == "android.app.ActivityThread") throw InternalError("simulated application class loader VM error")
+            if (name == "android.app.ActivityThread") throw failure
             if (name == "nonexistent.target.Class") throw ClassNotFoundException(name)
             return super.loadClass(name, resolve)
         }
@@ -200,40 +202,35 @@ class FatalBoundaryTest {
         XposedHelpers.log("test", InternalError("boom"))
     }
 
-    @Test
-    fun findClassIfExists_propagatesVirtualMachineErrorFromApplicationClassLoader() {
+    private fun assertLoaderFailure(failure: Error, expected: Error = failure) {
         val applicationClassLoaderField = XposedHelpers::class.java.getDeclaredField("applicationClassLoader")
             .apply { isAccessible = true }
-        applicationClassLoaderField.set(null, null)
-
-        val loader = VmThrowingClassLoader()
+        val previous = applicationClassLoaderField.get(null)
         try {
-            XposedHelpers.findClassIfExists("nonexistent.target.Class", loader)
-            fail("InternalError from getApplicationClassLoader must propagate")
-        } catch (e: InternalError) {
-            // expected
+            applicationClassLoaderField.set(null, null)
+            val thrown = assertThrows(expected.javaClass) {
+                XposedHelpers.findClassIfExists("nonexistent.target.Class", VmThrowingClassLoader(failure))
+            }
+            assertSame(expected, thrown)
+        } finally {
+            applicationClassLoaderField.set(null, previous)
         }
     }
 
     @Test
-    fun findClassIfExists_propagatesThreadDeathFromApplicationClassLoader() {
-        val applicationClassLoaderField = XposedHelpers::class.java.getDeclaredField("applicationClassLoader")
-            .apply { isAccessible = true }
-        applicationClassLoaderField.set(null, null)
+    fun findClassIfExists_propagatesVirtualMachineErrorFromApplicationClassLoader() {
+        assertLoaderFailure(InternalError())
+    }
 
-        val loader = object : ClassLoader(FatalBoundaryTest::class.java.classLoader) {
-            override fun loadClass(name: String?, resolve: Boolean): Class<*> {
-                if (name == "android.app.ActivityThread") throw ThreadDeath()
-                if (name == "nonexistent.target.Class") throw ClassNotFoundException(name)
-                return super.loadClass(name, resolve)
-            }
-        }
-        try {
-            XposedHelpers.findClassIfExists("nonexistent.target.Class", loader)
-            fail("ThreadDeath from getApplicationClassLoader must propagate")
-        } catch (e: ThreadDeath) {
-            // expected
-        }
+    @Test
+    fun findClassIfExists_propagatesThreadDeathFromApplicationClassLoader() {
+        assertLoaderFailure(ThreadDeath())
+    }
+
+    @Test
+    fun findClassIfExists_propagatesWrappedFatalFromApplicationClassLoader() {
+        val fatal = InternalError()
+        assertLoaderFailure(XposedHelpers.InvocationTargetError(fatal), fatal)
     }
 
     @Test

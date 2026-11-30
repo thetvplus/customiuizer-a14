@@ -2,7 +2,6 @@ package tv.withaibuild.customiuizer.mods.utils
 
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
-import android.app.Application
 import android.app.BroadcastOptions
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -47,6 +46,7 @@ class ModuleHelper private constructor() {
         var mModuleContext: Context? = null
 
         @SuppressLint("StaticFieldLeak")
+        @Volatile
         @JvmField
         var mCachedContext: Context? = null
 
@@ -57,9 +57,6 @@ class ModuleHelper private constructor() {
         var cachedModuleConfig: Configuration? = null
 
         private val viewInfoTag = ResourceHooks.getFakeResId("view_info_tag")
-
-        @JvmField
-        internal var ActivityThreadClass: Class<*>? = null
 
         private var thermalId = -1
 
@@ -564,27 +561,8 @@ class ModuleHelper private constructor() {
         }
 
         @JvmStatic
-        fun findContext(): Context? {
-            if (mCachedContext != null) return mCachedContext
-            var context: Context? = null
-            try {
-                val atClass = ActivityThreadClass
-                    ?: XposedHelpers.findClass("android.app.ActivityThread", null).also { ActivityThreadClass = it }
-                context = XposedHelpers.callStaticMethod(atClass, "currentApplication") as? Application
-                if (context == null) {
-                    val currentActivityThread = XposedHelpers.callStaticMethod(atClass, "currentActivityThread")
-                    if (currentActivityThread != null) {
-                        context = XposedHelpers.callMethod(currentActivityThread, "getSystemContext") as? Context
-                    }
-                }
-            } catch (oom: OutOfMemoryError) {
-                throw oom
-            } catch (t: Throwable) {
-                FatalErrors.unwrapAndRethrowIfFatal(t)
-            }
-            if (context != null) mCachedContext = context
-            return context
-        }
+        fun findContext(): Context? =
+            mCachedContext ?: ContextResolver.findContext(null)?.also { mCachedContext = it }
 
         @JvmStatic
         fun findContext(lpparam: XposedModuleInterface.PackageReadyParam?): Context? =
