@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 
 VALIDATE_IF = "github.repository == 'thetvplus/customiuizer-a14' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.head_sha == github.sha && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))"
 SIGN_IF = "github.repository == 'thetvplus/customiuizer-a14' && needs.validate.outputs.authorized == 'true' && needs.validate.outputs.ready == 'true'"
@@ -133,7 +134,12 @@ def check(workflow: dict, filename: str) -> tuple[list[str], str]:
              "document recovery requires trusted master, explicit opt-in and the publishing Environment, without candidate or signing access")
         need(docs.get("concurrency") == {"group": "a14-release-publish", "cancel-in-progress": "false"}, "document recovery must serialize with publication")
         docs_steps = docs.get("steps", [])
-        need(len(docs_steps) == 2 and docs_steps[-1].get("run") == 'python tools/signed_release.py sync-docs --version "$RELEASE_DOC_VERSION" --apply'
+        python_setup = docs_steps[1] if len(docs_steps) == 3 else {}
+        need(set(python_setup) == {"name", "uses", "with"}
+             and bool(re.fullmatch(r"actions/setup-python@[0-9a-f]{40}", python_setup.get("uses", "")))
+             and python_setup.get("with") == {"python-version-file": ".python-version"},
+             "document recovery must use only the pinned Python setup step")
+        need(len(docs_steps) == 3 and docs_steps[-1].get("run") == 'python tools/signed_release.py sync-docs --version "$RELEASE_DOC_VERSION" --apply'
              and docs_steps[-1].get("env") == {"GH_TOKEN": "${{ github.token }}", "A14_XPOSED_RELEASE_TOKEN": "${{ secrets.A14_XPOSED_RELEASE_TOKEN }}",
                      "RELEASE_DOC_VERSION": "${{ inputs.version }}"},
              "document retry must only synchronize the explicitly selected published version")

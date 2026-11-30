@@ -226,6 +226,29 @@ class HermeticityTest(unittest.TestCase):
             self.assertEqual(1, output.splitlines().count("actual test result"))
             self.assertIn("exit=0", output)
 
+    def test_configured_python_uses_the_active_interpreter(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._make_repo(Path(td))
+            command = ["python", "-c", f"import sys; assert sys.prefix == {sys.prefix!r}"]
+            code, output = self._run_hermeticity(root, command=command)
+            self.assertEqual(0, code, output)
+
+    def test_hermetic_commands_ignore_inherited_git_config(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self._make_repo(Path(td))
+            command = [sys.executable, "-c", "import subprocess; "
+                       "result = subprocess.run(['git', 'config', '--get', 'a14.test-injected']); "
+                       "assert result.returncode == 1"]
+            inherited = {
+                "GIT_CONFIG_COUNT": "1",
+                "GIT_CONFIG_KEY_0": "a14.test-injected",
+                "GIT_CONFIG_VALUE_0": "parent-only",
+                "GIT_CONFIG_PARAMETERS": "",
+            }
+            with patch.dict(os.environ, inherited):
+                code, output = self._run_hermeticity(root, command=command)
+            self.assertEqual(0, code, output)
+
     def test_inherited_actions_file_commands_cannot_escape_read_only_commands(self):
         with tempfile.TemporaryDirectory() as td:
             parent = Path(td)

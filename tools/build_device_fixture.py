@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -17,15 +18,26 @@ except ModuleNotFoundError:
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def pinned_sdk_paths(sdk: Path) -> tuple[Path, Path]:
+    """Resolve the SDK package paths used by CI and the host APK fixtures."""
+    installer = (ROOT / "tools/ci_install_android_sdk.sh").read_text(encoding="utf-8")
+    platform = re.search(r'^PLATFORM_PACKAGE="platforms;(android-\d+\.\d+)"$', installer, re.MULTILINE)
+    tools = re.search(r'^BUILD_TOOLS_PACKAGE="build-tools;(\d+\.\d+\.\d+)"$', installer, re.MULTILINE)
+    if platform is None or tools is None:
+        raise RuntimeError("The SDK installer must pin a stable platform and build-tools package")
+    return sdk / "build-tools" / tools[1], sdk / "platforms" / platform[1] / "android.jar"
+
+
 def build(sdk: Path, output: Path) -> Path:
     check_java_runtime()
     env = command_environment()
     windows = sys.platform == "win32"
     java_bin = Path(env["JAVA_HOME"]) / "bin" if env.get("JAVA_HOME") else Path()
-    tools = sdk / "build-tools/36.0.0"
-    platform = sdk / "platforms/android-37.0/android.jar"
+    tools, platform = pinned_sdk_paths(sdk)
     def run(args):
-        result = subprocess.run([str(a) for a in args], capture_output=True, text=True, env=env, timeout=90)
+        result = subprocess.run(
+            [str(a) for a in args], capture_output=True, text=True, errors="replace", env=env, timeout=90
+        )
         if result.returncode:
             raise RuntimeError(f"Fixture tool failed: {Path(args[0]).name}\n{result.stderr[-2000:]}")
     output.mkdir(parents=True, exist_ok=False)

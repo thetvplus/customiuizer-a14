@@ -5,8 +5,8 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.preference.Preference
 import org.junit.*
 import org.junit.Assert.*
@@ -70,11 +70,13 @@ class PreferenceReloadStateTest {
             SettingsPreferenceEditor(preference) {}
         } }
         compose.onNodeWithTag("setting.input").performTextReplacement("25")
-        val original = current
+        val original = compose.runOnIdle { current }
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("setting.input").assertTextEquals("25")
-        assertNotSame(original, current)
-        assertEquals(400, current?.composeProgress)
-        assertFalse(AppHelper.appPrefs!!.contains("synthetic_draft"))
+        compose.runOnIdle {
+            assertNotSame(original, current)
+            assertEquals(400, current?.composeProgress)
+            assertFalse(AppHelper.appPrefs!!.contains("synthetic_draft"))
+        }
     }
 }
