@@ -4,6 +4,19 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r14.27.13 — 2026-11-30
+
+versionCode 315. Changes since r14.27.11-313:
+
+### User changes
+
+- Adjusting notification shade blur now preserves the control center theme opacity and the native panel transition.
+- The left end of the side volume blur slider selects transparent 0%. The previous default appears as 100% and uses the system material. The temporary volume column now clears its background when folded at 0%.
+
+### Engineering notes
+
+- Control center scaling is scoped to the bound window. Routine notification shade frames and panel switching share the same blur scope.
+
 ## r14.27.11-313 — 2026-11-28
 
 versionCode 313. Changes since r14.27.11:

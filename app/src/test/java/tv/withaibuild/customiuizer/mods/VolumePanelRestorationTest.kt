@@ -6,6 +6,7 @@ import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import android.widget.FrameLayout
 import io.github.libxposed.api.XposedInterface
 import org.junit.After
 import org.junit.Assert.*
@@ -15,8 +16,10 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.volume.SideVolumeMaterial
 import java.lang.reflect.Executable
+import java.lang.reflect.Method
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -56,6 +59,39 @@ class VolumePanelRestorationTest {
         view.background = null
         SideVolumeMaterial.setTransparentBackground(view, false)
         assertNull(view.background)
+    }
+
+    @Test
+    fun foldedTempContainerClearsNativeBackgroundAndKeepsTheNextExpandedBackground() {
+        val context = activity.get()
+        val container = FrameLayout(context)
+        val dialog = SideDialog(SideColumn(View(context), View(context)), container)
+        val entries = mutableListOf<Pair<Method, MethodHook>>()
+        SideVolumeMaterial.prepareTransparentColumnHooks(SideDialog::class.java, SideColumn::class.java, entries)
+        val (update, hook) = entries.single { it.first.name == "updateColumnH" }
+        val chain = SideColumnChain(dialog, update)
+        val folded = ColorDrawable(Color.BLUE)
+        val expanded = ColorDrawable(Color.RED)
+
+        container.background = folded
+        hook.intercept(chain)
+        assertEquals(0, container.background.alpha)
+        assertEquals(0, dialog.mTempColumn.slider.background.alpha)
+
+        dialog.mExpanded = true
+        container.background = expanded
+        hook.intercept(chain)
+        assertSame(expanded, container.background)
+        assertEquals(Color.GREEN, (dialog.mTempColumn.slider.background as ColorDrawable).color)
+
+        dialog.mExpanded = false
+        container.background = folded
+        hook.intercept(chain)
+        assertEquals(0, container.background.alpha)
+        dialog.mExpanded = true
+        hook.intercept(chain)
+        assertSame(folded, container.background)
+        assertEquals(4, chain.proceeds)
     }
 
     @After
@@ -177,6 +213,37 @@ class VolumePanelRestorationTest {
                 mWindow.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
             }
         }
+    }
+
+    class SideColumn(@JvmField val view: View, @JvmField val slider: View)
+
+    class SideDialog(@JvmField val mTempColumn: SideColumn, @JvmField val mTempColumnContainer: FrameLayout) {
+        @JvmField var mExpanded = false
+        @JvmField val mColumns = emptyList<SideColumn>()
+        val sliderBackground = ColorDrawable(Color.GREEN)
+
+        fun updateColumnH(column: SideColumn) {
+            column.slider.background = sliderBackground
+        }
+
+        @Suppress("UNUSED_PARAMETER")
+        fun updateTempColumnH(show: Boolean, reset: Boolean) = Unit
+    }
+
+    private class SideColumnChain(val dialog: SideDialog, val method: Method) : XposedInterface.Chain {
+        var proceeds = 0
+        override fun getExecutable(): Executable = method
+        override fun getThisObject(): Any = dialog
+        override fun getArgs(): List<Any?> = listOf(dialog.mTempColumn)
+        override fun getArg(index: Int): Any = getArgs()[index]!!
+        override fun proceed(): Any? {
+            proceeds++
+            dialog.updateColumnH(dialog.mTempColumn)
+            return null
+        }
+        override fun proceed(args: Array<Any>): Any? = error("unused")
+        override fun proceedWith(target: Any): Any = error("unused")
+        override fun proceedWith(target: Any, args: Array<Any>): Any = error("unused")
     }
 
     private class Chain(val dialog: Dialog, val forceCollapsed: Boolean = false, val failure: Throwable? = null) : XposedInterface.Chain {
