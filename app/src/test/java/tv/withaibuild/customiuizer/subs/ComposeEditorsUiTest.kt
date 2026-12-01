@@ -7,7 +7,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Looper
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith

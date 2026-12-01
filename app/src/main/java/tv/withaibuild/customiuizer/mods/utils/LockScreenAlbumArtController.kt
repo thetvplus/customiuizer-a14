@@ -373,8 +373,13 @@ object LockScreenAlbumArtController {
     ): Bitmap? {
         if (!isCurrent(generation)) return null
 
-        val width = if (targetWidth > 0) targetWidth else getDisplayWidth(context)
-        val height = if (targetHeight > 0) targetHeight else getDisplayHeight(context)
+        var width = targetWidth
+        var height = targetHeight
+        if (width <= 0 || height <= 0) {
+            val size = displaySize(context)
+            if (width <= 0) width = size.x
+            if (height <= 0) height = size.y
+        }
         if (width <= 0 || height <= 0) return null
 
         // Keyed on the source, not on the blurred intermediate. The old key hashed the
@@ -436,18 +441,9 @@ object LockScreenAlbumArtController {
         return Bitmap.createScaledBitmap(art, w, h, true)
     }
 
-    private fun getDisplayWidth(context: Context): Int {
-        val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager? ?: return 1080
-        val point = Point()
-        wm.defaultDisplay.getRealSize(point)
-        return point.x
-    }
-
-    private fun getDisplayHeight(context: Context): Int {
-        val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager? ?: return 1920
-        val point = Point()
-        wm.defaultDisplay.getRealSize(point)
-        return point.y
+    private fun displaySize(context: Context): Point {
+        val wm = context.getSystemService(WindowManager::class.java) ?: return Point(1080, 1920)
+        return Point().also { wm.defaultDisplay.getRealSize(it) }
     }
 
     /** Unchanged geometry: rescale 2 fits inside, everything else is CENTER_CROP. */

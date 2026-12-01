@@ -56,6 +56,25 @@ class DiagnosticSummaryTests(unittest.TestCase):
         self.assertLessEqual(len(summary.splitlines()), 100)
         self.assertIn("[REVIEW] warning: Missing class example.Required", summary)
         self.assertIn("221 diagnostic groups omitted (0 REVIEW)", summary)
+        folded = _verify._summarize(output, fold_diagnostics=True)
+        self.assertIn("::group::221 additional diagnostic groups", folded)
+        self.assertIn("warning: unique 299\n::endgroup::", folded)
+
+    def test_full_reports_use_executed_jvm_and_lint_counts(self):
+        with tempfile.TemporaryDirectory() as td:
+            build = Path(td)
+            results = build / "test-results/testDebugUnitTest"
+            results.mkdir(parents=True)
+            (build / "reports").mkdir()
+            (build / "reports/lint-results-debug.xml").write_text('<issues><issue severity="Warning"/></issues>')
+            job_summary = build / "summary"
+            with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(job_summary)), redirect_stderr(io.StringIO()):
+                self.assertEqual(1, _verify.report_full_results(build))
+                for name in ("One", "Two"):
+                    (results / f"TEST-{name}.xml").write_text('<testsuite tests="3" failures="0" errors="0" skipped="1"/>')
+                self.assertEqual(0, _verify.report_full_results(build))
+            self.assertIn("JVM: 6 tests, 0 failures, 0 errors, 2 skipped", job_summary.read_text())
+            self.assertIn("Android lint: 1 Warning", job_summary.read_text())
 
     def test_short_output_and_failure_output_are_not_abbreviated(self):
         self.assertEqual("warning: short", _verify._summarize("warning: short\n"))

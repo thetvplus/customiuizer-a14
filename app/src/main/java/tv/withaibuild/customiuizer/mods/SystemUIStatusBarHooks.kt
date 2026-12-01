@@ -1571,7 +1571,8 @@ object SystemUIStatusBarHooks {
 
         ModuleHelper.findAndHookConstructor("com.android.systemui.statusbar.phone.StatusBarIconList", lpparam.classLoader, Array<String>::class.java, object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
-                val allStatusIcons = ArrayList((callback.getArg(0) as Array<String>).toList())
+                val nativeSlots = Array<String>::class.java.cast(callback.getArg(0)) ?: return
+                val allStatusIcons = ArrayList(nativeSlots.asList())
                 val MiuiIconManagerUtils = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiIconManagerUtils", lpparam.classLoader)
                 val rightBlockList = ModuleHelper.getStaticObjectFieldSilently(MiuiIconManagerUtils, "RIGHT_BLOCK_LIST") as? ArrayList<String> ?: ArrayList()
                 val customIcons = ArrayList<String>()

@@ -249,16 +249,29 @@ private fun PreferenceContent(preference: Preference, revision: Int, onDialog: (
         }
         if (preference is SeekBarPreference) {
             DisposableEffect(preference) { onDispose { preference.cancelComposeChange() } }
-            Slider(value = preference.composeProgress.toFloat(),
+            SettingsSlider(value = preference.composeProgress.toFloat(),
                 onValueChange = { preference.previewComposeValue(kotlin.math.round(it).toInt()) },
                 onValueChangeFinished = { preference.finishComposeChange() }, enabled = enabled && preference.composeMaximum > 0,
-                valueRange = 0f..preference.composeMaximum.coerceAtLeast(1).toFloat(),
-                steps = 0)
+                valueRange = 0f..preference.composeMaximum.coerceAtLeast(1).toFloat())
             preference.composeNote?.takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
+}
+
+@Composable
+internal fun SettingsSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+) {
+    val state = remember(valueRange) { SliderState(value, 0, valueRange) }
+    state.value = value
+    Slider(state = state, onValueChange = onValueChange, enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished)
 }
 
 @Composable

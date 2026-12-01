@@ -73,7 +73,9 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 
 已停用自动代码扫描和依赖告警。具体问题沿受影响的调用链取证，按[执行分级](#执行分级)选测。涉及现有功能取舍时遵循 [AGENTS 的产品规则](../AGENTS.md#产品与取舍)。
 
-master / PR 新提交取消旧运行，tag 正常完成。产物请求保留期见 [CI 配置](../.github/workflows/a14-ci.yml)，实际到期时间以 GitHub 的 `expires_at` 为准。正式发布与恢复见 [RELEASE](RELEASE.md)，运行与产物的保留依据见 [Actions 清理](RELEASE.md#actions产物与证明清理)。
+Full 从 JUnit 和 Android lint XML 统计测试数、失败、跳过及各级 lint 发现，写入日志和 Actions 摘要。成功日志中的额外诊断分组可展开查看。
+
+master / PR 新提交取消旧运行，tag 正常完成。Develop 产物请求保留 14 天，失败诊断保留 7 天，实际到期时间以 GitHub 的 `expires_at` 为准。正式发布与恢复见 [RELEASE](RELEASE.md)，运行与产物的保留依据见 [Actions 清理](RELEASE.md#actions产物与证明清理)。
 
 Python 的 CI 命令使用 unittest buffer：成功测试的模拟发布 / 故障输出被收起，测试数量、跳过和失败摘要保留；失败时仍显示该测试的 stdout / stderr。Hermetic 命令还清空继承的 Actions 摘要 / 输出 / 环境 / 路径 / 状态文件位置，避免模拟发布污染真实工作流；测试可显式设置自己的临时输出文件。日志中的模拟发布链接不代表真实发行。
 

@@ -109,7 +109,7 @@ jobs:
             app/build/outputs/mapping/develop/usage.txt
             app/build/outputs/mapping/develop/configuration.txt
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
 
       - name: Upload failure diagnostics
         if: failure()

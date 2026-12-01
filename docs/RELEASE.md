@@ -114,7 +114,7 @@ Release Notes 优先使用候选 exact source SHA 中独立撰写的双语「发
 | Release 标题 | `<versionName>` |
 | APK | `CustoMIUIzer-A14-<versionName>.apk`，两仓完全同一二进制 |
 | 其他公开附件 | `build-metadata.json` |
-| 内部候选 | `a14-signed-<run-id>-<attempt>`，请求保留 30 天，实际期限以 Artifact 的 `expires_at` 为准 |
+| 内部候选 | `a14-signed-<run-id>-<attempt>`，请求保留 14 天，实际期限以 Artifact 的 `expires_at` 为准 |
 
 APK 检查 applicationId、版本、SDK 34、arm64-v8a、不可调试、16 KB zipalign、V2 签名、历史证书及内嵌 sourceCommit。metadata 记录 APK 名称 / SHA-256 / 大小、平台身份、构建检查、完整 source SHA、仓库 / ref / workflow / run / attempt 及链接、UTC 记录时间和两项公开资产契约；不再生成 Attestation 字段。
 

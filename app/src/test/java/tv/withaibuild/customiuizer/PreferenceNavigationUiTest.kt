@@ -46,7 +46,7 @@ import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toArgb
 import tv.withaibuild.customiuizer.ui.settingsView
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import org.junit.Rule
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -210,7 +210,7 @@ class PreferenceNavigationUiTest {
             compose.onNode(hasText(preference.title.toString()) and hasAnyAncestor(isDialog())).assertIsDisplayed()
             compose.onNodeWithText("null").assertDoesNotExist()
             val layouts = ArrayList<TextLayoutResult>()
-            compose.onNode(hasText((preference as ListPreference).entries.first().toString()) and
+            compose.onNode(hasText(preference.entries.first().toString()) and
                 hasAnyAncestor(isDialog()), useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> assertTrue(action(layouts)) }
             val style = layouts.single().layoutInput.style
@@ -648,7 +648,7 @@ class PreferenceNavigationUiTest {
                 assertTrue("Filters stay below fixed search", filters.top >= header.bottom)
                 assertTrue("Rows stay below the filters", list.top >= filters.bottom)
                 assertTrue("Only the list viewport shrinks", list.height > 0 && list.height < height)
-                if (originalTop == null) originalTop = header.top else assertEquals(originalTop!!, header.top, .5f)
+                if (originalTop == null) originalTop = header.top else assertEquals(originalTop, header.top, .5f)
             }
             system.performClick().assertIsSelected()
             waitFor(appLabel("Application 2"))

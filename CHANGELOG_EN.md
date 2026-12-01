@@ -28,6 +28,7 @@ versionCode 316. Changes since r14.27.11-313:
 - Battery views reuse the latest reading when they reattach. Network speed samples use elapsed time for comparable counters and establish a new baseline when the source changes.
 - The app icon loader owns its cache. Partial source hazard scans preserve the scope of the full review baseline.
 - Updated the Android SDK, Compose and Python build tools. The runtime target remains HyperOS 1 on Android 14.
+- Fast CI reports JVM test and Android lint counts in the job summary and keeps additional compiler diagnostics in expandable log groups. Develop and signed candidate artifacts use the repository’s 14-day retention limit.
 
 ## r14.27.11-313 — 2026-11-28
 

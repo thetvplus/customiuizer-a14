@@ -57,7 +57,7 @@ def fail(message: str) -> None:
     sys.exit(1)
 
 
-def _summarize(output: str, tail_lines: int = 12) -> str:
+def _summarize(output: str, tail_lines: int = 12, *, fold_diagnostics: bool = False) -> str:
     """Keep build diagnostics visible while abbreviating successful task output."""
     lines = output.rstrip().splitlines()
     if len(lines) <= tail_lines * 2:
@@ -79,7 +79,9 @@ def _summarize(output: str, tail_lines: int = 12) -> str:
     summary.sort(key=lambda line: not line.startswith("[REVIEW]"))
     limit = 80
     omitted = summary[limit:]
-    if omitted:
+    if omitted and fold_diagnostics:
+        summary = summary[:limit] + [f"::group::{len(omitted)} additional diagnostic groups", *omitted, "::endgroup::"]
+    elif omitted:
         reviews = sum(line.startswith("[REVIEW]") for line in omitted)
         summary = summary[:limit] + [f"... {len(omitted)} diagnostic groups omitted ({reviews} REVIEW); rerun the displayed command for complete output"]
     return "\n".join(lines[:4] + ["..."] + summary + ["..."] + lines[-tail_lines:])
@@ -156,7 +158,7 @@ def run(cmd: list[str]) -> int:
     if result.returncode != 0:
         print(output)
         return result.returncode
-    print(_summarize(output))
+    print(_summarize(output, fold_diagnostics=os.environ.get("GITHUB_ACTIONS") == "true"))
     print(f"verify: {' '.join(cmd)} ok")
     return 0
 
@@ -360,12 +362,48 @@ def full() -> int:
     if code:
         return code
 
-    return gradle(
+    code = gradle(
         "compileDebugKotlin",
         "compileDebugJavaWithJavac",
         "testDebugUnitTest",
         "lintDebug",
     )
+    if code:
+        return code
+    return report_full_results(REPO_ROOT / "app/build")
+
+
+def report_full_results(build: Path) -> int:
+    totals = dict.fromkeys(("tests", "failures", "errors", "skipped"), 0)
+    try:
+        for report in (build / "test-results/testDebugUnitTest").glob("TEST-*.xml"):
+            suite = ET.parse(report).getroot()
+            for key in totals:
+                totals[key] += int(suite.attrib[key])
+        lint = ET.parse(build / "reports/lint-results-debug.xml").getroot()
+    except (OSError, ET.ParseError, KeyError, ValueError) as error:
+        print(f"verify: cannot read verification results: {error}", file=sys.stderr)
+        return 1
+    if totals["tests"] <= totals["skipped"]:
+        print("verify: no executed JVM tests in Full reports", file=sys.stderr)
+        return 1
+    counts = ", ".join(f"{value} {key}" for key, value in totals.items())
+    severities: dict[str, int] = {}
+    issues: dict[str, int] = {}
+    for issue in lint.findall("issue"):
+        severity = issue.get("severity", "Unknown")
+        severities[severity] = severities.get(severity, 0) + 1
+        rule = issue.get("id", "Unknown")
+        issues[rule] = issues.get(rule, 0) + 1
+    lint_counts = ", ".join(f"{count} {severity}" for severity, count in sorted(severities.items()))
+    summary = f"JVM: {counts}\nAndroid lint: {lint_counts or '0 findings'}"
+    print(summary)
+    if issues:
+        print("Android lint by rule: " + ", ".join(f"{rule} ({count})" for rule, count in sorted(issues.items())))
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as stream:
+            print(summary.replace("\n", "\n\n"), file=stream)
+    return int(bool(totals["failures"] or totals["errors"]))
 
 
 def behavior(tests: list[str]) -> int:
