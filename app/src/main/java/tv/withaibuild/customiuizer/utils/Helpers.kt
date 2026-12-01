@@ -3,13 +3,11 @@ package tv.withaibuild.customiuizer.utils
 import android.annotation.SuppressLint
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
-import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
@@ -17,8 +15,6 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
-import android.provider.Settings
-import android.util.LruCache
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -37,8 +33,7 @@ import java.lang.reflect.Method
 @Suppress("WeakerAccess")
 object Helpers {
 
-    // const, not @JvmField val: a const read is inlined at the call site, so the twelve hook-side
-    // references to it no longer touch this class and cannot trigger its object initialiser.
+    // Hook callers can read the inlined package name without initializing settings state.
     const val modulePkg = BuildConfig.APPLICATION_ID
 
     // Manifest activity-alias names are component identifiers, not Activity classes.
@@ -72,25 +67,6 @@ object Helpers {
     const val REQUEST_PERMISSIONS_WIFI = 3
 
     const val REQUEST_PERMISSIONS_BLUETOOTH = 5
-
-    @Volatile
-    @JvmField
-    var withinAppContext = false
-
-    @Volatile
-    @JvmField
-    var appContentResolver: ContentResolver? = null
-
-    private val ICON_CACHE_KB = (
-        Runtime.getRuntime().maxMemory() / 1024 / 16
-        ).toInt().coerceIn(512, 8 * 1024)
-
-    @JvmField
-    val memoryCache: LruCache<String, Bitmap> = object : LruCache<String, Bitmap>(ICON_CACHE_KB) {
-        override fun sizeOf(key: String, icon: Bitmap): Int {
-            return icon.allocationByteCount / 1024
-        }
-    }
 
     @JvmField
     val newMods = HashSet<String>()
@@ -193,53 +169,6 @@ object Helpers {
 
     private fun checkMultiUserPermission(context: Context): Boolean {
         return context.packageManager.checkPermission("android.permission.INTERACT_ACROSS_USERS", modulePkg) == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun getAppContentResolver(): ContentResolver? {
-        val cached = appContentResolver
-        if (cached != null) return cached
-        try {
-            val appGlobals = Class.forName("android.app.AppGlobals")
-            val app = appGlobals.getMethod("getInitialApplication").invoke(null)
-            if (app is Context) {
-                appContentResolver = app.contentResolver
-                return app.contentResolver
-            }
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-        }
-        try {
-            val activityThread = Class.forName("android.app.ActivityThread")
-            val app = activityThread.getMethod("currentApplication").invoke(null)
-            if (app is Context) {
-                appContentResolver = app.contentResolver
-                return app.contentResolver
-            }
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-        }
-        return null
-    }
-
-    private fun getAnimationScaleKey(type: Int): String {
-        return when (type) {
-            0 -> Settings.Global.WINDOW_ANIMATION_SCALE
-            1 -> Settings.Global.TRANSITION_ANIMATION_SCALE
-            2 -> Settings.Global.ANIMATOR_DURATION_SCALE
-            else -> Settings.Global.WINDOW_ANIMATION_SCALE
-        }
-    }
-
-    @JvmStatic
-    fun getAnimationScale(type: Int): Float {
-        val resolver = getAppContentResolver() ?: return 1.0f
-        return try {
-            Settings.Global.getFloat(resolver, getAnimationScaleKey(type), 1.0f)
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            XposedHelpers.log(t)
-            1.0f
-        }
     }
 
     @SuppressLint("DiscouragedPrivateApi")

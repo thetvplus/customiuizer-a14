@@ -13,7 +13,7 @@ class SubFragmentWithSearchLifecycleTest {
         assertTrue(page.contains("remember(filter, type)"))
         assertTrue(page.contains("LaunchedEffect(source, filter, type)"))
         assertTrue(page.contains("withContext(Dispatchers.Default)"))
-        assertTrue(page.contains("produceState(Helpers.memoryCache[app.iconKey], app.iconKey)"))
+        assertTrue(page.contains("produceState(cached, app.iconKey)"))
         assertTrue(page.contains("withContext(AppIconLoader.dispatcher)"))
         assertFalse(page.contains("ListView"))
         assertFalse(page.contains("Thread("))

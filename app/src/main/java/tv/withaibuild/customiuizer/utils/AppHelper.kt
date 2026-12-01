@@ -119,6 +119,7 @@ object AppHelper {
             val mContext = if (context.isDeviceProtectedStorage) context else context.createDeviceProtectedStorageContext()
             if (config == null) mContext else mContext.createConfigurationContext(config)
         } catch (t: Throwable) {
+            FatalErrors.unwrapAndRethrowIfFatal(t)
             context
         }
     }
@@ -232,7 +233,8 @@ object AppHelper {
             }
             pair
         } catch (t: Throwable) {
-            t.printStackTrace()
+            FatalErrors.unwrapAndRethrowIfFatal(t)
+            log(t)
             null
         }
     }
@@ -249,18 +251,13 @@ object AppHelper {
     fun executeRootCommand(command: String): Pair<Int, String> {
         var process: Process? = null
         return try {
-            process = Runtime.getRuntime().exec(arrayOf("su", "-c", command))
-            val output = StringBuilder()
-            process.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                reader.forEachLine { output.append(it).append("\n") }
-            }
-            process.errorStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                reader.forEachLine { output.append(it).append("\n") }
-            }
-            val exitCode = process.waitFor()
-            Pair(exitCode, output.toString().trim())
+            process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
+            process.outputStream.close()
+            val output = process.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            Pair(process.waitFor(), output.trim())
         } catch (t: Throwable) {
-            Log.e(TAG, "executeRootCommand failed: ${t.message}")
+            FatalErrors.unwrapAndRethrowIfFatal(t)
+            if (t is InterruptedException) Thread.currentThread().interrupt()
             Pair(-1, t.message ?: "unknown error")
         } finally {
             try { process?.destroy() } catch (t: Throwable) { FatalErrors.unwrapAndRethrowIfFatal(t) }

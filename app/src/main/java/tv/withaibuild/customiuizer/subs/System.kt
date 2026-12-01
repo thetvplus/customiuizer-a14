@@ -2,6 +2,7 @@ package tv.withaibuild.customiuizer.subs
 
 import android.app.Activity
 import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,6 +10,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
@@ -18,8 +20,10 @@ import tv.withaibuild.customiuizer.PrefsProvider
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.mods.GlobalActions
+import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.StrongToastPresentationMode
+import tv.withaibuild.customiuizer.prefs.AnimationScale
 import tv.withaibuild.customiuizer.prefs.CheckBoxPreferenceEx
 import tv.withaibuild.customiuizer.prefs.ListPreferenceEx
 import tv.withaibuild.customiuizer.prefs.SeekBarPreference
@@ -495,21 +499,15 @@ class System : SubFragment() {
             }
             "pref_key_system_cat_appearance" -> {
                 findPreference<Preference>("pref_key_system_nooverscroll_apps")?.setOnPreferenceClickListener(openAppsEdit)
-                AppHelper.appPrefs!!.edit().putInt("pref_key_system_animationscale_window", (Helpers.getAnimationScale(0) * 10).roundToInt()).apply()
-                findPreference<SeekBarPreference>("pref_key_system_animationscale_window")?.let { control ->
-                    control.setOnValueChangeListener(commit = { value -> requestAnimationScale(0, control, value) })
+                val editor = AppHelper.appPrefs?.edit()
+                for (scale in AnimationScale.entries) {
+                    val steps = readAnimationScaleSteps(requireContext(), scale)
+                    editor?.putInt(scale.preferenceKey, steps)
+                    val control = findPreference<SeekBarPreference>(scale.preferenceKey) ?: continue
+                    control.setValue(steps)
+                    control.setOnValueChangeListener(commit = { value -> requestAnimationScale(scale, control, value) })
                 }
-
-                AppHelper.appPrefs!!.edit().putInt("pref_key_system_animationscale_transition", (Helpers.getAnimationScale(1) * 10).roundToInt()).apply()
-                findPreference<SeekBarPreference>("pref_key_system_animationscale_transition")?.let { control ->
-                    control.setOnValueChangeListener(commit = { value -> requestAnimationScale(1, control, value) })
-                }
-
-                AppHelper.appPrefs!!.edit().putInt("pref_key_system_animationscale_animator", (Helpers.getAnimationScale(2) * 10).roundToInt()).apply()
-                findPreference<SeekBarPreference>("pref_key_system_animationscale_animator")?.let { control ->
-                    control.setOnValueChangeListener(commit = { value -> requestAnimationScale(2, control, value) })
-                }
-
+                editor?.apply()
             }
             "pref_key_system_detailednetspeed_cat" -> {
                 findPreference<ListPreferenceEx>("pref_key_system_detailednetspeed_style")?.setOnPreferenceChangeListener { preference, newValue ->
@@ -561,18 +559,29 @@ class System : SubFragment() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun requestAnimationScale(type: Int, preference: SeekBarPreference, value: Int) {
+    private fun readAnimationScaleSteps(context: Context, scale: AnimationScale): Int {
+        val value = try {
+            Settings.Global.getFloat(context.contentResolver, scale.setting, 1f)
+        } catch (error: Throwable) {
+            FatalErrors.unwrapAndRethrowIfFatal(error)
+            AppHelper.log(error)
+            1f
+        }
+        return ((if (value.isFinite()) value else 1f) * STEPS_PER_MULTIPLIER).roundToInt()
+    }
+
+    private fun requestAnimationScale(scale: AnimationScale, preference: SeekBarPreference, value: Int) {
         val context = context ?: return
-        val requestedValue = value / 10f
+        val requestedValue = value / STEPS_PER_MULTIPLIER
         val intent = Intent(GlobalActions.SET_ANIMATION_SCALE_ACTION).apply {
             setPackage("android")
-            putExtra(GlobalActions.EXTRA_ANIMATION_SCALE_TYPE, type)
+            putExtra(GlobalActions.EXTRA_ANIMATION_SCALE_TYPE, scale.typeId)
             putExtra(GlobalActions.EXTRA_ANIMATION_SCALE_VALUE, requestedValue)
         }
         val resultReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: android.content.Context, intent: Intent?) {
+            override fun onReceive(context: Context, intent: Intent?) {
                 if (resultCode == GlobalActions.ACTION_HANDLED) return
-                preference.setValue((Helpers.getAnimationScale(type) * 10).roundToInt(), true)
+                preference.setValue(readAnimationScaleSteps(context, scale), true)
                 val message = if (resultCode == GlobalActions.ACTION_UNHANDLED) {
                     R.string.animation_scale_bridge_unavailable
                 } else {
@@ -591,3 +600,5 @@ class System : SubFragment() {
         )
     }
 }
+
+private const val STEPS_PER_MULTIPLIER = 10f

@@ -4,6 +4,9 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+- Fixed a hang when restarting the launcher, System UI, or Security Center from settings if the root tool produced a large volume of diagnostics. Failure messages now name the affected action.
+- Appearance settings show 1× for a non-finite system animation scale. All three scales can still be adjusted independently.
+
 ## r14.27.11-313 — 2026-11-28
 
 versionCode 313. Changes since r14.27.11:
