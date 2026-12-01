@@ -41,13 +41,17 @@ GitHub 管理的 PR 引用、缓存及外部克隆可能仍保留旧对象；主
 
 ### 当前正式版本
 
-正式版本、APK 及对应的构建元数据以两仓的 Latest 为准。[源码仓 Latest](https://github.com/thetvplus/customiuizer-a14/releases/latest) · [下载仓 Latest](https://github.com/Xposed-Modules-Repo/tv.withaibuild.customiuizer.r14/releases/latest)
+**r14.27.13 / 316** 于 2026-12-01 发布。源码标签 `r14.27.13`、下载标签 `316-r14.27.13` 和 APK 内嵌的 `sourceCommit` 均指向 `e53558a25660f81ea4bbfa9cafbc53902af3c4b8`。[源码仓发行](https://github.com/thetvplus/customiuizer-a14/releases/tag/r14.27.13) · [Xposed 下载仓发行](https://github.com/Xposed-Modules-Repo/tv.withaibuild.customiuizer.r14/releases/tag/316-r14.27.13)
+
+两仓 APK 均为 6,386,329 字节，SHA-256 为 `9978773843667c932e010584eeb88fabf923cbb0f3210eeacf1981993338e2bd`。正式构建通过 V2 和历史签名证书校验，两仓的 `build-metadata.json` 字节一致。[主线 CI](https://github.com/thetvplus/customiuizer-a14/actions/runs/46609427126) · [签名与发布](https://github.com/thetvplus/customiuizer-a14/actions/runs/46611302310) · [构建元数据](https://github.com/thetvplus/customiuizer-a14/releases/download/r14.27.13/build-metadata.json)
+
+发布后以双仓 Latest 读回结果更新本节。[源码仓 Latest](https://github.com/thetvplus/customiuizer-a14/releases/latest) · [下载仓 Latest](https://github.com/Xposed-Modules-Repo/tv.withaibuild.customiuizer.r14/releases/latest)
 
 #### r14.27.9 阶段基线
 
 **r14.27.9 / 310** 的正式源码为 `9224160f6b13be43a9dd4a6da8a1ff92a0e795c0`。两仓 APK 均为 6,293,117 字节，SHA-256 为 `d2bd1f64612eb2d5b4184a8ee87907cadd902631a6767520b725cf8efc138bfa`，构建 metadata 摘要一致。[源码仓发行](https://github.com/thetvplus/customiuizer-a14/releases/tag/r14.27.9) · [下载仓发行](https://github.com/Xposed-Modules-Repo/tv.withaibuild.customiuizer.r14/releases/tag/310-r14.27.9)
 
-r14.27.9 是当前阶段基线。公开说明呈现本阶段仍有效的功能与升级方式，后续版本从 r14.27.9 开始核对变更和版本递增。退役版本的原始发行记录和资产按阶段收口规则归档。当前公开说明见[中文更新记录](../CHANGELOG.md)与[英文更新记录](../CHANGELOG_EN.md)。
+r14.27.9 是核对本阶段累计变化的起点。单次发行的版本递增检查以最近的实际正式版为准，r14.27.13 的双语更新记录从 r14.27.11-313 起算。[中文更新记录](../CHANGELOG.md) · [英文更新记录](../CHANGELOG_EN.md)
 
 升级后部分动态岛配置可能需要重新确认；未显示或无法返回时检查模式、媒体 / 消息名单、返回开关与效果，按需重新选择并重启相关进程。累计说明继续保留此提示，静态说明不代替实机性能和功耗测量。
 
@@ -124,7 +128,7 @@ APK 检查 applicationId、版本、SDK 34、arm64-v8a、不可调试、16 KB zi
 
 严格顺序为“源码草稿 → 上传缺失资产 → 两资产核验 → 源码公开与读回 → 下载仓 tag / 草稿 → 同资产核验 → 下载仓公开与读回”。每端检查 tag / source、标题、Notes、draft / prerelease、Latest、唯一预期资产、官方 digest 和大小。可信 digest 完整且匹配时无需重复下载；缺失或异常则失败或下载核验。上传退出成功不能作为发布成功。
 
-两仓核验后由 `release_docs.py` 从已公开的最新稳定源码生成下载仓 README、Changelog、SUMMARY。下载仓 README 的安装说明和兼容矩阵固定到该 APK 的源码，项目主页入口用于浏览当前维护文档。语言切换和更新记录使用下载仓的绝对链接，供 GitHub 和 Xposed 模块站共用。一次非强制 Git 提交更新，提交前重查 Latest / main，提交后核对树内实际 blob；无变化即不写。较旧发行不能覆盖较新文档。
+两仓核验后，`release_docs.py` 从已公开的最新稳定源码生成下载仓的双语 README、双语 Changelog、`SUMMARY`、`SCOPE` 和 `SOURCE_URL`。下载仓 README 的安装说明和兼容矩阵固定到该 APK 的源码，项目主页入口用于浏览当前维护文档。语言切换和更新记录使用下载仓的绝对链接，供 GitHub 和 Xposed 模块站共用。可用 `python tools/signed_release.py sync-docs --version <源码标签>` 比对七个文件的 Git blob。需要更新时使用下文的 docs-only 入口，提交前重查 Latest 和 main，提交后读回实际文件。
 
 ## 同一 APK 按需晋升与故障恢复
 

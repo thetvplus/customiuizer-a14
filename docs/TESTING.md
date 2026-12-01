@@ -73,7 +73,7 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 
 已停用自动代码扫描和依赖告警。具体问题沿受影响的调用链取证，按[执行分级](#执行分级)选测。涉及现有功能取舍时遵循 [AGENTS 的产品规则](../AGENTS.md#产品与取舍)。
 
-Full 从 JUnit 和 Android lint XML 统计测试数、失败、跳过及各级 lint 发现，写入日志和 Actions 摘要。成功日志中的额外诊断分组可展开查看。
+Full 从 JUnit XML 汇总测试数、失败、错误和跳过数，从 Android lint XML 按严重程度计数，写入日志和 Actions 摘要。成功日志还列出各 lint 规则的命中数，额外的编译诊断分组可展开查看。
 
 master / PR 新提交取消旧运行，tag 正常完成。Develop 产物请求保留 14 天，失败诊断保留 7 天，实际到期时间以 GitHub 的 `expires_at` 为准。正式发布与恢复见 [RELEASE](RELEASE.md)，运行与产物的保留依据见 [Actions 清理](RELEASE.md#actions产物与证明清理)。
 
