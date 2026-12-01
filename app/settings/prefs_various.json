@@ -1,0 +1,737 @@
+{
+  "type": "screen",
+  "attributes": {
+    "android:key": "pref_key_various"
+  },
+  "children": [
+    {
+      "type": "section",
+      "attributes": {
+        "android:title": "@string/prefs_group_apps"
+      },
+      "children": [
+        {
+          "type": "action",
+          "attributes": {
+            "android:key": "pref_key_system_appbehavior_cat",
+            "android:title": "@string/appbehavior_title",
+            "android:summary": "@string/appbehavior_summary",
+            "app:searchKeywords": "@string/settings_keywords_app_rules"
+          }
+        },
+        {
+          "type": "section",
+          "attributes": {
+            "android:title": "@string/various_package_installer_cat_title",
+            "android:key": "pref_key_various_cat_package_installer"
+          },
+          "children": [
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/settings_install_updates"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_miuiinstaller",
+                    "android:title": "@string/various_miuiinstaller_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_installappinfo",
+                    "android:title": "@string/various_installappinfo_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_installer_purify",
+                    "android:title": "@string/various_installer_purify_title",
+                    "android:defaultValue": "false"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/settings_install_checks"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_downgrade",
+                    "android:title": "@string/system_downgrade_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_apksign",
+                    "android:title": "@string/system_apksign_title",
+                    "android:summary": "@string/system_apksign_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_disableintegrity",
+                    "android:title": "@string/system_disableintegrity_title",
+                    "android:defaultValue": "false"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "attributes": {
+            "android:title": "@string/various_securitycenter_unlock_title",
+            "android:key": "pref_key_various_cat_security_center"
+          },
+          "children": [
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_apps"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_skip_interceptperm",
+                    "android:title": "@string/various_skip_interceptperm_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_replace_defaultopen_with_openbydefault",
+                    "android:title": "@string/various_open_by_default_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_skip_securityscan",
+                    "android:title": "@string/various_skip_securityscan_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_show_battery_temperature",
+                    "android:title": "@string/various_show_battery_temperature_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_disable_reset_recents_privacy_blur",
+                    "android:title": "@string/various_disable_reset_recents_privacy_blur_title"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_sidebar"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_disable_freeform_suggest_blacklist",
+                    "android:title": "@string/various_disable_freeform_suggest_blacklist_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_disable_dock_suggest",
+                    "android:title": "@string/various_disable_dock_suggest_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_enable_expand_sidebar",
+                    "android:title": "@string/various_enable_expand_sidebar_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_swipe_expand_sidebar",
+                    "android:title": "@string/various_swipe_expand_sidebar_title",
+                    "android:dependency": "pref_key_various_enable_expand_sidebar",
+                    "app:indentLevel": "1",
+                    "android:defaultValue": "false"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "attributes": {
+            "android:title": "@string/various_app_management_cat_title",
+            "android:key": "pref_key_various_cat_settings"
+          },
+          "children": [
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_various_restrictapp",
+                "android:summary": "@string/various_restrictapp_summ",
+                "android:title": "@string/various_restrictapp_title",
+                "android:defaultValue": "false"
+              }
+            },
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_various_disableapp",
+                "android:summary": "@string/various_disableapp_summ",
+                "android:title": "@string/various_disableapp_title",
+                "android:defaultValue": "false"
+              }
+            },
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_various_hide_report_ondetails",
+                "android:title": "@string/various_hide_report_ondetails_title",
+                "android:defaultValue": "false"
+              }
+            },
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_various_appdetails",
+                "android:summary": "@string/various_apps_summ",
+                "android:title": "@string/various_apps_title",
+                "android:defaultValue": "false"
+              }
+            },
+            {
+              "type": "choice",
+              "attributes": {
+                "android:key": "pref_key_various_appsort",
+                "android:summary": "",
+                "android:title": "@string/various_appsort_title",
+                "android:entries": "@array/appsort",
+                "android:entryValues": "@array/appsort_val",
+                "android:defaultValue": "1",
+                "app:valueAsSummary": "true",
+                "app:dynamic": "true"
+              }
+            },
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_various_hide_enterprise_mode",
+                "android:title": "@string/various_hide_enterprise_mode_title",
+                "android:summary": "@string/various_hide_enterprise_mode_summ",
+                "android:defaultValue": "false"
+              }
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "attributes": {
+            "android:key": "pref_key_system_cat_other",
+            "android:title": "@string/settings_sharing_apps"
+          },
+          "children": [
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_sharing"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_cleanshare",
+                    "android:title": "@string/system_cleanshare_title",
+                    "android:summary": "@string/system_cleanshare_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:title": "@string/system_popupnotif_apps_title",
+                    "android:key": "pref_key_system_cleanshare_apps",
+                    "android:dependency": "pref_key_system_cleanshare",
+                    "app:dynamic": "true",
+                    "app:indentLevel": "1",
+                    "app:countAsSummary": "true"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:title": "@string/system_clean_test",
+                    "android:key": "pref_key_system_cleanshare_test",
+                    "android:dependency": "pref_key_system_cleanshare",
+                    "app:indentLevel": "1"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_cleanopenwith",
+                    "android:title": "@string/system_cleanopenwith_title",
+                    "android:summary": "@string/system_cleanopenwith_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:title": "@string/system_popupnotif_apps_title",
+                    "android:key": "pref_key_system_cleanopenwith_apps",
+                    "android:dependency": "pref_key_system_cleanopenwith",
+                    "app:dynamic": "true",
+                    "app:indentLevel": "1",
+                    "app:countAsSummary": "true"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:title": "@string/system_clean_test",
+                    "android:key": "pref_key_system_cleanopenwith_test",
+                    "android:dependency": "pref_key_system_cleanopenwith",
+                    "app:indentLevel": "1"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_apps"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_removesecure",
+                    "android:title": "@string/system_removesecure_title",
+                    "android:summary": "@string/system_removesecure_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_remove_startactconfirm",
+                    "android:title": "@string/system_remove_startactconfirm_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_forceclose",
+                    "android:title": "@string/system_forceclose_title",
+                    "android:summary": "@string/system_forceclose_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:title": "@string/system_popupnotif_apps_title",
+                    "android:key": "pref_key_system_forceclose_apps",
+                    "android:dependency": "pref_key_system_forceclose",
+                    "app:indentLevel": "1",
+                    "app:countAsSummary": "true"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "attributes": {
+            "android:title": "@string/calls",
+            "android:key": "pref_key_various_cat_calls"
+          },
+          "children": [
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_various_answerinheadup",
+                "android:title": "@string/various_answerinheadup_title",
+                "android:defaultValue": "false"
+              }
+            },
+            {
+              "type": "choice",
+              "attributes": {
+                "android:key": "pref_key_various_showcallui",
+                "android:title": "@string/various_showcallui_title",
+                "android:entries": "@array/incallui",
+                "android:entryValues": "@array/incallui_val",
+                "android:defaultValue": "0"
+              }
+            },
+            {
+              "type": "action",
+              "attributes": {
+                "android:key": "pref_key_various_calluibright_cat",
+                "android:title": "@string/various_calluibright_title"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "attributes": {
+        "android:title": "@string/prefs_group_connectivity"
+      },
+      "children": [
+        {
+          "type": "action",
+          "attributes": {
+            "android:key": "pref_key_system_wifiauto_cat",
+            "android:title": "@string/wifiauto_title",
+            "android:summary": "@string/wifiauto_summary",
+            "app:searchKeywords": "@string/settings_keywords_connections"
+          }
+        },
+        {
+          "type": "action",
+          "attributes": {
+            "android:key": "pref_key_system_vpnauto_cat",
+            "android:title": "@string/system_vpnauto_title",
+            "android:summary": "@string/system_vpnauto_summary",
+            "app:searchKeywords": "@string/settings_keywords_connections"
+          }
+        },
+        {
+          "type": "action",
+          "attributes": {
+            "android:key": "pref_key_system_locationauto_cat",
+            "android:title": "@string/system_locationauto_title",
+            "android:summary": "@string/system_locationauto_summary"
+          }
+        },
+        {
+          "type": "section",
+          "attributes": {
+            "android:key": "pref_key_system_cat_automation",
+            "android:title": "@string/system_mods_automation",
+            "app:searchKeywords": "@string/settings_keywords_connections"
+          },
+          "children": [
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_system_wifipassword",
+                "android:title": "@string/system_wifipassword_title",
+                "android:summary": "@string/system_wifipassword_summ",
+                "android:defaultValue": "true"
+              }
+            },
+            {
+              "type": "choice",
+              "attributes": {
+                "android:key": "pref_key_system_usb_default_function",
+                "android:title": "@string/system_usb_default_function_title",
+                "android:entries": "@array/usb_default_functions",
+                "android:entryValues": "@array/usb_default_functions_val",
+                "android:defaultValue": "0"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "attributes": {
+        "android:title": "@string/prefs_group_system_tools"
+      },
+      "children": [
+        {
+          "type": "section",
+          "attributes": {
+            "android:title": "@string/various_general_cat_title",
+            "android:key": "pref_key_various_cat_general",
+            "app:searchKeywords": "@string/settings_keywords_general"
+          },
+          "children": [
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_system_tools"
+              },
+              "children": [
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:key": "pref_key_various_hiddenfeatures_cat",
+                    "android:title": "@string/various_hiddenfeatures_title"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_disable_access_devicelogs",
+                    "android:title": "@string/various_disable_access_devicelogs_title",
+                    "android:defaultValue": "false"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_compatibility"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_allow_untrusted_touch",
+                    "android:title": "@string/various_allow_untrusted_touch_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_persist_batteryoptimization",
+                    "android:title": "@string/various_persist_batteryoptimization_settings_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_disable_defraud_apps_detect",
+                    "android:title": "@string/various_disable_defraud_apps_detect_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_alarmcompat",
+                    "android:title": "@string/various_alarmcompat_title",
+                    "android:summary": "@string/various_alarmcompat_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:title": "@string/system_popupnotif_apps_title",
+                    "android:key": "pref_key_various_alarmcompat_apps",
+                    "android:dependency": "pref_key_various_alarmcompat",
+                    "app:indentLevel": "1",
+                    "app:countAsSummary": "true"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_behavior"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_epm",
+                    "android:title": "@string/system_epm_title",
+                    "android:summary": "@string/system_epm_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_hidelowbatwarn",
+                    "android:title": "@string/system_hidelowbatwarn_title",
+                    "android:summary": "@string/system_hidelowbatwarn_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_hideproxywarn",
+                    "android:title": "@string/system_hideproxywarn_title",
+                    "android:summary": "@string/system_hideproxywarn_summ",
+                    "android:defaultValue": "false"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "attributes": {
+            "android:title": "@string/various_exclusive_features_cat_title",
+            "android:key": "pref_key_various_cat_exclusive"
+          },
+          "children": [
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_updates"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_disable_system_app_updater",
+                    "android:title": "@string/various_disable_system_app_updater_title",
+                    "android:summary": "@string/various_disable_system_app_updater_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_disable_update_services",
+                    "android:title": "@string/various_disable_update_services_title",
+                    "android:summary": "@string/various_disable_update_services_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:key": "pref_key_various_clear_update_state",
+                    "android:title": "@string/various_clear_update_state_title",
+                    "android:summary": "@string/various_clear_update_state_summ",
+                    "android:persistent": "false"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_telemetry"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_disable_miui_daemon",
+                    "android:title": "@string/various_disable_miui_daemon_title",
+                    "android:summary": "@string/various_disable_miui_daemon_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_trim_miui_daemon_network",
+                    "android:title": "@string/various_trim_miui_daemon_network_title",
+                    "android:summary": "@string/various_trim_miui_daemon_network_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_disable_xiaomi_analytics",
+                    "android:title": "@string/various_disable_xiaomi_analytics_title",
+                    "android:summary": "@string/various_disable_xiaomi_analytics_summ",
+                    "android:defaultValue": "false"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_securitycenter"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_trim_security_center_marketing",
+                    "android:title": "@string/various_trim_security_center_marketing_title",
+                    "android:summary": "@string/various_trim_security_center_marketing_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_remove_security_center_antivirus",
+                    "android:title": "@string/various_remove_security_center_antivirus_title",
+                    "android:summary": "@string/various_remove_security_center_antivirus_summ",
+                    "android:defaultValue": "false"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_permission_prompts"
+              },
+              "children": [
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_block_notification_permission_prompts",
+                    "android:title": "@string/various_block_notification_permission_prompts_title",
+                    "android:summary": "@string/various_block_notification_permission_prompts_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_various_block_location_permission_prompts",
+                    "android:title": "@string/various_block_location_permission_prompts_title",
+                    "android:summary": "@string/various_block_location_permission_prompts_summ",
+                    "android:defaultValue": "false"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

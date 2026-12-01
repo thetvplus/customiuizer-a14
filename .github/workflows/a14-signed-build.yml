@@ -1,0 +1,301 @@
+name: A14 Signed Build
+run-name: A14 Signed Build / ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: '恢复已有候选时填写签名运行 ID'
+        required: false
+        type: string
+      version:
+        description: '仅 docs-only 需要，填写已发布的源码标签'
+        required: false
+        type: string
+      destination:
+        description: '确认本次操作：构建后自动发布，或仅生成签名 APK'
+        required: true
+        default: actions-only
+        type: choice
+        options: [actions-only, source, both, docs-only]
+      prerelease:
+        description: '标记为预发行版（不设为 Latest）'
+        required: true
+        default: false
+        type: boolean
+  # Only completed CI from main may request an automatic release. The native
+  # SHA must still match; no PR artifact or arbitrary ref ever reaches secrets.
+  workflow_run:
+    workflows: [A14 CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a14-signed-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate exact source
+    if: github.repository == 'thetvplus/customiuizer-a14' && ((github.event_name == 'workflow_dispatch' && inputs.build_run_id == '' && inputs.destination != 'docs-only') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_sha == github.sha && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      authorized: ${{ steps.source.outputs.authorized }}
+      ready: ${{ steps.plan.outputs.ready }}
+      destination: ${{ steps.plan.outputs.destination }}
+    steps:
+      - name: Checkout triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Install CI parser
+        run: python -m pip install --disable-pip-version-check -r tools/requirements.txt
+      - name: Check workflow contracts
+        run: python tools/ci_contract_scan.py --expected-branch main
+      - name: Authorize native ref
+        id: source
+        run: python tools/signed_release.py source-policy
+      - name: Check release version before building
+        id: plan
+        if: steps.source.outputs.authorized == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/signed_release.py release-plan
+
+  sign:
+    name: Build, sign and verify Release
+    needs: validate
+    if: github.repository == 'thetvplus/customiuizer-a14' && needs.validate.outputs.authorized == 'true' && needs.validate.outputs.ready == 'true'
+    environment: release-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      source_sha: ${{ steps.candidate.outputs.source_sha }}
+      apk_sha256: ${{ steps.candidate.outputs.apk_sha256 }}
+      run_attempt: ${{ steps.candidate.outputs.run_attempt }}
+      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
+    steps:
+      - name: Checkout triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Recheck native source, successful CI and release identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/signed_release.py signing-preflight
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '27.0.1.1+4'
+          problem-matcher: true
+          force-download: true
+          verify-signature: true
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
+      - name: Install pinned Android SDK packages
+        run: bash tools/ci_install_android_sdk.sh
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+      - name: Build the official APK once
+        env:
+          A14_KEYSTORE_BASE64: ${{ secrets.A14_KEYSTORE_BASE64 }}
+          A14_STORE_PASSWORD: ${{ secrets.A14_STORE_PASSWORD }}
+          A14_KEY_ALIAS: ${{ secrets.A14_KEY_ALIAS }}
+          A14_KEY_PASSWORD: ${{ secrets.A14_KEY_PASSWORD }}
+          CUSTOMIUIZER_A14_KEYSTORE_PROPERTIES: ${{ runner.temp }}/a14-signing/keystore.properties
+        run: |
+          trap 'rm -rf -- "$RUNNER_TEMP/a14-signing"' EXIT
+          python tools/signed_release.py prepare-signing
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease :app:lintVitalRelease -PofficialRelease=true -PrequireBuildRevision=true -PbuildRevision="${GITHUB_SHA:0:8}"
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/a14-signing"
+      - name: Verify APK and record candidate metadata
+        id: candidate
+        run: python tools/signed_release.py candidate --directory "$RUNNER_TEMP/candidate"
+      - name: Upload verified signed candidate
+        id: artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: a14-signed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/candidate/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+      - name: Summarize verified candidate
+        env:
+          ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads((Path(os.environ['RUNNER_TEMP']) / 'candidate/build-metadata.json').read_text())
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write(f"### Verified signed APK\n\n{data['version_name']} ({data['version_code']})\n\nSource: `{data['source_sha']}`\n\nAPK SHA-256: `{data['apk_sha256']}`\n\nAndroid signature, exact source/run identity and APK digest passed. [Download artifact]({os.environ['ARTIFACT_URL']}). Release publication, when selected, follows in a separate job with scoped publishing credentials.\n")
+          PY
+
+  publish:
+    name: Publish verified APK to Release
+    needs: [validate, sign]
+    if: github.repository == 'thetvplus/customiuizer-a14' && needs.validate.outputs.authorized == 'true' && needs.validate.outputs.ready == 'true' && needs.validate.outputs.destination != 'actions-only'
+    environment: release-publishing
+    concurrency:
+      group: a14-release-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
+      - name: Install pinned Android SDK packages
+        run: bash tools/ci_install_android_sdk.sh
+      - name: Publish the exact APK from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          A14_XPOSED_RELEASE_TOKEN: ${{ secrets.A14_XPOSED_RELEASE_TOKEN }}
+          VERIFIED_SOURCE_SHA: ${{ needs.sign.outputs.source_sha }}
+          VERIFIED_APK_SHA256: ${{ needs.sign.outputs.apk_sha256 }}
+          VERIFIED_RUN_ATTEMPT: ${{ needs.sign.outputs.run_attempt }}
+          VERIFIED_ARTIFACT_ID: ${{ needs.sign.outputs.artifact_id }}
+        run: python tools/signed_release.py publish-current --directory "$RUNNER_TEMP/original-candidate"
+
+  verify:
+    name: Verify original candidate
+    if: github.repository == 'thetvplus/customiuizer-a14' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.build_run_id != '' && inputs.destination != 'docs-only'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      source_sha: ${{ steps.candidate.outputs.source_sha }}
+      apk_sha256: ${{ steps.candidate.outputs.apk_sha256 }}
+      run_attempt: ${{ steps.candidate.outputs.run_attempt }}
+      artifact_id: ${{ steps.candidate.outputs.artifact_id }}
+    steps:
+      - name: Checkout trusted verification tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check native source
+        run: python tools/signed_release.py source-policy
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
+      - name: Install pinned Android SDK packages
+        run: bash tools/ci_install_android_sdk.sh
+      - name: Verify original artifact digest, source and Android signature
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: python tools/signed_release.py fetch --run-id "$BUILD_RUN_ID" --directory "$RUNNER_TEMP/original-candidate"
+
+  promote:
+    name: Publish the exact verified binary
+    needs: verify
+    if: github.repository == 'thetvplus/customiuizer-a14' && github.event_name == 'workflow_dispatch' && (inputs.destination == 'source' || inputs.destination == 'both')
+    environment: release-publishing
+    concurrency:
+      group: a14-release-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout trusted promotion tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
+      - name: Install pinned Android SDK packages
+        run: bash tools/ci_install_android_sdk.sh
+      - name: Publish the original verified candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          A14_XPOSED_RELEASE_TOKEN: ${{ secrets.A14_XPOSED_RELEASE_TOKEN }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          RELEASE_DESTINATION: ${{ inputs.destination }}
+          RELEASE_PRERELEASE: ${{ inputs.prerelease }}
+          VERIFIED_SOURCE_SHA: ${{ needs.verify.outputs.source_sha }}
+          VERIFIED_APK_SHA256: ${{ needs.verify.outputs.apk_sha256 }}
+          VERIFIED_RUN_ATTEMPT: ${{ needs.verify.outputs.run_attempt }}
+          VERIFIED_ARTIFACT_ID: ${{ needs.verify.outputs.artifact_id }}
+        run: python tools/signed_release.py publish --run-id "$BUILD_RUN_ID" --destination "$RELEASE_DESTINATION" --directory "$RUNNER_TEMP/original-candidate"
+
+  docs:
+    name: Retry published download documents only
+    if: github.repository == 'thetvplus/customiuizer-a14' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.destination == 'docs-only'
+    environment: release-publishing
+    concurrency:
+      group: a14-release-publish
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout trusted synchronization tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Synchronize already published documents
+        env:
+          GH_TOKEN: ${{ github.token }}
+          A14_XPOSED_RELEASE_TOKEN: ${{ secrets.A14_XPOSED_RELEASE_TOKEN }}
+          RELEASE_DOC_VERSION: ${{ inputs.version }}
+        run: python tools/signed_release.py sync-docs --version "$RELEASE_DOC_VERSION" --apply

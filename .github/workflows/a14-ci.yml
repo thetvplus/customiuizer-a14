@@ -1,0 +1,123 @@
+name: A14 CI
+run-name: A14 CI / ${{ github.ref_name }}
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'r[0-9][0-9][0-9][0-9].*'
+    paths-ignore:
+      - '**/*.md'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# New main/PR commits replace obsolete runs; release-tag checks finish normally.
+concurrency:
+  group: a14-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
+
+jobs:
+  fast:
+    name: Fast CI
+    # Removed branches/tags have no candidate code to validate.
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '27.0.1.1+4'
+          problem-matcher: true
+          force-download: true
+          verify-signature: true
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: Select additional checks
+        id: scope
+        run: python tools/ci_scope.py
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+          log-accepted-android-sdk-licenses: false
+
+      - name: Install pinned Android SDK packages
+        run: bash tools/ci_install_android_sdk.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-cleanup: on-success
+
+      - name: Install CI parser
+        run: python -m pip install --disable-pip-version-check -r tools/requirements.txt
+
+      - name: Tag release metadata
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python tools/check_release_metadata.py --require-tag
+
+      # Includes application-source contracts as well as tests of the tools.
+      - name: Python tests and source contracts
+        run: |
+          python tools/check_ci_portability.py
+          python tools/brutal_test_runner.py --config tools/brutal_test_config.json hermeticity
+
+      - name: Tool consistency and independent mutation gates
+        if: steps.scope.outputs.tools == 'true'
+        run: |
+          python tools/brutal_test_runner.py --config tools/brutal_test_config.json determinism
+          python tools/brutal_test_runner.py --config tools/brutal_test_config.json mutate --required-only
+
+      - name: Code, JVM tests and lint
+        run: python tools/verify.py full
+
+      - name: Develop build and fatal lint
+        run: ./gradlew --daemon :app:assembleDevelop :app:lintVitalDevelop
+
+      - name: Require optimized inspection files
+        run: |
+          test -s app/build/outputs/mapping/develop/mapping.txt
+          test -f app/build/outputs/mapping/develop/usage.txt
+          test -s app/build/outputs/mapping/develop/configuration.txt
+
+      - name: Upload develop artifacts for inspection
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: develop-apk-and-mapping
+          path: |
+            app/build/outputs/apk/develop/*.apk
+            app/build/outputs/mapping/develop/mapping.txt
+            app/build/outputs/mapping/develop/usage.txt
+            app/build/outputs/mapping/develop/configuration.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fast-ci-diagnostics
+          path: |
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

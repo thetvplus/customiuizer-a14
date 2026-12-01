@@ -1,0 +1,33 @@
+{
+  "repository": "thetvplus/customiuizer-a14",
+  "trusted_branches": [
+    "main"
+  ],
+  "certificate_sha256": "c0eff2dc4e662717195490da78b12a984c6f2e6bd38acf4edad14d53e3d22e70",
+  "download_repository": "Xposed-Modules-Repo/tv.withaibuild.customiuizer.r14",
+  "community_url": "https://t.me/customiuizerA14",
+  "repository_description": "米客 A14｜CustoMIUIzer A14｜HyperOS 1 / Android 14",
+  "correction_builds": {
+    "r14.27.11": [
+      313
+    ]
+  },
+  "cumulative_releases": {},
+  "published_notes_revisions": {},
+  "commit_identity": {
+    "name": "thetvplus",
+    "email": "123230313+thetvplus@users.noreply.github.com"
+  },
+  "archived_source_snapshots": {},
+  "consolidated_releases": [],
+  "initial_release": {
+    "version_name": "r2612.1",
+    "version_code": 700,
+    "previous_source": "e53558a25660f81ea4bbfa9cafbc53902af3c4b8",
+    "app_tree": "a212c603a516e8a3066bdb49ae1ea4977be32e3c"
+  },
+  "release_target": {
+    "version_name": "r2612.1",
+    "version_code": 700
+  }
+}

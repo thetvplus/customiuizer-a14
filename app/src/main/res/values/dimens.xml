@@ -1,0 +1,16 @@
+<resources>
+
+	<dimen name="preference_item_padding_top">11dp</dimen>
+	<dimen name="preference_item_padding_bottom">11dp</dimen>
+	<dimen name="preference_item_child_padding">16dp</dimen>
+	<dimen name="preference_group_radius">10dp</dimen>
+
+
+	<dimen name="normal_text_size">16sp</dimen>
+	<dimen name="secondary_text_size">13sp</dimen>
+
+
+	<dimen name="miui_notification_modal_menu_icon_size">26dp</dimen>
+
+
+</resources>
