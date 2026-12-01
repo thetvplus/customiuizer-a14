@@ -173,7 +173,7 @@ class CIWorkflowRegressionTest(unittest.TestCase):
         self.assertEqual([], self.scan(changed))
 
     def test_duplicate_or_missing_full_build_is_rejected(self):
-        line = "        run: ./gradlew --no-daemon :app:assembleDevelop :app:lintVitalDevelop"
+        line = next(line for line in self.original().splitlines() if "run:" in line and ":app:assembleDevelop" in line)
         duplicate = "        run: |\n" + ("          " + line.strip().removeprefix("run: ") + "\n") * 2
         for replacement in ("        run: echo missing", duplicate):
             changed = self.original().replace(line, replacement)
