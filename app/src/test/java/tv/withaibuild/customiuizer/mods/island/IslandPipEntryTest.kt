@@ -110,12 +110,13 @@ class IslandPipEntryTest {
 
     @Test fun requestHookPreservesOneNativeCallAndNativeExceptions() {
         observer.capture(owner)
+        val args = listOf(Binder(), Request(10, task()), Transaction())
         var calls = 0
         fun chain(failure: Throwable? = null): XposedInterface.Chain = Proxy.newProxyInstance(
-            XposedInterface.Chain::class.java.classLoader, arrayOf(XposedInterface.Chain::class.java)) { _, method, _ ->
+            XposedInterface.Chain::class.java.classLoader, arrayOf(XposedInterface.Chain::class.java)) { _, method, parameters ->
             when (method.name) {
                 "getThisObject" -> transition
-                "getArgs" -> listOf(Binder(), Request(10, task()), Transaction())
+                "getArg" -> args[parameters!![0] as Int]
                 "proceed" -> { calls++; if (failure != null) throw failure; null }
                 else -> error(method.name)
             }

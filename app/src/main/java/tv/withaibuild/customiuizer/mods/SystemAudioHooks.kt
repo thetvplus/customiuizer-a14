@@ -19,6 +19,7 @@ import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import java.util.concurrent.ConcurrentHashMap
 import tv.withaibuild.customiuizer.mods.utils.HookInstallStateMachine
@@ -197,17 +198,10 @@ object SystemAudioHooks {
 
     private var mMediaController: MediaController? = null
 
-    private fun updateAudioVisualizerState(context: Context?) {
-        if (audioViz == null || context == null) return
-        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager?
-        val isMusicPlaying = am != null && am.isMusicActive
-        var isPlaying = false
-        if (mMediaController == null || mMediaController?.playbackState == null || mMediaController?.playbackState?.state != PlaybackState.STATE_PLAYING) {
-            if (audioViz?.showWithControllerOnly == false) isPlaying = isMusicPlaying
-        } else {
-            isPlaying = isMusicPlaying && mMediaController?.playbackState?.state == PlaybackState.STATE_PLAYING
-        }
-        audioViz?.updateViewState(isPlaying, isKeyguardShowing, isNotificationPanelExpanded)
+    private fun updateAudioVisualizerState() {
+        val view = audioViz ?: return
+        val audio = view.context.getSystemService(AudioManager::class.java)
+        view.updateViewState(audio?.isMusicActive == true, isKeyguardShowing, isNotificationPanelExpanded)
     }
 
     @JvmStatic
@@ -253,7 +247,9 @@ object SystemAudioHooks {
                     }
                     val visFrame = FrameLayout(mContext)
                     visFrame.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                    val audioVizLocal = AudioVisualizer(mContext)
+                    val audioVizLocal = AudioVisualizer(mContext) {
+                        mMediaController?.playbackState?.state == PlaybackState.STATE_PLAYING
+                    }
                     createdVisualizer = audioVizLocal
                     audioVizLocal.tag = AUDIO_VISUALIZER_TAG
                     audioVizLocal.onDisposed = { disposed ->
@@ -382,13 +378,11 @@ object SystemAudioHooks {
                     result = null
                 }
                 try {
-                    val thisObject = chain.thisObject
-
                     val isKeyguardShowingNew = chain.getArg(0) as Boolean
                     if (isKeyguardShowing != isKeyguardShowingNew) {
                         isKeyguardShowing = isKeyguardShowingNew
                         isNotificationPanelExpanded = false
-                        updateAudioVisualizerState(XposedHelpers.getObjectField(thisObject, "mContext") as Context)
+                        updateAudioVisualizerState()
                     }
 
                 } catch (t: Throwable) {
@@ -414,8 +408,7 @@ object SystemAudioHooks {
                     val isNotificationPanelExpandedNew = XposedHelpers.getBooleanField(thisObject, "mPanelExpanded")
                     if (isNotificationPanelExpanded != isNotificationPanelExpandedNew) {
                         isNotificationPanelExpanded = isNotificationPanelExpandedNew
-                        val mNotificationPanel = XposedHelpers.getObjectField(thisObject, "panelView") as FrameLayout
-                        updateAudioVisualizerState(mNotificationPanel.context)
+                        updateAudioVisualizerState()
                     }
 
                 } catch (t: Throwable) {
@@ -426,45 +419,27 @@ object SystemAudioHooks {
         })
 
         ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.NotificationMediaManager", lpparam.classLoader, "updateMediaMetaData", Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val thisObject = chain.thisObject
-                try {
-
-                    if (audioViz == null) { return XposedHelpers.proceedOrThrow(chain, throwable) }
-                    val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
-                    if (!screenAndDoze[0] || screenAndDoze[1]) {
-                        audioViz?.updateScreenOn(false)
-                        return XposedHelpers.proceedOrThrow(chain, throwable)
-                    } else audioViz?.isScreenOn = true
-
-                    val mMediaMetadata = XposedHelpers.getObjectField(thisObject, "mMediaMetadata") as MediaMetadata?
-                    var art: Bitmap? = null
-                    if (mMediaMetadata != null) {
-                        art = mMediaMetadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                        if (art == null) art = mMediaMetadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                        if (art == null) art = mMediaMetadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-                    }
-                    if (art == null) {
-                        val wallpaperMgr = WallpaperManager.getInstance(mContext)
-                        @SuppressLint("MissingPermission")
-                        val wallpaperDrawable = wallpaperMgr.drawable
-                        if (wallpaperDrawable is BitmapDrawable) {
-                            art = wallpaperDrawable.bitmap
-                        }
-                    }
-
-                    mMediaController = XposedHelpers.getObjectField(thisObject, "mMediaController") as MediaController?
-                    updateAudioVisualizerState(mContext)
-                    audioViz?.updateMusicArt(art)
-
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
+            override fun before(callback: BeforeHookCallback) {
+                val view = audioViz ?: return
+                if (!screenAndDoze[0] || screenAndDoze[1]) {
+                    view.updateScreenOn(false)
+                    return
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                view.isScreenOn = true
+                val manager = callback.getThisObject() ?: return
+                mMediaController = XposedHelpers.getObjectField(manager, "mMediaController") as MediaController?
+                updateAudioVisualizerState()
+
+                val metadata = XposedHelpers.getObjectField(manager, "mMediaMetadata") as MediaMetadata?
+                val art = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                    ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                    ?: run {
+                        @SuppressLint("MissingPermission")
+                        val wallpaper = WallpaperManager.getInstance(view.context).drawable
+                        (wallpaper as? BitmapDrawable)?.bitmap
+                    }
+                view.updateMusicArt(art)
             }
         })
     }

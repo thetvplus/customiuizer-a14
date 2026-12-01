@@ -13,14 +13,11 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.ref.WeakReference
-import java.util.concurrent.atomic.AtomicLong
 
 /** Media focus defines the use scene. Foreground navigation never changes music volume. */
 internal object AppVolumeMemoryHooks {
     private const val STORE = "customiuizer_a14_app_volume_v1"
-    @Volatile private var selected: Set<String> = emptySet()
     private val session = VolumeFocusSession()
-    private val owner get() = session.owner
 
     fun install(loader: ClassLoader) {
         val focus = Class.forName("com.android.server.audio.FocusRequester", false, loader)
@@ -39,17 +36,16 @@ internal object AppVolumeMemoryHooks {
         val gained = object : MethodHook() {
             override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
                 if (callback.getThrowable() != null || callback.getArg(0) != AudioManager.AUDIOFOCUS_GAIN) return@guarded
-                if (selected.isEmpty()) return@guarded
+                if (session.selected.isEmpty()) return@guarded
                 val value = callback.getThisObject() ?: return@guarded
                 val packageName = pkg.get(value) as String
                 val callingUid = uid.getInt(value)
                 val usage = (attrs.get(value) as AudioAttributes).usage
-                val accepted = packageName in selected && callingUid / 100000 == 0 && gain.getInt(value) == AudioManager.AUDIOFOCUS_GAIN &&
+                val accepted = callingUid / 100000 == 0 && gain.getInt(value) == AudioManager.AUDIOFOCUS_GAIN &&
                     (usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME)
                 val next = session.gained(value, packageName, callingUid, accepted) ?: return@guarded
-                val version = session.version
                 handler.post { ModuleHelper.guarded {
-                    if (session.canRestore(next, version) && next.pkg in selected) runtime.restore(next, version)
+                    runtime.restore(next)
                 } }
             }
         }
@@ -68,11 +64,11 @@ internal object AppVolumeMemoryHooks {
                 override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
                     if (callback.getThrowable() != null || callback.getArg(0) != AudioManager.STREAM_MUSIC ||
                         callback.getArg(1) == callback.getArg(2) || (callback.getArg(3) as Int and manualFlags) == 0) return@guarded
-                    val current = owner ?: return@guarded
-                    session.manuallyChanged() // Supersedes even an already queued focus restore.
+                    val current = session.owner ?: return@guarded
+                    current.manuallyAdjusted = true // Supersedes even an already queued focus restore.
                     val device = callback.getArg(4) as Int
                     handler.post { ModuleHelper.guarded {
-                        if (owner === current && current.pkg in selected) runtime.remember(current, device)
+                        runtime.remember(current, device)
                     } }
                 }
             })))
@@ -80,13 +76,12 @@ internal object AppVolumeMemoryHooks {
             handles.asReversed().forEach { ModuleHelper.guarded { it.unhook() } }
             throw error
         }
-        selected = AppBehaviorPolicy.read(MainModule.mPrefs).volume
+        session.configure(AppBehaviorPolicy.volumeApps(MainModule.mPrefs))
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) {
                 if (key != null && key != AppBehaviorPolicy.PREFIX + "volume" && key != AppBehaviorPolicy.PREFIX + "volume_apps") return
                 handler.post { ModuleHelper.guarded {
-                    selected = AppBehaviorPolicy.read(MainModule.mPrefs).volume
-                    session.configure(selected)
+                    session.configure(AppBehaviorPolicy.volumeApps(MainModule.mPrefs))
                 } }
             }
         })
@@ -110,7 +105,7 @@ internal object AppVolumeMemoryHooks {
         } } }
 
         private fun ready(target: VolumeFocusSession.Owner): Boolean {
-            if (owner !== target || target.requester.get() == null || target.pkg !in selected || currentUser.invoke(null) != 0) return false
+            if (session.owner !== target || target.requester.get() == null || currentUser.invoke(null) != 0) return false
             val ctx = context ?: ContextResolver.findContext(null)?.also { context = it } ?: return false
             val am = manager ?: ctx.getSystemService(AudioManager::class.java)?.also { manager = it } ?: return false
             if (audio == null) audio = getService.invoke(null, "audio")?.takeIf(service::isInstance)
@@ -127,12 +122,12 @@ internal object AppVolumeMemoryHooks {
                 (it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA || it.audioAttributes.usage == AudioAttributes.USAGE_GAME)
         }
 
-        fun restore(target: VolumeFocusSession.Owner, version: Long, retry: Boolean = true): Unit = identity {
-            if (!session.canRestore(target, version) || !ready(target)) return@identity
+        fun restore(target: VolumeFocusSession.Owner, retry: Boolean = true): Unit = identity {
+            if (!session.canRestore(target) || !ready(target)) return@identity
             // Native multi-audio focus may allow several media owners. Leave their shared stream alone.
             if (otherMedia(target)) {
                 // Allow one finite focus handoff; never keep checking background playback.
-                if (retry) handler.postDelayed({ ModuleHelper.guarded { restore(target, version, false) } }, 250L)
+                if (retry) handler.postDelayed({ ModuleHelper.guarded { restore(target, false) } }, 250L)
                 return@identity
             }
             val am = manager ?: return@identity
@@ -141,16 +136,18 @@ internal object AppVolumeMemoryHooks {
             val saved = memory.get(target.pkg, route) ?: return@identity
             val actual = am.getStreamVolume(AudioManager.STREAM_MUSIC)
             val level = saved.coerceIn(am.getStreamMinVolume(AudioManager.STREAM_MUSIC), am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
-            if (level != actual && session.canRestore(target, version) && target.pkg in selected &&
-                deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) == route) {
+            if (level != actual && deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) == route &&
+                session.canRestore(target)) {
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0) // Native safe-volume/DND/device policy stays authoritative.
             }
         }
 
         fun remember(target: VolumeFocusSession.Owner, route: Int) = identity {
-            if (!ready(target) || otherMedia(target) || route == 0 || deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) != route) return@identity
+            if (route == 0 || !ready(target) || deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) != route || otherMedia(target)) return@identity
             val value = manager!!.getStreamVolume(AudioManager.STREAM_MUSIC)
-            if (memory.put(target.pkg, route, value)) {
+            // getStreamVolume reads the current output, which may have switched since the update.
+            if (deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) == route &&
+                session.owner === target && memory.put(target.pkg, route, value)) {
                 handler.removeCallbacks(persist)
                 handler.postDelayed(persist, 1000L) // Finite coalesced write; no polling or dedicated thread.
             }
@@ -163,28 +160,41 @@ internal object AppVolumeMemoryHooks {
     }
 }
 
-/** Supersession tokens keep delayed work from crossing focus owners or manual intervention. */
+/** Focus and configuration callbacks can arrive on different threads. No Binder work under this lock. */
 internal class VolumeFocusSession {
-    class Owner(val requester: WeakReference<Any>, val pkg: String, val uid: Int)
+    class Owner(val requester: WeakReference<Any>, val pkg: String, val uid: Int) {
+        @Volatile var manuallyAdjusted = false
+    }
     @Volatile var owner: Owner? = null
         private set
-    private val manualVersion = AtomicLong()
-    val version get() = manualVersion.get()
+    @Volatile var selected: Set<String> = emptySet()
+        private set
 
-    fun gained(requester: Any, pkg: String, uid: Int, accepted: Boolean): Owner? {
+    @Synchronized fun gained(requester: Any, pkg: String, uid: Int, accepted: Boolean): Owner? {
+        if (!accepted || pkg !in selected) {
+            owner = null
+            return null
+        }
         if (owner?.requester?.get() === requester) return null
-        owner = null
-        if (!accepted) return null
         return Owner(WeakReference(requester), pkg, uid).also { owner = it }
     }
-    fun released(requester: Any?) { if (owner?.requester?.get() === requester) owner = null }
-    fun configure(selected: Set<String>) { if (owner?.pkg !in selected) owner = null }
-    fun manuallyChanged() { manualVersion.incrementAndGet() }
-    fun canRestore(target: Owner, version: Long): Boolean = owner === target && target.requester.get() != null && this.version == version
+
+    @Synchronized fun released(requester: Any?) {
+        if (owner?.requester?.get() === requester) owner = null
+    }
+
+    @Synchronized fun configure(apps: Set<String>) {
+        if (owner?.pkg !in apps) owner = null
+        selected = apps
+    }
+
+    fun canRestore(target: Owner): Boolean =
+        owner === target && target.requester.get() != null && !target.manuallyAdjusted
 }
 
 /** Bounded by 256 package/route entries. The store is private to system_server's primary user. */
 internal class VolumeMemory {
+    private companion object { const val MAX_SETTING_LENGTH = 32768 }
     private val entries = LinkedHashMap<String, Int>()
     fun get(pkg: String, route: Int): Int? = entries["$pkg@$route"]
     fun put(pkg: String, route: Int, value: Int): Boolean {
@@ -195,10 +205,18 @@ internal class VolumeMemory {
         if (entries.size > 256) entries.remove(entries.keys.first())
         return true
     }
-    fun encode(): String = entries.entries.joinToString(";") { "${it.key}=${it.value}" }
+    fun encode(): String = newestRecords(entries.entries.joinToString(";") { "${it.key}=${it.value}" })
+
+    // Keep whole, most recently changed entries under the Android 14 SettingsState string limit.
+    private fun newestRecords(value: String): String {
+        if (value.length <= MAX_SETTING_LENGTH) return value
+        val separator = value.indexOf(';', value.length - MAX_SETTING_LENGTH - 1)
+        return if (separator < 0) "" else value.substring(separator + 1)
+    }
+
     fun decode(value: String) {
         entries.clear()
-        value.take(32768).split(';').takeLast(256).forEach { entry ->
+        newestRecords(value).split(';').takeLast(256).forEach { entry ->
             val at = entry.lastIndexOf('=')
             if (at > 0 && '@' in entry.substring(0, at)) entry.substring(at + 1).toIntOrNull()?.takeIf { it in 0..1000 }?.let {
                 entries[entry.substring(0, at)] = it

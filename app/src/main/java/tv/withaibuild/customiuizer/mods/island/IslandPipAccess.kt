@@ -184,8 +184,8 @@ internal class IslandPipObserver(private val access: IslandPipAccess,
     internal fun requestHook(): MethodHook = object : MethodHook() {
         override fun after(callback: AfterHookCallback) {
             if (callback.getThrowable() != null) return
-            val args = callback.getArgs()
-            entryRequested(callback.getThisObject() ?: return, args[0] as? IBinder ?: return, args[1] ?: return)
+            entryRequested(callback.getThisObject() ?: return, callback.getArg(0) as? IBinder ?: return,
+                callback.getArg(1) ?: return)
         }
     }
 
@@ -255,8 +255,7 @@ internal class IslandPipObserver(private val access: IslandPipAccess,
         override fun after(callback: AfterHookCallback) {
             if (callback.getThrowable() != null) return
             val native = callback.getThisObject() ?: return
-            val args = callback.getArgs()
-            entryChanged(native, args[0] as? ComponentName, args[1] as? ActivityInfo)
+            entryChanged(native, callback.getArg(0) as? ComponentName, callback.getArg(1) as? ActivityInfo)
         }
     }
     internal fun taskHook(): MethodHook = object : MethodHook() {

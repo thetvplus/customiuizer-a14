@@ -14,6 +14,20 @@ import tv.withaibuild.customiuizer.R
 
 data class NetworkSelectionRow(val id: String, val name: String, val selected: Boolean = false, val current: Boolean = false)
 
+internal inline fun <T> networkSelectionRows(saved: Set<String>, available: List<T>,
+    address: (T) -> String?, name: (T) -> String, current: (String) -> Boolean,
+): List<NetworkSelectionRow> = buildList {
+    val known = HashSet<String>()
+    for (entry in saved) {
+        val id = entry.substringBefore('|')
+        if (known.add(id)) add(NetworkSelectionRow(id, entry.substringAfter('|', ""), selected = true, current = current(id)))
+    }
+    for (item in available) {
+        val id = address(item) ?: continue
+        if (known.add(id)) add(NetworkSelectionRow(id, name(item), current = current(id)))
+    }
+}
+
 @Composable
 fun SettingsNetworkList(actionTitle: String, actionSummary: String, action: () -> Unit,
     selectedTitle: String, availableTitle: String, rows: List<NetworkSelectionRow>, loading: Boolean,

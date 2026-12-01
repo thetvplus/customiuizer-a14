@@ -4,24 +4,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VolumeMemoryTest {
+    @Test fun manualInputBeforeTheGainCallbackQueuesItsRestoreWins() {
+        val session = VolumeFocusSession()
+        session.configure(setOf("music"))
+        val requester = Any()
+        val current = session.gained(requester, "music", 10001, true)!!
+        current.manuallyAdjusted = true
+        assertFalse(session.canRestore(current))
+    }
+
     @Test fun rapidSwitchDeathDisableAndManualInputInvalidatePendingRestores() {
         val session = VolumeFocusSession()
+        session.configure(setOf("app.a", "app.b"))
         val a = Any(); val b = Any()
         val first = session.gained(a, "app.a", 10001, true)!!
-        val revision = session.version
-        assertTrue(session.canRestore(first, revision))
+        assertTrue(session.canRestore(first))
         assertNull(session.gained(a, "app.a", 10001, true)) // Duplicate native gain is not another restore.
-        session.manuallyChanged()
-        assertFalse(session.canRestore(first, revision))
+        first.manuallyAdjusted = true
+        assertFalse(session.canRestore(first))
         val second = session.gained(b, "app.b", 10002, true)!!
-        assertFalse(session.canRestore(first, session.version))
+        assertFalse(session.canRestore(first))
+        first.manuallyAdjusted = true // Late manual callback from the old owner.
         session.released(a) // Delayed release from the old process must not clear the new owner.
-        assertTrue(session.canRestore(second, session.version))
+        assertTrue(session.canRestore(second))
         session.configure(emptySet())
-        assertFalse(session.canRestore(second, session.version))
+        assertFalse(session.canRestore(second))
+        assertNull(session.gained(a, "app.a", 10001, true))
+        session.configure(setOf("app.a"))
         val revived = session.gained(a, "app.a", 10001, true)!!
         session.released(a)
-        assertFalse(session.canRestore(revived, session.version))
+        assertFalse(session.canRestore(revived))
         session.gained(b, "transient", 10003, false)
         assertNull(session.owner)
     }
@@ -46,6 +58,26 @@ class VolumeMemoryTest {
         assertEquals(256, memory.encode().split(';').size)
         assertNull(memory.get("app", 2))
         assertEquals(299, memory.get("app299", 2))
+    }
+
+    @Test fun longPackageNamesKeepTheNewestCompleteRecordsAcrossRestartAndLegacyReads() {
+        val prefix = "com." + "media".repeat(33)
+        val packages = List(256) { "$prefix.player" + it.toString().padStart(3, '0') }
+        val memory = VolumeMemory()
+        packages.forEachIndexed { index, pkg -> memory.put(pkg, 2, index % 10) }
+        val records = packages.mapIndexed { index, pkg -> "$pkg@2=${index % 10}" }
+        val capacity = (32768 + 1) / (records.first().length + 1)
+        val first = packages.size - capacity
+        val saved = memory.encode()
+        assertTrue(saved.length <= 32768)
+        for (stored in listOf(saved, records.joinToString(";"))) {
+            val rebuilt = VolumeMemory().apply { decode(stored) }
+            assertEquals(capacity, rebuilt.encode().split(';').size)
+            assertNull(rebuilt.get(packages[first - 1], 2))
+            for (index in first until packages.size) {
+                assertEquals(index % 10, rebuilt.get(packages[index], 2))
+            }
+        }
     }
 
     @Test fun corruptPersistedValuesAreIgnored() {
