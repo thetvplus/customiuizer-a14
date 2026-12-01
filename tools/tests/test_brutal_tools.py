@@ -202,6 +202,34 @@ class CIWorkflowRegressionTest(unittest.TestCase):
 
 
 class SourceHazardTest(unittest.TestCase):
+    def test_catch_checks_executable_code_and_the_original_error_passed_to_the_project_logger(self):
+        cases = (
+            ("XposedHelpers.log(caught)", False),
+            ("if (debug) XposedHelpers.log(caught)", True),
+            ("XposedHelpers.log(other)", True),
+            ('XposedHelpers.log("fatal error")', True),
+            ("/* throw caught */ return", True),
+            ("FatalErrors.unwrapAndRethrowIfFatal(caught)", False),
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for name, header in (("Sample.kt", "catch (caught: Throwable)"), ("Sample.java", "catch (final Throwable caught)")):
+                path = root / name
+                for statement, expected in cases:
+                    with self.subTest(name=name, statement=statement):
+                        path.write_text("import tv.withaibuild.customiuizer.mods.utils.XposedHelpers;\n"
+                                        + header + " { " + statement + "; }", encoding="utf-8")
+                        findings = source_hazard_scan.scan_file(path, root)
+                        self.assertEqual(expected, any(f.rule == "CATCH_THROWABLE_NO_FATAL" for f in findings))
+                path.write_text("import other.logger.XposedHelpers;\n" + header + " { XposedHelpers.log(caught); }",
+                                encoding="utf-8")
+                self.assertIn("CATCH_THROWABLE_NO_FATAL", [f.rule for f in source_hazard_scan.scan_file(path, root)])
+            path = root / "Shadowed.kt"
+            path.write_text("import tv.withaibuild.customiuizer.mods.utils.XposedHelpers\n"
+                            "fun check(XposedHelpers: Other) { try {} catch (e: Throwable) { XposedHelpers.log(e) } }",
+                            encoding="utf-8")
+            self.assertIn("CATCH_THROWABLE_NO_FATAL", [f.rule for f in source_hazard_scan.scan_file(path, root)])
+
     def test_baseline_refresh_cannot_create_or_accept_new_risk(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
