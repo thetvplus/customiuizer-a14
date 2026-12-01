@@ -146,9 +146,13 @@ val generatePreferenceArtifacts = tasks.register<GeneratePreferenceArtifacts>("g
 
 android {
     namespace = "tv.withaibuild.customiuizer"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     // Keep CI's SDK package pin aligned with the tool actually used by AGP.
-    buildToolsVersion = "36.0.0"
+    buildToolsVersion = "37.0.0"
 
     signingConfigs {
         if (officialRelease) {

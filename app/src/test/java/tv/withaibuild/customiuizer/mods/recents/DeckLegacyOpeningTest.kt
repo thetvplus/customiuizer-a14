@@ -25,8 +25,9 @@ class DeckLegacyOpeningTest {
         val context=RuntimeEnvironment.getApplication()
         val selected=View(context)
         val parent=FrameLayout(context)
+        val gestureBoundary = DeckGestureBoundary()
         val owner=unconstructed(DeckOwner::class.java).apply {
-            setField(this,"gestureBoundary",DeckGestureBoundary())
+            setField(this, "gestureBoundary", gestureBoundary)
             setField(this,"baseAllowed",true);setField(this,"tasksAllowed",true)
             setField(this,"geometryReady",true);setField(this,"transition",1L)
             setField(this,"stack",parent);setField(this,"global",Matrix());setField(this,"local",Matrix())
@@ -97,7 +98,7 @@ class DeckLegacyOpeningTest {
             when(reason) {
                 1 -> setField(f.owner,"transition",0L)
                 2 -> setField(f.owner,"closed",true)
-                3 -> setField(f.owner,"gestureBoundary",DeckGestureBoundary().apply { quickSwitching=true })
+                3 -> f.gestureBoundary.quickSwitching = true
                 4 -> setField(f.geometry,"owned",false)
             }
             val args=arrayOf<Any?>(f.selected,.2f,false,3,Any(),RectF(),RectF())

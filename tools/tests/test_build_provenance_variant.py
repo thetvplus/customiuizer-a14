@@ -34,7 +34,7 @@ def _current_revision() -> str:
 def _run_gradle(*args: str) -> str:
     if not _GRADLEW_PATH.is_file():
         raise unittest.SkipTest(f"gradle wrapper not found: {_GRADLEW_PATH}")
-    cmd = [str(_GRADLEW_PATH), "--no-daemon", "--no-configuration-cache"] + list(args)
+    cmd = [str(_GRADLEW_PATH), "--no-daemon", "--no-configuration-cache", "--console=plain", *args]
     env = os.environ.copy()
     java_home = Path(env.get("JAVA_HOME", "").strip().strip('"'))
     java_name = "java.exe" if sys.platform == "win32" else "java"
@@ -83,7 +83,7 @@ class BuildProvenanceVariantTests(unittest.TestCase):
     def setUpClass(cls):
         cls.revision = _current_revision()
         # Generate all three provenance files and merge them into assets.
-        _run_gradle(
+        output = _run_gradle(
             ":app:mergeDebugAssets",
             ":app:mergeDevelopAssets",
             ":app:mergeReleaseAssets",
@@ -91,6 +91,7 @@ class BuildProvenanceVariantTests(unittest.TestCase):
             f"-PbuildRevision={cls.revision}",
             "-PrequireBuildRevision=true",
         )
+        cls.merge_tasks = re.findall(r"^> Task (\S+)", output, re.M)
 
     def _expected_version(self) -> tuple[str, str]:
         build_file = (_REPO_ROOT / "app" / "build.gradle.kts").read_text(encoding="utf-8")
@@ -143,17 +144,13 @@ class BuildProvenanceVariantTests(unittest.TestCase):
         self.assertNotIn("debug", release_path.as_posix().lower())
 
     def test_assets_depend_on_variant_provenance(self):
-        output = _run_gradle(
-            ":app:mergeDebugAssets", ":app:mergeDevelopAssets", ":app:mergeReleaseAssets",
-            "--dry-run",
-        )
         for variant in _VARIANTS:
             variant_cap = variant.capitalize()
             write_task = f":app:write{variant_cap}BuildProvenance"
             merge_task = f":app:merge{variant_cap}Assets"
-            self.assertIn(write_task, output)
-            self.assertIn(merge_task, output)
-            self.assertLess(output.find(write_task), output.find(merge_task))
+            self.assertIn(write_task, self.merge_tasks)
+            self.assertIn(merge_task, self.merge_tasks)
+            self.assertLess(self.merge_tasks.index(write_task), self.merge_tasks.index(merge_task))
 
     def test_compile_and_lint_independently_depend_on_generators(self):
         for consumer, provenance in (

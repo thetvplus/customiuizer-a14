@@ -10,8 +10,10 @@ import tempfile
 import zipfile
 
 try:
+    from tools.android_sdk import pinned_sdk_paths
     from tools.verify import check_java_runtime, command_environment
 except ModuleNotFoundError:
+    from android_sdk import pinned_sdk_paths
     from verify import check_java_runtime, command_environment
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,8 +24,7 @@ def build(sdk: Path, output: Path) -> Path:
     env = command_environment()
     windows = sys.platform == "win32"
     java_bin = Path(env["JAVA_HOME"]) / "bin" if env.get("JAVA_HOME") else Path()
-    tools = sdk / "build-tools/36.0.0"
-    platform = sdk / "platforms/android-37.0/android.jar"
+    tools, platform = pinned_sdk_paths(sdk)
     def run(args):
         result = subprocess.run([str(a) for a in args], capture_output=True, text=True, env=env, timeout=90)
         if result.returncode:

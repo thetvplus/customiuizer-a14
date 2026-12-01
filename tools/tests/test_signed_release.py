@@ -388,9 +388,14 @@ class ApkTrustTest(unittest.TestCase):
                 release.verify_apk(apk, COMMIT, "r14.24.1", 245)
             with zipfile.ZipFile(apk, "w") as archive:
                 archive.writestr("assets/build-provenance.properties", props + f"sourceCommit={COMMIT}\n")
-            with patch.object(release, "run", side_effect=[BADGING, "", SIGNATURE]):
+            with patch.object(release, "run", side_effect=[BADGING, "", SIGNATURE]) as run:
                 metadata = release.verify_apk(apk, COMMIT, "r14.24.1", 245)
                 self.assertEqual(hashlib.sha256(apk.read_bytes()).hexdigest(), metadata["apk_sha256"])
+            installer = (REPO_ROOT / "tools/ci_install_android_sdk.sh").read_text(encoding="utf-8")
+            version = re.search(r'^BUILD_TOOLS_PACKAGE="build-tools;([^"]+)"$', installer, re.M)[1]
+            expected_tools = Path(temp) / "build-tools" / version
+            self.assertEqual([Path(call.args[0]) for call in run.call_args_list],
+                             [expected_tools / name for name in ("aapt", "zipalign", "apksigner")])
 
     def test_candidate_tampering_is_rejected_before_android_verification(self):
         record=build_run()

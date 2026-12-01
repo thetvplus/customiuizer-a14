@@ -210,9 +210,9 @@ Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析�
 - 仓库例行检查收敛到 [Fast CI](../TESTING.md#ci)。停用 CodeQL Default setup、Dependabot 告警及安全更新，退役手动 Kotlin CodeQL 和独立依赖图工作流。仓库技能保留 A14 实施、回归、性能、构建和协作入口，移除专项安全审计技能及无入口的代理定义。具体功能与构建问题按调用链验证。
 - 旧版 Guava、Bouncy Castle、Commons Lang 和 HttpClient 的告警曾来自 AGP 独立的 `androidLintTool`。补齐版本约束后，定向 Lint 通过，APK / JVM 测试运行时依赖清单与修复前一致。2026-11-18，GitHub 在当时提交的依赖图上报告 0 条开放的 Dependabot 告警。
 - Gradle Wrapper 升至 9.9.3，发行包和 Wrapper JAR 已按官方 SHA-256 核对。发行包内置 Guava 33.7.2-jre，已包含 CVE-2026-102554 的修复。工程版本使用 AGP 9.5.3、DexKit 2.3.1 和 Robolectric 4.18.1，可约束的宿主依赖继续使用 Guava 33.8.0-jre 和 Bouncy Castle 1.87。[Gradle 发行说明](https://docs.gradle.org/9.9.3/release-notes.html) · [Guava 修复版本](https://github.com/google/guava/releases/tag/v33.7.2)
-- 本机 Oracle JDK 与 CI Temurin 均使用 27.0.1.1。CI 保留发行包签名校验，JVM 目标为 26。Compose BOM 2026.11.01 需要 compileSdk 37.1，当前工程继续使用 compileSdk 37。[Oracle 发行说明](https://www.oracle.com/java/technologies/javase/27-0-1-1-relnotes.html) · [Temurin 发布](https://github.com/adoptium/temurin27-binaries/releases/tag/jdk-27.0.1.1%2B4) · [Compose 2026 年 11 月更新](https://developer.android.com/blog/posts/jetpack-compose-november-2026-release)
+- 本机 Oracle JDK 与 CI Temurin 均使用 27.0.1.1。CI 保留发行包签名校验，JVM 目标为 26。编译 SDK 与 Build Tools 提升至 37.2 / 37.0.0，Compose BOM 提升至 2026.11.01，JVM 测试用 DynamicAnimation 提升至 1.1.0。开发、CI 与签名构建 Python 由 .python-version 固定为 3.15.2，解析库使用 PyYAML 6.0.4。[Oracle 发行说明](https://www.oracle.com/java/technologies/javase/27-0-1-1-relnotes.html) · [Temurin 发布](https://github.com/adoptium/temurin27-binaries/releases/tag/jdk-27.0.1.1%2B4) · [Compose 2026 年 11 月更新](https://developer.android.com/blog/posts/jetpack-compose-november-2026-release)
 - 应用列表清理和最近任务旧值转换使用 `apply()` 发布内存值并异步持久化。偏好合同迁移继续同步提交并返回真实结果。系统保存提示对 `/sdcard/` 的处理仅识别宿主消息中的旧路径拼写。控制中心的步数 View 由插件创建，继续使用原生主题和 `TextView`，只在该类声明 AppCompat Lint 例外。
-- JDK 27 的 JVM 回归仍报告 DECK 测试夹具通过 `ReflectionHelpers` 写入 `final` 字段。后续用构造流程重建这些夹具，保留生产字段的只读合同与现有 JVM 访问限制。
+- DECK 连续性测试使用真实 `DeckOwner.Card` 构造和释放路径。依赖 Launcher 私有 ABI 的 owner 与桥接夹具仍有反射初始化待替换。构建来源测试复用实际合并任务的执行顺序，Compile 和 Lint 的依赖仍分别验证。
 - 本地使用 JDK 27.0.1.1 验证 4,613 项 JVM 测试、完整 Debug Lint、Develop/R8 和 APK Hook API 边界。Debug Lint 有 0 个错误、327 个警告。AGP、Lint、JVM 测试和 Develop 的实际依赖图已核对，Develop 运行时仅包含本轮更新的 Commons Lang。
 
 ## 验证与证据

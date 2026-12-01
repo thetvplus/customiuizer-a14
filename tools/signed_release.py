@@ -21,9 +21,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 try:
+    from tools.android_sdk import pinned_sdk_paths
     from tools.verify_apk_provenance import verify_apk_provenance
     from tools.check_release_metadata import CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, source_changelogs, source_tag, tag_order
 except ModuleNotFoundError:
+    from android_sdk import pinned_sdk_paths
     from verify_apk_provenance import verify_apk_provenance
     from check_release_metadata import CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, source_changelogs, source_tag, tag_order
 
@@ -422,7 +424,7 @@ def check_signature(signature: str) -> None:
 
 def verify_apk(apk: Path, sha: str, name: str, code: int) -> dict:
     require(bool(SHA.fullmatch(sha)), "Invalid source SHA")
-    tools = Path(os.environ["ANDROID_HOME"]) / "build-tools" / "36.0.0"
+    tools, _ = pinned_sdk_paths(Path(os.environ["ANDROID_HOME"]))
     badging = run(str(tools / "aapt"), "dump", "badging", str(apk))
     check_badging(badging, name, code)
     run(str(tools / "zipalign"), "-c", "-P", "16", "4", str(apk))
