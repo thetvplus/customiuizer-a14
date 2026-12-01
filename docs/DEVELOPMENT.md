@@ -43,7 +43,7 @@ GitHub CLI / API 仅作为已有 Git 网络故障证据下的备用路径。先�
 
 ## 环境
 
-- 使用 JDK 27.0.1.1，`JAVA_HOME` 指向 JDK 根目录。构建 CI 与正式签名使用同版本的 Temurin。Gradle daemon 与 Java toolchain 使用 27，Kotlin 2.4.21 的 Java / Kotlin 字节码目标统一为 26。D8 / R8、Host 测试和 A14 运行期 API 分别验证。
+- 使用 JDK 27.0.1.1，`JAVA_HOME` 指向 JDK 根目录。构建 CI 与正式签名固定到 Temurin 27.0.1.1+4。Gradle daemon 与 Java toolchain 使用 27，Kotlin 2.4.21 的 Java / Kotlin 字节码目标统一为 26。D8 / R8、Host 测试和 A14 运行期 API 分别验证。
 - Gradle Wrapper 固定发行包版本和官方 SHA-256。更新 JDK 后核对 daemon、编译工具链及 JVM 测试实际选择的运行时。CI 的 Temurin 安装保留强制下载和签名验证。
 - 开发、CI 与签名构建使用 [.python-version](../.python-version) 的 Python 版本。运行 `python -m pip install -r tools/requirements.txt` 安装工具依赖。Windows 可设置 `$env:PYTHONUTF8='1'` 统一子进程编码。
 - 编译使用 Android SDK 37.2 与 Build Tools 37.0.0，安装项见 [ci_install_android_sdk.sh](../tools/ci_install_android_sdk.sh)；本机 `local.properties` 的 `sdk.dir` 指向 SDK 根目录，不入库。compileSdk 不改变 minSdk / targetSdk 34 的运行边界。
