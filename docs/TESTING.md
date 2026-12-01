@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | **Quick** | 文档：`python tools/check_docs.py`；导航 / 功能地图输入变化时加 `python tools/generate_feature_map.py --check`。叶子 Python 工具：受影响的 `tools/tests/test_*.py` 和相关消费者 / 静态契约。局部产品修复：`python tools/verify.py fast --changed --tests <TestClassName>`；无对应行为测试时用 `fast --changed` 编译并补充能识别实际缺陷的验证。纯名称 / 文案调整检查相关资源与引用，无打包疑问时无需 APK。 | 目标完成、完整 diff 已审、受影响的必要检查通过，再做 `git diff --check`；不因收口自动追加 Full / 全量 Python / APK。 |
 | **Standard** | 跨模块迭代、页面行为或生成链变化：`python tools/verify.py fast --tests <TestClassName> <RelatedTestClassName>` 加关联回归；工具 / 生成器跨多个消费者时运行相关工具测试，范围无法可靠界定时运行全量工具测试。资源打包、Manifest 或变体行为变化时做必要构建。 | 调用方、生成 / 持久化输入及失败路径均有覆盖；构建不能代替行为回归。 |
-| **Deep** | 复杂 Hook、共享状态、并发、安全 / 兼容及构建边界变化：验证实际受影响的调用、所有权、异常和释放路径。公共运行边界变化或定向证据无法界定影响时执行 `python tools/verify.py full`；工具链整体受影响才运行全量工具测试。涉及打包 / R8 / 类加载时运行 `:app:assembleDevelop :app:lintVitalDevelop` 及相应输出 / API 检查；涉及工具 / CI / catalog / matrix 时补对应的确定性与独立 mutation。ROM 行为或设备性能结论须有对应目标样本与实机证据。 | 受影响契约验证完整，回退范围明确；“性能”“Hook”等关键词本身不触发全量审计。设备不可用则保留待验，不把 Host / 构建通过写成 ROM 或设备通过。 |
+| **Deep** | 复杂 Hook、共享状态、并发、兼容及构建边界变化：验证实际受影响的调用、所有权、异常和释放路径。公共运行边界变化或定向证据无法界定影响时执行 `python tools/verify.py full`；工具链整体受影响才运行全量工具测试。涉及打包 / R8 / 类加载时运行 `:app:assembleDevelop :app:lintVitalDevelop` 及相应输出 / API 检查；涉及工具 / CI / catalog / matrix 时补对应的确定性与独立 mutation。ROM 行为或设备性能结论须有对应目标样本与实机证据。 | 受影响契约验证完整，回退范围明确；“性能”“Hook”等关键词本身不触发全量审计。设备不可用则保留待验，不把 Host / 构建通过写成 ROM 或设备通过。 |
 | **Release** | 正式版本准备、签名、候选晋升、双仓发布 / 恢复：使用既有 [RELEASE](RELEASE.md) 工作流及其 exact master CI、版本、双语记录、历史证书、来源和原候选约束。 | 按该工作流的收据与双端读回验收；不得用 Quick / Standard 或本地通过替代正式门禁。 |
 
 修改 `.github/`、发布工具、验证器、基线、契约扫描器、catalog / matrix、共享生成器或依赖配置时，按影响至少 Standard；影响门禁可信度、签名、产物或公共运行边界则 Deep，并读取受影响的正式发布合同。工具文件不因扩展名为 Python 就归 Quick。发布流程的代码维护不自动授权签名或公开发行。
@@ -71,9 +71,7 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 
 同一 job 执行 Python / 源码契约、Full、一次 Develop 和 fatal lint；所有成功运行保留唯一 Develop APK 与 mapping，R8 输出始终检查。工具 / CI / catalog / matrix、tag 和手动运行另做矩阵确定性与必需独立 mutation。需要诊断可重复性时才做两次隔离构建与 `apk_semantic_diff.py`，不加入日常 CI。
 
-CodeQL Default setup 持续扫描 Python 和 Actions。master 上的手动 [Kotlin CodeQL](../.github/workflows/a14-codeql-kotlin.yml) 使用项目 JDK、SDK 和 Gradle 编译生产 Kotlin / Java，由 `check_codeql_extraction.py` 核对主源码提取及 Kotlin 代码指标，SARIF 保留 7 天。Java/Kotlin 的持续告警接入仍待 Advanced setup，迁移前保留现有默认扫描。提取试验和待办见[路线图](maintenance/A14_REFINEMENT_ROADMAP.md#仓库安全待办)。
-
-[依赖图](../.github/workflows/a14-dependency-graph.yml) 单独手动运行，只解析依赖并由隔离作业提交，不重复 CI 或构建 APK。仓库 Actions 白名单须同时允许 `setup-gradle` 与 `dependency-submission`，不能只允许前者而留下失效入口。
+已停用自动代码扫描和依赖告警。具体问题沿受影响的调用链取证，按[执行分级](#执行分级)选测。涉及现有功能取舍时遵循 [AGENTS 的产品规则](../AGENTS.md#产品与取舍)。
 
 master / PR 新提交取消旧运行，tag 正常完成。产物请求保留期见 [CI 配置](../.github/workflows/a14-ci.yml)，实际到期时间以 GitHub 的 `expires_at` 为准。正式发布与恢复见 [RELEASE](RELEASE.md)，运行与产物的保留依据见 [Actions 清理](RELEASE.md#actions产物与证明清理)。
 
@@ -91,7 +89,7 @@ python tools/brutal_test_runner.py --config tools/brutal_test_config.json mutate
 python tools/brutal_test_runner.py --config tools/brutal_test_config.json mutate --behavior-only
 ```
 
-行为 mutation 按需执行，从已提交 HEAD 建临时 worktree，先运行相同命令的干净基线；基线失败不能计作检出。普通 CI 的 required-only 继续覆盖静态安全门禁，不以测试代码自身识别 mutation。
+行为 mutation 按需执行，从已提交 HEAD 建临时 worktree，先运行相同命令的干净基线；基线失败不能计作检出。普通 CI 的 required-only 继续覆盖静态运行与构建契约，不以测试代码自身识别 mutation。
 
 底层 `verify.py behavior --tests <完整类名>` 强制重跑 JVM 任务并检查新 JUnit：0 执行通过，1 仅实际测试失败，2 整类未执行，3 编译 / 工具 / 环境 / 陈旧或矛盾报告。只有 1 计独立检出并保留失败摘要；不接收 mutation 名称。
 

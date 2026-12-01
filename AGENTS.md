@@ -15,7 +15,8 @@
 ## 产品与取舍
 
 - 仅支持 HyperOS 1 / Android 14 / SDK 34、`arm64-v8a`、libxposed API 102。身份和 SDK 以构建配置及静态门禁为准，支持边界见 [COMPATIBILITY](COMPATIBILITY.md)。
-- **Performance-First**：在正确、安全、兼容及宿主稳定的前提下，优先响应速度、帧稳定性和持续运行成本，减少 CPU / GPU、内存、Binder、分配与唤醒。不要为代码短、APK 小或架构形式牺牲运行性能；保留核心功能、布局、手势和动画契约，非必要效果可让位于性能。
+- **功能优先**：A14 是用户主动配置的 LSPosed 模块。按现有功能、开关、默认值和适用范围交付。遇到具体安全问题，先核对触发条件、影响和调用链，优先修复问题并保留功能。因安全理由移除、隐藏、默认关闭、缩小适用范围或用降级行为替代现有功能，须经用户明确授权。
+- **Performance-First**：在功能正确、兼容及宿主稳定的前提下，优先响应速度、帧稳定性和持续运行成本，减少 CPU / GPU、内存、Binder、分配与唤醒。不要为代码短、APK 小或架构形式牺牲运行性能；保留核心功能、布局、手势和动画契约，非必要效果可让位于性能。
 - 关键路径按 **Predictive Preparation + Lazy Activation + Incremental Execution** 实施，详见[优化门禁](docs/OPTIMIZATION_GATES.md#关键路径优化原则)。有界资源交换须说明收益、所有者、失效、释放和回退；设备提速、帧率或功耗结论必须实测。
 - Hook 调用 / 异常、单次安装、ClassLoader、生命周期、G4 曲率及单一材质的权威合同在 [ARCHITECTURE](ARCHITECTURE.md#运行时不变量)。设置由 `app/settings` 生成 Compose；宿主 Hook 使用原生 View / Canvas，不加载 Compose。
 - 生产源码不保留测试替身、开发采样或只剩测试调用的历史实现。诊断须源码集隔离，不能只靠 BuildConfig / R8；仓库资产、生产源码、APK 打包和运行初始化分别判断。删除前核对直接调用、反射字符串、Manifest / XML、生成器、JNI / R8 与外部入口，同时移除失去对象的测试 / mutation，保留有效行为回归。

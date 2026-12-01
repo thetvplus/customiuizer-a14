@@ -148,7 +148,7 @@ gh workflow run a14-promote-release.yml --ref master -f destination=docs-only -f
 
 清理先盘点并固定具体 ID，写入前重新查询活动状态和引用，删除后重新查询实际结果。使用已有 `gh` 与官方 API，不添加常驻清理服务，也不给正常发布作业增添删除权限。
 
-保留活动运行、开放 PR 与进行中任务的证据、当前 exact master CI、文档仍引用的运行、有效设备验收 CI，以及当前 CodeQL 和依赖图的成功基线。按两仓 Release Notes 与公开 metadata 核对正式来源，保留签名 run / attempt、对应 exact CI、可恢复 Artifact 和相关恢复运行。签名运行最终失败时也可能已有可恢复候选。
+保留活动运行、开放 PR 与进行中任务的证据、当前 exact master CI、文档仍引用的运行和有效设备验收 CI。按两仓 Release Notes 与公开 metadata 核对正式来源，保留签名 run / attempt、对应 exact CI、可恢复 Artifact 和相关恢复运行。签名运行最终失败时也可能已有可恢复候选。
 
 双仓发行完成核验或候选确认撤回后，按授权清理已替代、无引用及无恢复用途的历史运行。删除 run 会一并删除附件与日志，先检查附件并把仍需留存的记录归档到仓库外，再逐项删除并读回。正式 APK、签名身份、SHA-256、必要构建来源元数据和有效 Git 历史始终保留。
 
