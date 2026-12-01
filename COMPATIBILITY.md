@@ -65,6 +65,7 @@ r14.23.3 起最低要求 API 102，直接使用原生 Hook 安装和 Service 能
 - 已批准的功能减法、旧偏好清理及升级兼容统一见[退役说明](docs/maintenance/A14_FEATURE_RETIREMENTS.md)；不能从单样本目标缺失外推全部 ROM 的系统能力。
 - “修复动画”仅保留有证据的 SpringAnimator 路径，具体取舍见[遗留语义合同](docs/maintenance/LEGACY_SEMANTIC_CALIBRATION.md#需保留的行为)。
 - 详细网速样式与原生样式的可编辑范围、存储保留及重启语义见[遗留语义合同](docs/maintenance/LEGACY_SEMANTIC_CALIBRATION.md#需保留的行为)。
+- 双排状态栏的挖孔通知区域已有 Android 14 布局测量证据，电池信息重挂载已有回归覆盖。Redmi K50 Ultra 定制 ROM 的最终显示仍待该 ROM 的直接证据。[当前维护边界](docs/maintenance/A14_REFINEMENT_ROADMAP.md#当前维护边界)
 - 国际版隐藏远程检测拦截且不安装该 Feature；国内版保留。旧 Global GuardProvider 查询与样本哈希见[退役说明](docs/maintenance/A14_FEATURE_RETIREMENTS.md#局部裁剪与-rom-条件)，CN / TW 新样本边界见上文；零命中不能证明其他地区目标不存在。
 
 ## 仍需专项取证

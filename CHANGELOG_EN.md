@@ -29,6 +29,7 @@ versionCode 316. Changes since r14.27.11-313:
 - The app icon loader owns its cache. Partial source hazard scans preserve the scope of the full review baseline.
 - Updated the Android SDK, Compose and Python build tools. The runtime target remains HyperOS 1 on Android 14.
 - Fast CI reports JVM test and Android lint counts in the job summary and keeps additional compiler diagnostics in expandable log groups. Develop and signed candidate artifacts use the repository’s 14-day retention limit.
+- Release verification reads the V2 certificate report from Build Tools 37 and checks that the sole signer uses the same certificate as previous releases.
 
 ## r14.27.11-313 — 2026-11-28
 
