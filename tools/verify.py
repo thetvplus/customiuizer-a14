@@ -17,7 +17,6 @@ Examples:
 from __future__ import annotations
 
 import argparse
-import html
 import os
 import re
 import shutil
@@ -187,8 +186,7 @@ def gradle(*tasks: str) -> int:
     if not GRADLEW_PATH.exists():
         fail(f"gradle wrapper not found: {GRADLEW_PATH}")
     revision = resolve_build_revision()
-    daemon = "--daemon" if os.environ.get("GITHUB_ACTIONS") == "true" else "--no-daemon"
-    command = [str(GRADLEW_PATH), daemon, f"-PbuildRevision={revision}", *tasks]
+    command = [str(GRADLEW_PATH), "--no-daemon", f"-PbuildRevision={revision}", *tasks]
     # Optional agent-owned compact-output workflow. CI/default execution retains
     # its current launcher and gates; mutation worktrees inherit this context.
     managed_runner = os.environ.get("A14_GRADLE_RUNNER")
@@ -356,14 +354,6 @@ def fast(tests: list[str] | None, changed: bool = False, staged: bool = False) -
             return 0
         if any(p.startswith("app/src/test/") or is_android_build_input(p) for p in paths):
             return gradle("testDebugUnitTest")
-        registry_package = "tv.withaibuild.customiuizer.mods.utils"
-        registry_owners = ("StatusBarDisplayRegistry", "WeakIdentityMap", "OwnedRegistrations")
-        directory = "app/src/main/java/" + registry_package.replace(".", "/")
-        if any(f"{directory}/{owner}.kt" in paths for owner in registry_owners):
-            filters = []
-            for owner in registry_owners:
-                filters.extend(("--tests", f"{registry_package}.{owner}Test"))
-            return gradle("testDebugUnitTest", *filters)
     return gradle("compileDebugKotlin", "compileDebugJavaWithJavac")
 
 
@@ -372,8 +362,6 @@ def full() -> int:
     if code:
         return code
 
-    build = REPO_ROOT / "app/build"
-    before = verification_report_times(build)
     code = gradle(
         "compileDebugKotlin",
         "compileDebugJavaWithJavac",
@@ -381,71 +369,8 @@ def full() -> int:
         "lintDebug",
     )
     if code:
-        report_gradle_failure(build, before)
         return code
-    return report_full_results(build)
-
-
-def verification_report_times(build: Path) -> dict[Path, int]:
-    junit = build / "test-results/testDebugUnitTest"
-    reports = [*junit.glob("TEST-*.xml"), build / "reports/lint-results-debug.xml"]
-    times = {}
-    for path in reports:
-        try:
-            times[path] = path.stat().st_mtime_ns
-        except FileNotFoundError:
-            continue
-        except OSError as error:
-            print(f"verify: cannot inspect {path.name}: {error}", file=sys.stderr)
-    return times
-
-
-def report_gradle_failure(build: Path, before: dict[Path, int]) -> None:
-    """Surface current failing cases without attributing an old report to a compile failure."""
-    details: list[str] = []
-    limit = 20
-    count = 0
-
-    def record(label: str, reason: str) -> None:
-        nonlocal count
-        count += 1
-        if count <= limit:
-            details.append(" ".join(f"{label} — {reason}".split())[:320])
-
-    lint = build / "reports/lint-results-debug.xml"
-    for path, modified in sorted(verification_report_times(build).items()):
-        if before.get(path) == modified:
-            continue
-        try:
-            root = ET.parse(path).getroot()
-        except (OSError, ET.ParseError) as error:
-            print(f"verify: cannot read {path.name}: {error}", file=sys.stderr)
-            continue
-        if path == lint:
-            for issue in root.findall("issue"):
-                if issue.get("severity") in ("Fatal", "Error"):
-                    location = issue.find("location")
-                    where = "" if location is None else f" {location.get('file', '')}:{location.get('line', '?')}"
-                    record(f"Lint {issue.get('id', 'unknown')}{where}", issue.get("message", ""))
-        else:
-            for case in root.findall("testcase"):
-                for problem in case:
-                    if problem.tag in ("failure", "error"):
-                        record(f"{case.get('classname', root.get('name', ''))}.{case.get('name', '?')}",
-                               problem.get("message") or problem.get("type") or problem.tag)
-    if count > limit:
-        details.append(f"{count - limit} more findings in the reports.")
-    if not details:
-        details.append("No current JVM or lint failure was reported. See the failed Gradle task in the log.")
-    print("Gradle failure details:")
-    for detail in details:
-        print(f"  - {detail}")
-    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
-        try:
-            with open(summary, "a", encoding="utf-8") as stream:
-                print("### Gradle failure details\n\n<pre>" + html.escape("\n".join(details)) + "</pre>", file=stream)
-        except OSError as error:
-            print(f"verify: cannot write step summary: {error}", file=sys.stderr)
+    return report_full_results(REPO_ROOT / "app/build")
 
 
 def report_full_results(build: Path) -> int:

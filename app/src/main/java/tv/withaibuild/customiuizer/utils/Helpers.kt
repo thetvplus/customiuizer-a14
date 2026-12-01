@@ -256,7 +256,7 @@ object Helpers {
             }
             addAppWithDualUser(launchable, app, pm, dualUserMethod)
         } catch (t: Throwable) {
-            XposedHelpers.log(t)
+            t.printStackTrace()
         }
         launchable.sortWith(appLabelComparator)
         launchableAppsList = launchable
@@ -282,7 +282,7 @@ object Helpers {
             seenPackages.add(packageName)
             addAppWithDualUser(result, app, pm, dualUserMethod)
         } catch (e: Throwable) {
-            XposedHelpers.log(e)
+            e.printStackTrace()
         }
         result.sortWith(appLabelComparator)
         return result
@@ -339,7 +339,6 @@ object Helpers {
                 return try {
                     pm.getActivityInfo(ComponentName(pkgActArray[0], pkgActArray[1]), 0).loadLabel(pm).toString()
                 } catch (e: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(e)
                     null
                 }
             } else if (pkgActArray[0].isNotBlank()) {
@@ -347,7 +346,6 @@ object Helpers {
                     val ai = pm.getApplicationInfo(pkgActArray[0], 0)
                     pm.getApplicationLabel(ai)
                 } catch (e: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(e)
                     null
                 }
             }
@@ -371,14 +369,12 @@ object Helpers {
                 return try {
                     pm.getActivityIcon(ComponentName(pkgActArray[0], pkgActArray[1]))
                 } catch (e: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(e)
                     null
                 }
             } else if (pkgActArray[0].isNotBlank()) {
                 return try {
                     pm.getApplicationIcon(pkgActArray[0])
                 } catch (e: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(e)
                     null
                 }
             }
@@ -413,7 +409,6 @@ object Helpers {
                 else -> null
             }
         } catch (t: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(t)
             null
         }
     }
@@ -510,7 +505,7 @@ object Helpers {
                             }
                         } catch (t: Throwable) {
                             FatalErrors.rethrowIfFatal(t)
-                            XposedHelpers.log(t)
+                            t.printStackTrace()
                         }
                     }
                     eventType = xml.next()
@@ -518,7 +513,7 @@ object Helpers {
             }
         } catch (t: Throwable) {
             FatalErrors.rethrowIfFatal(t)
-            XposedHelpers.log(t)
+            t.printStackTrace()
         }
     }
 

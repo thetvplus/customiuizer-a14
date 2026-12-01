@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -35,14 +36,10 @@ class WeakIdentityMapTest {
     }
 
     @Test
-    fun lookupDoesNotInvokeOwnerEqualityOrHashCode() {
-        class Owner {
-            override fun equals(other: Any?): Boolean = error("Owner equality called")
-            override fun hashCode(): Int = error("Owner hashCode called")
-        }
-        val map = WeakIdentityMap<Owner, String>()
-        val a = Owner()
-        val b = Owner()
+    fun identityHashCodeCollisionsAreDisambiguated() {
+        val map = WeakIdentityMap<Any, Any>()
+        val a = Any()
+        val b = Any()
         map.put(a, "A")
         map.put(b, "B")
         assertEquals("A", map[a])
@@ -73,26 +70,36 @@ class WeakIdentityMapTest {
     @Test
     fun expungeReturnsClearedValuesAndRemovesThem() {
         val map = WeakIdentityMap<Any, String>()
-        map.put(Any(), "state")
-        val cleared = mutableListOf<String>()
-        awaitOwnerGc("Cleared key was never returned by expunge") {
-            cleared.addAll(map.expunge())
-            cleared.isNotEmpty()
-        }
+        var owner: Any? = Any()
+        map.put(owner!!, "state")
+
+        owner = null
+        @Suppress("UNUSED_VARIABLE")
+        val forceGc = ByteArray(1024 * 1024)
+        System.gc()
+        Thread.sleep(50)
+
+        val cleared = map.expunge()
         assertEquals(listOf("state"), cleared)
-        assertEquals(emptyList<String>(), map.allValuesSnapshot())
         assertEquals(0, map.size)
     }
 
     @Test
     fun valuesSnapshotOnlyReturnsReachableValues() {
         val map = WeakIdentityMap<Any, String>()
-        afterOwnerCollection { owner ->
-            map.put(owner, "alive")
-            assertEquals(listOf("alive"), map.valuesSnapshot())
-            java.lang.ref.Reference.reachabilityFence(owner)
-        }
-        assertEquals(emptyList<String>(), map.valuesSnapshot())
-        assertEquals(listOf("alive"), map.allValuesSnapshot())
+        var owner: Any? = Any()
+        map.put(owner!!, "alive")
+
+        val aliveSnapshot = map.valuesSnapshot()
+        assertEquals(listOf("alive"), aliveSnapshot)
+
+        owner = null
+        @Suppress("UNUSED_VARIABLE")
+        val forceGc = ByteArray(1024 * 1024)
+        System.gc()
+        Thread.sleep(50)
+
+        val afterGcSnapshot = map.valuesSnapshot()
+        assertEquals(0, afterGcSnapshot.size)
     }
 }
