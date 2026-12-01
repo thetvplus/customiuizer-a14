@@ -19,7 +19,7 @@ GitHub 管理的 PR 引用、缓存及外部克隆可能仍保留旧对象；主
 ## 版本与记录
 
 - 仅发行 HyperOS 1 / Android 14 / SDK 34 / arm64-v8a，保持既有 applicationId、libxposed API 102 与历史签名证书。
-- 正式版本使用 `rYYMM.N`。YYMM 取首次公开源码发行时的 UTC 年月，N 从 1 开始，同月逐次加一，跨月重置。首个候选为 `r2612.1`（317），承接 `r14.27.13`（316）。Android 安装升级按独立递增的 versionCode 和历史签名校验。
+- 正式版本使用 `rYYMM.N`。YYMM 取首次公开源码发行时的 UTC 年月，N 从 1 开始，同月逐次加一，跨月重置。首个候选为 `r2612.1`（700），承接 `r14.27.13`（316）。Android 安装升级按独立递增的 versionCode 和历史签名校验。
 - Gradle 声明 APK 的 versionName 和 versionCode。源码 Tag 和两仓 Release 标题使用 versionName，下载仓按 [Xposed 索引合同](https://github.com/Xposed-Modules-Repo/submission#repository-structure)使用 `<versionCode>-<versionName>`。两端绑定同一正式源码提交与 APK。
 - 正式发行后保留 Tag、提交、APK 和元数据。后续修复使用下一发行序号。旧 `r14.x.y` 和历史修正标签继续按原身份核验与恢复。
 - README 的源码版本不代表公开状态；以两仓库 Release 及实际资产读回判断是否完成发行。
@@ -30,7 +30,7 @@ GitHub 管理的 PR 引用、缓存及外部克隆可能仍保留旧对象；主
 
 1. 普通 [A14 CI](../.github/workflows/a14-ci.yml) 保持无正式密钥的现有验证；PR、fork、失败 CI、非 master 或已过期 SHA 不能触发正式签名。纯 Markdown 的现有跳过策略不变。
 2. [A14 Signed Build](../.github/workflows/a14-signed-build.yml) 只接受原生 master 事件。`workflow_run` 复查原 CI 的仓库、workflow ID / path、事件、SHA、完成状态与 attempt，并要求仍为当前 master。手动入口也只信任原生 ref / SHA，不接收源码选择输入。
-3. 已公开的当前版本正常跳过，不初始化 JDK / SDK 或签名。未公开版本先核对指定正式目标、版本递增、完整双语记录、两种基线及 Environment 分支限制。
+3. 仅整合源码时省略 `release-policy.json` 的 `release_target`，主干 CI 成功后跳过签名和发布。已公开的当前版本正常跳过，不初始化 JDK / SDK 或签名。未公开版本先核对指定正式目标、版本递增、完整双语记录、两种基线及 Environment 分支限制。
 4. 签名前重查 exact master 与成功 CI，复用该 CI 的源码、Host、工具、lint、Develop / R8 结果。签名作业只补一次正式 Release 构建、fatal lint、R8 产物及 APK 检查，不再自调度第二条签名运行。
 5. 签名与发布分别使用 `release-signing`、`release-publishing`。两环境均仅允许 master branch，无 Required reviewer、等待计时或外部人工批准；脚本发现配置漂移即失败。普通 CI 不取得正式密钥。
 6. 发布先检查两端现有版本、tag、草稿、资产和跨仓凭据；源码公开并核验后才写入下载仓库。两个发布入口共用 `a14-release-publish` 锁。
@@ -92,7 +92,7 @@ gh workflow run a14-signed-build.yml --ref master -f destination=actions-only
 - 校验“说明基线 → 当前稳定安全基线 → 最终候选”的 Git 祖先关系，并查看说明基线到候选 exact SHA 的完整 diff。双语 `自 … 起的变更 / Changes since …` 使用说明基线。
 - 阶段总结从正式源码核对仍有效的能力。下一阶段使用当前正式标签作为起点。旧版对照需要原始记录时查发行标签或私有归档。
 
-日常维护 `CHANGELOG.md` 的“未发布”和 `CHANGELOG_EN.md` 的“Unreleased”。用户内容与工程记录分别放在 `用户变化 / User changes`、`工程说明 / Engineering notes`。先用 `python tools/prepare_release.py --version r2612.1 --code 317 --date 2026-12-02 --dry-run` 预览（首次迁移示例），核对后移除 dry-run。
+日常维护 `CHANGELOG.md` 的“未发布”和 `CHANGELOG_EN.md` 的“Unreleased”。用户内容与工程记录分别放在 `用户变化 / User changes`、`工程说明 / Engineering notes`。先用 `python tools/prepare_release.py --version r2612.1 --code 700 --date 2026-12-02 --dry-run` 预览（首次迁移示例），核对后移除 dry-run。
 
 ```sh
 python tools/check_release_metadata.py

@@ -6,7 +6,7 @@ English | [简体中文](CHANGELOG.md)
 
 ## r2612.1 — 2026-12-02
 
-versionCode 317. Changes since r14.27.13:
+versionCode 700. Changes since r14.27.13:
 
 ### User changes
 

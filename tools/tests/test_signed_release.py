@@ -105,6 +105,17 @@ class AutomaticReleaseTest(unittest.TestCase):
             with self.subTest(entry=entry), patch.object(release, "api", side_effect=[valid, {"total_count": 1, "branch_policies": [entry]}]), self.assertRaises(ValueError):
                 release.environment_policy()
 
+    def test_integration_without_a_designated_release_skips_signing_and_publication(self):
+        with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
+            stack.enter_context(patch.dict(os.environ, self.environment(Path(temp) / "event.json")))
+            stack.enter_context(patch.dict(release.POLICY))
+            release.POLICY.pop("release_target")
+            stack.enter_context(patch.object(release, "automatic_ci", return_value=ci_run()))
+            stack.enter_context(patch.object(release, "require_current_master"))
+            output = stack.enter_context(patch.object(release, "output"))
+            release.release_plan()
+            output.assert_called_once_with(ready="false", destination="both", prerelease="false")
+
     def test_already_published_main_only_skips_without_signing_or_requesting_approval(self):
         with tempfile.TemporaryDirectory() as temp:
             env = self.environment(Path(temp) / "event.json")
@@ -1397,7 +1408,11 @@ class FormalTargetAndNotesTest(unittest.TestCase):
             ("r14.27.7", 307), ("r14.27.9", 310), ("r14.27.10", 311), ("r14.27.11", 313),
         )
         with patch.object(release, "POLICY", policy):
-            release.release_target(name, code)
+            if "release_target" in policy:
+                release.release_target(name, code)
+            else:
+                with self.assertRaisesRegex(ValueError, "designated formal"):
+                    release.release_target(name, code)
             for retired in (*retired_targets, ("r14.27.13", 316), (name, code - 1), (name, code + 1)):
                 with self.assertRaisesRegex(ValueError, "designated formal"):
                     release.release_target(*retired)

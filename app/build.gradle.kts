@@ -65,7 +65,7 @@ if (officialRelease) {
     }
 }
 
-val lastVersion = 317
+val lastVersion = 700
 val lastVersionName = "r2612.1"
 
 val releaseSourceCommit = providers.exec {

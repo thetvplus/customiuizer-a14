@@ -293,6 +293,10 @@ def release_plan() -> None:
     if automatic:
         automatic_ci()
         require_current_master(sha)
+        if "release_target" not in POLICY:
+            output(ready="false", destination=destination, prerelease="false")
+            print("No formal release designated for this source")
+            return
     if destination == "actions-only":
         environment_policy()
         require_master_ci(sha)
