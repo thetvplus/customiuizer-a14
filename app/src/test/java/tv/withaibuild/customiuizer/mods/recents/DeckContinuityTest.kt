@@ -118,6 +118,11 @@ class DeckContinuityTest {
         override fun proceedWith(receiver: Any): Any?=throw AssertionError("Native receiver changed")
         override fun proceedWith(receiver: Any,args: Array<Any?>): Any?=throw AssertionError("Native receiver or arguments changed")
     }
+    private fun prepareCardScope(f: Fixture) {
+        setField(f.owner.api, "visualLandscape", Visual::class.java.getMethod("isLandscapeVisually"))
+        setField(f.owner, "current", f.owner.Scope(Visual()))
+    }
+
     private fun fixture(): Fixture {
         val api=unconstructed(DeckNativeApi::class.java)
         setField(api,"recents",Visual::class.java)
@@ -259,10 +264,10 @@ class DeckContinuityTest {
         for(failed in listOf(false,true)) {
             val f=fixture();val view=TaskView();f.stack.addView(view);view.layout(0,0,600,1200)
             val geometry=DeckCardGeometry(view,f.stack)
-            val card=unconstructed(DeckOwner.Card::class.java)
-            val header=DeckHeaderOwner(view.header,view.header.icon,view.header.title,view.header.badge,DeckHeaderConfig(0,0))
-            setField(card,"geometry",geometry);setField(card,"header",header);setField(card,"windowInput",RectF())
-            setField(f.owner,"drawCards",arrayListOf(card))
+            prepareCardScope(f)
+            val header = DeckHeaderOwner(view.header, view.header.icon, view.header.title, view.header.badge, DeckHeaderConfig(0, 0))
+            val card = DeckOwner.Card(f.owner, geometry, view.task, view.task.key.id, 0, header, 1f, DeckCardShadow(view, view.thumbnail))
+            getField<MutableList<DeckOwner.Card>>(f.owner, "drawCards").add(card)
             XposedHelpers.setAdditionalInstanceField(f.stack,DeckOwner.OWNER,f.owner)
             val failure=IllegalStateException("native rebase failed");val result=Any();var calls=0
             val callback=object: io.github.libxposed.api.XposedInterface.Chain {
@@ -280,7 +285,7 @@ class DeckContinuityTest {
                 if(failed) assertSame(failure,observed.exceptionOrNull()) else assertSame(result,observed.getOrThrow())
                 assertEquals(1,calls)
                 assertEquals(0f,view.translationX,0f);assertEquals(1f,view.scaleX,0f)
-            } finally { XposedHelpers.removeAdditionalInstanceField(f.stack,DeckOwner.OWNER);header.close();geometry.release() }
+            } finally { XposedHelpers.removeAdditionalInstanceField(f.stack,DeckOwner.OWNER);card.release() }
         }
     }
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
@@ -335,10 +340,8 @@ class DeckContinuityTest {
             view.addView(view.thumbnail);view.thumbnail.layout(0,52,1100,600);view.thumbnail.alpha=0f
             val geometry=DeckCardGeometry(view,f.stack).apply { apply(.8f) }
             val shadow=DeckCardShadow(view,view.thumbnail)
-            val card=unconstructed(DeckOwner.Card::class.java)
-            setField(card,"owner",f.owner);setField(card,"geometry",geometry);setField(card,"index",index)
-            setField(card,"shadow",shadow)
-            setField(card,"windowInput",RectF())
+            val header = DeckHeaderOwner(view.header, view.header.icon, view.header.title, view.header.badge, DeckHeaderConfig(0, 0))
+            val card = DeckOwner.Card(f.owner, geometry, view.task, view.task.key.id, index, header, 1f, shadow)
             XposedHelpers.setAdditionalInstanceField(view,DeckOwner.CARD,card)
             val completion=Runnable {}
             val endpoint=RectF().also { assertTrue(scope.contentAt(index,0f,it)) }
@@ -381,7 +384,7 @@ class DeckContinuityTest {
                 assertEquals("Release must start the native card spring instead of snapping its endpoint",animate,args[7])
                 assertSame(completion,args[10])
                 assertEquals(originalWindow,nativeWindow)
-            } finally { XposedHelpers.removeAdditionalInstanceField(view,DeckOwner.CARD);geometry.release();shadow.close() }
+            } finally { XposedHelpers.removeAdditionalInstanceField(view,DeckOwner.CARD);card.release() }
         }
     }
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
@@ -749,12 +752,12 @@ class DeckContinuityTest {
         val header=FrameLayout(view.context);val icon=View(view.context);val title=TextView(view.context);val badge=View(view.context)
         for(child in arrayOf(icon,title,badge)) header.addView(child)
         val headerOwner=DeckHeaderOwner(header,icon,title,badge,DeckHeaderConfig(0,0))
-        val card=unconstructed(DeckOwner.Card::class.java)
-        val shadow=DeckCardShadow(view,view.thumbnail)
-        setField(card,"header",headerOwner);setField(card,"geometry",DeckCardGeometry(view,f.stack))
-        setField(card,"shadow",shadow)
-        f.cards[view]=card
-        setField(f.owner,"drawCards",arrayListOf(card))
+        prepareCardScope(f)
+        val shadow = DeckCardShadow(view, view.thumbnail)
+        val geometry = DeckCardGeometry(view, f.stack)
+        val card = DeckOwner.Card(f.owner, geometry, view.task, view.task.key.id, 3, headerOwner, 1f, shadow)
+        f.cards[view] = card
+        getField<MutableList<DeckOwner.Card>>(f.owner, "drawCards").add(card)
         headerOwner.pose(.8f,3,-.35f)
         try {
             f.owner.onPreDraw() // The first frame cannot be the only reconciliation.
@@ -765,7 +768,7 @@ class DeckContinuityTest {
                 assertEquals(alpha*.7075f,header.alpha,.001f)
                 assertEquals(0f,title.alpha,0f)
             }
-        } finally { headerOwner.close();shadow.close() }
+        } finally { card.release() }
         assertEquals(1f,header.alpha,0f)
     }
 }
