@@ -35,7 +35,7 @@ def setUpModule():
     # identity explicit so advancing the repository target does not rewrite them.
     global historical_target
     historical_target = patch.dict(release.POLICY, release_target={
-        "version_name": "r14.25.5", "minimum_version_code": 254})
+        "version_name": "r14.25.5", "version_code": 254})
     historical_target.start()
 
 
@@ -409,7 +409,7 @@ class ApkTrustTest(unittest.TestCase):
             version = re.search(r'^BUILD_TOOLS_PACKAGE="build-tools;([^"]+)"$', installer, re.M)[1]
             expected_tools = Path(temp) / "build-tools" / version
             self.assertEqual([Path(call.args[0]) for call in run.call_args_list],
-                             [expected_tools / name for name in ("aapt", "zipalign", "apksigner")])
+                             [expected_tools / name for name in ("aapt", "zipalign", "apksigner.bat" if os.name == "nt" else "apksigner")])
 
     def test_candidate_tampering_is_rejected_before_android_verification(self):
         record=build_run()
@@ -677,6 +677,19 @@ class PublicationTest(unittest.TestCase):
                 with patch.object(release, "api", side_effect=[[{"draft": False, "prerelease": True, "tag_name": "r14.25.2"}], content]):
                     with self.assertRaisesRegex(ValueError, "must exceed"):
                         release.check_new_release(name, code, COMMIT)
+
+    def test_download_index_blocks_equal_or_newer_codes_for_both_naming_schemes(self):
+        for existing in ("317-r2612.1-rc1", "318-r2701.1", "318-r14.27.13"):
+            with self.subTest(existing=existing), patch.object(release, "api", return_value=[
+                {"tag_name": existing, "draft": False}
+            ]), self.assertRaisesRegex(ValueError, "newer versionCode"):
+                release.find_release(release.POLICY["download_repository"], "317-r2612.1", {})
+
+    def test_calver_public_channel_matches_the_signed_name(self):
+        for name, prerelease in (("r2612.1", False), ("r2612.1-rc1", True)):
+            release.check_public_channel(name, prerelease)
+            with self.assertRaisesRegex(ValueError, "public prerelease"):
+                release.check_public_channel(name, not prerelease)
 
     def test_version_check_pages_through_releases_and_rejects_existing_drafts(self):
         older = [{"draft": False, "tag_name": "r14.24.1"}] * 100
@@ -1369,7 +1382,7 @@ class FormalTargetAndNotesTest(unittest.TestCase):
     def test_repository_target_matches_the_designated_version(self):
         policy = json.loads((REPO_ROOT / "tools/release-policy.json").read_text(encoding="utf-8"))
         name, code = release.source_version((REPO_ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
-        self.assertEqual(("r14.27.13", 316), (name, code))
+        self.assertIsNotNone(release.CALVER.fullmatch(name))
         retired_targets = (
             ("r14.25.5", 254), ("r14.25.6", 255), ("r14.25.7", 256), ("r14.25.8", 257),
             ("r14.25.9", 258), ("r14.25.11", 260), ("r14.26.1", 261), ("r14.26.3", 263),
@@ -1379,7 +1392,7 @@ class FormalTargetAndNotesTest(unittest.TestCase):
         )
         with patch.object(release, "POLICY", policy):
             release.release_target(name, code)
-            for retired in (*retired_targets, (name, code - 1)):
+            for retired in (*retired_targets, ("r14.27.13", 316), (name, code - 1), (name, code + 1)):
                 with self.assertRaisesRegex(ValueError, "designated formal"):
                     release.release_target(*retired)
         self.assertEqual({"r14.27.9": "9224160f6b13be43a9dd4a6da8a1ff92a0e795c0"},

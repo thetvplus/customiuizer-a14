@@ -23,11 +23,13 @@ from pathlib import Path
 try:
     from tools.android_sdk import pinned_sdk_paths
     from tools.verify_apk_provenance import verify_apk_provenance
-    from tools.check_release_metadata import CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, source_changelogs, source_tag, tag_order
+    from tools.check_release_metadata import (CALVER, CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, VERSION_NAME,
+                                        check_release_sequence, source_changelogs, source_tag, source_version, tag_order)
 except ModuleNotFoundError:
     from android_sdk import pinned_sdk_paths
     from verify_apk_provenance import verify_apk_provenance
-    from check_release_metadata import CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, source_changelogs, source_tag, tag_order
+    from check_release_metadata import (CALVER, CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, VERSION_NAME,
+                                        check_release_sequence, source_changelogs, source_tag, source_version, tag_order)
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = POLICY["repository"]
@@ -223,18 +225,10 @@ def prepare_signing(env: dict = os.environ) -> None:
     print("Historical signing certificate confirmed; temporary PKCS#12 configuration ready")
 
 
-def source_version(text: str) -> tuple[str, int]:
-    name = re.search(r'^val lastVersionName\s*=\s*"(r14\.\d+\.\d+)"\s*$', text, re.M)
-    code = re.search(r"^val lastVersion\s*=\s*(\d+)\s*$", text, re.M)
-    require(name is not None and code is not None, "Source version metadata is invalid")
-    return name[1], int(code[1])
-
-
 def release_target(name: str, code: int) -> None:
     target = POLICY.get("release_target")
-    if target is not None:
-        require(name == target["version_name"] and code >= target["minimum_version_code"],
-                "Source is not the designated formal release; local trials and retired candidates cannot publish")
+    require(target is not None and name == target["version_name"] and code == target["version_code"],
+            "Source is not the designated formal release; local trials and retired candidates cannot publish")
 
 
 def dispatch_options() -> tuple[str, bool]:
@@ -252,24 +246,31 @@ def dispatch_options() -> tuple[str, bool]:
     return destination, prerelease == "true"
 
 
-def check_new_release(name: str, code: int, sha: str, *, resume: bool = False) -> None:
+def check_new_release(name: str, code: int, sha: str, *, resume: bool = False, published_source: bool = False) -> None:
     tag = source_tag(name, code, POLICY)
     check_tag(REPO, tag, sha)
     require(resume or optional_api(f"repos/{REPO}/releases/tags/{tag}") is None,
             f"Release {tag} already exists; select a new release identity or actions-only")
     # Include pre-releases, and paginate rather than assuming /latest is newest.
     published = []
+    stable = []
     page = 1
     while True:
         records = api(f"repos/{REPO}/releases?per_page=100&page={page}")
         require(resume or not any(record["tag_name"] == tag for record in records),
                 f"Release or draft {tag} already exists; inspect it instead of overwriting")
-        published.extend(record["tag_name"] for record in records
-                         if not record["draft"] and not (resume and record["tag_name"] == tag)
-                         and SOURCE_TAG.fullmatch(record["tag_name"]))
+        for record in records:
+            previous_tag = record["tag_name"]
+            if record["draft"] or previous_tag == tag or not SOURCE_TAG.fullmatch(previous_tag):
+                continue
+            published.append(previous_tag)
+            if not record.get("prerelease"):
+                stable.append(previous_tag)
         if len(records) < 100:
             break
         page += 1
+    if CALVER.fullmatch(name) and not published_source:
+        check_release_sequence(name, max(stable, key=tag_order, default=""), datetime.now(timezone.utc).date())
     if published:
         previous = max(published, key=tag_order)
         content = api(f"repos/{REPO}/contents/app/build.gradle.kts?ref={previous}")
@@ -277,6 +278,12 @@ def check_new_release(name: str, code: int, sha: str, *, resume: bool = False) -
         require(previous == source_tag(previous_name, previous_code, POLICY), "Published tag and source version differ")
         require(code > previous_code, f"versionCode {code} must exceed published {previous_code} ({previous})")
         require(tag_order(tag) > tag_order(previous), f"Source release {tag} must exceed published {previous}")
+
+
+def check_public_channel(name: str, prerelease: bool) -> None:
+    version = CALVER.fullmatch(name)
+    if version:
+        require(bool(version[3]) == prerelease, "Use an -rcN version for a public prerelease only")
 
 
 def release_plan() -> None:
@@ -294,6 +301,11 @@ def release_plan() -> None:
         return
     require(os.environ["GITHUB_REF"] == "refs/heads/master", "Publish from master after CI; use actions-only on a trusted test branch")
     name, code = source_version((ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
+    if automatic and "-rc" in name:
+        output(ready="false", destination=destination, prerelease="false")
+        print("RC publication requires a manual prerelease dispatch")
+        return
+    check_public_channel(name, prerelease)
     existing = optional_api(f"repos/{REPO}/releases/tags/{source_tag(name, code, POLICY)}")
     if existing is not None and existing.get("draft") is False:
         output(ready="false", destination=destination, prerelease="false")
@@ -435,7 +447,8 @@ def verify_apk(apk: Path, sha: str, name: str, code: int) -> dict:
     badging = run(str(tools / "aapt"), "dump", "badging", str(apk))
     check_badging(badging, name, code)
     run(str(tools / "zipalign"), "-c", "-P", "16", "4", str(apk))
-    signature = run(str(tools / "apksigner"), "verify", "--verbose", "--print-certs", str(apk))
+    signer = tools / ("apksigner.bat" if os.name == "nt" else "apksigner")
+    signature = run(str(signer), "verify", "--verbose", "--print-certs", str(apk))
     check_signature(signature)
     verify_apk_provenance(apk, sha[:8], "release", name, str(code), expected_source_sha=sha)
     return {"application_id": "tv.withaibuild.customiuizer.r14", "version_name": name, "version_code": code,
@@ -445,7 +458,7 @@ def verify_apk(apk: Path, sha: str, name: str, code: int) -> dict:
 
 
 def candidate_filename(version: str, sha: str) -> str:
-    require(isinstance(version, str) and re.fullmatch(r"r14\.\d+\.\d+", version) is not None, "Invalid candidate version")
+    require(isinstance(version, str) and VERSION_NAME.fullmatch(version) is not None, "Invalid candidate version")
     require(bool(SHA.fullmatch(sha)), "Invalid candidate source SHA")
     return f"CustoMIUIzer-A14-{version}.apk"
 
@@ -692,8 +705,8 @@ def find_release(repository: str, tag: str, env: dict) -> dict | None:
                 require(found is None, "Ambiguous release identity")
                 found = record
             elif repository == POLICY["download_repository"] and not record["draft"]:
-                version = re.fullmatch(r"(\d+)-r14\.\d+\.\d+", record["tag_name"])
-                require(version is None or int(version[1]) < int(tag.split("-", 1)[0]),
+                prefix, separator, _ = record["tag_name"].partition("-")
+                require(not (separator and prefix.isascii() and prefix.isdecimal()) or int(prefix) < int(tag.split("-", 1)[0]),
                         "Xposed repository already has an equal or newer versionCode; refusing to roll back")
         if len(records) < 100:
             return found
@@ -703,6 +716,7 @@ def find_release(repository: str, tag: str, env: dict) -> dict | None:
 def publish_verified(folder: Path, run_id: str, destination: str, metadata: dict, *, prerelease: bool = False) -> None:
     name, code, sha = metadata["version_name"], metadata["version_code"], metadata["source_sha"]
     require(destination in {"source", "both"}, "Invalid publication destination")
+    check_public_channel(name, prerelease)
     source_release_tag = source_tag(name, code, POLICY)
     repositories = [(REPO, source_release_tag, dict(os.environ))]
     if destination == "both":
@@ -748,7 +762,7 @@ def publish_verified(folder: Path, run_id: str, destination: str, metadata: dict
         require_master_ci(sha, current=False, historical_main=True)
     else:
         require_master_ci(sha, current=source is None or source["draft"])
-    check_new_release(name, code, sha, resume=source is not None)
+    check_new_release(name, code, sha, resume=source is not None, published_source=bool(source and not source["draft"]))
     for repository, tag, env in repositories:
         record = existing[repository]
         # A resumed legacy candidate retains its exact reviewed body. Only the
@@ -804,6 +818,8 @@ def publish_verified(folder: Path, run_id: str, destination: str, metadata: dict
         # its unchanged binary must not be invalidated by later master commits.
         if repository == REPO:
             require_current_master(sha)
+            if CALVER.fullmatch(name):
+                require(name[1:5] == datetime.now(timezone.utc).strftime("%y%m"), "Release month changed before publication")
         check_tag(repository, tag, sha, env=env)
         run("gh", "release", "edit", tag, "--repo", repository, "--draft=false",
             "--title", name,

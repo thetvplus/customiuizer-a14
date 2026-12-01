@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def select_scope(event_name: str, ref: str, paths: list[str]) -> dict[str, bool]:
-    release_or_manual = event_name == "workflow_dispatch" or ref.startswith("refs/tags/r14.")
+    release_or_manual = event_name == "workflow_dispatch" or ref.startswith("refs/tags/")
     tools_changed = any(path.startswith((
         "tools/", ".github/", "rom-contracts/",
         "app/src/main/java/tv/withaibuild/customiuizer/mods/utils/feature/",

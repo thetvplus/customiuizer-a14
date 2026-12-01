@@ -6,7 +6,7 @@ on:
     branches:
       - master
     tags:
-      - 'r14.*'
+      - 'r[0-9][0-9][0-9][0-9].*'
     paths-ignore:
       - '**/*.md'
   pull_request:
@@ -72,7 +72,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check -r tools/requirements.txt
 
       - name: Tag release metadata
-        if: startsWith(github.ref, 'refs/tags/r14.')
+        if: startsWith(github.ref, 'refs/tags/')
         run: python tools/check_release_metadata.py --require-tag
 
       # Includes application-source contracts as well as tests of the tools.

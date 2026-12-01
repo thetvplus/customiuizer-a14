@@ -26,7 +26,7 @@ class CIScopeTest(unittest.TestCase):
             self.assertEqual({"tools": True},
                              ci_scope.select_scope("pull_request", "refs/pull/1/merge", [path]))
         for event, ref in (("workflow_dispatch", "refs/heads/main"),
-                           ("push", "refs/tags/r14.22.5")):
+                           ("push", "refs/tags/r2612.10")):
             self.assertEqual({"tools": True}, ci_scope.select_scope(event, ref, []))
 
     def test_catalog_and_matrix_changes_exercise_tool_gates(self):

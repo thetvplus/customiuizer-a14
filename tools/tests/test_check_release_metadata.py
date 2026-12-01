@@ -1,3 +1,4 @@
+from datetime import date
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,16 +21,37 @@ class ReleaseMetadataTests(unittest.TestCase):
         errors = c.check(require_tag=False)
         self.assertEqual(errors, [], errors)
 
-    def test_gradle_version_is_r14(self):
+    def test_gradle_version_uses_calver_after_legacy_releases(self):
         code, name = c.parse_gradle_version()
-        self.assertGreaterEqual(code, 199)
-        self.assertTrue(name.startswith("r14."))
+        self.assertGreater(code, 316)
+        self.assertIsNotNone(c.CALVER.fullmatch(name))
+
+    def test_numeric_order_spans_legacy_corrections_rcs_months_and_years(self):
+        tags = ["r14.27.11", "r14.27.11-313", "r14.27.13", "r2612.1",
+                "r2612.9", "r2612.10-rc2", "r2612.10-rc10", "r2612.10", "r2701.1"]
+        self.assertEqual(tags, sorted(reversed(tags), key=c.tag_order))
+        for invalid in ("r2600.1", "r2613.1", "r2612.0", "r2612.01", "r2612.1-317", "r2612.1-rc0"):
+            with self.subTest(tag=invalid), self.assertRaises(ValueError):
+                c.tag_order(invalid)
+
+    def test_only_stable_releases_advance_the_monthly_sequence(self):
+        for previous, version, day in (
+            ("r14.27.13", "r2612.1", date(2026, 12, 2)),
+            ("r2612.9", "r2612.10-rc2", date(2026, 12, 15)),
+            ("r2612.9", "r2612.10", date(2026, 12, 31)),
+            ("r2612.10", "r2701.1", date(2027, 1, 1)),
+            ("r2701.1", "r2702.1", date(2027, 2, 1)),
+        ):
+            c.check_release_sequence(version, previous, day)
+        for version in ("r2612.11", "r2701.2", "r2611.1"):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                c.check_release_sequence(version, "r2612.9", date(2027, 1, 1))
 
     def check_fixture(self, changelog: str) -> list[str]:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             for name in ("README.md", "README_EN.md"):
-                (root / name).write_text("Current release: r14.22.7", encoding="utf-8")
+                (root / name).write_text("Current release: `r14.22.7` (versionCode 230)", encoding="utf-8")
             for name in ("CHANGELOG_EN.md", "CHANGELOG.md"):
                 (root / name).write_text(changelog, encoding="utf-8")
             with patch.object(c, "REPO_ROOT", root), patch.object(c, "parse_gradle_version", return_value=(230, "r14.22.7")):

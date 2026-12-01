@@ -35,6 +35,25 @@ class PrepareReleaseTest(unittest.TestCase):
             with patch.object(check_release_metadata, "REPO_ROOT", root), patch.object(check_release_metadata, "GRADLE", root / "app/build.gradle.kts"):
                 self.assertEqual([], check_release_metadata.check())
 
+    def test_calver_preparation_pins_target_and_keeps_rc_out_of_stable_sequence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.fixture(root)
+            (root / "tools").mkdir()
+            policy = root / "tools/release-policy.json"
+            policy.write_text(json.dumps({"release_target": {"version_name": "r14.25.1", "version_code": 246}}))
+            day = date(2026, 12, 2)
+            for name, code in (("r2612.1-rc1", 247), ("r2612.1", 248)):
+                changes = prepare_release.plan(root, name, code, day)
+                self.assertEqual({"version_name": name, "version_code": code}, json.loads(changes[policy])["release_target"])
+                self.assertIn("Changes since r14.25.1:", changes[root / "CHANGELOG_EN.md"].split("## r14.25.1")[0])
+                for path, contents in changes.items():
+                    path.write_text(contents, encoding="utf-8")
+                for path, heading in (("CHANGELOG.md", "未发布"), ("CHANGELOG_EN.md", "Unreleased")):
+                    doc = root / path
+                    doc.write_text(doc.read_text(encoding="utf-8").replace(
+                        f"## {heading}\n", f"## {heading}\n\n- Reviewed update.\n"), encoding="utf-8")
+
     def test_missing_one_translation_never_writes_a_partial_release(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -145,7 +164,7 @@ class CumulativePreparationTest(unittest.TestCase):
             path.write_text(text, encoding="utf-8")
         (root / "tools").mkdir()
         (root / "tools/release-policy.json").write_text(json.dumps({
-            "release_target": {"version_name":"r14.25.5", "minimum_version_code":254, "unpublished_source":"r14.25.6"},
+            "release_target": {"version_name":"r14.25.5", "version_code":254, "unpublished_source":"r14.25.6"},
             "cumulative_releases": {"r14.25.5":{"notes_base":"r14.24.1"}}
         }), encoding="utf-8")
 

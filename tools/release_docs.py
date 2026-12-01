@@ -89,7 +89,7 @@ def published_version(version: str | None = None, *, download_env: dict | None =
     metadata = json.loads(data)
     code, sha, apk = metadata["version_code"], metadata["source_sha"], metadata["apk"]
     name = metadata["version_name"]
-    release.require(re.fullmatch(r"r14\.\d+\.\d+", name) is not None and
+    release.require(release.VERSION_NAME.fullmatch(name) is not None and
                     source_tag == release.source_tag(name, code, release.POLICY) and type(code) is int and code > 0 and
                     release.SHA.fullmatch(sha) is not None and
                     re.fullmatch(r"CustoMIUIzer-A14-[A-Za-z0-9.-]+\.apk", apk) is not None and
@@ -180,7 +180,7 @@ def documents(published: dict) -> dict[str, str]:
                     # current maintenance text. Current APK notes remain pinned.
                     source_file = next(path for path, lang in release.CURRENT_CHANGELOGS if lang == language)
                     history_text = (release.ROOT / source_file).read_text(encoding="utf-8")
-                display_name = version.split("-", 1)[0]
+                display_name = version if release.VERSION_NAME.fullmatch(version) else version.split("-", 1)[0]
                 release.require(version == release.source_tag(display_name, int(codes[0]), release.POLICY),
                                 "Changelog tag and versionCode disagree")
                 public = release.public_release_notes_section(history_text, display_name, int(codes[0]), filename,

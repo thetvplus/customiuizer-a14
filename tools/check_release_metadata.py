@@ -4,31 +4,53 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GRADLE = REPO_ROOT / "app" / "build.gradle.kts"
 POLICY = json.loads((REPO_ROOT / "tools/release-policy.json").read_text(encoding="utf-8"))
-SOURCE_TAG = re.compile(r"(r14\.\d+\.\d+)(?:-([1-9]\d*))?")
+LEGACY = r"r14\.[0-9]+\.[0-9]+"
+CALVER = re.compile(r"r([0-9]{2}(?:0[1-9]|1[0-2]))\.([1-9][0-9]*)(?:-rc([1-9][0-9]*))?")
+VERSION_NAME = re.compile(rf"(?:{CALVER.pattern}|{LEGACY})")
+SOURCE_TAG = re.compile(rf"(?:{CALVER.pattern}|{LEGACY}(?:-[1-9][0-9]*)?)")
 CURRENT_CHANGELOGS = (("CHANGELOG.md", "简体中文"), ("CHANGELOG_EN.md", "English"))
 LEGACY_CHANGELOGS = (("CHANGELOG_CN.md", "简体中文"), ("CHANGELOG.md", "English"))
 
 
 def source_tag(name: str, code: int, policy: dict) -> str:
     """Only explicitly designated correction builds share a published APK versionName."""
-    if not re.fullmatch(r"r14\.\d+\.\d+", name):
-        raise ValueError("version must be r14.x.y")
-    return f"{name}-{code}" if code in policy.get("correction_builds", {}).get(name, []) else name
+    if not VERSION_NAME.fullmatch(name):
+        raise ValueError(f"Invalid release version: {name}")
+    if re.fullmatch(LEGACY, name) and code in policy.get("correction_builds", {}).get(name, []):
+        return f"{name}-{code}"
+    return name
 
 
 def tag_order(tag: str) -> tuple[int, ...]:
-    match = SOURCE_TAG.fullmatch(tag)
-    if match is None:
+    match = CALVER.fullmatch(tag)
+    if match:
+        month, sequence, rc = match.groups()
+        return (1, int(month), int(sequence), int(rc is None), int(rc or 0))
+    if not SOURCE_TAG.fullmatch(tag):
         raise ValueError(f"Invalid source release tag: {tag}")
-    return (*map(int, match[1][1:].split(".")), int(match[2] or 0))
+    name, _, correction = tag.partition("-")
+    return (0, *map(int, name[1:].split(".")), int(correction or 0))
+
+
+def check_release_sequence(name: str, previous_stable: str, day: date) -> None:
+    month = day.strftime("%y%m")
+    previous = CALVER.fullmatch(previous_stable)
+    if previous and previous[1] > month:
+        raise ValueError("Release month precedes the latest stable release")
+    sequence = int(previous[2]) + 1 if previous and previous[1] == month else 1
+    expected = f"r{month}.{sequence}"
+    if name.partition("-")[0] != expected:
+        raise ValueError(f"Expected {expected} for the release month and latest stable release")
 
 
 def source_changelogs(paths: set[str]) -> tuple[tuple[str, str], ...]:
@@ -40,13 +62,20 @@ def source_changelogs(paths: set[str]) -> tuple[tuple[str, str], ...]:
     raise ValueError("Source changelog layout is missing or ambiguous")
 
 
+def source_version(text: str) -> tuple[str, int]:
+    names = re.findall(r'^val lastVersionName\s*=\s*"([^"]+)"\s*$', text, re.M)
+    codes = re.findall(r"^val lastVersion\s*=\s*([0-9]+)\s*$", text, re.M)
+    if len(names) != 1 or len(codes) != 1 or not VERSION_NAME.fullmatch(names[0]):
+        raise ValueError("Source version metadata is invalid or ambiguous")
+    code = int(codes[0])
+    if not 1 <= code <= 2_100_000_000:
+        raise ValueError("versionCode outside Android range")
+    return names[0], code
+
+
 def parse_gradle_version() -> tuple[int, str]:
-    text = GRADLE.read_text(encoding="utf-8")
-    code = re.search(r"^val lastVersion\s*=\s*(\d+)\s*$", text, re.M)
-    name = re.search(r'^val lastVersionName\s*=\s*"([^"]+)"\s*$', text, re.M)
-    if not code or not name:
-        raise SystemExit("app/build.gradle.kts is missing lastVersion / lastVersionName")
-    return int(code.group(1)), name.group(1)
+    name, code = source_version(GRADLE.read_text(encoding="utf-8"))
+    return code, name
 
 
 def changelog_sections(text: str) -> list[tuple[str, str]]:
@@ -61,30 +90,25 @@ def changelog_sections(text: str) -> list[tuple[str, str]]:
     return sections
 
 
-def check(require_tag: bool = False) -> list[str]:
+def check(require_tag: bool = False, triggering_tag: str | None = None) -> list[str]:
     errors: list[str] = []
     version_code, version_name = parse_gradle_version()
     expected_tag = source_tag(version_name, version_code, POLICY)
-    if not re.fullmatch(r"r14\.\d+\.\d+", version_name):
-        errors.append(f"versionName is not an r14.x.y value: {version_name}")
 
-    files = {
-        "README.md": REPO_ROOT / "README.md",
-        "README_EN.md": REPO_ROOT / "README_EN.md",
-        **{filename: REPO_ROOT / filename for filename, _ in CURRENT_CHANGELOGS},
-    }
     if (REPO_ROOT / "CHANGELOG_CN.md").exists():
         errors.append("Current source must use CHANGELOG.md and CHANGELOG_EN.md")
-    for label, path in files.items():
+    for label in ("README.md", "README_EN.md"):
+        path = REPO_ROOT / label
         if not path.is_file():
             errors.append(f"{label} missing")
             continue
         text = path.read_text(encoding="utf-8")
-        if version_name not in text:
-            errors.append(f"{label} does not mention {version_name}")
+        if not re.search(rf"`{re.escape(version_name)}`[^\n]*?\bversionCode {version_code}\b", text):
+            errors.append(f"{label} source version and code must match Gradle")
 
     for changelog, _ in CURRENT_CHANGELOGS:
-        text = files[changelog].read_text(encoding="utf-8") if files[changelog].is_file() else ""
+        path = REPO_ROOT / changelog
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
         sections = changelog_sections(text)
         if not sections or sections[0][0] != expected_tag:
             errors.append(f"{changelog} first release heading must be {expected_tag}")
@@ -96,7 +120,7 @@ def check(require_tag: bool = False) -> list[str]:
 
     if require_tag:
         result = subprocess.run(
-            ["git", "describe", "--tags", "--exact-match", "HEAD"],
+            ["git", "describe", "--tags", "--match", expected_tag, "--exact-match", "HEAD"],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
@@ -104,8 +128,10 @@ def check(require_tag: bool = False) -> list[str]:
         tag = result.stdout.strip()
         if result.returncode != 0:
             errors.append("HEAD is not an exact tag; --require-tag needs a tagged commit")
-        elif tag not in {expected_tag, f"{version_code}-{version_name}"}:
-            errors.append(f"tag {tag!r} does not match {expected_tag} or {version_code}-{version_name}")
+        elif triggering_tag is not None and triggering_tag != expected_tag:
+            errors.append(f"CI must run on source tag {expected_tag}")
+        elif tag != expected_tag:
+            errors.append(f"source tag {tag!r} does not match {expected_tag}")
 
     return errors
 
@@ -114,7 +140,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--require-tag", action="store_true")
     args = parser.parse_args()
-    errors = check(require_tag=args.require_tag)
+    triggering_tag = os.environ.get("GITHUB_REF_NAME") if os.environ.get("GITHUB_REF_TYPE") == "tag" else None
+    errors = check(require_tag=args.require_tag, triggering_tag=triggering_tag)
     if errors:
         print("RELEASE METADATA VIOLATIONS:")
         for err in errors:

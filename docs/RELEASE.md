@@ -19,9 +19,9 @@ GitHub 管理的 PR 引用、缓存及外部克隆可能仍保留旧对象；主
 ## 版本与记录
 
 - 仅发行 HyperOS 1 / Android 14 / SDK 34 / arm64-v8a，保持既有 applicationId、libxposed API 102 与历史签名证书。
-- `versionName` 为 `r14.x.y`；`versionCode` 单调增加。Gradle、双语 README 与双语 Changelog 一起准备和检查。
-- 源码 tag 通常为 `<versionName>`。沿用显示版本的修正版须在 `correction_builds` 登记具体版本和新 code，使用独立源码 tag `<versionName>-<versionCode>`。双语 Changelog 按源码 tag 区分每次发行，docs-only 恢复也指定该 tag。下载仓库 tag 为 `<versionCode>-<versionName>`，两端 tag 均绑定构建 APK 的完整 source SHA。
-- 保留当前正式标签及其源码提交。阶段收口获授权时，先验收双仓当前版并归档退役版本的原 APK、构建元数据、发行正文及 Git 引用，再撤下旧公开发行及标签。Git 提交的身份包含父链，按阶段收口公开展示时保留真实签名溯源。
+- 正式版本使用 `rYYMM.N`。YYMM 取首次公开源码发行时的 UTC 年月，N 从 1 开始，同月逐次加一，跨月重置。首个候选为 `r2612.1`（317），承接 `r14.27.13`（316）。Android 安装升级按独立递增的 versionCode 和历史签名校验。
+- Gradle 声明 APK 的 versionName 和 versionCode。源码 Tag 和两仓 Release 标题使用 versionName，下载仓按 [Xposed 索引合同](https://github.com/Xposed-Modules-Repo/submission#repository-structure)使用 `<versionCode>-<versionName>`。两端绑定同一正式源码提交与 APK。
+- 正式发行后保留 Tag、提交、APK 和元数据。后续修复使用下一发行序号。旧 `r14.x.y` 和历史修正标签继续按原身份核验与恢复。
 - README 的源码版本不代表公开状态；以两仓库 Release 及实际资产读回判断是否完成发行。
 
 ## Actions 构建与自动发布
@@ -68,7 +68,7 @@ gh workflow run a14-signed-build.yml --ref master
 gh workflow run a14-signed-build.yml --ref master -f destination=actions-only
 ```
 
-预发行两端均标为 prerelease，不抢占 Latest。新发行的版本和 code 均须超过现有发行（含预发行）。同一版本的已登记修正版按更高 code 排序，保留原标签与资产。新版本按 `release-policy.json` 更新正式目标。
+日常 Develop 与本地候选按构建类型、提交 SHA 区分，可复用拟发行版本。需要公开预发行时准备 `rYYMM.N-rc1` 等独立身份，手动选择 prerelease。两端均保留该预发行，正式版沿用同一 N 并使用更高的 versionCode。内部候选可用 actions-only，跨月恢复已公开源码版时沿用原资产。
 
 ### 一次性配置
 
@@ -92,14 +92,14 @@ gh workflow run a14-signed-build.yml --ref master -f destination=actions-only
 - 校验“说明基线 → 当前稳定安全基线 → 最终候选”的 Git 祖先关系，并查看说明基线到候选 exact SHA 的完整 diff。双语 `自 … 起的变更 / Changes since …` 使用说明基线。
 - 阶段总结从正式源码核对仍有效的能力。下一阶段使用当前正式标签作为起点。旧版对照需要原始记录时查发行标签或私有归档。
 
-日常维护 `CHANGELOG.md` 的“未发布”和 `CHANGELOG_EN.md` 的“Unreleased”。用户内容与工程记录分别放在 `用户变化 / User changes`、`工程说明 / Engineering notes`。准备时使用 `prepare_release.py --dry-run` 预览。升版时同步更新 `release-policy.json` 和 `FormalTargetAndNotesTest` 的正式目标，再检查版本一致性。
+日常维护 `CHANGELOG.md` 的“未发布”和 `CHANGELOG_EN.md` 的“Unreleased”。用户内容与工程记录分别放在 `用户变化 / User changes`、`工程说明 / Engineering notes`。先用 `python tools/prepare_release.py --version r2612.1 --code 317 --date 2026-12-02 --dry-run` 预览（首次迁移示例），核对后移除 dry-run。
 
 ```sh
 python tools/check_release_metadata.py
 python -m unittest tools.tests.test_signed_release.FormalTargetAndNotesTest
 ```
 
-准备工具先验证全部输入，再统一更新 Gradle、双语 README 和双语 Changelog。版本按发布策略递增。整理已发行系列时，`--notes-base` 指定累计基线并保留历史节。`--supersede / --base-version` 仅供旧版源码整理，作为独立模式使用。
+准备工具先验证全部输入，再写入 Gradle、双语 README、双语 Changelog 和发布策略的精确候选身份。签名与恢复按该身份核对原候选，版本号无需写入测试。整理已发行系列时，`--notes-base` 指定累计基线并保留历史节。`--supersede / --base-version` 仅供旧版源码整理，作为独立模式使用。
 
 ### Release Notes 质量
 

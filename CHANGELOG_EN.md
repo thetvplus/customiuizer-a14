@@ -4,6 +4,20 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.1 — 2026-12-02
+
+versionCode 317. Changes since r14.27.13:
+
+### User changes
+
+- Adjusting volume manually cancels a pending per-app volume restore. Switching audio outputs discards stale readings.
+- Fixed the Dynamic Island window handoff when returning Home during picture-in-picture entry. The music spectrum follows its current capture settings, and Wi-Fi and Bluetooth lists group aliases by address.
+- Fixed status bar network sampling at zero counters and display rebinding during cleanup.
+
+### Engineering notes
+
+- Release names now use the release month and a monthly sequence. Android upgrades continue to use an increasing version code and the original signer.
+
 ## r14.27.13 — 2026-12-01
 
 versionCode 316. Changes since r14.27.11-313:
