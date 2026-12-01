@@ -60,6 +60,26 @@ class VolumeMemoryTest {
         assertEquals(299, memory.get("app299", 2))
     }
 
+    @Test fun longPackageNamesKeepTheNewestCompleteRecordsAcrossRestartAndLegacyReads() {
+        val prefix = "com." + "media".repeat(33)
+        val packages = List(256) { "$prefix.player" + it.toString().padStart(3, '0') }
+        val memory = VolumeMemory()
+        packages.forEachIndexed { index, pkg -> memory.put(pkg, 2, index % 10) }
+        val records = packages.mapIndexed { index, pkg -> "$pkg@2=${index % 10}" }
+        val capacity = (32768 + 1) / (records.first().length + 1)
+        val first = packages.size - capacity
+        val saved = memory.encode()
+        assertTrue(saved.length <= 32768)
+        for (stored in listOf(saved, records.joinToString(";"))) {
+            val rebuilt = VolumeMemory().apply { decode(stored) }
+            assertEquals(capacity, rebuilt.encode().split(';').size)
+            assertNull(rebuilt.get(packages[first - 1], 2))
+            for (index in first until packages.size) {
+                assertEquals(index % 10, rebuilt.get(packages[index], 2))
+            }
+        }
+    }
+
     @Test fun corruptPersistedValuesAreIgnored() {
         val memory = VolumeMemory().apply { decode("bad;app@2=NaN;app@128=-1;app@4=5000;app@2=4") }
         assertEquals(4, memory.get("app", 2))

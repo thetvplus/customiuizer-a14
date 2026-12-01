@@ -143,9 +143,11 @@ internal object AppVolumeMemoryHooks {
         }
 
         fun remember(target: VolumeFocusSession.Owner, route: Int) = identity {
-            if (!ready(target) || otherMedia(target) || route == 0 || deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) != route) return@identity
+            if (route == 0 || !ready(target) || deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) != route || otherMedia(target)) return@identity
             val value = manager!!.getStreamVolume(AudioManager.STREAM_MUSIC)
-            if (session.owner === target && memory.put(target.pkg, route, value)) {
+            // getStreamVolume reads the current output, which may have switched since the update.
+            if (deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) == route &&
+                session.owner === target && memory.put(target.pkg, route, value)) {
                 handler.removeCallbacks(persist)
                 handler.postDelayed(persist, 1000L) // Finite coalesced write; no polling or dedicated thread.
             }
@@ -192,6 +194,7 @@ internal class VolumeFocusSession {
 
 /** Bounded by 256 package/route entries. The store is private to system_server's primary user. */
 internal class VolumeMemory {
+    private companion object { const val MAX_SETTING_LENGTH = 32768 }
     private val entries = LinkedHashMap<String, Int>()
     fun get(pkg: String, route: Int): Int? = entries["$pkg@$route"]
     fun put(pkg: String, route: Int, value: Int): Boolean {
@@ -202,10 +205,18 @@ internal class VolumeMemory {
         if (entries.size > 256) entries.remove(entries.keys.first())
         return true
     }
-    fun encode(): String = entries.entries.joinToString(";") { "${it.key}=${it.value}" }
+    fun encode(): String = newestRecords(entries.entries.joinToString(";") { "${it.key}=${it.value}" })
+
+    // Keep whole, most recently changed entries under the Android 14 SettingsState string limit.
+    private fun newestRecords(value: String): String {
+        if (value.length <= MAX_SETTING_LENGTH) return value
+        val separator = value.indexOf(';', value.length - MAX_SETTING_LENGTH - 1)
+        return if (separator < 0) "" else value.substring(separator + 1)
+    }
+
     fun decode(value: String) {
         entries.clear()
-        value.take(32768).split(';').takeLast(256).forEach { entry ->
+        newestRecords(value).split(';').takeLast(256).forEach { entry ->
             val at = entry.lastIndexOf('=')
             if (at > 0 && '@' in entry.substring(0, at)) entry.substring(at + 1).toIntOrNull()?.takeIf { it in 0..1000 }?.let {
                 entries[entry.substring(0, at)] = it

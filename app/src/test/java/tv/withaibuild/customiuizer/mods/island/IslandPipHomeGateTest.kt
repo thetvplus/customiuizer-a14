@@ -125,4 +125,41 @@ class IslandPipHomeGateTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(IslandPipHomeGate.TIMEOUT + 1))
         assertTrue(updates.isEmpty())
     }
+
+    @Test fun repeatedHomeTransitionsOverTwoVirtualDaysLeaveIdlePeriodsQuiet() {
+        var queries = 0
+        var generation = 0L
+        val main = shadowOf(Looper.getMainLooper())
+        val gate = gate { pkg, who ->
+            queries++
+            if (pkg == "music") null else IslandPipCandidate(pkg, who, 17)
+        }
+        repeat(48) {
+            for (outcome in listOf("music", "pin", "cancel", "timeout")) {
+                val before = updates.size
+                gate.begin(if (outcome == "music") "music" else "video", user)
+                tasks.testScheduler.runCurrent()
+                when (outcome) {
+                    "pin" -> gate.nativeChanged(snapshot(++generation, 4))
+                    "cancel" -> {
+                        gate.nativeChanged(snapshot(++generation, 3))
+                        gate.nativeChanged(IslandPipSnapshot(++generation, 0))
+                    }
+                }
+                assertEquals(outcome == "timeout", gate.source != null)
+                main.idleFor(Duration.ofMinutes(15))
+                tasks.testScheduler.runCurrent()
+                assertNull(gate.source)
+                assertEquals(if (outcome == "music") 1 else 2, updates.size - before)
+                assertEquals(outcome != "music", updates.last().refreshMedia)
+            }
+        }
+        assertEquals(192, queries)
+        val delivered = updates.size
+        gate.close()
+        main.idleFor(Duration.ofHours(24))
+        tasks.testScheduler.runCurrent()
+        assertEquals(192, queries)
+        assertEquals(delivered, updates.size)
+    }
 }
