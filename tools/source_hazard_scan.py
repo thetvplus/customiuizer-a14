@@ -237,31 +237,39 @@ def kotlin_function_and_init_ranges(code: str) -> list[tuple[int, int]]:
     return ranges
 
 
-def check_catch_throwable_fatal(path: Path, repo_root: Path, text: str) -> list[Finding]:
-    """Catch(Throwable) requires visible fatal propagation in the local block."""
+def check_catch_throwable_fatal(path: Path, repo_root: Path, text: str, code: str) -> list[Finding]:
+    """Recognize local fatal propagation and unconditional calls to the module's Throwable logger."""
     rel = path.relative_to(repo_root).as_posix()
     findings: list[Finding] = []
     catch_pattern = re.compile(
-        r"catch\s*\(\s*(?:\w+\s*:\s*)?(?:\w+\s+)?Throwable(?:\s+\w+)?\s*\)\s*\{",
+        r"\bcatch\s*\(\s*(?:(?P<kt>\w+)\s*:\s*(?:kotlin\.|java\.lang\.)?Throwable|"
+        r"(?:final\s+)?(?:java\.lang\.)?Throwable(?:\s+(?P<java>\w+))?)\s*\)\s*\{",
         re.S,
     )
-    for match in catch_pattern.finditer(text):
-        open_offset = match.end() - 1
-        if open_offset < 0 or text[open_offset] != "{":
-            continue
-        close_offset = find_block_end(text, open_offset)
+    logger_import = re.compile(r"(?m)^[ \t]*import\s+tv\.withaibuild\.customiuizer\.mods\.utils\.XposedHelpers[ \t]*;?[ \t]*$")
+    logger_package = re.search(r"(?m)^[ \t]*package\s+tv\.withaibuild\.customiuizer\.mods\.utils[ \t]*;?[ \t]*$", code)
+    project_logger = logger_import.search(code) or logger_package
+    # A local declaration or another import can shadow the simple class name.
+    if project_logger and re.search(r"\bXposedHelpers\b(?!\s*(?:\.|::))", logger_import.sub("", code)):
+        project_logger = None
+    for match in catch_pattern.finditer(code):
+        close_offset = find_block_end(code, match.end() - 1)
         if close_offset < 0:
             continue
-        block = text[match.end() : close_offset]
+        body = code[match.end() : close_offset]
+        caught = match["kt"] or match["java"]
+        if project_logger and caught and re.match(rf"\s*XposedHelpers\.log\(\s*{re.escape(caught)}\s*\)", body):
+            continue
         if not re.search(
             r"\bthrow\b|rethrow|fatal|OutOfMemoryError|ThreadDeath|VirtualMachineError",
-            block,
+            body,
             re.I,
         ):
             line = line_number(text, match.start())
             source_line = text.splitlines()[line - 1]
             if "BRUTAL_ALLOW:CATCH_THROWABLE_NO_FATAL" not in source_line:
-                snippet = re.sub(r"\s+", " ", match.group(0))[:100]
+                block = text[match.end() : close_offset]
+                snippet = re.sub(r"\s+", " ", text[match.start():match.end()])[:100]
                 findings.append(
                     Finding(
                         "CATCH_THROWABLE_NO_FATAL",
@@ -303,7 +311,9 @@ def scan_file(path: Path, repo_root: Path) -> list[Finding]:
             snippet = re.sub(r"\s+", " ", match.group(0))[:220].rstrip()
             findings.append(Finding(rule, rel, line, snippet))
 
-    findings.extend(check_catch_throwable_fatal(path, repo_root, text))
+    if "catch" in text:
+        code = kotlin_code or kotlin_structure(text)
+        findings.extend(check_catch_throwable_fatal(path, repo_root, text, code))
     return findings
 
 

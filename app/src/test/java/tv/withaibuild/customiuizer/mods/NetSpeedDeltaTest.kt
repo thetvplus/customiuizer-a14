@@ -19,6 +19,17 @@ class NetSpeedDeltaTest {
     private val interfaces = listOf("wlan0")
     private val oneSecond = 1_000_000_000L
 
+    @Test
+    fun firstBytesAfterAnIdleCounterAreMeasuredInBothDirections() {
+        val idle = trafficSpeedSample(0, 0, 0, interfaces, null)
+        val upload = trafficSpeedSample(120, 0, oneSecond, interfaces, idle)
+        val download = trafficSpeedSample(120, 300, 2 * oneSecond, interfaces, upload)
+        assertEquals(120L, upload.txSpeed)
+        assertEquals(0L, upload.rxSpeed)
+        assertEquals(0L, download.txSpeed)
+        assertEquals(300L, download.rxSpeed)
+    }
+
     // 1. 首个样本（基线为 0）报告 0，并记录新基线
     @Test
     fun firstSample_reportsZeroAndStoresBaseline() {
