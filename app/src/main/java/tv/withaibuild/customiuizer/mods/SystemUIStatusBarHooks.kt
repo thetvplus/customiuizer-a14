@@ -34,6 +34,7 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallbac
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.netspeed.TrafficSpeedSampler
 import tv.withaibuild.customiuizer.mods.utils.CustomTextIconTintRoute
+import tv.withaibuild.customiuizer.mods.utils.DeviceInfoMonitor
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.statusbariconvisibility.StatusBarIconVisibilityEffect
 import tv.withaibuild.customiuizer.mods.statusbariconvisibility.StatusBarIconVisibilityResolver
@@ -560,9 +561,9 @@ object SystemUIStatusBarHooks {
     private fun optIsDualContent(opt: Int): Boolean = opt == 1 || opt == 4 || opt == 5
 
     @JvmStatic
-    fun createStatusbarTextIcon(mContext: Context, lp: LinearLayout.LayoutParams, iconType: Int, fromController: Boolean): View {
+    fun createStatusbarTextIcon(mContext: Context, lp: LinearLayout.LayoutParams, iconType: Int, fromController: Boolean): View? {
         // The host owns this native view. Compose remains confined to the settings process.
-        val type = XposedHelpers.findClass("com.android.systemui.statusbar.views.NetworkSpeedView", mContext.classLoader)
+        val type = DeviceInfoMonitor.resolveNetworkSpeedViewClass(mContext.classLoader) ?: return null
         val iconView = XposedHelpers.newInstance(type, mContext) as LinearLayout
         iconView.tag = "slot_text_icon"
         val number = TextView(mContext).apply {
@@ -611,9 +612,8 @@ object SystemUIStatusBarHooks {
      * Battery detail / device temperature text icons created by this module inside SystemUI.
      *
      * SystemUI re-inflates the status bar on theme, density, display and fold changes, so a strong
-     * static list keeps every dead View (and its Context) alive for the whole process lifetime and
-     * makes the 2 s monitor tick walk detached views. References are weak and dead entries are
-     * dropped on every register/update. All access happens on the SystemUI main thread.
+     * static list would retain obsolete hosts. Only attached views receive updates; each
+     * attachment replays the monitor's last published reading on the SystemUI main thread.
      */
     private val statusbarTextIcons = ArrayList<WeakReference<View>>(4)
     private val firstType92UpdateLog = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -816,45 +816,63 @@ object SystemUIStatusBarHooks {
         XposedHelpers.callMethod(networkSpeedView, "setVisibilityByController", payload.visible)
     }
 
+    private val textIconAttachment = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(view: View) {
+            val type = view.getTag(textIconTagId) as? Int ?: return
+            if (statusbarTextIcons.any { it.get() === view }) return
+            statusbarTextIcons.add(WeakReference(view))
+            val (show, text) = DeviceInfoMonitor.lastPublishedIcon(type)
+            applyStatusbarTextIcon(view, type, show, text)
+        }
+
+        override fun onViewDetachedFromWindow(view: View) {
+            for (i in statusbarTextIcons.indices.reversed()) {
+                val icon = statusbarTextIcons[i].get()
+                if (icon == null || icon === view) statusbarTextIcons.removeAt(i)
+            }
+        }
+    }
+
     @JvmStatic
     fun registerStatusbarTextIcon(iconView: View) {
-        for (i in statusbarTextIcons.indices.reversed()) {
-            val existing = statusbarTextIcons[i].get()
-            if (existing == null || existing === iconView) statusbarTextIcons.removeAt(i)
-        }
-        statusbarTextIcons.add(WeakReference(iconView))
+        iconView.removeOnAttachStateChangeListener(textIconAttachment)
+        iconView.addOnAttachStateChangeListener(textIconAttachment)
+        if (iconView.isAttachedToWindow) textIconAttachment.onViewAttachedToWindow(iconView)
     }
 
     @JvmStatic
     fun updateStatusbarTextIcons(iconType: Int, show: Boolean, text: String) {
         for (i in statusbarTextIcons.indices.reversed()) {
             val iconView = statusbarTextIcons[i].get()
-            if (iconView == null || !iconView.isAttachedToWindow) {
+            if (iconView == null) {
                 statusbarTextIcons.removeAt(i)
-                continue
+            } else if (iconView.getTag(textIconTagId) == iconType) {
+                applyStatusbarTextIcon(iconView, iconType, show, text)
             }
-            if (iconView.getTag(textIconTagId) != iconType) continue
+        }
+    }
+
+    private fun applyStatusbarTextIcon(iconView: View, iconType: Int, show: Boolean, text: String) {
+        try {
+            XposedHelpers.callMethod(iconView, "setVisibilityByController", show)
+            if (show) XposedHelpers.callMethod(iconView, "setNetworkSpeed", text, "")
+            if (iconType == 92 && firstType92UpdateLog.compareAndSet(false, true)) {
+                XposedHelpers.log("DeviceInfoMonitor: ICON_UPDATE_92 show=$show text=$text matchCount=${statusbarTextIcons.size}")
+            }
+        } catch (t: Throwable) {
+            FatalErrors.unwrapAndRethrowIfFatal(t)
+            // If the custom NetworkSpeedView does not have the expected methods, fall back to
+            // a plain View visibility/text update so the icon degrades rather than crashing.
             try {
-                XposedHelpers.callMethod(iconView, "setVisibilityByController", show)
-                if (show) XposedHelpers.callMethod(iconView, "setNetworkSpeed", text, "")
-                if (iconType == 92 && firstType92UpdateLog.compareAndSet(false, true)) {
-                    XposedHelpers.log("DeviceInfoMonitor: ICON_UPDATE_92 show=$show text=$text matchCount=${statusbarTextIcons.size}")
+                iconView.visibility = if (show) View.VISIBLE else View.GONE
+                val numberView = iconView.findViewWithTag<View>("network_speed_number")
+                if (show && numberView is TextView) {
+                    numberView.text = text
                 }
-            } catch (t: Throwable) {
-                FatalErrors.unwrapAndRethrowIfFatal(t)
-                // If the custom NetworkSpeedView does not have the expected methods, fall back to
-                // a plain View visibility/text update so the icon degrades rather than crashing.
-                try {
-                    iconView.visibility = if (show) View.VISIBLE else View.GONE
-                    val numberView = iconView.findViewWithTag<View>("network_speed_number")
-                    if (show && numberView is TextView) {
-                        numberView.text = text
-                    }
-                } catch (t2: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(t2)
-                }
-                XposedHelpers.log("updateStatusbarTextIcons fallback for $iconType: ${t.javaClass.simpleName}")
+            } catch (t2: Throwable) {
+                FatalErrors.unwrapAndRethrowIfFatal(t2)
             }
+            XposedHelpers.log("updateStatusbarTextIcons fallback for $iconType: ${t.javaClass.simpleName}")
         }
     }
 
@@ -874,7 +892,7 @@ object SystemUIStatusBarHooks {
                 LinearLayout.LayoutParams(-2, ViewGroup.LayoutParams.MATCH_PARENT),
                 iconType,
                 false,
-            )
+            ) ?: return
             if (insertAtStart) parent.addView(iconView, 0) else parent.addView(iconView)
             registerStatusbarTextIcon(iconView)
             if (iconType == 92) {
@@ -885,6 +903,11 @@ object SystemUIStatusBarHooks {
                 handle.release("generation-replaced")
             }
         }
+    }
+
+    internal fun addDualRowNotificationArea(row: LinearLayout, area: View) {
+        // The cutout host originally gets its width from weight in a horizontal row.
+        row.addView(area, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     @JvmStatic
@@ -946,10 +969,10 @@ object SystemUIStatusBarHooks {
                 val rightContainer = XposedHelpers.getObjectField(callback.getThisObject(), "mSystemIconArea") as ViewGroup
                 val mFullscreenStatusBarNotificationIconArea = XposedHelpers.getObjectField(callback.getThisObject(), "mFullscreenStatusBarNotificationIconArea") as View
                 rightContainer.removeView(mFullscreenStatusBarNotificationIconArea)
-                secondLeft.addView(mFullscreenStatusBarNotificationIconArea)
+                addDualRowNotificationArea(secondLeft, mFullscreenStatusBarNotificationIconArea)
                 val mDripStatusBarNotificationIconArea = XposedHelpers.getObjectField(callback.getThisObject(), "mDripStatusBarNotificationIconArea") as View
                 leftContainer.removeView(mDripStatusBarNotificationIconArea)
-                secondLeft.addView(mDripStatusBarNotificationIconArea)
+                addDualRowNotificationArea(secondLeft, mDripStatusBarNotificationIconArea)
                 secondLeft.orientation = LinearLayout.VERTICAL
                 val leftLp = LinearLayout.LayoutParams(-1, 0, 1f)
                 leftContainer.layoutParams = leftLp
@@ -979,8 +1002,8 @@ object SystemUIStatusBarHooks {
                     firstRight.addView(child, 0)
                 }
 
-                val resSystemIconsId = sbView.resources.getIdentifier("system_icons", "id", lpparam.packageName)
-                rightLayout.id = resSystemIconsId
+                rightLayout.id = rightContainer.id
+                rightContainer.id = View.NO_ID
 
                 val showBatteryDetail = layout.showBatteryDetail
                 val showDeviceTemp = layout.showDeviceTemp

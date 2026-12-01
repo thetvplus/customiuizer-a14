@@ -26,6 +26,23 @@ class SeekBarPreferenceInputTest {
             this.key = key; title = "Offset"
             configureComposeValues(min, max, step, default, shift, divider, true, "%s dp", off, null, true)
         }
+    @Test fun sideVolumeAcceptsZeroDirectlyFromTheSystemDefaultAndRestoresItAfterRecreation() {
+        val key = "pref_key_system_side_volume_blur"
+        fun slider(): SeekBarPreference {
+            val manager = androidx.preference.PreferenceManager(context)
+            val screen = ComposeSettingsPages.create(tv.withaibuild.customiuizer.R.id.prefs_controls, context, manager)
+            return requireNotNull(screen.findPreference(key))
+        }
+        val initial = slider()
+        assertEquals(context.getString(tv.withaibuild.customiuizer.R.string.appbehavior_follow_system), initial.composeDisplay())
+        assertTrue(initial.submitComposeInput("0"))
+        assertEquals(0, AppHelper.appPrefs!!.getInt(key, -1))
+        val restored = slider()
+        assertEquals("0%", restored.composeDisplay())
+        assertTrue(restored.submitComposeInput(requireNotNull(restored.composeDefaultInput)))
+        assertEquals(-1, AppHelper.appPrefs!!.getInt(key, 0))
+    }
+
     @Test fun replacingLinkedBoundsPreservesTheValueUntilTheCompleteNewRangeIsApplied() {
         val p = preference(min = 60, max = 100, shift = 80, default = 90)
         p.setValue(90); p.setValueRange(80, 160); assertEquals(90, p.getValue())

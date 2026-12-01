@@ -269,22 +269,24 @@ object SystemDisplayHooks {
         internal val current: State
             get() = scope.get()!!
 
-        fun enter(modifierPct: Int, targetRef: WeakReference<Any>?) {
+        fun enter(modifierPct: Int, targetRef: WeakReference<Any>?): WeakReference<Any>? {
             val s = current
-            if (s.depth == 0) {
-                s.modifier = modifierPct
-                s.targetRef = targetRef
-            }
+            val previous = s.targetRef
+            if (s.depth == 0) s.modifier = modifierPct
+            s.targetRef = targetRef
             s.depth++
+            return previous
         }
 
-        fun exit() {
+        fun exit(previous: WeakReference<Any>? = current.targetRef) {
             val s = current
             s.depth--
             if (s.depth <= 0) {
                 s.depth = 0
                 s.modifier = 100
                 s.targetRef = null
+            } else {
+                s.targetRef = previous
             }
         }
 
@@ -324,12 +326,16 @@ object SystemDisplayHooks {
     }
 
     internal fun onDoFrame(chain: XposedInterface.Chain): Any? {
-        val targetRef = resolveDrawerBlurTargetRef(chain.getThisObject())
-        DrawerBlurScope.enter(drawerBlurModifierPct, targetRef)
+        val targetRef = resolveDrawerBlurTargetRef(chain.getThisObject(), frameCallback = true)
+        return proceedWithDrawerBlurTarget(chain, targetRef)
+    }
+
+    private fun proceedWithDrawerBlurTarget(chain: XposedInterface.Chain, targetRef: WeakReference<Any>?): Any? {
+        val previous = DrawerBlurScope.enter(drawerBlurModifierPct, targetRef)
         return try {
             chain.proceed()
         } finally {
-            DrawerBlurScope.exit()
+            DrawerBlurScope.exit(previous)
         }
     }
 
@@ -344,7 +350,7 @@ object SystemDisplayHooks {
         return chain.proceed()
     }
 
-    private fun resolveDrawerBlurTargetRef(callback: Any?): WeakReference<Any>? {
+    private fun resolveDrawerBlurTargetRef(callback: Any?, frameCallback: Boolean): WeakReference<Any>? {
         if (callback == null) return null
 
         val cached = XposedHelpers.getAdditionalInstanceField(callback, DRAWER_BLUR_TARGET_KEY) as? WeakReference<*>
@@ -354,7 +360,7 @@ object SystemDisplayHooks {
         }
 
         return try {
-            val controller = XposedHelpers.getSurroundingThis(callback)
+            val controller = if (frameCallback) XposedHelpers.getSurroundingThis(callback) else callback
             val target = findBlurUtilsExt(controller)
             if (target != null) {
                 val ref = WeakReference<Any>(target)
@@ -421,10 +427,9 @@ object SystemDisplayHooks {
     }
 
     internal fun onControlPanelSetBlurRatio(chain: XposedInterface.Chain): Any? {
-        val args = XposedHelpers.getArgsArray(chain)
-        val ratio = args[0] as Float
-        args[0] = ratio * drawerBlurModifierPct / 100f
-        return chain.proceed(args)
+        // SystemUI also uses this progress for theme opacity and panel-switch completion.
+        val targetRef = resolveDrawerBlurTargetRef(chain.getThisObject(), frameCallback = false)
+        return proceedWithDrawerBlurTarget(chain, targetRef)
     }
 
     @JvmStatic

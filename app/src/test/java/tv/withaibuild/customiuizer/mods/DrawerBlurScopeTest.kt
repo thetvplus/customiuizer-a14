@@ -166,15 +166,30 @@ class DrawerBlurScopeTest {
     }
 
     @Test
-    fun controlPanelSetBlurRatioUsesSnapshot() {
-        MainModule.mPrefs.put(blurKey, 200)
-        SystemDisplayHooks.refreshDrawerBlurSnapshot()
-
-        val chain = FakeControlPanelChain(originalRatio = 0.5f)
-        val result = SystemDisplayHooks.onControlPanelSetBlurRatio(chain)
-
-        assertEquals("ok", result)
-        assertEquals(1.0f, chain.lastProceedArgs[0])
+    fun controlPanelPreservesNativeProgressAndOnlyScalesItsOwnBlur() {
+        val panel = Any()
+        val shade = Any()
+        for (modifier in listOf(0, 44, 100)) {
+            MainModule.mPrefs.put(blurKey, modifier)
+            SystemDisplayHooks.refreshDrawerBlurSnapshot()
+            SystemDisplayHooks.DrawerBlurScope.enter(modifier, WeakReference(shade))
+            try {
+                val chain = FakeDoFrameChain(Any(), WeakReference(panel), "ok", onProceed = {
+                    val panelBlur = FakeApplyBlurChain(0.5f, panel)
+                    val otherBlur = FakeApplyBlurChain(0.5f, shade)
+                    SystemDisplayHooks.onApplyBlur(panelBlur)
+                    SystemDisplayHooks.onApplyBlur(otherBlur)
+                    assertEquals(0.5f * modifier / 100f, panelBlur.lastProceedArgs[1])
+                    assertEquals(0.5f, otherBlur.lastProceedArgs[1])
+                })
+                // proceed() preserves the ROM's unmodified progress for the theme and switch state.
+                assertEquals("ok", SystemDisplayHooks.onControlPanelSetBlurRatio(chain))
+                assertEquals(1, chain.proceedCount)
+                assertSame(shade, SystemDisplayHooks.DrawerBlurScope.getTargetRef()?.get())
+            } finally {
+                SystemDisplayHooks.DrawerBlurScope.exit()
+            }
+        }
     }
 
     @Test
@@ -429,25 +444,4 @@ class DrawerBlurScopeTest {
         override fun proceedWith(p0: Any, p1: Array<Any>): Any? = error("not used")
     }
 
-    private class FakeControlPanelChain(val originalRatio: Float) : XposedInterface.Chain {
-
-        var proceedCount = 0
-        lateinit var lastProceedArgs: Array<Any?>
-
-        override fun getExecutable(): Executable = error("not used")
-        override fun getThisObject(): Any? = null
-        override fun getArgs(): List<Any?> = listOf(originalRatio, true)
-        override fun getArg(index: Int): Any? = getArgs()[index]
-
-        override fun proceed(): Any? = error("must use proceed(args)")
-
-        override fun proceed(args: Array<Any?>): Any? {
-            proceedCount++
-            lastProceedArgs = args
-            return "ok"
-        }
-
-        override fun proceedWith(p0: Any): Any? = error("not used")
-        override fun proceedWith(p0: Any, p1: Array<Any>): Any? = error("not used")
-    }
 }

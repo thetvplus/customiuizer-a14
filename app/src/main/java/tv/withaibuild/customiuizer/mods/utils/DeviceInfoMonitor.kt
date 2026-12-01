@@ -166,7 +166,7 @@ object DeviceInfoMonitor {
         }
         if (!cfg.hasDeviceInfoWork) return
 
-        val networkSpeedViewClass = resolveNetworkSpeedViewClassName(lpparam.classLoader)
+        val networkSpeedViewClass = resolveNetworkSpeedViewClass(lpparam.classLoader)?.name
         if (networkSpeedViewClass == null) {
             XposedHelpers.log("DeviceInfoMonitor: NetworkSpeedView not available, skipping icon slots")
         } else {
@@ -189,30 +189,32 @@ object DeviceInfoMonitor {
     }
 
     /**
-     * Resolves the actual NetworkSpeedView class name for this ROM, trying the known
+     * Resolves the actual NetworkSpeedView class for this ROM, trying the known
      * candidates in order. Returns null if neither exists.
      *
      * The [probe] parameter is normally [XposedHelpers.findClassIfExists]; it is exposed so
      * unit tests can verify the resolution strategy without requiring a real ROM class loader.
      */
     @JvmStatic
-    internal fun resolveNetworkSpeedViewClassName(
+    internal fun resolveNetworkSpeedViewClass(
         classLoader: ClassLoader,
         probe: (String, ClassLoader) -> Class<*>? = { name, loader -> XposedHelpers.findClassIfExists(name, loader) }
-    ): String? {
+    ): Class<*>? {
         for (name in NETWORK_SPEED_VIEW_CANDIDATES) {
             val found = try {
-                probe(name, classLoader) != null
+                probe(name, classLoader)
             } catch (oom: OutOfMemoryError) {
                 throw oom
             } catch (t: Throwable) {
                 FatalErrors.unwrapAndRethrowIfFatal(t)
-                false
+                null
             }
-            if (found) return name
+            if (found != null) return found
         }
         return null
     }
+
+    internal fun lastPublishedIcon(type: Int): Pair<Boolean, String> = monitorState.getLastPublished(type)
 
     private fun buildConfig(mPrefs: PrefMap): ConfigSnapshot {
         val showBatteryDetail = mPrefs.getBoolean("system_statusbar_batterytempandcurrent")
@@ -362,7 +364,10 @@ object DeviceInfoMonitor {
             }
 
             val iconView = try {
-                SystemUIStatusBarHooks.createStatusbarTextIcon(context, lp, type, true)
+                SystemUIStatusBarHooks.createStatusbarTextIcon(context, lp, type, true) ?: run {
+                    param.returnAndSkip(null)
+                    return
+                }
             } catch (oom: OutOfMemoryError) {
                 throw oom
             } catch (t: Throwable) {

@@ -4,6 +4,10 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+- Adjusting notification shade blur now preserves Control Center theme opacity and panel transitions.
+- Fixed missing notification icons in the dual-row cutout layout and stale or empty battery readings after status-bar views reattach.
+- The side-volume blur setting labels its default “Follow system”. Enter 0 to select a transparent background.
+
 - Fixed spikes in the detailed status-bar network speed after delayed updates or changes to the measured interfaces or traffic counters.
 
 - Fixed a hang when restarting the launcher, System UI, or Security Center from settings if the root tool produced a large volume of diagnostics. Failure messages now name the affected action.
