@@ -370,16 +370,16 @@ class IslandNativeReturnCompletionTest {
                     override fun onAnimationEnd(animation: Animator) { endings++ }
                 })
                 writer.putInt(0, 400_000)
-                clock!!.currentPlayTime = 200L
+                clock.currentPlayTime = 200L
                 assertEquals(.4f, getField<Float>(shell, "mediaReturnProgress"), .00001f)
                 assertEquals(0, endings)
                 writer.putInt(0, terminal)
-                clock!!.currentPlayTime = 400L
+                clock.currentPlayTime = 400L
                 assertEquals("Page completion or an invalid progress channel must not cut off settling", 0, endings)
                 assertSame(clock, getField<Any?>(shell, "motion"))
-                clock!!.currentPlayTime = 1000L
+                clock.currentPlayTime = 1000L
                 assertEquals("Exactly one terminal callback", 1, endings)
-                clock!!.currentPlayTime = 1100L // A stale pulse cannot resume the retired owner.
+                clock.currentPlayTime = 1100L // A stale pulse cannot resume the retired owner.
                 assertNull(getField<Any?>(shell, "motion"))
                 assertNull(getField<Any?>(shell, "returnProgress"))
                 assertEquals(1f, shell.scaleX, 0f)

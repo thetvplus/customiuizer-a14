@@ -153,10 +153,10 @@ class Api102BulkHookInstallationTest {
     }
 
     private fun <T : Any> proxy(type: Class<T>, action: (String, Array<out Any?>?) -> Any?): T {
-        return type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { self, method, args ->
+        return checkNotNull(type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { self, method, args ->
             val result = action(method.name, args)
             if (method.returnType == type) self else result
-        })
+        }))
     }
 
     private class Attempt(val method: Method) {

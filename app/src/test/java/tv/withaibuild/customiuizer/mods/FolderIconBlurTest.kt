@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.testsupport.interfaceProxy
 import io.github.libxposed.api.XposedInterface
 import android.graphics.drawable.Drawable
 import org.junit.After
@@ -11,7 +12,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.reflect.Method
-import java.lang.reflect.Proxy
 import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
@@ -37,17 +37,17 @@ class FolderIconBlurTest {
 
     @Before fun framework() {
         previous = XposedHelpers.moduleInst
-        XposedHelpers.moduleInst = proxy(XposedInterface::class.java) { _, name, args ->
+        XposedHelpers.moduleInst = interfaceProxy(XposedInterface::class.java) { _, name, args ->
             check(name == "hook")
             val target = args!![0] as Method
             attempts.add(target)
-            proxy(XposedInterface.HookBuilder::class.java) { builder, operation, values ->
+            interfaceProxy(XposedInterface.HookBuilder::class.java) { builder, operation, values ->
                 when (operation) {
                     "setPriority", "setExceptionMode" -> builder
                     "intercept" -> {
                         if (target == rejected) throw failure
                         active[target] = values!![0] as XposedInterface.Hooker
-                        proxy(XposedInterface.HookHandle::class.java) { _, action, _ ->
+                        interfaceProxy(XposedInterface.HookHandle::class.java) { _, action, _ ->
                             when (action) {
                                 "getExecutable" -> target
                                 "unhook" -> {
@@ -68,7 +68,7 @@ class FolderIconBlurTest {
 
     private fun install() = installFolderIconBlurHooks(gate, listOf(prepare, draw)) { allowed }
     private fun call(method: Method, native: () -> Any?): Any? = active.getValue(method).intercept(
-        proxy(XposedInterface.Chain::class.java) { _, name, _ -> check(name == "proceed"); native() })
+        interfaceProxy(XposedInterface.Chain::class.java) { _, name, _ -> check(name == "proceed"); native() })
     private fun supported() = call(gate) { false }
 
     @Test fun bothVerifiedWallpaperCallbacksResolveBeforeAnyHookIsInstalled() {
@@ -141,6 +141,4 @@ class FolderIconBlurTest {
         assertArrayEquals(arrayOf(cleanup), primary.suppressed)
     }
 
-    private fun <T> proxy(type: Class<T>, body: (Any, String, Array<out Any?>?) -> Any?): T = type.cast(
-        Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { self, method, args -> body(self, method.name, args) })
 }

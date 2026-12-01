@@ -1,6 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
-import java.io.File
+import tv.withaibuild.customiuizer.testsupport.repositorySource
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -31,8 +31,6 @@ class M03NotificationBoundaryContractTest {
     }
 
     private fun source(name: String): String {
-        var root = File(java.lang.System.getProperty("user.dir")).absoluteFile
-        while (!File(root, "app/src/main").isDirectory) root = root.parentFile ?: error("Missing repository")
-        return File(root, "app/src/main/java/tv/withaibuild/customiuizer/mods/$name").readText()
+        return repositorySource("app/src/main/java/tv/withaibuild/customiuizer/mods/$name")
     }
 }

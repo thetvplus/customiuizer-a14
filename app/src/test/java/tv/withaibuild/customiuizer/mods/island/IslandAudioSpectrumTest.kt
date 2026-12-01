@@ -24,6 +24,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class IslandAudioSpectrumTest {
     @Test fun hiddenLeaseKeepsTheMeasuredFrameAndRejectsLateFftAcrossResume() {
         val selected = player("occlusion")

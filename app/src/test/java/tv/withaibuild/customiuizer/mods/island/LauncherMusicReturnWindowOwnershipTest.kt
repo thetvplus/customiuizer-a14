@@ -61,6 +61,6 @@ class LauncherMusicReturnWindowOwnershipTest {
         assertNull(copy!!.targetView)
         assertNull(original.targetView)
         assertFalse(original.ignoreIcon)
-        assertSame(original.clipAnimationHelper, copy!!.clipAnimationHelper)
+        assertSame(original.clipAnimationHelper, copy.clipAnimationHelper)
     }
 }

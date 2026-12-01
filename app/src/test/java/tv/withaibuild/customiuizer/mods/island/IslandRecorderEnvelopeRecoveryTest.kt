@@ -18,6 +18,7 @@ import org.robolectric.shadows.ShadowSystemClock
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class IslandRecorderEnvelopeRecoveryTest {
     private val scheduler = TestCoroutineScheduler()
     private val dispatcher = StandardTestDispatcher(scheduler)

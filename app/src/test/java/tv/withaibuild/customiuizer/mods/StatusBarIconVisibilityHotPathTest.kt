@@ -294,7 +294,7 @@ class StatusBarIconVisibilityHotPathTest {
         repeat(100) { index ->
             val result = SystemUIStatusBarHooks.computeSignalIconHiding(
                 wifiAvailable = index % 2 == 0,
-                subId = index.toInt(),
+                subId = index,
                 dataSubId = 999,
                 slotId = index % 2,
                 snapshot,

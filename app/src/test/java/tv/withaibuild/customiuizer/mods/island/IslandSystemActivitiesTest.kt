@@ -42,6 +42,7 @@ import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class IslandSystemActivitiesTest {
     @Test fun onlySelectedCategoriesOwnSourcesAndDisposalReleasesThem() {
         val scheduler = TestCoroutineScheduler()

@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods.statusicons
 
+import tv.withaibuild.customiuizer.testsupport.interfaceProxy
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
@@ -29,7 +30,6 @@ import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.mods.utils.feature.ClassicSignalFeature
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.lang.reflect.Method
-import java.lang.reflect.Proxy
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "mdpi")
@@ -48,7 +48,7 @@ class ClassicSignalTest {
         liveRoot = FrameLayout(activity.get())
         activity.get().setContentView(liveRoot)
         MainModule.mPrefs.clear(); MainModule.mPrefs.put("system_statusbar_signal_dots", true)
-        XposedHelpers.moduleInst = proxy(XposedInterface::class.java) { name, args ->
+        XposedHelpers.moduleInst = interfaceProxy(XposedInterface::class.java) { name, args ->
             assertEquals("hook", name); builder(args!![0] as Method)
         }
     }
@@ -60,13 +60,13 @@ class ClassicSignalTest {
             XposedHelpers.moduleInst = savedModule; MainModule.mPrefs.replaceSnapshot(preferences)
         }
     }
-    private fun builder(method: Method): XposedInterface.HookBuilder = proxy(XposedInterface.HookBuilder::class.java) { name, args ->
+    private fun builder(method: Method): XposedInterface.HookBuilder = interfaceProxy(XposedInterface.HookBuilder::class.java) { name, args ->
         when (name) {
             "setPriority", "setExceptionMode" -> builder(method)
             "intercept" -> {
                 hooks[method.name] = args!![0] as XposedInterface.Hooker
                 if (++attempts == failAt) throw IllegalStateException("install")
-                proxy(XposedInterface.HookHandle::class.java) { member, _ -> when (member) {
+                interfaceProxy(XposedInterface.HookHandle::class.java) { member, _ -> when (member) {
                     "getExecutable" -> method
                     "unhook" -> { unhooks++; null }
                     else -> throw AssertionError(member)
@@ -76,7 +76,7 @@ class ClassicSignalTest {
         }
     }
     private fun install(loader: ClassLoader = StatusBarMobileView::class.java.classLoader!!) = ClassicSignalHooks.install(
-        proxy(PackageReadyParam::class.java) { name, _ -> when (name) {
+        interfaceProxy(PackageReadyParam::class.java) { name, _ -> when (name) {
             "getClassLoader" -> loader
             "getPackageName" -> "com.android.systemui"
             else -> throw AssertionError(name)
@@ -335,6 +335,4 @@ class ClassicSignalTest {
             assertEquals(7, next.paddingLeft); assertEquals(11, next.paddingRight)
         } finally { current?.close(); old.close() }
     }
-    private fun <T> proxy(type: Class<T>, body: (String, Array<out Any?>?) -> Any?): T = type.cast(
-        Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args -> body(method.name, args) })!!
 }

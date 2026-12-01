@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods.statusicons
 
+import tv.withaibuild.customiuizer.testsupport.interfaceProxy
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import com.android.systemui.plugins.DarkIconDispatcher
@@ -7,7 +8,6 @@ import com.android.systemui.statusbar.views.MiuiBatteryMeterIconView
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Method
-import java.lang.reflect.Proxy
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -34,7 +34,7 @@ class IosBatteryHooksTest {
     @Before fun setup() {
         MainModule.mPrefs.replaceSnapshot(emptyMap<String, Any>())
         DarkIconDispatcher.failure = null; DarkIconDispatcher.resolves = 0
-        XposedHelpers.moduleInst = proxy(XposedInterface::class.java) { name, args ->
+        XposedHelpers.moduleInst = interfaceProxy(XposedInterface::class.java) { name, args ->
             assertEquals("hook", name)
             builder(args!![0] as Method)
         }
@@ -47,14 +47,14 @@ class IosBatteryHooksTest {
         XposedHelpers.moduleInst = savedModule
         bitmap.recycle()
     }
-    private fun builder(method: Method): XposedInterface.HookBuilder = proxy(XposedInterface.HookBuilder::class.java) { name, args ->
+    private fun builder(method: Method): XposedInterface.HookBuilder = interfaceProxy(XposedInterface.HookBuilder::class.java) { name, args ->
         when (name) {
             "setPriority", "setExceptionMode" -> builder(method)
             "intercept" -> {
                 hooks[method.name] = args!![0] as XposedInterface.Hooker
                 attempts++
                 if (attempts == failAt) throw IllegalStateException("partial installation")
-                proxy(XposedInterface.HookHandle::class.java) { member, _ -> when (member) {
+                interfaceProxy(XposedInterface.HookHandle::class.java) { member, _ -> when (member) {
                     "getExecutable" -> method
                     "unhook" -> { unhooks++; null }
                     else -> throw AssertionError(member)
@@ -64,7 +64,7 @@ class IosBatteryHooksTest {
         }
     }
     private fun install(loader: ClassLoader = MiuiBatteryMeterIconView::class.java.classLoader!!) =
-        IosBatteryHooks.install(proxy(PackageReadyParam::class.java) { name, _ -> when (name) {
+        IosBatteryHooks.install(interfaceProxy(PackageReadyParam::class.java) { name, _ -> when (name) {
             "getClassLoader" -> loader
             "getPackageName" -> "com.android.systemui"
             else -> throw AssertionError(name)
@@ -233,6 +233,4 @@ class IosBatteryHooksTest {
         override fun proceedWith(receiver: Any): Any? = throw AssertionError("receiver changed")
         override fun proceedWith(receiver: Any, args: Array<Any?>): Any? = throw AssertionError("receiver changed")
     }
-    private fun <T> proxy(type: Class<T>, body: (String, Array<out Any?>?) -> Any?): T = type.cast(
-        Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args -> body(method.name, args) })!!
 }

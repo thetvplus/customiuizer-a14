@@ -1,5 +1,7 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.testsupport.repositorySource
+import tv.withaibuild.customiuizer.testsupport.interfaceProxy
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
@@ -15,10 +17,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
-import java.io.File
 import java.lang.reflect.Executable
 import java.lang.reflect.Method
-import java.lang.reflect.Proxy
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -97,17 +97,17 @@ class PocoFolderContainerTest {
 
     @Before fun framework() {
         previous = XposedHelpers.moduleInst
-        XposedHelpers.moduleInst = proxy(XposedInterface::class.java) { _, name, args -> when (name) {
+        XposedHelpers.moduleInst = interfaceProxy(XposedInterface::class.java) { _, name, args -> when (name) {
             "deoptimize" -> { deoptimized.add(args!![0] as Executable); deoptAllowed }
             "log" -> null
             "hook" -> {
                 val target = args!![0] as Method; attempts.add(target)
-                proxy(XposedInterface.HookBuilder::class.java) { builder, operation, values -> when (operation) {
+                interfaceProxy(XposedInterface.HookBuilder::class.java) { builder, operation, values -> when (operation) {
                     "setPriority", "setExceptionMode" -> builder
                     "intercept" -> {
                         check(target != rejected) { "Rejected" }
                         active[target] = values!![0] as XposedInterface.Hooker
-                        proxy(XposedInterface.HookHandle::class.java) { _, action, _ -> when (action) {
+                        interfaceProxy(XposedInterface.HookHandle::class.java) { _, action, _ -> when (action) {
                             "getExecutable" -> target
                             "unhook" -> { retired.add(target); active.remove(target); null }
                             else -> error(action)
@@ -126,7 +126,7 @@ class PocoFolderContainerTest {
         isFolderBackground = { true }, container = plan)
     private fun call(target: Method, owner: View = root, args: List<Any?> = emptyList(),
         native: () -> Any? = { false }): Any? {
-        val chain = proxy(XposedInterface.Chain::class.java) { _, name, values -> when (name) {
+        val chain = interfaceProxy(XposedInterface.Chain::class.java) { _, name, values -> when (name) {
             "getThisObject" -> owner
             "getArg" -> args[values!![0] as Int]
             "getArgs" -> args
@@ -349,12 +349,10 @@ class PocoFolderContainerTest {
     }
 
     @Test fun bothRealInstallersPassTheirPreflightedContainerAndTheFeaturePassesItsAttachedContext() {
-        var base = File(java.lang.System.getProperty("user.dir")).absoluteFile
         val relative = "app/src/main/java/tv/withaibuild/customiuizer/mods/"
-        while (!File(base, relative).isDirectory) base = base.parentFile ?: error("Repository missing")
-        val modern = File(base, relative + "PocoFolderIconBlur.kt").readText()
-        val legacy = File(base, relative + "LauncherFolderIconBlur.kt").readText()
-        val feature = File(base, relative + "utils/feature/GenericAppFeatures.kt").readText()
+        val modern = repositorySource(relative + "PocoFolderIconBlur.kt")
+        val legacy = repositorySource(relative + "LauncherFolderIconBlur.kt")
+        val feature = repositorySource(relative + "utils/feature/GenericAppFeatures.kt")
         assertTrue(modern.contains("preparePocoFolderBlurContainer(loader, context, true)"))
         assertTrue(modern.contains("container = container,"))
         assertTrue(legacy.contains("preparePocoFolderBlurContainer(loader, it, false, allowed)"))
@@ -362,6 +360,4 @@ class PocoFolderContainerTest {
         assertTrue(feature.contains("installPoco(lpparam.classLoader, attachedVersion(), checkNotNull(applicationContext))"))
     }
 
-    private fun <T> proxy(type: Class<T>, body: (Any, String, Array<out Any?>?) -> Any?): T = type.cast(
-        Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { self, method, args -> body(self, method.name, args) })
 }

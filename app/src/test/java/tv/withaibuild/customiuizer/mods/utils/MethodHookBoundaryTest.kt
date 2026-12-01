@@ -56,7 +56,7 @@ class MethodHookBoundaryTest {
         var afterArguments: Array<Any?>? = null
         val hook = object : HookerClassHelper.MethodHook() {
             override fun before(callback: HookerClassHelper.BeforeHookCallback) {
-                arguments = callback.getArgs(); arguments!![0] = "changed"
+                arguments = callback.getArgs(); arguments[0] = "changed"
                 assertEquals("changed", callback.getArg(0))
             }
             override fun after(callback: HookerClassHelper.AfterHookCallback) {

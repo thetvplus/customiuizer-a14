@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.testsupport.interfaceProxy
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ContextWrapper
@@ -10,7 +11,6 @@ import android.view.View
 import com.android.wm.shell.pip.PipTaskOrganizer
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
-import java.lang.reflect.Proxy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -115,21 +115,21 @@ class ScreenshotVisibilityLifecycleTest {
             override fun setId(id: String?): XposedInterface.HookBuilder = this
             override fun intercept(hooker: XposedInterface.Hooker): XposedInterface.HookHandle {
                 installed = hooker as MethodHook
-                return proxy(XposedInterface.HookHandle::class.java) { _, _ -> null }
+                return interfaceProxy(XposedInterface.HookHandle::class.java) { _, _ -> null }
             }
         }
-        XposedHelpers.moduleInst = proxy(XposedInterface::class.java) { name, _ ->
+        XposedHelpers.moduleInst = interfaceProxy(XposedInterface::class.java) { name, _ ->
             check(name == "hook") { name }
             builder
         }
-        val ready = proxy(PackageReadyParam::class.java) { name, _ ->
+        val ready = interfaceProxy(PackageReadyParam::class.java) { name, _ ->
             check(name == "getClassLoader") { name }
             PipTaskOrganizer::class.java.classLoader
         }
         SystemUIScreenshotHooks.TempHideOverlaySystemUIHook(ready)
         assertNotNull(installed)
         var owner = PipTaskOrganizer(context)
-        val chain = proxy(XposedInterface.Chain::class.java) { name, _ ->
+        val chain = interfaceProxy(XposedInterface.Chain::class.java) { name, _ ->
             check(name == "getThisObject") { name }
             owner
         }
@@ -168,10 +168,6 @@ class ScreenshotVisibilityLifecycleTest {
         receiver.onReceive(context, Intent("miui.intent.TAKE_SCREENSHOT").putExtra("IsFinished", finished))
     }
 
-    private fun <T> proxy(type: Class<T>, call: (String, Array<out Any?>?) -> Any?): T =
-        type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args ->
-            call(method.name, args)
-        })
 
     private class RegistrationContext : ContextWrapper(RuntimeEnvironment.getApplication()) {
         val receivers = ArrayList<BroadcastReceiver>()

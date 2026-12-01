@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.testsupport.interfaceProxy
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -18,7 +19,6 @@ import com.android.systemui.statusbar.phone.MiuiPhoneStatusBarView
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Executable
-import java.lang.reflect.Proxy
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -41,7 +41,7 @@ class SystemUiStateLifecycleTest {
     private val hooks = LinkedHashMap<Executable, MethodHook>()
     private var previousModule: XposedInterface? = null
     private val context: Context get() = RuntimeEnvironment.getApplication()
-    private val ready: PackageReadyParam get() = proxy(PackageReadyParam::class.java) { name, _ ->
+    private val ready: PackageReadyParam get() = interfaceProxy(PackageReadyParam::class.java) { name, _ ->
         when (name) {
             "getClassLoader" -> javaClass.classLoader
             "getPackageName" -> "com.android.systemui"
@@ -53,7 +53,7 @@ class SystemUiStateLifecycleTest {
     fun bindFramework() {
         MainModule.mPrefs.clear()
         previousModule = XposedHelpers.moduleInst
-        XposedHelpers.moduleInst = proxy(XposedInterface::class.java) { name, args ->
+        XposedHelpers.moduleInst = interfaceProxy(XposedInterface::class.java) { name, args ->
             when (name) {
                 "hook" -> builder(args!![0] as Executable)
                 "log" -> null
@@ -81,7 +81,7 @@ class SystemUiStateLifecycleTest {
         val (dispatchMember, dispatchHook) = installed("dispatchToControlPanel")
         val (barMember, barHook) = installed("handleEvent")
         fun dispatch(event: MotionEvent, width: Float): Boolean =
-            dispatchHook.intercept(proxy(XposedInterface.Chain::class.java) { name, args ->
+            dispatchHook.intercept(interfaceProxy(XposedInterface.Chain::class.java) { name, args ->
                 when (name) {
                     "getExecutable" -> dispatchMember
                     "getThisObject" -> manager
@@ -94,7 +94,7 @@ class SystemUiStateLifecycleTest {
         fun handle(action: Int, x: Float): Boolean {
             val event = MotionEvent.obtain(0, 0, action, x, 5f, 0)
             return try {
-                barHook.intercept(proxy(XposedInterface.Chain::class.java) { name, args ->
+                barHook.intercept(interfaceProxy(XposedInterface.Chain::class.java) { name, args ->
                     when (name) {
                         "getExecutable" -> barMember
                         "getThisObject" -> bar
@@ -256,7 +256,7 @@ class SystemUiStateLifecycleTest {
         XposedHelpers.setIntField(window, "mStatusBarColor", Color.BLUE)
         failingContext.fail = true
         var originalCalls = 0
-        val chain = proxy(XposedInterface.Chain::class.java) { name, _ ->
+        val chain = interfaceProxy(XposedInterface.Chain::class.java) { name, _ ->
             when (name) {
                 "getThisObject" -> window
                 "proceed" -> { originalCalls++; null }
@@ -280,7 +280,7 @@ class SystemUiStateLifecycleTest {
         hooks.entries.single { it.key.name == name }
 
     private fun before(member: Executable, owner: Any, args: Array<Any?>): BeforeHookCallback =
-        BeforeHookCallback(proxy(XposedInterface.Chain::class.java) { name, values ->
+        BeforeHookCallback(interfaceProxy(XposedInterface.Chain::class.java) { name, values ->
             when (name) {
                 "getExecutable" -> member
                 "getThisObject" -> owner
@@ -296,14 +296,10 @@ class SystemUiStateLifecycleTest {
         override fun setId(id: String?): XposedInterface.HookBuilder = this
         override fun intercept(hooker: XposedInterface.Hooker): XposedInterface.HookHandle {
             hooks[member] = hooker as MethodHook
-            return proxy(XposedInterface.HookHandle::class.java) { _, _ -> null }
+            return interfaceProxy(XposedInterface.HookHandle::class.java) { _, _ -> null }
         }
     }
 
-    private fun <T> proxy(type: Class<T>, call: (String, Array<out Any?>?) -> Any?): T =
-        type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args ->
-            call(method.name, args)
-        })
 
     private class MobileState {
         @JvmField var visible = true
