@@ -41,6 +41,41 @@ class ManagedGradleTests(unittest.TestCase):
 
 
 class DiagnosticSummaryTests(unittest.TestCase):
+    def test_failed_full_reports_current_cases_and_lint_locations_and_keeps_exit_code(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            build = root / "app/build"
+            junit = build / "test-results/testDebugUnitTest"
+            junit.mkdir(parents=True)
+            (build / "reports").mkdir()
+            old = junit / "TEST-old.xml"
+            old.write_text('<testsuite><testcase name="stale"><failure/></testcase></testsuite>')
+            os.utime(old, (1, 1))
+            def fail_build(*tasks):
+                (junit / "TEST-new.xml").write_text(
+                    '<testsuite name="Example"><testcase name="broken"><failure message="a &lt; b"/></testcase>'
+                    '<testcase name="crash"><error type="IOException"/></testcase>'
+                    '<testcase name="ignored"><skipped/></testcase></testsuite>')
+                (build / "reports/lint-results-debug.xml").write_text(
+                    '<issues><issue id="WrongCall" severity="Error" message="Wrong thread">'
+                    '<location file="View.kt" line="12"/></issue><issue id="Low" severity="Warning"/></issues>')
+                return 7
+            summary = root / "summary"
+            with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)), patch.object(_verify, "REPO_ROOT", root), \
+                    patch.object(_verify, "check_source", return_value=0), patch.object(_verify, "gradle", side_effect=fail_build):
+                self.assertEqual(7, _verify.full())
+            output = summary.read_text(encoding="utf-8")
+            for detail in ("Example.broken", "a &lt; b", "Example.crash", "IOException", "WrongCall View.kt:12"):
+                self.assertIn(detail, output)
+            for irrelevant in ("stale", "ignored", "Low"):
+                self.assertNotIn(irrelevant, output)
+
+    def test_build_failure_without_reports_points_to_gradle(self):
+        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, GITHUB_STEP_SUMMARY=""), \
+                redirect_stdout(io.StringIO()) as output:
+            _verify.report_gradle_failure(Path(td), {})
+            self.assertIn("failed Gradle task", output.getvalue())
+
     def test_warnings_survive_success_truncation_and_duplicates_are_counted(self):
         warning = "w: file:///repo/Feature.kt:2:8 API is deprecated"
         output = "\n".join(["task"] * 20 + [warning, warning.replace(":2:8", ":4:2"), "WARNING: Restricted methods will be blocked in a future release"] + ["ok"] * 20)
@@ -161,6 +196,16 @@ class VerifyChangedInputsTests(unittest.TestCase):
         code, gradle = self.run_changed(["app/src/main/java/example/Feature.kt"])
         self.assertEqual(0, code)
         gradle.assert_called_once_with("compileDebugKotlin", "compileDebugJavaWithJavac")
+
+    def test_registry_change_runs_the_lifecycle_contract(self):
+        directory = "app/src/main/java/tv/withaibuild/customiuizer/mods/utils"
+        for owner in ("OwnedRegistrations", "StatusBarDisplayRegistry", "WeakIdentityMap"):
+            with self.subTest(owner=owner):
+                code, gradle = self.run_changed([f"{directory}/{owner}.kt"])
+                self.assertEqual(0, code)
+                args = gradle.call_args.args
+                self.assertEqual("testDebugUnitTest", args[0])
+                self.assertIn("tv.withaibuild.customiuizer.mods.utils.StatusBarDisplayRegistryTest", args)
 
     def test_test_source_changes_still_run_unit_tests(self):
         code, gradle = self.run_changed(["app/src/test/java/example/FeatureTest.kt"])

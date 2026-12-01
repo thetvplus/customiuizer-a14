@@ -91,7 +91,7 @@ jobs:
         run: python tools/verify.py full
 
       - name: Develop build and fatal lint
-        run: ./gradlew --no-daemon :app:assembleDevelop :app:lintVitalDevelop
+        run: ./gradlew --daemon :app:assembleDevelop :app:lintVitalDevelop
 
       - name: Require optimized inspection files
         run: |

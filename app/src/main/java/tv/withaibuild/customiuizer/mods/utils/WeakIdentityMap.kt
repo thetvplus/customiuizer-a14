@@ -17,7 +17,7 @@ import java.lang.ref.WeakReference
  * by referent identity inside the bucket.
  *
  * All operations are expected to run on a single thread (the SystemUI main thread in production).
- * The queue is only drained when [expunge] or [pollCleared] is called; there is no background
+ * The queue is only drained when [expunge] is called; there is no background
  * reaper thread.
  */
 class WeakIdentityMap<K : Any, V : Any> {
@@ -77,8 +77,7 @@ class WeakIdentityMap<K : Any, V : Any> {
 
     /**
      * Associate [key] with [value] by identity. Returns the previous value for this identity or
-     * null. If an entry for the same identity already exists, its value is replaced and the new
-     * reference is refreshed to track the current [key] instance.
+     * null. If an entry for the same identity already exists, its value is replaced.
      */
     fun put(key: K, value: V): V? {
         val hash = System.identityHashCode(key)
@@ -119,7 +118,7 @@ class WeakIdentityMap<K : Any, V : Any> {
      * The returned values are still strongly referenced by this list until the caller drops them.
      */
     fun expunge(): List<V> {
-        val cleared = mutableListOf<V>()
+        var cleared: MutableList<V>? = null
         while (true) {
             @Suppress("UNCHECKED_CAST")
             val key = queue.poll() as? IdentityKey<K> ?: break
@@ -129,13 +128,14 @@ class WeakIdentityMap<K : Any, V : Any> {
                 val entry = iterator.next()
                 if (entry.key === key) {
                     iterator.remove()
+                    if (cleared == null) cleared = ArrayList()
                     cleared.add(entry.value)
                     break
                 }
             }
             if (bucket.isEmpty()) buckets.remove(key.identityHash)
         }
-        return cleared
+        return cleared.orEmpty()
     }
 
     /**

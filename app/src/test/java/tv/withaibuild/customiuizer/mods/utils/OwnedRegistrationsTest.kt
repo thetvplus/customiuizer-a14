@@ -158,18 +158,9 @@ class OwnedRegistrationsTest {
     @Test
     fun weakOwnerAllowsCollection() {
         val registrations = OwnedRegistrations<Any>()
-        var owner: Any? = Any()
-        val handle = registrations.register(owner!!) { }
+        val handle = afterOwnerCollection { owner -> registrations.register(owner) { } }
         assertEquals(1, registrations.size)
-
-        owner = null
-        @Suppress("UNUSED_VARIABLE")
-        val forceGc = ByteArray(1024 * 1024)
-        System.gc()
-        Thread.sleep(50)
-
-        // After the owner is collectable, cleanupWhere sees it as stale and drops the entry.
-        registrations.cleanupWhere { true }
+        registrations.cleanupWhere { false }
         assertEquals(0, registrations.size)
         assertFalse(handle.cleanupNow())
     }
@@ -184,18 +175,10 @@ class OwnedRegistrationsTest {
     @Test
     fun cleanupWhereRunsCallbackAfterOwnerCollection() {
         val registrations = OwnedRegistrations<Any>()
-        var owner: Any? = Any()
         val cleaned = mutableListOf<String>()
-        val ownerRef = WeakReference(owner)
-        registrations.register(owner!!) { cleaned.add("cleaned") }
+        afterOwnerCollection { owner -> registrations.register(owner) { cleaned.add("cleaned") } }
 
-        owner = null
-        @Suppress("UNUSED_VARIABLE")
-        val forceGc = ByteArray(1024 * 1024)
-        System.gc()
-        Thread.sleep(50)
-
-        registrations.cleanupWhere { true }
+        registrations.cleanupWhere { false }
         assertEquals(listOf("cleaned"), cleaned)
         assertEquals(0, registrations.size)
     }
@@ -203,15 +186,8 @@ class OwnedRegistrationsTest {
     @Test
     fun cleanupNowRunsCallbackAfterOwnerCollection() {
         val registrations = OwnedRegistrations<Any>()
-        var owner: Any? = Any()
         val cleaned = mutableListOf<String>()
-        val handle = registrations.register(owner!!) { cleaned.add("cleaned") }
-
-        owner = null
-        @Suppress("UNUSED_VARIABLE")
-        val forceGc = ByteArray(1024 * 1024)
-        System.gc()
-        Thread.sleep(50)
+        val handle = afterOwnerCollection { owner -> registrations.register(owner) { cleaned.add("cleaned") } }
 
         assertTrue(handle.cleanupNow())
         assertEquals(listOf("cleaned"), cleaned)
@@ -221,15 +197,8 @@ class OwnedRegistrationsTest {
     @Test
     fun cleanupAllRunsCallbackAfterOwnerCollection() {
         val registrations = OwnedRegistrations<Any>()
-        var owner: Any? = Any()
         val cleaned = mutableListOf<String>()
-        registrations.register(owner!!) { cleaned.add("cleaned") }
-
-        owner = null
-        @Suppress("UNUSED_VARIABLE")
-        val forceGc = ByteArray(1024 * 1024)
-        System.gc()
-        Thread.sleep(50)
+        afterOwnerCollection { owner -> registrations.register(owner) { cleaned.add("cleaned") } }
 
         registrations.cleanupAll()
         assertEquals(listOf("cleaned"), cleaned)

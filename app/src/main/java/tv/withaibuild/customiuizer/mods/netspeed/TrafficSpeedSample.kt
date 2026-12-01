@@ -12,6 +12,7 @@ internal class TrafficSpeedSample(
     val interfaces: List<String>,
     val txSpeed: Long,
     val rxSpeed: Long,
+    val countersAvailable: Boolean = true,
 )
 
 private const val NANOS_PER_SECOND = 1_000_000_000.0
@@ -28,9 +29,9 @@ internal fun trafficSpeedSample(
         it.size == interfaces.size && (it == interfaces || it.containsAll(interfaces))
     }
     val counters = matchingCounters ?: interfaces.toList()
-    if (txBytes < 0 || rxBytes < 0) return TrafficSpeedSample(0, 0, timeNanos, counters, 0, 0)
+    if (txBytes < 0 || rxBytes < 0) return TrafficSpeedSample(0, 0, timeNanos, counters, 0, 0, countersAvailable = false)
     val elapsed = if (previous == null) 0L else timeNanos - previous.timeNanos
-    if (previous == null || matchingCounters == null || elapsed <= 0) {
+    if (previous == null || !previous.countersAvailable || matchingCounters == null || elapsed <= 0) {
         return TrafficSpeedSample(txBytes, rxBytes, timeNanos, counters, 0, 0)
     }
     val seconds = elapsed / NANOS_PER_SECOND
@@ -42,7 +43,7 @@ internal fun trafficSpeedSample(
 }
 
 private fun bytesPerSecond(total: Long, previous: Long, seconds: Double): Long =
-    if (previous == 0L || total <= previous) 0L else Math.round((total - previous) / seconds)
+    if (total <= previous) 0L else Math.round((total - previous) / seconds)
 
 internal class TrafficSpeedSampler {
     // Only the controller's native background handler mutates the scratch list.
