@@ -98,53 +98,11 @@
     "name": "property-based-testing"
   },
   {
-    "repository": "trailofbits/skills",
-    "revision": "2be6433b39e009cd2b6fd3be1895f6b1faa5af9a",
-    "source_path": "plugins/sharp-edges/skills/sharp-edges",
-    "installed_path": "trailofbits/skills/plugins/sharp-edges/skills/sharp-edges",
-    "name": "sharp-edges"
-  },
-  {
-    "repository": "trailofbits/skills",
-    "revision": "2be6433b39e009cd2b6fd3be1895f6b1faa5af9a",
-    "source_path": "plugins/static-analysis/skills/codeql",
-    "installed_path": "trailofbits/skills/plugins/static-analysis/skills/codeql",
-    "name": "codeql"
-  },
-  {
-    "repository": "trailofbits/skills",
-    "revision": "2be6433b39e009cd2b6fd3be1895f6b1faa5af9a",
-    "source_path": "plugins/static-analysis/skills/sarif-parsing",
-    "installed_path": "trailofbits/skills/plugins/static-analysis/skills/sarif-parsing",
-    "name": "sarif-parsing"
-  },
-  {
-    "repository": "trailofbits/skills",
-    "revision": "2be6433b39e009cd2b6fd3be1895f6b1faa5af9a",
-    "source_path": "plugins/static-analysis/skills/semgrep",
-    "installed_path": "trailofbits/skills/plugins/static-analysis/skills/semgrep",
-    "name": "semgrep"
-  },
-  {
-    "repository": "trailofbits/skills",
-    "revision": "2be6433b39e009cd2b6fd3be1895f6b1faa5af9a",
-    "source_path": "plugins/variant-analysis/skills/variant-analysis",
-    "installed_path": "trailofbits/skills/plugins/variant-analysis/skills/variant-analysis",
-    "name": "variant-analysis"
-  },
-  {
     "repository": "Gracker/Perfetto-Skills",
     "revision": "f4be45ced0508036269585de5b9e742bce74475e",
     "source_path": "skills/perfetto-performance-analysis",
     "installed_path": "Gracker/Perfetto-Skills/skills/perfetto-performance-analysis",
     "name": "perfetto-performance-analysis"
-  },
-  {
-    "repository": "siifii/android-agent-engineering",
-    "revision": "1dc314ad0ebd3815926b0f24de89716033c78d69",
-    "source_path": "skills/android-security",
-    "installed_path": "siifii/android-agent-engineering/skills/android-security",
-    "name": "android-security"
   },
   {
     "repository": "siifii/android-agent-engineering",

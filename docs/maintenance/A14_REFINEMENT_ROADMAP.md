@@ -207,7 +207,7 @@ Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析�
 
 ## 构建工具链与仓库检查
 
-- 仓库例行检查收敛到 [Fast CI](../TESTING.md#ci)。停用 CodeQL Default setup、Dependabot 告警及安全更新，退役手动 Kotlin CodeQL 和独立依赖图工作流。具体功能与构建问题按调用链验证。
+- 仓库例行检查收敛到 [Fast CI](../TESTING.md#ci)。停用 CodeQL Default setup、Dependabot 告警及安全更新，退役手动 Kotlin CodeQL 和独立依赖图工作流。仓库技能保留 A14 实施、回归、性能、构建和协作入口，移除专项安全审计技能及无入口的代理定义。具体功能与构建问题按调用链验证。
 - 旧版 Guava、Bouncy Castle、Commons Lang 和 HttpClient 的告警曾来自 AGP 独立的 `androidLintTool`。补齐版本约束后，定向 Lint 通过，APK / JVM 测试运行时依赖清单与修复前一致。2026-11-18，GitHub 在当时提交的依赖图上报告 0 条开放的 Dependabot 告警。
 - Gradle Wrapper 升至 9.9.3，发行包和 Wrapper JAR 已按官方 SHA-256 核对。发行包内置 Guava 33.7.2-jre，已包含 CVE-2026-102554 的修复。工程版本使用 AGP 9.5.3、DexKit 2.3.1 和 Robolectric 4.18.1，可约束的宿主依赖继续使用 Guava 33.8.0-jre 和 Bouncy Castle 1.87。[Gradle 发行说明](https://docs.gradle.org/9.9.3/release-notes.html) · [Guava 修复版本](https://github.com/google/guava/releases/tag/v33.7.2)
 - 本机 Oracle JDK 与 CI Temurin 均使用 27.0.1.1。CI 保留发行包签名校验，JVM 目标为 26。Compose BOM 2026.11.01 需要 compileSdk 37.1，当前工程继续使用 compileSdk 37。[Oracle 发行说明](https://www.oracle.com/java/technologies/javase/27-0-1-1-relnotes.html) · [Temurin 发布](https://github.com/adoptium/temurin27-binaries/releases/tag/jdk-27.0.1.1%2B4) · [Compose 2026 年 11 月更新](https://developer.android.com/blog/posts/jetpack-compose-november-2026-release)

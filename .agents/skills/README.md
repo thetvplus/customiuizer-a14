@@ -8,4 +8,4 @@
 | 执行 Gradle / 修改 Android 构建配置 | [gradle-run](chrisbanes/skills/skills/gradle-run/SKILL.md) / [gradle-build](siifii/android-agent-engineering/skills/gradle-build/SKILL.md) |
 | 编写 AGENTS 或 Skills / 操作 GitHub | [writing-for-agents](mattpocock/skills/skills/productivity/writing-for-agents/SKILL.md) / [gh-cli](trailofbits/skills/plugins/gh-cli/skills/gh-cli/SKILL.md) |
 
-其他专项技能按各自 `SKILL.md` 的触发条件使用，来源和安装位置见[固定来源清单](upstream-sources.json)，本地修订见 Git。运行技能脚本前按[工程规则](../../AGENTS.md)核对项目合同与工具版本。
+其他专项技能按各自 `SKILL.md` 的触发条件使用，来源和安装位置见[固定来源清单](upstream-sources.json)，本地修订见 Git。功能取舍遵循 [AGENTS 的产品规则](../../AGENTS.md#产品与取舍)。运行技能脚本前核对项目合同与工具版本。
