@@ -39,12 +39,6 @@ class MainModuleSystemServerLoadMarkerTest {
             "Both module load paths must log the exact build revision",
             main.windowed(revisionMarker.length).count { it == revisionMarker } == 2
         )
-
-        val gradle = source("app/build.gradle.kts")
-        assertTrue(
-            "BuildConfig.BUILD_REVISION must be generated from the resolved Git revision",
-            gradle.contains("buildConfigField(\"String\", \"BUILD_REVISION\", \"\\\"\$buildRevision\\\"\")")
-        )
     }
 
     @Test

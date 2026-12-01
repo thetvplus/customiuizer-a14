@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-RULES = ROOT / "app" / "proguard-rules.pro"
+RULES = ROOT / "app/src/main/keepRules/module.keep"
 
 
 class R8KeepRulesTest(unittest.TestCase):

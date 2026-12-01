@@ -217,6 +217,8 @@ Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析�
 
 ## 构建工具链与仓库检查
 
+- 2026-12-02，Develop 和 Release 迁入 AGP 原生优化配置。同一源码 revision 下，两种 APK 各自与迁移前对照，DEX、Manifest、资源、原生库及其余有效载荷均逐项相同。设置生成任务从本地构建缓存恢复的四份输出也逐字节一致。[构建与生成物](../DEVELOPMENT.md#构建与生成物)
+
 - Android Lint 省略 `UseKtx` 写法建议。生成的设置页继续参加资源分析，生命周期、性能和 API 使用问题保留各自的检测级别。
 
 - 仓库例行检查收敛到 [Fast CI](../TESTING.md#ci)。停用 CodeQL Default setup、Dependabot 告警及安全更新，退役手动 Kotlin CodeQL 和独立依赖图工作流。仓库技能保留 A14 实施、回归、性能、构建和协作入口，移除专项安全审计技能及无入口的代理定义。具体功能与构建问题按调用链验证。

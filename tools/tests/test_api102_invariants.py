@@ -77,7 +77,7 @@ int api = getApiVersion();
         intercept = native.index('identified.intercept(hook)')
         self.assertLess(setter, intercept)
         self.assertNotIn('catch', native[setter:intercept])
-        rules = (REPO_ROOT / 'app/proguard-rules.pro').read_text(encoding='utf-8')
+        rules = (REPO_ROOT / 'app/src/main/keepRules/module.keep').read_text(encoding='utf-8')
         self.assertNotIn('Api102HookBridge', rules)
         self.assertNotIn('HookInstallation', rules)
 

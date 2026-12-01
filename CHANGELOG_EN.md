@@ -17,6 +17,7 @@ versionCode 317. Changes since r14.27.13:
 ### Engineering notes
 
 - Release names now use the release month and a monthly sequence. Android upgrades continue to use an increasing version code and the original signer.
+- Develop and Release share their R8 and resource shrinking configuration. Gradle can restore generated settings files from the build cache.
 
 ## r14.27.13 — 2026-12-01
 

@@ -187,8 +187,7 @@ def gradle(*tasks: str) -> int:
     if not GRADLEW_PATH.exists():
         fail(f"gradle wrapper not found: {GRADLEW_PATH}")
     revision = resolve_build_revision()
-    daemon = "--daemon" if os.environ.get("GITHUB_ACTIONS") == "true" else "--no-daemon"
-    command = [str(GRADLEW_PATH), daemon, f"-PbuildRevision={revision}", *tasks]
+    command = [str(GRADLEW_PATH), f"-PbuildRevision={revision}", *tasks]
     # Optional agent-owned compact-output workflow. CI/default execution retains
     # its current launcher and gates; mutation worktrees inherit this context.
     managed_runner = os.environ.get("A14_GRADLE_RUNNER")

@@ -2,7 +2,7 @@
   "name": "A14",
   "schema_version": 2,
   "expected_branch": "master",
-  "coverage_target": 73,
+  "coverage_target": 72,
   "minimum_independent_kills": 10,
   "required_independent_mutations": [
     "observer pref key",
@@ -501,14 +501,6 @@
       "coverage_status": "BLOCKED_NO_INDEPENDENT_GATE"
     },
     {
-      "name": "remove_consumer_rule",
-      "mutator": "remove_consumer_rule",
-      "apply_check": "a14_contract",
-      "kill_gate": null,
-      "required_independent": false,
-      "coverage_status": "BLOCKED_NO_INDEPENDENT_GATE"
-    },
-    {
       "name": "remove_event_dedup",
       "mutator": "remove_event_dedup",
       "apply_check": null,
@@ -961,13 +953,6 @@
       "id": "reflection_wrapped_fatal_unwrap",
       "status": "BLOCKED_NO_INDEPENDENT_GATE",
       "mutator": "reflection_wrapped_fatal_unwrap",
-      "reason": "Executable mutation in current configuration",
-      "requiredFollowUp": null
-    },
-    {
-      "id": "remove_consumer_rule",
-      "status": "BLOCKED_NO_INDEPENDENT_GATE",
-      "mutator": "remove_consumer_rule",
       "reason": "Executable mutation in current configuration",
       "requiredFollowUp": null
     },

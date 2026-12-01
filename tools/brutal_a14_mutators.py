@@ -217,18 +217,8 @@ def remove_keep_rule(root: Path, cfg: dict) -> None:
     """Remove the XposedModule keep rule."""
     _replace_first(
         root,
-        "app/proguard-rules.pro",
+        "app/src/main/keepRules/module.keep",
         r"-keep,allowoptimization,allowobfuscation public class \* extends io\.github\.libxposed\.api\.XposedModule \{\s*public <init>\(\);\s*\}\n",
-        "",
-    )
-
-
-def remove_consumer_rule(root: Path, cfg: dict) -> None:
-    """Remove a keepnames consumer rule."""
-    _replace_first(
-        root,
-        "app/proguard-rules.pro",
-        r"-keepnames class tv\.withaibuild\.customiuizer\.MainActivity\n",
         "",
     )
 
@@ -237,7 +227,7 @@ def r8_broad_mods_keep(root: Path, cfg: dict) -> None:
     """Reintroduce the broad mods keep rule removed by the R8 optimization."""
     _replace_first(
         root,
-        "app/proguard-rules.pro",
+        "app/src/main/keepRules/module.keep",
         r"# Obfuscation\n",
         "-keepclassmembers class tv.withaibuild.customiuizer.mods.** {\n"
         "    public static <methods>;\n"
@@ -629,7 +619,6 @@ MUTATORS: dict[str, Callable[[Path, dict], None]] = {
     "reflection_field_rename": reflection_field_rename,
     # R8
     "remove_keep_rule": remove_keep_rule,
-    "remove_consumer_rule": remove_consumer_rule,
     "r8_broad_mods_keep": r8_broad_mods_keep,
     # Installer / Process / ClassLoader
     "duplicate_install_all": duplicate_install_all,

@@ -447,7 +447,9 @@ def verify_apk(apk: Path, sha: str, name: str, code: int) -> dict:
     badging = run(str(tools / "aapt"), "dump", "badging", str(apk))
     check_badging(badging, name, code)
     run(str(tools / "zipalign"), "-c", "-P", "16", "4", str(apk))
-    signer = tools / ("apksigner.bat" if os.name == "nt" else "apksigner")
+    signer = tools / "apksigner"
+    if (tools / "apksigner.bat").is_file():
+        signer = tools / "apksigner.bat"
     signature = run(str(signer), "verify", "--verbose", "--print-certs", str(apk))
     check_signature(signature)
     verify_apk_provenance(apk, sha[:8], "release", name, str(code), expected_source_sha=sha)

@@ -172,7 +172,7 @@ gh workflow run a14-promote-release.yml --ref master -f destination=docs-only -f
 .\scripts\check-signing-config.ps1 -RequireSigning -KeystoreProperties "<external-absolute-path>/keystore.properties"
 # 预检只检查配置与文件，不验证密码或证书。
 $releaseRevision = git rev-parse --short=8 HEAD
-.\gradlew.bat clean :app:assembleRelease :app:lintVitalRelease -PofficialRelease=true -PrequireBuildRevision=true "-PbuildRevision=$releaseRevision" "-PcustomiuizerA14KeystoreProperties=<external-absolute-path>/keystore.properties"
+.\gradlew.bat --no-configuration-cache :app:assembleRelease :app:lintVitalRelease -PofficialRelease=true -PrequireBuildRevision=true "-PbuildRevision=$releaseRevision" "-PcustomiuizerA14KeystoreProperties=<external-absolute-path>/keystore.properties"
 ```
 
 `check_release_metadata.py --require-tag` 校验源码 tag / 版本，`verify_apk_provenance.py` 检查 APK 来源。需要设备验收时对明确 APK 使用保留数据的覆盖安装，分别记录 ROM、已测功能与未测范围，空闲锁屏并结束临时采集。Host、静态 ROM、Develop、R8 / D8 与正式签名分别报告，不能互相替代。

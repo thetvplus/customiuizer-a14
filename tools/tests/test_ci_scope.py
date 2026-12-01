@@ -15,7 +15,7 @@ class CIScopeTest(unittest.TestCase):
                              ci_scope.select_scope("pull_request", "refs/pull/1/merge", paths))
 
     def test_build_and_dependency_changes_keep_unconditional_ci_gates(self):
-        for path in ("app/build.gradle.kts", "app/proguard-rules.pro", "gradle/libs.versions.toml",
+        for path in ("app/build.gradle.kts", "app/src/main/keepRules/module.keep", "gradle/libs.versions.toml",
                      "build.gradle.kts", "settings.gradle.kts", "gradle.properties", "app/lib/framework.jar"):
             with self.subTest(path=path):
                 self.assertEqual({"tools": False},

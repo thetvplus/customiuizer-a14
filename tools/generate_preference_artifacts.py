@@ -379,7 +379,7 @@ def write_preference_catalog(
             "",
         ]
     )
-    (package_dir / "CurrentPreferenceCatalog.kt").write_text("\n".join(lines), encoding="utf-8")
+    (package_dir / "CurrentPreferenceCatalog.kt").write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
 def generate(
@@ -391,7 +391,8 @@ def generate(
     xml_dir = output_dir / "xml"
     xml_dir.mkdir(parents=True, exist_ok=True)
     for stale_xml in xml_dir.glob("*.xml"):
-        stale_xml.unlink()
+        if stale_xml.name != "mod_search_index.xml":
+            stale_xml.unlink()
 
     source_pages = {path.stem: read_element(path) for path in preference_sources(source_dir)}
     roots = {category.key: source_pages[Path(category.source_name).stem] for category in CATEGORY_SOURCES}

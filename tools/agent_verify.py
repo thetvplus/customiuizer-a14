@@ -205,9 +205,8 @@ def plan(root: Path, paths: list[str]) -> dict:
                         unknown.append(relative)
         else:
             unknown.append(path)
-    build = any(p.startswith(("gradle/", "gradlew", "app/lib/")) or p in {
-        "app/build.gradle.kts", "build.gradle.kts", "settings.gradle.kts", "gradle.properties",
-        "app/proguard-rules.pro"} for p in paths)
+    build = any(p.startswith(("gradle/", "gradlew", "app/lib/", "app/src/main/keepRules/")) or p in {
+        "app/build.gradle.kts", "build.gradle.kts", "settings.gradle.kts", "gradle.properties"} for p in paths)
     for path in paths:
         if path.startswith(TEST_ROOT) and path.endswith(("Test.kt", "Test.java")):
             if (root / path).is_file():

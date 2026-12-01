@@ -50,6 +50,8 @@ GitHub CLI / API 仅作为已有 Git 网络故障证据下的备用路径。先�
 - 使用仓库 wrapper；版本以 [libs.versions.toml](../gradle/libs.versions.toml)、[根构建](../build.gradle.kts)、[app 构建](../app/build.gradle.kts) 和 [wrapper 配置](../gradle/wrapper/gradle-wrapper.properties) 为准。
 - PowerShell 按目录与 `rg -g '*.kt'` 等过滤器检索，不向工具传入未展开的路径通配符。经 Python / 受管执行器启动 Gradle 时使用绝对 `gradlew.bat` 路径（`verify.py` 已处理），避免把 POSIX 的 `./gradlew` 传入 Windows 子进程。
 
+日常构建复用 Gradle daemon、配置缓存和任务输出缓存。Gradle 堆上限为 2 GiB，Kotlin daemon 继承堆上限。签名作业按[发行规范](RELEASE.md)关闭配置缓存。
+
 默认使用官方仓库。`-PuseChinaMirrors=true` 选择已有镜像；libxposed 始终独占 Maven Central。保留 [verification-metadata.xml](../gradle/verification-metadata.xml) 中的产物校验，其范围不覆盖所有依赖。Gradle 宿主 Kotlin 与 APK 的 BOM / stdlib 属于不同 classpath，按实际解析图审查，不强行统一。
 
 ## 日常验证
@@ -73,13 +75,13 @@ GitHub CLI / API 仅作为已有 Git 网络故障证据下的备用路径。先�
 
 输出在 `app/build/outputs/`。设置唯一来源为 `app/settings/prefs_*.json`；`generatePreferenceArtifacts` 生成按需 Compose 模型工厂、非 UI 搜索索引和偏好目录到 `app/build/generated/`，不手改或提交生成物。
 
-保持单一 app 模块，只有独立构建 / 分发合同才新增模块。生产辅助 API 按 A14 实际消费者维护；开发采样不嵌入生产源码，测试与替身只放 test 源码集。三个变体的 provenance 由同一注册函数维护，仍各有独立目录、任务及消费依赖，release 独有完整 sourceCommit。构建配置变化后用实际合并 assets 验证隔离，不能仅看脚本文本。
+保持单一 app 模块，只有独立构建 / 分发合同才新增模块。生产辅助 API 按 A14 实际消费者维护；开发采样不嵌入生产源码，测试与替身只放 test 源码集。三个变体的 provenance 由同一注册函数维护，仍各有独立目录、任务及消费依赖，release 独有完整 sourceCommit。默认构建使用同一 Git HEAD 提供完整 SHA 和八位 revision，显式 revision 供 CI 与诊断构建使用。构建配置变化后用实际合并 assets 验证隔离，不能仅看脚本文本。
 
-生成器完整跟踪 settings JSON、schema / Kotlin 生成器脚本，Kotlin 声明输入限定 `mods/utils/feature/`。普通 Hook / Java / UI 改动不应重生成设置；新增偏好声明移出 feature 目录时同步生成依赖。回归须将限定输入结果与全源码扫描逐字节比较。
+设置生成任务按相对路径跟踪 Python 版本声明、settings JSON、schema / Kotlin 生成器脚本，Kotlin 声明输入限定 `mods/utils/feature/`。普通 Hook / Java / UI 改动不应重生成设置；新增偏好声明移出 feature 目录时同步生成依赖。回归须将限定输入结果与全源码扫描逐字节比较。
 
 生成 res / Kotlin 和各变体 provenance assets 用 AGP `addGeneratedSourceDirectory` 声明消费依赖；独立 lint 的 provenance 依赖用公开 PreBuild 生命周期 API 注册，不匹配内部任务名。
 
-R8 的 HyperOS 缺失类规则按完整类名覆盖 `compileOnly` 框架声明中的私有类型。新缺失类先核对引用方与最终 DEX。Xposed 入口随 R8 改名同步写入 `META-INF/xposed/java_init.list`。
+Develop 和 Release 使用 AGP 的 optimization 开关；模块规则由 [keepRules 源集](../app/src/main/keepRules/module.keep)提供，Manifest 组件的名称和构造器由 AAPT2 保留。R8 的 HyperOS 缺失类规则按完整类名覆盖 `compileOnly` 框架声明中的私有类型。新缺失类先核对引用方与最终 DEX。Xposed 入口随 R8 改名同步写入 `META-INF/xposed/java_init.list`。
 
 Feature / routing 变化后运行 `python tools/extract_process_matrix.py`，检查 JSON / CSV diff 及 [确定性门禁](TESTING.md#独立故障验证)。ROM / APK / mapping / 日志与签名材料按根规则留在忽略目录或仓库外。
 

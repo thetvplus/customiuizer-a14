@@ -1,3 +1,4 @@
+import com.android.build.api.variant.BuildConfigField
 import java.util.Properties
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
@@ -67,35 +68,24 @@ if (officialRelease) {
 val lastVersion = 317
 val lastVersionName = "r2612.1"
 
-fun resolveBuildRevision(): String {
-    val prop = project.findProperty("buildRevision")?.toString()
-    val env = providers.environmentVariable("CUSTOMIUIZER_BUILD_REVISION").orNull
-    val explicit = prop ?: env
-    if (!explicit.isNullOrBlank()) {
-        require(explicit.matches(Regex("^[0-9a-fA-F]{8}$"))) {
-            "buildRevision must be an 8-character hex SHA, got: $explicit"
-        }
-        return explicit.lowercase()
-    }
-    if (project.findProperty("requireBuildRevision")?.toString()?.toBoolean() == true) {
-        throw GradleException(
-            "buildRevision must be provided via -PbuildRevision=... or CUSTOMIUIZER_BUILD_REVISION"
-        )
-    }
-    val git = providers.exec {
-        workingDir(rootDir)
-        commandLine("git", "rev-parse", "--short=8", "HEAD")
-        isIgnoreExitValue = true
-    }.standardOutput.asText.map { output ->
-        output.trim().takeIf { it.matches(Regex("^[0-9a-fA-F]{8}$")) }?.lowercase()
-    }.getOrNull()
-    if (git == null) {
-        throw GradleException("Unable to determine buildRevision from git")
-    }
-    return git
+val releaseSourceCommit = providers.exec {
+    workingDir(rootDir)
+    commandLine("git", "rev-parse", "HEAD")
+}.standardOutput.asText.map { value ->
+    value.trim().also { require(it.matches(Regex("^[0-9a-f]{40}$"))) { "Release source commit must be a full SHA" } }
 }
 
-val buildRevision = resolveBuildRevision()
+val explicitRevision = providers.gradleProperty("buildRevision")
+    .orElse(providers.environmentVariable("CUSTOMIUIZER_BUILD_REVISION"))
+    .filter { it.isNotBlank() }
+require(explicitRevision.isPresent || !providers.gradleProperty("requireBuildRevision").orNull.toBoolean()) {
+    "buildRevision must be provided via -PbuildRevision=... or CUSTOMIUIZER_BUILD_REVISION"
+}
+val buildRevision = explicitRevision.map { revision ->
+    require(revision.matches(Regex("^[0-9a-fA-F]{8}$"))) { "buildRevision must be an 8-character hex SHA" }
+    revision.lowercase()
+}.orElse(releaseSourceCommit.map { it.take(8) })
+
 val releasePolicy = JsonSlurper().parseText(providers.fileContents(
     rootProject.layout.projectDirectory.file("tools/release-policy.json")
 ).asText.get()) as Map<*, *>
@@ -124,23 +114,26 @@ val preferenceFeatureSources = fileTree(preferenceFeatureDir) { include("**/*.kt
 val generatePreferenceArtifacts = tasks.register<GeneratePreferenceArtifacts>("generatePreferenceArtifacts") {
     description = "Generates lazy preference pages, search index, and current preference catalog"
     group = "build"
-    inputs.file(preferenceArtifactGenerator)
-    inputs.files(rootProject.file("tools/settings_schema.py"), rootProject.file("tools/compose_preferences.py"))
-    inputs.dir(preferenceSourceDir)
+    workingDir(rootDir)
+    inputs.files(preferenceArtifactGenerator, rootProject.file(".python-version"),
+        rootProject.file("tools/settings_schema.py"), rootProject.file("tools/compose_preferences.py"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(preferenceSourceDir).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(preferenceFeatureSources).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.cacheIf("Deterministic settings resources and Kotlin sources") { true }
     resourcesOutputDirectory.set(generatedPreferenceResourcesDir)
     catalogOutputDirectory.set(generatedPreferenceCatalogDir)
     commandLine(
         providers.environmentVariable("PYTHON").orElse("python").get(),
-        preferenceArtifactGenerator.asFile.absolutePath,
+        preferenceArtifactGenerator.asFile.relativeToOrSelf(rootDir).invariantSeparatorsPath,
         "--source-dir",
-        preferenceSourceDir.asFile.absolutePath,
+        preferenceSourceDir.asFile.relativeToOrSelf(rootDir).invariantSeparatorsPath,
         "--output-dir",
-        resourcesOutputDirectory.get().asFile.absolutePath,
+        resourcesOutputDirectory.get().asFile.relativeToOrSelf(rootDir).invariantSeparatorsPath,
         "--catalog-output",
-        catalogOutputDirectory.get().asFile.absolutePath,
+        catalogOutputDirectory.get().asFile.relativeToOrSelf(rootDir).invariantSeparatorsPath,
         "--java-dir",
-        preferenceFeatureDir.asFile.absolutePath,
+        preferenceFeatureDir.asFile.relativeToOrSelf(rootDir).invariantSeparatorsPath,
     )
 }
 
@@ -174,7 +167,6 @@ android {
         targetSdk = 34
         versionCode = lastVersion
         versionName = lastVersionName
-        buildConfigField("String", "BUILD_REVISION", "\"$buildRevision\"")
         buildConfigField("String", "COMMUNITY_URL", JsonOutput.toJson(communityUrl))
         ndk {
             abiFilters += "arm64-v8a"
@@ -183,31 +175,15 @@ android {
 
     val officialSigning = if (officialRelease) signingConfigs.getByName("v2") else null
     buildTypes {
-        create("develop") {
-            isDebuggable = false
-            isMinifyEnabled = true
-            isShrinkResources = true
-            isCrunchPngs = true
-            signingConfig = officialSigning
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
-        release {
-            isDebuggable = false
-            isMinifyEnabled = true
-            isShrinkResources = true
-            vcsInfo {
-                // Keep release APKs reproducible; the Git revision is represented by the tag.
-                include = false
-            }
-            signingConfig = officialSigning
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        val develop = create("develop") { isCrunchPngs = true }
+        val release = getByName("release")
+        release.vcsInfo.include = false // The exact commit is embedded in the release provenance.
+        for (optimized in listOf(develop, release)) {
+            optimized.optimization.enable = true
+            optimized.signingConfig = officialSigning
         }
         debug {
-            isDebuggable = true
-            isMinifyEnabled = false
-            isShrinkResources = false
             versionNameSuffix = "-debug"
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
@@ -282,12 +258,6 @@ android {
 }
 
 val buildProvenanceDir = layout.buildDirectory.dir("generated/assets/build-provenance")
-val releaseSourceCommit = providers.exec {
-    workingDir(rootDir)
-    commandLine("git", "rev-parse", "HEAD")
-}.standardOutput.asText.map { value ->
-    value.trim().also { require(it.matches(Regex("^[0-9a-f]{40}$"))) { "Release source commit must be a full SHA" } }
-}
 
 // Each variant owns its provenance directory; registration and fields have one owner.
 fun registerBuildProvenance(variant: String) = tasks.register<WriteBuildProvenance>(
@@ -313,6 +283,7 @@ val writeReleaseBuildProvenance = registerBuildProvenance("release")
 
 androidComponents {
     onVariants(selector().all()) { variant ->
+        variant.buildConfigFields!!.put("BUILD_REVISION", buildRevision.map { BuildConfigField("String", "\"$it\"", null) })
         // AGP wires every consuming task (including lint and compilation) to the
         // generators through their declared outputs, without task-name matching.
         variant.sources.res!!.addGeneratedSourceDirectory(
@@ -334,13 +305,13 @@ androidComponents {
         variant.lifecycleTasks.registerPreBuild(writeProvenance)
         variant.androidResources.localeFilters.addAll(supportedLocales)
         variant.outputs.forEach { output ->
-            val suffix = when (variant.name) {
-                "debug" -> "-debug"
-                "release" -> if (officialRelease) "" else "-unsigned"
-                "develop" -> "-${buildRevision.take(6)}" + if (officialRelease) "-develop" else "-develop-unsigned"
-                else -> ""
+            val prefix = "CustoMIUIzer-A14-$lastVersionName"
+            val unsigned = if (officialRelease) "" else "-unsigned"
+            when (variant.name) {
+                "debug" -> output.outputFileName.set("$prefix-debug.apk")
+                "develop" -> output.outputFileName.set(buildRevision.map { "$prefix-${it.take(6)}-develop$unsigned.apk" })
+                "release" -> output.outputFileName.set("$prefix$unsigned.apk")
             }
-            output.outputFileName.set("CustoMIUIzer-A14-$lastVersionName$suffix.apk")
         }
     }
 }

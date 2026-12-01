@@ -33,8 +33,7 @@ def _current_revision() -> str:
 def _run_gradle(*args: str) -> str:
     if not _GRADLEW_PATH.is_file():
         raise unittest.SkipTest(f"gradle wrapper not found: {_GRADLEW_PATH}")
-    daemon = "--daemon" if os.environ.get("GITHUB_ACTIONS") == "true" else "--no-daemon"
-    cmd = [str(_GRADLEW_PATH), daemon, "--no-configuration-cache", "--console=plain", *args]
+    cmd = [str(_GRADLEW_PATH), "--console=plain", *args]
     env = os.environ.copy()
     java_home = Path(env.get("JAVA_HOME", "").strip().strip('"'))
     java_name = "java.exe" if sys.platform == "win32" else "java"
@@ -73,10 +72,10 @@ class BuildProvenanceVariantTests(unittest.TestCase):
         cls.revision = _current_revision()
         # Generate all three provenance files and merge them into assets.
         output = _run_gradle(
+            *(f":app:generate{variant.capitalize()}BuildConfig" for variant in _VARIANTS),
             ":app:mergeDebugAssets",
             ":app:mergeDevelopAssets",
             ":app:mergeReleaseAssets",
-            "--rerun-tasks",
             f"-PbuildRevision={cls.revision}",
             "-PrequireBuildRevision=true",
         )
@@ -101,6 +100,9 @@ class BuildProvenanceVariantTests(unittest.TestCase):
         for variant in _VARIANTS:
             with self.subTest(variant=variant):
                 props = _read_properties(_REPO_ROOT / "app/build/generated/assets/build-provenance" / variant / "build-provenance.properties")
+                generated = _REPO_ROOT / "app/build/generated/source/buildConfig" / variant
+                build_config, = generated.rglob("BuildConfig.java")
+                self.assertIn(f'String BUILD_REVISION = "{self.revision}";', build_config.read_text(encoding="utf-8"))
                 self.assertEqual(props["buildType"], variant)
                 self.assertEqual(props["revision"].lower(), self.revision)
                 self.assertEqual(props["versionName"], expected_version_name)
@@ -139,12 +141,13 @@ class BuildProvenanceVariantTests(unittest.TestCase):
         ):
             output = _run_gradle(consumer, "--dry-run")
             generator = ":app:generatePreferenceArtifacts"
-            self.assertEqual(output.count(generator), 1, "one shared preference generator")
-            self.assertIn(consumer, output)
-            self.assertLess(output.find(generator), output.find(consumer))
+            tasks = re.findall(r"^(:\S+) SKIPPED$", output, re.M)
+            self.assertEqual(tasks.count(generator), 1, "one shared preference generator")
+            self.assertIn(consumer, tasks)
+            self.assertLess(tasks.index(generator), tasks.index(consumer))
             if provenance is not None:
-                self.assertIn(provenance, output)
-                self.assertLess(output.find(provenance), output.find(consumer))
+                self.assertIn(provenance, tasks)
+                self.assertLess(tasks.index(provenance), tasks.index(consumer))
 
 
 if __name__ == "__main__":

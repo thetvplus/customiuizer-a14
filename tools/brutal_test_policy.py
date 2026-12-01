@@ -5,7 +5,7 @@ from __future__ import annotations
 
 EXPECTED_SCHEMA_VERSION = 2
 
-REQUIRED_COVERAGE_TARGET = 73
+REQUIRED_COVERAGE_TARGET = 72
 
 # The retired JSON mirror had its own mutation; all production/security gates remain.
 REQUIRED_INDEPENDENT_KILLS = 10

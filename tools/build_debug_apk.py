@@ -8,7 +8,7 @@ candidate. It is intended for short-term engineering diagnostics only.
 It:
 1. Verifies the tracked worktree is clean.
 2. Resolves the current engineering HEAD revision.
-3. Builds the APK with an explicit buildRevision and disabled configuration cache.
+3. Builds the APK with an explicit buildRevision.
 4. Verifies the APK contains a matching build-provenance.properties.
 5. Computes the APK SHA-256 and emits a machine-readable report.
 """
@@ -95,13 +95,11 @@ def build_debug_apk() -> dict[str, object]:
         fail(str(e))
 
     full_sha = build_revision.git_head_sha(REPO_ROOT, full=True)
-    short_sha = build_revision.validate_revision(build_revision.git_head_sha(REPO_ROOT, full=False))
+    short_sha = build_revision.validate_revision(full_sha[:8])
 
     run(
         [
             str(GRADLEW_PATH),
-            "--no-daemon",
-            "--no-configuration-cache",
             ":app:assembleDebug",
             f"-PbuildRevision={short_sha}",
             "-PrequireBuildRevision=true",
