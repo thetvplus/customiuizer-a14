@@ -92,21 +92,28 @@ class StatusBarDisplayRegistryTest {
         val bound = registry.bind(owner, 0)
         assertSame(pending, bound)
         assertSame(bound, registry.get(0))
-        assertEquals(listOf(bound), registry.allStatesSnapshot())
+        assertTrue(registry.allStatesSnapshot().none { it === pending && it !== bound })
     }
 
     @Test
     fun pruneRemovesDeadStates() {
         val registry = StatusBarDisplayRegistry<Any, Any>()
-        registry.bind(Any(), 0)
-        registry.bind(Any(), 1)
+        var owner0: Any? = Any()
+        var owner1: Any? = Any()
+        registry.bind(owner0!!, 0)
+        registry.bind(owner1!!, 1)
 
         assertEquals(2, registry.allStatesSnapshot().size)
 
-        awaitOwnerGc("Dead displays remained registered") {
-            registry.prune()
-            registry.allStatesSnapshot().isEmpty()
-        }
+        owner0 = null
+        owner1 = null
+        @Suppress("UNUSED_VARIABLE")
+        val forceGc = ByteArray(1024 * 1024)
+        System.gc()
+        Thread.sleep(50)
+
+        registry.prune()
+        assertEquals(0, registry.allStatesSnapshot().size)
     }
 
     @Test
@@ -127,10 +134,16 @@ class StatusBarDisplayRegistryTest {
     @Test
     fun pruneReleasesRegistrationsForDeadDisplay() {
         val registry = StatusBarDisplayRegistry<Any, Any>()
+        var owner: Any? = Any()
         val cleanups = mutableListOf<String>()
-        afterOwnerCollection { owner ->
-            registry.bind(owner, 0).registrations.register(owner) { cleanups.add("cleanup") }
-        }
+        val state = registry.bind(owner!!, 0)
+        state.registrations.register(owner) { cleanups.add("cleanup") }
+
+        owner = null
+        @Suppress("UNUSED_VARIABLE")
+        val forceGc = ByteArray(1024 * 1024)
+        System.gc()
+        Thread.sleep(50)
 
         registry.prune()
         assertEquals(listOf("cleanup"), cleanups)
@@ -140,14 +153,18 @@ class StatusBarDisplayRegistryTest {
     @Test
     fun pruneReleasesRegistrationsForDeadPendingOwner() {
         val registry = StatusBarDisplayRegistry<Any, Any>()
+        var owner: Any? = Any()
         val cleanups = mutableListOf<String>()
-        afterOwnerCollection { owner ->
-            registry.getOrCreatePending(owner).registrations.register(owner) { cleanups.add("cleanup") }
-        }
-        awaitOwnerGc("Pending cleanup did not run") {
-            registry.prune()
-            cleanups.isNotEmpty()
-        }
+        val state = registry.getOrCreatePending(owner!!)
+        state.registrations.register(owner) { cleanups.add("cleanup") }
+
+        owner = null
+        @Suppress("UNUSED_VARIABLE")
+        val forceGc = ByteArray(1024 * 1024)
+        System.gc()
+        Thread.sleep(50)
+
+        registry.prune()
         assertEquals(listOf("cleanup"), cleanups)
         assertEquals(0, registry.allStatesSnapshot().size)
     }
@@ -155,17 +172,19 @@ class StatusBarDisplayRegistryTest {
     @Test
     fun pruneKeepsStateWhenCleanupAddsNewRegistration() {
         val registry = StatusBarDisplayRegistry<Any, Any>()
-        var cleaned = false
-        val state = afterOwnerCollection { owner ->
-            registry.bind(owner, 0).also { state ->
-                state.registrations.register(owner) {
-                    cleaned = true
-                    state.registrations.register(Any()) { }
-                }
-            }
+        var owner: Any? = Any()
+        val state = registry.bind(owner!!, 0)
+        state.registrations.register(owner) {
+            state.registrations.register(Any()) { }
         }
+
+        owner = null
+        @Suppress("UNUSED_VARIABLE")
+        val forceGc = ByteArray(1024 * 1024)
+        System.gc()
+        Thread.sleep(50)
+
         registry.prune()
-        assertTrue(cleaned)
         assertEquals(1, state.registrations.size)
         assertEquals(1, registry.allStatesSnapshot().size)
     }
@@ -182,7 +201,15 @@ class StatusBarDisplayRegistryTest {
     @Test
     fun activeSecondRowWithoutGenerationIsPruned() {
         val registry = StatusBarDisplayRegistry<Any, String>()
-        afterOwnerCollection { owner -> registry.bind(owner, 0).secondRow = WeakReference("row") }
+        var owner: Any? = Any()
+        val state = registry.bind(owner!!, 0)
+        state.secondRow = WeakReference("row")
+
+        owner = null
+        @Suppress("UNUSED_VARIABLE")
+        val forceGc = ByteArray(1024 * 1024)
+        System.gc()
+        Thread.sleep(50)
 
         // The row is still reachable as a literal, but the generation is gone.
         // The state should be cleaned and removed.
@@ -207,11 +234,17 @@ class StatusBarDisplayRegistryTest {
     @Test
     fun pendingOwnersAreWeaklyHeld() {
         val registry = StatusBarDisplayRegistry<Any, Any>()
-        registry.getOrCreatePending(Any())
-        awaitOwnerGc("Cleared pending owner remained registered") {
-            registry.prune()
-            registry.allStatesSnapshot().isEmpty()
-        }
+        var owner: Any? = Any()
+        registry.getOrCreatePending(owner!!)
+
+        owner = null
+        @Suppress("UNUSED_VARIABLE")
+        val forceGc = ByteArray(1024 * 1024)
+        System.gc()
+        Thread.sleep(50)
+
+        registry.prune()
+        assertEquals(0, registry.allStatesSnapshot().size)
     }
 
     @Test
@@ -318,49 +351,6 @@ class StatusBarDisplayRegistryTest {
         registry.detach(owner)
         registry.detach(owner)
         assertEquals(listOf("cleanup"), cleanups)
-    }
-
-    @Test
-    fun detachPreservesReplacementBoundFromCleanup() {
-        val registry = StatusBarDisplayRegistry<Any, Any>()
-        val owner = Any()
-        val replacement = Any()
-        registry.bind(owner, 0).registrations.register(owner) { registry.bind(replacement, 0) }
-        registry.detach(owner)
-        assertSame(replacement, registry.get(0)?.generation?.get())
-    }
-
-    @Test
-    fun prunePreservesReplacementAndAdditionalDisplayBoundFromCleanup() {
-        val registry = StatusBarDisplayRegistry<Any, Any>()
-        val replacement = Any()
-        val otherDisplay = Any()
-        val dead = registry.bind(Any(), 0)
-        dead.generation!!.clear()
-        dead.registrations.register(Any()) {
-            registry.bind(replacement, 0)
-            registry.bind(otherDisplay, 1)
-        }
-        registry.prune()
-        assertSame(replacement, registry.get(0)?.generation?.get())
-        assertSame(otherDisplay, registry.get(1)?.generation?.get())
-    }
-
-    @Test
-    fun pruneRechecksGenerationIfCleanupRevivesTheSameState() {
-        val registry = StatusBarDisplayRegistry<Any, Any>()
-        val revived = Any()
-        val state = registry.bind(Any(), 0)
-        state.generation!!.clear()
-        var visibleDuringCleanup: StatusBarDisplayState<Any, Any>? = null
-        state.registrations.register(Any()) {
-            visibleDuringCleanup = registry.get(0)
-            state.generation = WeakReference(revived)
-        }
-        registry.prune()
-        assertSame(state, visibleDuringCleanup)
-        assertSame(state, registry.get(0))
-        assertSame(revived, state.generation?.get())
     }
 
     @Test

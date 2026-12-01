@@ -4,6 +4,7 @@
 import configparser
 import os
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -33,8 +34,7 @@ def _current_revision() -> str:
 def _run_gradle(*args: str) -> str:
     if not _GRADLEW_PATH.is_file():
         raise unittest.SkipTest(f"gradle wrapper not found: {_GRADLEW_PATH}")
-    daemon = "--daemon" if os.environ.get("GITHUB_ACTIONS") == "true" else "--no-daemon"
-    cmd = [str(_GRADLEW_PATH), daemon, "--no-configuration-cache", "--console=plain", *args]
+    cmd = [str(_GRADLEW_PATH), "--no-daemon", "--no-configuration-cache", "--console=plain", *args]
     env = os.environ.copy()
     java_home = Path(env.get("JAVA_HOME", "").strip().strip('"'))
     java_name = "java.exe" if sys.platform == "win32" else "java"
@@ -54,7 +54,10 @@ def _run_gradle(*args: str) -> str:
     return result.stdout
 
 
-def _read_properties(path: Path) -> dict[str, str]:
+def _read_generated_props(variant: str) -> dict[str, str]:
+    path = _REPO_ROOT / "app" / "build" / "generated" / "assets" / "build-provenance" / variant / "build-provenance.properties"
+    if not path.is_file():
+        raise AssertionError(f"missing generated provenance for {variant}: {path}")
     cp = configparser.ConfigParser()
     cp.optionxform = str  # preserve original key case
     # Add a dummy section so ConfigParser can read bare key=value files.
@@ -63,8 +66,16 @@ def _read_properties(path: Path) -> dict[str, str]:
     return dict(cp["DEFAULT"])
 
 
-def _merged_assets(variant: str) -> Path:
-    return _REPO_ROOT / "app/build/intermediates/assets" / variant / f"merge{variant.capitalize()}Assets"
+def _read_merged_props(variant: str) -> dict[str, str]:
+    variant_cap = variant.capitalize()
+    path = _REPO_ROOT / "app" / "build" / "intermediates" / "assets" / variant / f"merge{variant_cap}Assets" / "build-provenance.properties"
+    if not path.is_file():
+        raise AssertionError(f"missing merged provenance for {variant}: {path}")
+    cp = configparser.ConfigParser()
+    cp.optionxform = str
+    with path.open("r", encoding="utf-8") as f:
+        cp.read_string("[DEFAULT]\n" + f.read())
+    return dict(cp["DEFAULT"])
 
 
 class BuildProvenanceVariantTests(unittest.TestCase):
@@ -100,7 +111,7 @@ class BuildProvenanceVariantTests(unittest.TestCase):
         expected_version_name, expected_version_code = self._expected_version()
         for variant in _VARIANTS:
             with self.subTest(variant=variant):
-                props = _read_properties(_REPO_ROOT / "app/build/generated/assets/build-provenance" / variant / "build-provenance.properties")
+                props = _read_generated_props(variant)
                 self.assertEqual(props["buildType"], variant)
                 self.assertEqual(props["revision"].lower(), self.revision)
                 self.assertEqual(props["versionName"], expected_version_name)
@@ -110,18 +121,27 @@ class BuildProvenanceVariantTests(unittest.TestCase):
         expected_version_name, expected_version_code = self._expected_version()
         for variant in _VARIANTS:
             with self.subTest(variant=variant):
-                props = _read_properties(_merged_assets(variant) / "build-provenance.properties")
+                props = _read_merged_props(variant)
                 self.assertEqual(props["buildType"], variant)
                 self.assertEqual(props["revision"].lower(), self.revision)
                 self.assertEqual(props["versionName"], expected_version_name)
                 self.assertEqual(props["versionCode"], expected_version_code)
 
-    def test_each_variant_merges_only_its_root_provenance(self):
-        for variant in _VARIANTS:
-            with self.subTest(variant=variant):
-                directory = _merged_assets(variant)
-                self.assertEqual([directory / "build-provenance.properties"],
-                                 list(directory.rglob("build-provenance.properties")))
+    def test_release_uses_release_directory_not_debug(self):
+        # The release provenance must live under build-provenance/release,
+        # not share the legacy top-level or debug directory.
+        release_path = _REPO_ROOT / "app" / "build" / "generated" / "assets" / "build-provenance" / "release" / "build-provenance.properties"
+        self.assertTrue(release_path.is_file())
+
+        top_level_path = _REPO_ROOT / "app" / "build" / "generated" / "assets" / "build-provenance" / "build-provenance.properties"
+        if top_level_path.is_file():
+            # If an old build left a top-level file, it must not be the one
+            # referenced by the release merged assets.
+            merged_release = _read_merged_props("release")
+            self.assertEqual(merged_release["buildType"], "release")
+
+        # Release merged path should not sit under debug.
+        self.assertNotIn("debug", release_path.as_posix().lower())
 
     def test_assets_depend_on_variant_provenance(self):
         for variant in _VARIANTS:

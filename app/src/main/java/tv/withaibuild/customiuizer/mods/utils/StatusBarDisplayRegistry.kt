@@ -59,7 +59,8 @@ class StatusBarDisplayRegistry<O : Any, R : Any>(
     fun getOrCreatePending(owner: O): StatusBarDisplayState<O, R> {
         val existing = pendingByOwner[owner]
         if (existing != null) {
-            if (existing.generation?.get() !== owner) existing.generation = WeakReference(owner)
+            // Refresh the weak reference so the entry tracks the current owner instance.
+            existing.generation = WeakReference(owner)
             return existing
         }
         val created = StatusBarDisplayState<O, R>(WeakReference(owner))
@@ -89,7 +90,7 @@ class StatusBarDisplayRegistry<O : Any, R : Any>(
             existing.registrations.cleanupAll()
         }
         val state = pending ?: StatusBarDisplayState<O, R>(WeakReference(owner))
-        if (pending != null && state.generation?.get() !== owner) state.generation = WeakReference(owner)
+        state.generation = WeakReference(owner)
         if (pending != null && existing != null && pending !== existing) {
             // The pending state carries the row created at onFinishInflate; prefer it.
             if (state.secondRow == null) state.secondRow = pending.secondRow ?: existing.secondRow
@@ -111,22 +112,24 @@ class StatusBarDisplayRegistry<O : Any, R : Any>(
      * `state.generation?.get() === owner` guarantees that.
      */
     fun detach(owner: O) {
+        // Remove from pending first, by identity.
         val pendingState = pendingByOwner.remove(owner)
-        // Unlink every old binding before a cleanup callback can bind a replacement.
-        val detached = mutableListOf<StatusBarDisplayState<O, R>>()
-        val displays = byDisplay.values.iterator()
-        while (displays.hasNext()) {
-            val state = displays.next()
-            if (state.generation?.get() === owner) {
-                displays.remove()
-                detached.add(state)
-            }
-        }
         if (pendingState != null) {
             releaseState(pendingState, owner)
             if (pendingByOwner.size == 0) onPendingChanged(false)
         }
-        for (state in detached) releaseState(state, owner)
+
+        // Find the display currently owned by this exact owner instance.
+        val toRemove = mutableListOf<Int>()
+        for ((displayId, state) in byDisplay) {
+            if (state.generation?.get() === owner) {
+                toRemove.add(displayId)
+                releaseState(state, owner)
+            }
+        }
+        for (displayId in toRemove) {
+            byDisplay.remove(displayId)
+        }
     }
 
     /**
@@ -134,7 +137,9 @@ class StatusBarDisplayRegistry<O : Any, R : Any>(
      * state's references so it cannot be used again.
      *
      * The cleanup is exact-once per [state]: even if this function is called re-entrantly, the
-     * [OwnedRegistrations.cleanupAll] machinery runs each registration at most once.
+     * [OwnedRegistrations.cleanupAll] machinery runs each registration at most once. A fatal error
+     * during a single cleanup does not propagate outward because [OwnedRegistrations] isolates
+     * failures; however, the generation is cleared here so the state is not bound again.
      */
     private fun releaseState(state: StatusBarDisplayState<O, R>, owner: O) {
         if (state.generation?.get() !== owner) return
@@ -158,15 +163,18 @@ class StatusBarDisplayRegistry<O : Any, R : Any>(
     fun prune() {
         val deadDisplays = mutableListOf<Int>()
         for ((displayId, state) in byDisplay) {
-            if (state.generation?.get() == null) deadDisplays.add(displayId)
+            val generationAlive = state.generation?.get() != null
+            if (!generationAlive) {
+                // The status bar view for this display is gone; release every registration.
+                // A reentrant callback might register again, in which case the state is kept.
+                state.registrations.cleanupAll()
+                if (state.generation?.get() == null && state.registrations.size == 0) {
+                    deadDisplays.add(displayId)
+                }
+            }
         }
         for (displayId in deadDisplays) {
-            val state = byDisplay[displayId] ?: continue
-            if (state.generation?.get() != null) continue
-            state.registrations.cleanupAll()
-            if (state.generation?.get() == null && state.registrations.size == 0) {
-                byDisplay.remove(displayId, state)
-            }
+            byDisplay.remove(displayId)
         }
 
         // Expunge any cleared pending keys and run their registration cleanup.
@@ -175,7 +183,11 @@ class StatusBarDisplayRegistry<O : Any, R : Any>(
             state.registrations.cleanupAll()
         }
 
-        onPendingChanged(pendingByOwner.size != 0)
+        if (pendingByOwner.size == 0) {
+            onPendingChanged(false)
+        } else {
+            onPendingChanged(true)
+        }
     }
 
     /**

@@ -65,8 +65,6 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 - 偏好发布回归用可控线程交错覆盖启动 / 批量快照与监听更新，安装门禁须等待完整发布，读取失败须保留有效值；同时保留已提交高度覆盖旧缓存、真实删除 / 默认恢复、Feature 单次安装和悬浮窗策略跨刷新冻结的关联回归。
 - 通知、媒体返回、状态栏几何与 Insets 的当前待验项集中在[路线图](maintenance/A14_REFINEMENT_ROADMAP.md#待实机验收)，不重复维护设备结果。
 
-显示注册表的释放顺序、回调重入、弱引用和多屏隔离由真实注册表的 JVM 用例验证。快速验证使用 `--changed` 或 `--staged` 时，显示注册表、弱键表或注册项容器的改动会带出这三组测试。
-
 ## CI
 
 普通 CI 在 master push、PR、`r14.*` tag 与手动触发；master 纯 Markdown 跳过构建，tag 不受路径过滤影响。[ci_scope.py](../tools/ci_scope.py)按完整 diff 选择额外工具门禁，不安排定时构建或依赖自动更新。
@@ -75,9 +73,7 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 
 已停用自动代码扫描和依赖告警。具体问题沿受影响的调用链取证，按[执行分级](#执行分级)选测。涉及现有功能取舍时遵循 [AGENTS 的产品规则](../AGENTS.md#产品与取舍)。
 
-Fast CI 在同一 runner 内复用 Gradle daemon。Full 成功时从 JUnit XML 汇总测试数、失败、错误和跳过数，从 Android lint XML 按严重程度计数，写入日志和 Actions 摘要。成功日志还列出各 lint 规则的命中数，额外的编译诊断分组可展开查看。
-
-Full 的 Gradle 步骤失败时，摘要从本次生成的报告中列出最多 20 项失败用例或 lint 错误，附断言信息或源码位置。编译中断且没有当前报告时，查看 Gradle 日志中的失败任务。完整报告保存在失败诊断产物中。
+Full 从 JUnit XML 汇总测试数、失败、错误和跳过数，从 Android lint XML 按严重程度计数，写入日志和 Actions 摘要。成功日志还列出各 lint 规则的命中数，额外的编译诊断分组可展开查看。
 
 master / PR 新提交取消旧运行，tag 正常完成。Develop 产物请求保留 14 天，失败诊断保留 7 天，实际到期时间以 GitHub 的 `expires_at` 为准。正式发布与恢复见 [RELEASE](RELEASE.md)，运行与产物的保留依据见 [Actions 清理](RELEASE.md#actions产物与证明清理)。
 
