@@ -4,7 +4,7 @@
 
 ## Git 与协作
 
-`master` 的仓库 Ruleset 要求 Squash PR、线性历史、解决对话及 GitHub Actions 的 `Fast CI`。禁止强推和删除，审批人数为零。签名提交、部署检查和锁分支保持关闭。迁移时先保留经典保护，确认新规则生效再撤去重叠配置。正式签名与发布仍须满足 [RELEASE](RELEASE.md) 的 exact master CI、来源和环境门禁。
+`master` 的仓库 Ruleset 要求 Squash PR、线性历史和解决对话。禁止强推和删除，审批人数为零。签名提交、部署检查和锁分支保持关闭。合并检查只要求 `Fast CI`，范围见 [TESTING](TESTING.md#ci)。正式签名与发布须满足 [RELEASE](RELEASE.md) 的 exact master CI、来源和环境门禁。
 
 - **首次写入、任务切换或冲突**。核对相关 Issue / PR、工作树、HEAD、Worktree 和目标远端。独立任务使用对应工作分支，记录范围和下一步。一个 Worktree 由一方写入；范围冲突时暂停重叠部分。
 - **续接与交接**。沿用当前任务，刷新已变化的归属、授权和证据。共享写入前核对涉及的引用和 diff。远端不可用时将协作状态标为未知。交接记录任务入口、分支、HEAD、变更、验证、待办和推送状态。
