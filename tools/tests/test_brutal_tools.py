@@ -397,14 +397,20 @@ jobs:
         repo = Path(__file__).resolve().parents[2]
         self.assertEqual([], ci_contract_scan.scan_compile_sdk_contract(repo))
 
-    def test_integer_compile_sdk_rejects_different_platform_minor(self):
-        for installed, expected in (("37.0", False), ("37.1", True)):
-            with self.subTest(installed=installed), tempfile.TemporaryDirectory() as td:
+    def test_compile_sdk_minor_must_match_pinned_platform(self):
+        explicit_minor = "compileSdk {\n    version = release(37) {\n        minorApiLevel = 2\n    }\n}"
+        for compile_sdk, installed, expected in (
+            ("compileSdk = 37", "37.0", False),
+            ("compileSdk = 37", "37.1", True),
+            (explicit_minor, "37.2", False),
+            (explicit_minor, "37.1", True),
+        ):
+            with self.subTest(compile_sdk=compile_sdk, installed=installed), tempfile.TemporaryDirectory() as td:
                 root = Path(td)
                 (root / "app").mkdir()
                 (root / "tools").mkdir()
                 (root / "app/build.gradle.kts").write_text(
-                    'compileSdk = 37\nbuildToolsVersion = "36.0.0"\n', encoding="utf-8"
+                    f'{compile_sdk}\nbuildToolsVersion = "36.0.0"\n', encoding="utf-8"
                 )
                 (root / "tools/ci_install_android_sdk.sh").write_text(
                     f'PLATFORM_PACKAGE="platforms;android-{installed}"\n'

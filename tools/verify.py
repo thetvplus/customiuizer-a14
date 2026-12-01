@@ -278,7 +278,9 @@ def check_static_rules() -> int:
     prop = read_module_prop()
 
     require_in_text(build, r'applicationId\s*=\s*"tv\.withaibuild\.customiuizer\.r14"', "applicationId")
-    require_in_text(build, r'compileSdk\s*=\s*3[4-9]', "compileSdk >= 34")
+    require_in_text(
+        build, r'compileSdk(?:\s*=\s*|\s*\{\s*version\s*=\s*release\(\s*)3[4-9]\b', "compileSdk >= 34"
+    )
     require_in_text(build, r'minSdk\s*=\s*34', "minSdk 34")
     require_in_text(build, r'targetSdk\s*=\s*34', "targetSdk 34")
     require_in_text(build, r'sourceCompatibility\s*=\s*JavaVersion\.VERSION_26', "Java source compatibility 26")

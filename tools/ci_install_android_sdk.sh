@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Install the exact Android SDK packages required by compileSdk 37 / AGP 9.3.
+# Install the exact Android SDK packages required by compileSdk 37.2 and Build Tools 37.0.0.
 # Pin stable packages. Do not glob android-37* or pick beta/rc.
 set -euo pipefail
 
-PLATFORM_PACKAGE="platforms;android-37.0"
-BUILD_TOOLS_PACKAGE="build-tools;36.0.0"
+PLATFORM_PACKAGE="platforms;android-37.2"
+BUILD_TOOLS_PACKAGE="build-tools;37.0.0"
 
 if [[ "${PLATFORM_PACKAGE}${BUILD_TOOLS_PACKAGE}" =~ [Bb]eta|[Rr][Cc][0-9]|[Pp]review ]]; then
   echo "::error::Pinned Android SDK packages must be stable, not beta/rc/preview"
