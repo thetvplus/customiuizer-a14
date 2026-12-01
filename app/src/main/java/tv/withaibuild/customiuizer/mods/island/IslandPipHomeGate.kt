@@ -66,7 +66,7 @@ internal class IslandPipHomeGate(private val scope: CoroutineScope, private val 
     private var closed = false
     private var reported = false
     private var candidate: IslandPipCandidate? = null
-    private var nativeSeen = false
+    private var nativeEntry: IslandPipSnapshot? = null
     private var startedGeneration = 0L
     private var latest = IslandPipSnapshot(0, 0)
     var source: Source? = null
@@ -104,15 +104,19 @@ internal class IslandPipHomeGate(private val scope: CoroutineScope, private val 
                 finish(refresh = false, render = true)
             } else {
                 candidate = result
-                if (ready(latest)) finish(refresh = true, render = true)
+                if (settled(latest, result)) finish(refresh = true, render = true)
                 else changed(Update(current, confirmed = true, refreshMedia = false, renderNow = true))
             }
         }
     }
 
-    private fun ready(snapshot: IslandPipSnapshot): Boolean {
-        val task = candidate ?: return false
-        return snapshot.state == 4 && snapshot.displayId == 0 && snapshot.taskId == task.taskId &&
+    private fun settled(snapshot: IslandPipSnapshot, task: IslandPipCandidate): Boolean {
+        if (snapshot.displayId != 0) return false
+        if (snapshot.state == 0 && !snapshot.pendingEntry) {
+            val entry = nativeEntry ?: return false
+            return entry.generation < snapshot.generation && (entry.taskId == null || entry.taskId == task.taskId)
+        }
+        return snapshot.state == 4 && snapshot.taskId == task.taskId &&
             snapshot.component?.packageName == task.packageName && snapshot.user == task.user &&
             (task.alreadyPinned || snapshot.generation > startedGeneration)
     }
@@ -120,16 +124,17 @@ internal class IslandPipHomeGate(private val scope: CoroutineScope, private val 
     fun nativeChanged(snapshot: IslandPipSnapshot, renderNow: Boolean = true) {
         if (snapshot.generation < latest.generation) return
         latest = snapshot
-        if (source == null || !confirmed) return
-        if (ready(snapshot)) { finish(refresh = true, render = renderNow); return }
-        if (snapshot.generation > startedGeneration && snapshot.displayId == 0) {
-            val task = candidate ?: return
-            val sameTask = (snapshot.component == null || snapshot.component.packageName == task.packageName) &&
-                (snapshot.user == null || snapshot.user == task.user) && (snapshot.taskId == null || snapshot.taskId == task.taskId)
-            if ((snapshot.pendingEntry || snapshot.state in 1..5) && sameTask) nativeSeen = true
-            else if (snapshot.state == 0 && !snapshot.pendingEntry && nativeSeen)
-                finish(refresh = true, render = renderNow)
+        val current = source ?: return
+        val task = candidate
+        if (snapshot.generation > startedGeneration && snapshot.displayId == 0 &&
+            (snapshot.pendingEntry || snapshot.state in 1..5) &&
+            (snapshot.component == null || snapshot.component.packageName == current.packageName) &&
+            (snapshot.user == null || snapshot.user == current.user) &&
+            (task == null || snapshot.taskId == null || snapshot.taskId == task.taskId) &&
+            (task != null || snapshot.taskId != null)) {
+            nativeEntry = snapshot
         }
+        if (task != null && settled(snapshot, task)) finish(refresh = true, render = renderNow)
     }
 
     private fun finish(refresh: Boolean, render: Boolean) {
@@ -143,7 +148,7 @@ internal class IslandPipHomeGate(private val scope: CoroutineScope, private val 
         generation++
         job?.cancel(); job = null
         handler.removeCallbacks(expiry)
-        source = null; candidate = null; nativeSeen = false; deadline = 0L
+        source = null; candidate = null; nativeEntry = null; deadline = 0L
     }
 
     override fun close() { closed = true; cancel() }

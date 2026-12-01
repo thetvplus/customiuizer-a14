@@ -21,11 +21,13 @@ follow-up inspection invalidate lifecycle evidence even when Gradle succeeds.
    source and inputs already answer the question. A focused task that validates
    another change is incidental; build/check/warning/failure work is a
    Gradle-centered workflow.
-2. Resolve this skill directory. If `python3` or `scripts/gradle_run.py` is
-   unavailable (a failing standalone `create` shows this), stop and report that
-   prerequisite; never run Gradle directly as a fallback. Invoke the project's
-   designated entrypoint (normally `./gradlew`) as provided; do not read its
-   source to second-guess it or substitute another launcher script.
+2. Resolve this skill directory and the project's Python 3 interpreter. Use that
+   interpreter wherever the examples say `python3`. On Windows, `py --list`
+   lists installed runtimes and `py -V:<tag>` selects the project version.
+   Use the project's designated Gradle entry point. For the standard wrapper,
+   pass the absolute path to `gradlew.bat` on Windows or `./gradlew` on POSIX.
+   If the interpreter or wrapper script is missing,
+   report the missing prerequisite.
 3. Create one workflow before its first command and retain its opaque ID:
 
    ```sh

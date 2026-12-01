@@ -6,7 +6,6 @@ import tv.withaibuild.customiuizer.utils.PrefMap
 /** Immutable configuration, prepared only on preference publication. No host objects are retained. */
 internal data class AppBehaviorPolicy(
     val rotation: Set<String> = emptySet(),
-    val volume: Set<String> = emptySet(),
     val brightness: Set<String> = emptySet(),
     val levels: Map<String, Int> = emptyMap(),
     val blocked: Set<String> = emptySet(),
@@ -37,13 +36,21 @@ internal data class AppBehaviorPolicy(
 
     companion object {
         const val PREFIX = "system_appbehavior_"
-        fun read(prefs: PrefMap, includeVolume: Boolean = true): AppBehaviorPolicy {
-            fun apps(name: String) = if (prefs.getBoolean(PREFIX + name))
-                prefs.getStringSet(PREFIX + name + "_apps").take(256).toSet() else emptySet()
-            return AppBehaviorPolicy(apps("rotation"), if (includeVolume) apps("volume") else emptySet(), apps("brightness"),
-                decodeLevels(prefs.getString(PREFIX + "brightness_values", "")), apps("block"),
-                prefs.getInt(PREFIX + "block_limit", 0).coerceIn(0, 100),
-                prefs.getString(PREFIX + "exceptions", "").take(32768).split(',', '\n').asSequence()
+        fun volumeApps(prefs: PrefMap) = selectedApps(prefs.getAll(), "volume")
+
+        private fun selectedApps(snapshot: Map<String, Any>, name: String): Set<String> {
+            if (snapshot[PREFIX + name] != true) return emptySet()
+            @Suppress("UNCHECKED_CAST")
+            val apps = snapshot[PREFIX + name + "_apps"] as? Set<String> ?: return emptySet()
+            return apps.take(256).toSet()
+        }
+
+        fun read(prefs: PrefMap): AppBehaviorPolicy {
+            val values = prefs.getAll()
+            return AppBehaviorPolicy(selectedApps(values, "rotation"), selectedApps(values, "brightness"),
+                decodeLevels((values[PREFIX + "brightness_values"] as? String).orEmpty()), selectedApps(values, "block"),
+                (values[PREFIX + "block_limit"] as? Int ?: 0).coerceIn(0, 100),
+                (values[PREFIX + "exceptions"] as? String).orEmpty().take(32768).split(',', '\n').asSequence()
                     .map(String::trim).filter { '/' in it }.take(128).toSet())
         }
 

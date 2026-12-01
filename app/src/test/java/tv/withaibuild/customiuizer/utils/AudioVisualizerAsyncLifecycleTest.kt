@@ -35,6 +35,7 @@ import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 @Config(sdk = [34], application = Application::class)
 class AudioVisualizerAsyncLifecycleTest {
     private val scheduler = TestCoroutineScheduler()
+    private var controllerReads = 0
     private lateinit var view: AudioVisualizer
 
     @Before
@@ -195,9 +196,32 @@ class AudioVisualizerAsyncLifecycleTest {
         assertEquals("released views must not receive queued changes", Color.BLUE, get("mOpaqueColor"))
     }
 
+    @Test fun visibilityOptionsReevaluateTheCurrentPanelWithoutAnotherNativeEvent() {
+        create(AudioVisualizer.ColorMode.STATIC, displaying = false)
+        set("viewAttached", false) // Keep the native capture outside this visibility test.
+        view.updateScreenOn(true)
+        view.updateViewState(isPlaying = true, isKeyguard = false, isExpanded = true)
+        assertFalse(get("mPlaying") as Boolean)
+        change("system_visualizer_drawer", true)
+        assertTrue(get("mPlaying") as Boolean)
+        assertEquals(0, controllerReads)
+        change("system_visualizer_controller", true)
+        assertFalse(get("mPlaying") as Boolean)
+        assertEquals(1, controllerReads)
+        change("system_visualizer_controller", false)
+        assertTrue(get("mPlaying") as Boolean)
+        change("system_visualizer_drawer", false)
+        assertFalse(get("mPlaying") as Boolean)
+        assertEquals(1, controllerReads)
+        MainModule.mPrefs.replaceSnapshot(mapOf("system_visualizer_drawer" to true))
+        (get("preferenceObserver") as ModuleHelper.PreferenceObserver).onChange(null)
+        scheduler.runCurrent()
+        assertTrue(get("mPlaying") as Boolean)
+    }
+
     private fun create(mode: AudioVisualizer.ColorMode, displaying: Boolean = true) {
         MainModule.mPrefs.put("system_visualizer_color", mode.ordinal.toString())
-        view = AudioVisualizer(RuntimeEnvironment.getApplication())
+        view = AudioVisualizer(RuntimeEnvironment.getApplication()) { controllerReads++; false }
         // Only emulate visibility; native Visualizer linking is outside this scheduler test.
         set("isMusicPlaying", true)
         set("mPlaying", displaying)

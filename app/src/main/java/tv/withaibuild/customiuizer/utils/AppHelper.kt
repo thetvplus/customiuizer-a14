@@ -185,20 +185,14 @@ object AppHelper {
 
     @JvmStatic
     fun addStringPair(hayStack: MutableSet<String>?, needle1: String, needle2: String) {
-        hayStack?.add("$needle1|$needle2")
+        hayStack ?: return
+        removeStringPair(hayStack, needle1)
+        hayStack.add("$needle1|$needle2")
     }
 
     @JvmStatic
     fun removeStringPair(hayStack: MutableSet<String>?, needle: String) {
-        hayStack ?: return
-        val it = hayStack.iterator()
-        while (it.hasNext()) {
-            val pair = it.next()
-            if (pair.substringBefore("|") == needle) {
-                it.remove()
-                return
-            }
-        }
+        hayStack?.removeAll { it.substringBefore('|') == needle }
     }
 
     @JvmStatic

@@ -17,7 +17,7 @@ internal object AppWindowBehaviorHooks {
     @Volatile private var policy = AppBehaviorPolicy()
 
     fun install(loader: ClassLoader) {
-        val initial = AppBehaviorPolicy.read(MainModule.mPrefs, includeVolume = false)
+        val initial = AppBehaviorPolicy.read(MainModule.mPrefs)
         val rotation = MainModule.mPrefs.getBoolean(AppBehaviorPolicy.PREFIX + "rotation")
         val brightness = MainModule.mPrefs.getBoolean(AppBehaviorPolicy.PREFIX + "brightness") ||
             MainModule.mPrefs.getBoolean(AppBehaviorPolicy.PREFIX + "block")
@@ -80,9 +80,10 @@ internal object AppWindowBehaviorHooks {
         policy = initial
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) {
-                if (key != null && !key.startsWith(AppBehaviorPolicy.PREFIX)) return
+                if (key != null && (!key.startsWith(AppBehaviorPolicy.PREFIX) ||
+                    key == AppBehaviorPolicy.PREFIX + "volume" || key == AppBehaviorPolicy.PREFIX + "volume_apps")) return
                 handler.post { ModuleHelper.guarded {
-                    val next = AppBehaviorPolicy.read(MainModule.mPrefs, includeVolume = false)
+                    val next = AppBehaviorPolicy.read(MainModule.mPrefs)
                     if (next == policy) return@guarded
                     policy = next
                     // No window snapshot to restore: request a native traversal with the new policy.

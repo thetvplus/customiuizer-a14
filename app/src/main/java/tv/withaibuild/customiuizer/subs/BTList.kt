@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import tv.withaibuild.customiuizer.ui.NetworkSelectionRow
 import tv.withaibuild.customiuizer.ui.SettingsNetworkList
+import tv.withaibuild.customiuizer.ui.networkSelectionRows
 import tv.withaibuild.customiuizer.ui.settingsView
 import android.widget.Toast
 import android.bluetooth.BluetoothManager
@@ -36,7 +37,7 @@ class BTList : SubFragment() {
     private var key: String? = null
     private var rows by mutableStateOf<List<NetworkSelectionRow>>(emptyList())
     private var loading by mutableStateOf(false)
-    private var addresses = LinkedHashSet<String>()
+    private var addresses: MutableSet<String> = mutableSetOf()
 
     private val handler = Handler(Looper.getMainLooper())
     private var receiverRegistered = false
@@ -54,13 +55,12 @@ class BTList : SubFragment() {
         override fun onReceive(context: Context, intent: Intent) {
             if (!receiverRegistered) return
             if (intent.action != GlobalActions.EVENT_PREFIX + "CACHEDDEVICESUPDATE") {
-                refreshRows()
                 if (isBluetoothEnabled()) fetchCachedDevices() else {
                     btList.clear()
                     lastRequest = null
                     stopWaiting()
-                    refreshRows()
                 }
+                refreshRows()
                 return
             }
             if (!ModuleHelper.isTrustedBroadcast(this, "com.android.systemui", rejectionResultCode = GlobalActions.ACTION_FAILED)) return
@@ -77,7 +77,7 @@ class BTList : SubFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         key = requireArguments().getString("key")
-        addresses = LinkedHashSet(AppHelper.getStringSetOfAppPrefs(key, LinkedHashSet()))
+        addresses = AppHelper.getStringSetOfAppPrefs(key, emptySet())
 
         if (!isBluetoothEnabled()) {
             btList.clear()
@@ -138,15 +138,8 @@ class BTList : SubFragment() {
 
     @SuppressLint("MissingPermission")
     private fun refreshRows() {
-        val current = try { adapter?.bondedDevices?.map { it.address }?.toSet() ?: emptySet() } catch (_: SecurityException) { emptySet() }
-        val selectedRows = addresses.map {
-            val parts = it.split("|", limit = 2)
-            NetworkSelectionRow(parts[0], parts.getOrElse(1) { "" }, selected = true, current = parts[0] in current)
-        }
-        val known = selectedRows.mapTo(HashSet()) { it.id }
-        rows = selectedRows + btList.distinctBy { it.first }.filter { it.first !in known }.map {
-            NetworkSelectionRow(it.first, it.second.orEmpty(), current = it.first in current)
-        }
+        val current = try { adapter?.bondedDevices?.mapTo(HashSet()) { it.address }.orEmpty() } catch (_: SecurityException) { emptySet() }
+        rows = networkSelectionRows(addresses, btList, { it.first }, { it.second.orEmpty() }, current::contains)
     }
 
     companion object {
@@ -157,7 +150,7 @@ class BTList : SubFragment() {
     }
 
     private fun toggleNetwork(row: NetworkSelectionRow) {
-        addresses = LinkedHashSet(AppHelper.getStringSetOfAppPrefs(key, LinkedHashSet()))
+        addresses = AppHelper.getStringSetOfAppPrefs(key, emptySet())
         if (row.selected) AppHelper.removeStringPair(addresses, row.id)
         else AppHelper.addStringPair(addresses, row.id, row.name)
         AppHelper.appPrefs?.edit()?.putStringSet(key, addresses.takeIf { it.isNotEmpty() })?.apply()

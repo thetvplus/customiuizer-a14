@@ -4,24 +4,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VolumeMemoryTest {
+    @Test fun manualInputBeforeTheGainCallbackQueuesItsRestoreWins() {
+        val session = VolumeFocusSession()
+        session.configure(setOf("music"))
+        val requester = Any()
+        val current = session.gained(requester, "music", 10001, true)!!
+        current.manuallyAdjusted = true
+        assertFalse(session.canRestore(current))
+    }
+
     @Test fun rapidSwitchDeathDisableAndManualInputInvalidatePendingRestores() {
         val session = VolumeFocusSession()
+        session.configure(setOf("app.a", "app.b"))
         val a = Any(); val b = Any()
         val first = session.gained(a, "app.a", 10001, true)!!
-        val revision = session.version
-        assertTrue(session.canRestore(first, revision))
+        assertTrue(session.canRestore(first))
         assertNull(session.gained(a, "app.a", 10001, true)) // Duplicate native gain is not another restore.
-        session.manuallyChanged()
-        assertFalse(session.canRestore(first, revision))
+        first.manuallyAdjusted = true
+        assertFalse(session.canRestore(first))
         val second = session.gained(b, "app.b", 10002, true)!!
-        assertFalse(session.canRestore(first, session.version))
+        assertFalse(session.canRestore(first))
+        first.manuallyAdjusted = true // Late manual callback from the old owner.
         session.released(a) // Delayed release from the old process must not clear the new owner.
-        assertTrue(session.canRestore(second, session.version))
+        assertTrue(session.canRestore(second))
         session.configure(emptySet())
-        assertFalse(session.canRestore(second, session.version))
+        assertFalse(session.canRestore(second))
+        assertNull(session.gained(a, "app.a", 10001, true))
+        session.configure(setOf("app.a"))
         val revived = session.gained(a, "app.a", 10001, true)!!
         session.released(a)
-        assertFalse(session.canRestore(revived, session.version))
+        assertFalse(session.canRestore(revived))
         session.gained(b, "transient", 10003, false)
         assertNull(session.owner)
     }

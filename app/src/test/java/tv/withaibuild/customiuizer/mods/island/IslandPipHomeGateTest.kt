@@ -80,6 +80,37 @@ class IslandPipHomeGateTest {
         gate.close()
     }
 
+    @Test fun aNativeEntryDuringTheQueryCanBeCancelledBeforeOrAfterTheAnswer() {
+        for (cancelFirst in listOf(true, false)) {
+            val answer = CompletableDeferred<IslandPipCandidate?>()
+            val gate = gate { _, _ -> answer.await() }
+            gate.begin("video", user)
+            tasks.testScheduler.runCurrent()
+            gate.nativeChanged(snapshot(1, 3))
+            if (cancelFirst) gate.nativeChanged(IslandPipSnapshot(2, 0))
+            answer.complete(IslandPipCandidate("video", user, 17))
+            tasks.testScheduler.runCurrent()
+            if (!cancelFirst) gate.nativeChanged(IslandPipSnapshot(2, 0))
+            assertNull(gate.source)
+            assertTrue(updates.last().refreshMedia)
+            gate.close()
+        }
+    }
+
+    @Test fun cancellationOfAnotherTaskDuringTheQueryDoesNotReleaseTheCandidate() {
+        val answer = CompletableDeferred<IslandPipCandidate?>()
+        val gate = gate { _, _ -> answer.await() }
+        gate.begin("video", user)
+        tasks.testScheduler.runCurrent()
+        gate.nativeChanged(snapshot(1, 3, task = 18))
+        gate.nativeChanged(IslandPipSnapshot(2, 0))
+        answer.complete(IslandPipCandidate("video", user, 17))
+        tasks.testScheduler.runCurrent()
+        assertTrue(gate.confirmed)
+        assertNotNull(gate.source)
+        gate.close()
+    }
+
     @Test fun replacingOrClosingAnOwnerInvalidatesLateQueriesAndDequeuedOldExpiry() {
         val answer = CompletableDeferred<IslandPipCandidate?>()
         val gate = gate { _, _ -> answer.await() }

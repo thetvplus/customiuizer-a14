@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import tv.withaibuild.customiuizer.ui.NetworkSelectionRow
 import tv.withaibuild.customiuizer.ui.SettingsNetworkList
+import tv.withaibuild.customiuizer.ui.networkSelectionRows
 import tv.withaibuild.customiuizer.ui.settingsView
 import android.widget.Toast
 import tv.withaibuild.customiuizer.R
@@ -36,7 +37,7 @@ class WiFiList : SubFragment() {
     private var loading by mutableStateOf(false)
     private lateinit var wifiManager: WifiManager
     private var wifiList: List<ScanResult> = emptyList()
-    private var bssids = LinkedHashSet<String>()
+    private var bssids: MutableSet<String> = mutableSetOf()
 
     private val handler = Handler(Looper.getMainLooper())
     private var receiverRegistered = false
@@ -63,7 +64,7 @@ class WiFiList : SubFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         key = requireArguments().getString("key")
-        bssids = LinkedHashSet(AppHelper.getStringSetOfAppPrefs(key, LinkedHashSet()))
+        bssids = AppHelper.getStringSetOfAppPrefs(key, emptySet())
         wifiManager = requireContext().applicationContext.getSystemService(WifiManager::class.java)
     }
 
@@ -149,23 +150,12 @@ class WiFiList : SubFragment() {
         // One-shot identity read; a separate NetworkCallback would duplicate the broadcast owner.
         @Suppress("DEPRECATION")
         val current = try { wifiManager.connectionInfo?.bssid } catch (_: SecurityException) { null }
-        val selectedRows = bssids.map {
-            val parts = it.split("|", limit = 2)
-            NetworkSelectionRow(parts[0], parts.getOrElse(1) { "" }, selected = true, current = parts[0] == current)
-        }
-        val known = selectedRows.mapTo(HashSet()) { it.id }
-        rows = selectedRows + buildList {
-            for (network in wifiList) {
-                if (known.add(network.BSSID)) {
-                    add(NetworkSelectionRow(network.BSSID, network.wifiSsid?.toString().orEmpty().removeSurrounding("\""),
-                        current = network.BSSID == current))
-                }
-            }
-        }
+        rows = networkSelectionRows(bssids, wifiList, { it.BSSID },
+            { it.wifiSsid?.toString().orEmpty().removeSurrounding("\"") }, { it == current })
     }
 
     private fun toggleNetwork(row: NetworkSelectionRow) {
-        bssids = LinkedHashSet(AppHelper.getStringSetOfAppPrefs(key, LinkedHashSet()))
+        bssids = AppHelper.getStringSetOfAppPrefs(key, emptySet())
         if (row.selected) AppHelper.removeStringPair(bssids, row.id)
         else AppHelper.addStringPair(bssids, row.id, row.name)
         AppHelper.appPrefs?.edit()?.putStringSet(key, bssids.takeIf { it.isNotEmpty() })?.apply()

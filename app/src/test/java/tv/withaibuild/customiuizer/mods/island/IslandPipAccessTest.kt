@@ -115,10 +115,10 @@ class IslandPipAccessTest {
         observer.capture(owner)
         var calls = 0
         fun chain(target: Any, args: List<Any?>, native: () -> Unit): XposedInterface.Chain =
-            Proxy.newProxyInstance(XposedInterface.Chain::class.java.classLoader, arrayOf(XposedInterface.Chain::class.java)) { _, method, _ ->
+            Proxy.newProxyInstance(XposedInterface.Chain::class.java.classLoader, arrayOf(XposedInterface.Chain::class.java)) { _, method, parameters ->
                 when (method.name) {
                     "getThisObject" -> target
-                    "getArgs" -> args
+                    "getArg" -> args[parameters!![0] as Int]
                     "proceed" -> { calls++; native(); null }
                     else -> error("Unexpected chain call: ${method.name}")
                 }

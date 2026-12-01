@@ -65,7 +65,7 @@ class WifiListLifecycleTest {
     private fun launch() {
         controller.get().setTheme(R.style.AppTheme)
         controller.setup()
-        page = WiFiList().apply { arguments = Bundle().apply { putString("key", "test_networks"); putInt("contentResId", R.id.prefs_system); putInt("settingsType", AppHelper.SettingsType.Edit.ordinal) } }
+        page = WiFiList().apply { arguments = Bundle().apply { putString("key", "pref_key_test_networks"); putInt("contentResId", R.id.prefs_system); putInt("settingsType", AppHelper.SettingsType.Edit.ordinal) } }
         controller.get().supportFragmentManager.beginTransaction().add(android.R.id.content, page).commitNow()
     }
     private fun result(id: String) = ScanResult().apply { BSSID = id; timestamp = SystemClock.elapsedRealtime() * 1000 }
@@ -87,6 +87,19 @@ class WifiListLifecycleTest {
         assertEquals("00:11:22:33:44:66", rows().single().id)
         assertEquals(0, shadow.scans)
     }
+    @Test fun savedAliasesProduceOneRowAndOneDeselectRemovesTheAddress() {
+        val id = "02:00:00:00:00:01"
+        AppHelper.appPrefs!!.edit().putStringSet("pref_key_test_networks", setOf("$id|old", "$id|new")).commit()
+        shadow.setScanResults(listOf(result(id), result(id)))
+        launch()
+        val row = rows().single()
+        assertTrue(row.selected)
+        WiFiList::class.java.getDeclaredMethod("toggleNetwork", NetworkSelectionRow::class.java)
+            .apply { isAccessible = true }.invoke(page, row)
+        assertFalse(rows().single().selected)
+        assertFalse(AppHelper.appPrefs!!.contains("pref_key_test_networks"))
+    }
+
     @Test fun nativeSsidDecodingPreservesUnicodeQuotesAndHiddenIdentity() {
         val names = listOf("测试网络", "", "\"quoted\"", "name|with|separator")
         shadow.setScanResults(names.mapIndexed { i, name ->
@@ -136,7 +149,7 @@ class WifiListLifecycleTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(13))
         val manager = controller.get().supportFragmentManager
         manager.beginTransaction().remove(page).commitNow()
-        page = WiFiList().apply { arguments = Bundle().apply { putString("key", "test_networks"); putInt("contentResId", R.id.prefs_system); putInt("settingsType", AppHelper.SettingsType.Edit.ordinal) } }
+        page = WiFiList().apply { arguments = Bundle().apply { putString("key", "pref_key_test_networks"); putInt("contentResId", R.id.prefs_system); putInt("settingsType", AppHelper.SettingsType.Edit.ordinal) } }
         manager.beginTransaction().add(android.R.id.content, page).commitNow()
         assertEquals(1, shadow.scans)
         controller.pause()

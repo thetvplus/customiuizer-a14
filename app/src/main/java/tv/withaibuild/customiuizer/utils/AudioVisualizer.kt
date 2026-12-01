@@ -18,7 +18,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
 import android.media.audiofx.Visualizer
-import android.util.AttributeSet
 import android.view.Choreographer
 import android.view.View
 import android.view.animation.AccelerateInterpolator
@@ -47,12 +46,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-class AudioVisualizer @JvmOverloads constructor(
-    context: Context,
-    attrs: AttributeSet? = null,
-    defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
-
+class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boolean) : View(context) {
     private var mHeight = 0
     private var mWidth = 0
     private val mDensity: Float = context.resources.displayMetrics.density
@@ -95,7 +89,7 @@ class AudioVisualizer @JvmOverloads constructor(
     var isScreenOn = false
     private var isOnKeyguard = false
     private var isExpandedPanel = false
-    private var isOnCustomLockScreen = false
+    private val customLockScreen = File("/data/system/theme/lockscreen")
     private var mPlaying = false
     @Volatile
     private var mDisplaying = false
@@ -183,20 +177,17 @@ class AudioVisualizer @JvmOverloads constructor(
         Choreographer.getInstance().removeFrameCallback(mFrameCallback)
     }
 
-    @JvmField
-    var showOnCustom = false
+    private var showOnCustom = false
     private var animDur = 0
     private var transparency = 0
-    private var colorMode: ColorMode
-    private var barStyle: BarStyle
-    private var renderType: RenderType
+    private var colorMode = ColorMode.MATCH
+    private var barStyle = BarStyle.SOLID
+    private var renderType = RenderType.AUTO
     private var glowLevel = 0
     private var customColor = 0
     private var randomizeInterval = 0
-    @JvmField
-    var showInDrawer = false
-    @JvmField
-    var showWithControllerOnly = false
+    private var showInDrawer = false
+    private var showWithControllerOnly = false
 
     private val accel = AccelerateInterpolator()
     private val decel = DecelerateInterpolator()
@@ -222,24 +213,38 @@ class AudioVisualizer @JvmOverloads constructor(
     private fun handlePreferenceChanged(key: String?) = ModuleHelper.guarded {
         if (detached) return@guarded
         when (key) {
+            null -> {
+                val oldInterval = randomizeInterval
+                readPreferences()
+                if (oldInterval != randomizeInterval) {
+                    randomizeColorJob?.cancel()
+                    randomizeColorJob = null
+                }
+                setColor(mOpaqueColor)
+                updateRainbowColors()
+                updateBarStyle()
+                updatePlaying()
+                updateColorMode()
+            }
             "system_visualizer_animdur" ->
                 animDur = MainModule.mPrefs.getInt("system_visualizer_animdur", 65)
             "system_visualizer_transp" -> {
                 transparency = (255f - 255f * MainModule.mPrefs.getInt("system_visualizer_transp", 40) / 100f).roundToInt()
                 setColor(mOpaqueColor)
                 updateRainbowColors()
+                if (colorMode == ColorMode.RAINBOW_H || colorMode == ColorMode.RAINBOW_V) updateBarStyle()
             }
             "system_visualizer_color" -> {
-                colorMode = ColorMode.values()[MainModule.mPrefs.getStringAsInt("system_visualizer_color", 1)]
+                colorMode = ColorMode.entries.getOrNull(MainModule.mPrefs.getStringAsInt("system_visualizer_color", 1)) ?: ColorMode.MATCH
                 updateBarStyle()
                 updateColorMode()
             }
             "system_visualizer_style" -> {
-                barStyle = BarStyle.values()[MainModule.mPrefs.getStringAsInt("system_visualizer_style", 1)]
+                barStyle = BarStyle.entries.getOrNull(MainModule.mPrefs.getStringAsInt("system_visualizer_style", 1)) ?: BarStyle.SOLID
                 updateBarStyle()
             }
             "system_visualizer_render" -> {
-                renderType = RenderType.values()[MainModule.mPrefs.getStringAsInt("system_visualizer_render", 0)]
+                renderType = RenderType.entries.getOrNull(MainModule.mPrefs.getStringAsInt("system_visualizer_render", 0)) ?: RenderType.AUTO
                 updateBarStyle()
             }
             "system_visualizer_glowlevel" -> {
@@ -256,10 +261,10 @@ class AudioVisualizer @JvmOverloads constructor(
                 randomizeColorJob = null
                 updateColorMode()
             }
-            "system_visualizer_drawer" ->
-                showInDrawer = MainModule.mPrefs.getBoolean("system_visualizer_drawer", false)
-            "system_visualizer_controller" ->
-                showWithControllerOnly = MainModule.mPrefs.getBoolean("system_visualizer_controller", false)
+            "system_visualizer_drawer", "system_visualizer_custom", "system_visualizer_controller" -> {
+                readVisibilityPreferences()
+                updatePlaying()
+            }
         }
     }
 
@@ -268,7 +273,7 @@ class AudioVisualizer @JvmOverloads constructor(
         private val ownerRef = java.lang.ref.WeakReference(owner)
 
         override fun onChange(key: String?) {
-            if (key?.startsWith("system_visualizer_") != true) return
+            if (key != null && !key.startsWith("system_visualizer_")) return
             val owner = ownerRef.get() ?: return
             owner.viewScope.launch { owner.handlePreferenceChanged(key) }
         }
@@ -296,7 +301,6 @@ class AudioVisualizer @JvmOverloads constructor(
             color = mColor
         }
 
-        animDur = MainModule.mPrefs.getInt("system_visualizer_animdur", 65)
         for (i in 0 until mBandsNum) {
             mBandStarts[i] = mHeight.toFloat()
             mBandTargets[i] = mHeight.toFloat()
@@ -307,22 +311,22 @@ class AudioVisualizer @JvmOverloads constructor(
             mPositions[i] = (i + 1) / mBandsNum.toFloat()
         }
 
-        showOnCustom = MainModule.mPrefs.getBoolean("system_visualizer_custom")
+        readPreferences()
+        updateRainbowColors()
+        updateBarStyle()
+        ModuleHelper.observePreferenceChange(preferenceObserver, this)
+    }
+
+    private fun readPreferences() {
+        animDur = MainModule.mPrefs.getInt("system_visualizer_animdur", 65)
         transparency = (255f - 255f * MainModule.mPrefs.getInt("system_visualizer_transp", 40) / 100f).roundToInt()
-        colorMode = ColorMode.values()[MainModule.mPrefs.getStringAsInt("system_visualizer_color", 1)]
-        barStyle = BarStyle.values()[MainModule.mPrefs.getStringAsInt("system_visualizer_style", 1)]
-        renderType = RenderType.values()[MainModule.mPrefs.getStringAsInt("system_visualizer_render", 0)]
+        colorMode = ColorMode.entries.getOrNull(MainModule.mPrefs.getStringAsInt("system_visualizer_color", 1)) ?: ColorMode.MATCH
+        barStyle = BarStyle.entries.getOrNull(MainModule.mPrefs.getStringAsInt("system_visualizer_style", 1)) ?: BarStyle.SOLID
+        renderType = RenderType.entries.getOrNull(MainModule.mPrefs.getStringAsInt("system_visualizer_render", 0)) ?: RenderType.AUTO
         glowLevel = MainModule.mPrefs.getInt("system_visualizer_glowlevel", 50)
         customColor = MainModule.mPrefs.getInt("system_visualizer_colorval", Color.WHITE)
         randomizeInterval = MainModule.mPrefs.getInt("system_visualizer_dyntime", 10).coerceIn(3, 60) * 1000
-        showInDrawer = MainModule.mPrefs.getBoolean("system_visualizer_drawer")
-        showWithControllerOnly = MainModule.mPrefs.getBoolean("system_visualizer_controller")
-
-        updateBarStyle()
-        updateGlowPaint()
-        updateRainbowColors()
-
-        ModuleHelper.observePreferenceChange(preferenceObserver, this)
+        readVisibilityPreferences()
     }
 
     private val mVisualizerListener = object : Visualizer.OnDataCaptureListener {
@@ -809,8 +813,7 @@ class AudioVisualizer @JvmOverloads constructor(
     fun updateViewState(isPlaying: Boolean, isKeyguard: Boolean, isExpanded: Boolean) {
         isMusicPlaying = isPlaying
         isOnKeyguard = isKeyguard
-        isExpandedPanel = showInDrawer && !isOnKeyguard && isExpanded
-        isOnCustomLockScreen = File("/data/system/theme/lockscreen").exists()
+        isExpandedPanel = isExpanded
         updatePlaying()
     }
 
@@ -824,8 +827,17 @@ class AudioVisualizer @JvmOverloads constructor(
         updateColorMode()
     }
 
-    fun updatePlaying() {
-        setPlaying(isScreenOn && isMusicPlaying && ((isOnKeyguard && (!isOnCustomLockScreen || showOnCustom)) || isExpandedPanel))
+    private fun readVisibilityPreferences() {
+        val values = MainModule.mPrefs.getAll()
+        showOnCustom = values["system_visualizer_custom"] == true
+        showInDrawer = values["system_visualizer_drawer"] == true
+        showWithControllerOnly = values["system_visualizer_controller"] == true
+    }
+
+    private fun updatePlaying() {
+        setPlaying(isScreenOn && isMusicPlaying &&
+            (if (isOnKeyguard) showOnCustom || !customLockScreen.exists() else showInDrawer && isExpandedPanel) &&
+            (!showWithControllerOnly || controllerPlaying()))
     }
 
     private fun checkStateChanged() {
