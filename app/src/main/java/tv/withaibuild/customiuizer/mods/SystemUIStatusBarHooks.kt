@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.TrafficStats
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -33,7 +32,9 @@ import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
+import tv.withaibuild.customiuizer.mods.netspeed.TrafficSpeedSampler
 import tv.withaibuild.customiuizer.mods.utils.CustomTextIconTintRoute
+import tv.withaibuild.customiuizer.mods.utils.DeviceInfoMonitor
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.statusbariconvisibility.StatusBarIconVisibilityEffect
 import tv.withaibuild.customiuizer.mods.statusbariconvisibility.StatusBarIconVisibilityResolver
@@ -56,7 +57,6 @@ import tv.withaibuild.customiuizer.utils.HookUtils
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
-import java.net.NetworkInterface
 import java.util.ArrayList
 import java.util.HashSet
 import java.util.concurrent.atomic.AtomicLong
@@ -561,9 +561,9 @@ object SystemUIStatusBarHooks {
     private fun optIsDualContent(opt: Int): Boolean = opt == 1 || opt == 4 || opt == 5
 
     @JvmStatic
-    fun createStatusbarTextIcon(mContext: Context, lp: LinearLayout.LayoutParams, iconType: Int, fromController: Boolean): View {
+    fun createStatusbarTextIcon(mContext: Context, lp: LinearLayout.LayoutParams, iconType: Int, fromController: Boolean): View? {
         // The host owns this native view. Compose remains confined to the settings process.
-        val type = XposedHelpers.findClass("com.android.systemui.statusbar.views.NetworkSpeedView", mContext.classLoader)
+        val type = DeviceInfoMonitor.resolveNetworkSpeedViewClass(mContext.classLoader) ?: return null
         val iconView = XposedHelpers.newInstance(type, mContext) as LinearLayout
         iconView.tag = "slot_text_icon"
         val number = TextView(mContext).apply {
@@ -612,9 +612,8 @@ object SystemUIStatusBarHooks {
      * Battery detail / device temperature text icons created by this module inside SystemUI.
      *
      * SystemUI re-inflates the status bar on theme, density, display and fold changes, so a strong
-     * static list keeps every dead View (and its Context) alive for the whole process lifetime and
-     * makes the 2 s monitor tick walk detached views. References are weak and dead entries are
-     * dropped on every register/update. All access happens on the SystemUI main thread.
+     * static list would retain obsolete hosts. Only attached views receive updates; each
+     * attachment replays the monitor's last published reading on the SystemUI main thread.
      */
     private val statusbarTextIcons = ArrayList<WeakReference<View>>(4)
     private val firstType92UpdateLog = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -817,45 +816,63 @@ object SystemUIStatusBarHooks {
         XposedHelpers.callMethod(networkSpeedView, "setVisibilityByController", payload.visible)
     }
 
+    private val textIconAttachment = object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(view: View) {
+            val type = view.getTag(textIconTagId) as? Int ?: return
+            if (statusbarTextIcons.any { it.get() === view }) return
+            statusbarTextIcons.add(WeakReference(view))
+            val (show, text) = DeviceInfoMonitor.lastPublishedIcon(type)
+            applyStatusbarTextIcon(view, type, show, text)
+        }
+
+        override fun onViewDetachedFromWindow(view: View) {
+            for (i in statusbarTextIcons.indices.reversed()) {
+                val icon = statusbarTextIcons[i].get()
+                if (icon == null || icon === view) statusbarTextIcons.removeAt(i)
+            }
+        }
+    }
+
     @JvmStatic
     fun registerStatusbarTextIcon(iconView: View) {
-        for (i in statusbarTextIcons.indices.reversed()) {
-            val existing = statusbarTextIcons[i].get()
-            if (existing == null || existing === iconView) statusbarTextIcons.removeAt(i)
-        }
-        statusbarTextIcons.add(WeakReference(iconView))
+        iconView.removeOnAttachStateChangeListener(textIconAttachment)
+        iconView.addOnAttachStateChangeListener(textIconAttachment)
+        if (iconView.isAttachedToWindow) textIconAttachment.onViewAttachedToWindow(iconView)
     }
 
     @JvmStatic
     fun updateStatusbarTextIcons(iconType: Int, show: Boolean, text: String) {
         for (i in statusbarTextIcons.indices.reversed()) {
             val iconView = statusbarTextIcons[i].get()
-            if (iconView == null || !iconView.isAttachedToWindow) {
+            if (iconView == null) {
                 statusbarTextIcons.removeAt(i)
-                continue
+            } else if (iconView.getTag(textIconTagId) == iconType) {
+                applyStatusbarTextIcon(iconView, iconType, show, text)
             }
-            if (iconView.getTag(textIconTagId) != iconType) continue
+        }
+    }
+
+    private fun applyStatusbarTextIcon(iconView: View, iconType: Int, show: Boolean, text: String) {
+        try {
+            XposedHelpers.callMethod(iconView, "setVisibilityByController", show)
+            if (show) XposedHelpers.callMethod(iconView, "setNetworkSpeed", text, "")
+            if (iconType == 92 && firstType92UpdateLog.compareAndSet(false, true)) {
+                XposedHelpers.log("DeviceInfoMonitor: ICON_UPDATE_92 show=$show text=$text matchCount=${statusbarTextIcons.size}")
+            }
+        } catch (t: Throwable) {
+            FatalErrors.unwrapAndRethrowIfFatal(t)
+            // If the custom NetworkSpeedView does not have the expected methods, fall back to
+            // a plain View visibility/text update so the icon degrades rather than crashing.
             try {
-                XposedHelpers.callMethod(iconView, "setVisibilityByController", show)
-                if (show) XposedHelpers.callMethod(iconView, "setNetworkSpeed", text, "")
-                if (iconType == 92 && firstType92UpdateLog.compareAndSet(false, true)) {
-                    XposedHelpers.log("DeviceInfoMonitor: ICON_UPDATE_92 show=$show text=$text matchCount=${statusbarTextIcons.size}")
+                iconView.visibility = if (show) View.VISIBLE else View.GONE
+                val numberView = iconView.findViewWithTag<View>("network_speed_number")
+                if (show && numberView is TextView) {
+                    numberView.text = text
                 }
-            } catch (t: Throwable) {
-                FatalErrors.unwrapAndRethrowIfFatal(t)
-                // If the custom NetworkSpeedView does not have the expected methods, fall back to
-                // a plain View visibility/text update so the icon degrades rather than crashing.
-                try {
-                    iconView.visibility = if (show) View.VISIBLE else View.GONE
-                    val numberView = iconView.findViewWithTag<View>("network_speed_number")
-                    if (show && numberView is TextView) {
-                        numberView.text = text
-                    }
-                } catch (t2: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(t2)
-                }
-                XposedHelpers.log("updateStatusbarTextIcons fallback for $iconType: ${t.javaClass.simpleName}")
+            } catch (t2: Throwable) {
+                FatalErrors.unwrapAndRethrowIfFatal(t2)
             }
+            XposedHelpers.log("updateStatusbarTextIcons fallback for $iconType: ${t.javaClass.simpleName}")
         }
     }
 
@@ -875,7 +892,7 @@ object SystemUIStatusBarHooks {
                 LinearLayout.LayoutParams(-2, ViewGroup.LayoutParams.MATCH_PARENT),
                 iconType,
                 false,
-            )
+            ) ?: return
             if (insertAtStart) parent.addView(iconView, 0) else parent.addView(iconView)
             registerStatusbarTextIcon(iconView)
             if (iconType == 92) {
@@ -886,6 +903,11 @@ object SystemUIStatusBarHooks {
                 handle.release("generation-replaced")
             }
         }
+    }
+
+    internal fun addDualRowNotificationArea(row: LinearLayout, area: View) {
+        // The cutout host originally gets its width from weight in a horizontal row.
+        row.addView(area, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     @JvmStatic
@@ -947,10 +969,10 @@ object SystemUIStatusBarHooks {
                 val rightContainer = XposedHelpers.getObjectField(callback.getThisObject(), "mSystemIconArea") as ViewGroup
                 val mFullscreenStatusBarNotificationIconArea = XposedHelpers.getObjectField(callback.getThisObject(), "mFullscreenStatusBarNotificationIconArea") as View
                 rightContainer.removeView(mFullscreenStatusBarNotificationIconArea)
-                secondLeft.addView(mFullscreenStatusBarNotificationIconArea)
+                addDualRowNotificationArea(secondLeft, mFullscreenStatusBarNotificationIconArea)
                 val mDripStatusBarNotificationIconArea = XposedHelpers.getObjectField(callback.getThisObject(), "mDripStatusBarNotificationIconArea") as View
                 leftContainer.removeView(mDripStatusBarNotificationIconArea)
-                secondLeft.addView(mDripStatusBarNotificationIconArea)
+                addDualRowNotificationArea(secondLeft, mDripStatusBarNotificationIconArea)
                 secondLeft.orientation = LinearLayout.VERTICAL
                 val leftLp = LinearLayout.LayoutParams(-1, 0, 1f)
                 leftContainer.layoutParams = leftLp
@@ -980,8 +1002,8 @@ object SystemUIStatusBarHooks {
                     firstRight.addView(child, 0)
                 }
 
-                val resSystemIconsId = sbView.resources.getIdentifier("system_icons", "id", lpparam.packageName)
-                rightLayout.id = resSystemIconsId
+                rightLayout.id = rightContainer.id
+                rightContainer.id = View.NO_ID
 
                 val showBatteryDetail = layout.showBatteryDetail
                 val showDeviceTemp = layout.showDeviceTemp
@@ -1549,7 +1571,8 @@ object SystemUIStatusBarHooks {
 
         ModuleHelper.findAndHookConstructor("com.android.systemui.statusbar.phone.StatusBarIconList", lpparam.classLoader, Array<String>::class.java, object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
-                val allStatusIcons = ArrayList((callback.getArg(0) as Array<String>).toList())
+                val nativeSlots = Array<String>::class.java.cast(callback.getArg(0)) ?: return
+                val allStatusIcons = ArrayList(nativeSlots.asList())
                 val MiuiIconManagerUtils = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiIconManagerUtils", lpparam.classLoader)
                 val rightBlockList = ModuleHelper.getStaticObjectFieldSilently(MiuiIconManagerUtils, "RIGHT_BLOCK_LIST") as? ArrayList<String> ?: ArrayList()
                 val customIcons = ArrayList<String>()
@@ -1897,88 +1920,6 @@ object SystemUIStatusBarHooks {
         }
     }
 
-    private class DetailedSpeedSample {
-        // The native background Handler writes the sample; the display path reads one pair.
-        var measureTime = 0L
-        @Volatile var delta: NetSpeedDelta? = null
-    }
-
-    private fun sampleTrafficDelta(previous: NetSpeedDelta?, elapsedNanos: Long): NetSpeedDelta {
-        var tx = 0L
-        var rx = 0L
-        var sampled = false
-
-        try {
-            val list = NetworkInterface.getNetworkInterfaces()
-            while (list != null && list.hasMoreElements()) {
-                val iface = list.nextElement()
-                if (iface.isUp && !iface.isVirtual && !iface.isLoopback && !iface.isPointToPoint && "" != iface.name) {
-                    val ifaceTx = TrafficStats.getTxBytes(iface.name)
-                    val ifaceRx = TrafficStats.getRxBytes(iface.name)
-                    // TrafficStats returns UNSUPPORTED (-1) for interfaces it cannot account
-                    // for. Accumulating that would silently corrupt the running total.
-                    if (ifaceTx < 0 || ifaceRx < 0) continue
-                    tx += ifaceTx
-                    rx += ifaceRx
-                    sampled = true
-                }
-            }
-        } catch (t: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(t)
-            XposedHelpers.log(t)
-            sampled = false
-        }
-
-        if (!sampled) {
-            // No interface could be accounted for individually; fall back to the
-            // process-wide counters rather than publishing a synthetic total.
-            tx = TrafficStats.getTotalTxBytes()
-            rx = TrafficStats.getTotalRxBytes()
-        }
-
-        return computeNetSpeedDelta(tx, rx, previous?.txTotal ?: 0L, previous?.rxTotal ?: 0L, elapsedNanos)
-    }
-
-    /** Result of turning one traffic sample into a speed plus the next baseline. */
-    internal data class NetSpeedDelta(
-        val txSpeed: Long,
-        val rxSpeed: Long,
-        val txTotal: Long,
-        val rxTotal: Long,
-    )
-
-    /**
-     * Converts a cumulative traffic sample into per-second speeds and the baseline for the
-     * next sample.
-     *
-     * An unavailable sample (`TrafficStats.UNSUPPORTED`) must never be stored as a baseline:
-     * the following successful sample would subtract a negative total and report the entire
-     * cumulative byte counter as a single interval of traffic. Such a sample re-baselines
-     * instead, which the existing zero-baseline rule already reports as 0.
-     */
-    internal fun computeNetSpeedDelta(
-        newTxBytes: Long,
-        newRxBytes: Long,
-        prevTxTotal: Long,
-        prevRxTotal: Long,
-        elapsedNanos: Long,
-    ): NetSpeedDelta {
-        if (newTxBytes < 0 || newRxBytes < 0) return NetSpeedDelta(0L, 0L, 0L, 0L)
-
-        var txDelta = newTxBytes - prevTxTotal
-        var rxDelta = newRxBytes - prevRxTotal
-        if (txDelta < 0 || prevTxTotal == 0L) txDelta = 0
-        if (rxDelta < 0 || prevRxTotal == 0L) rxDelta = 0
-
-        val elapsedSeconds = elapsedNanos / 1_000_000_000.0
-        return NetSpeedDelta(
-            txSpeed = Math.round(txDelta / elapsedSeconds),
-            rxSpeed = Math.round(rxDelta / elapsedSeconds),
-            txTotal = newTxBytes,
-            rxTotal = newRxBytes,
-        )
-    }
-
     /**
      * Formats [bytes] as a human-readable network speed string.
      *
@@ -2067,7 +2008,7 @@ object SystemUIStatusBarHooks {
                 val owner = tick.controller(handler) ?: return
                 if (!visible.getBoolean(nativeState.get(owner))) {
                     // Minimalism mode can leave the stock tick running while the icon is hidden.
-                    detailedSpeedSample(owner)?.delta = null
+                    trafficSpeedSampler(owner)?.reset()
                     return
                 }
                 val hostContext = context.get(owner) as Context
@@ -2079,7 +2020,7 @@ object SystemUIStatusBarHooks {
             controller, "updateText", Array<String>::class.java,
             createDetailedNetSpeedTextHook(emptyText, nativeState, visible) { owner ->
                 val hostContext = context.get(owner) as Context
-                val sample = detailedSpeedSample(owner)?.delta
+                val sample = trafficSpeedSampler(owner)?.latest
                 formatDetailedNetSpeedText(
                     sample?.txSpeed ?: 0L, sample?.rxSpeed ?: 0L,
                     currentOrBuildDetailedNetSpeedFormatSnapshot(), ModuleHelper.getModuleRes(hostContext),
@@ -2103,30 +2044,25 @@ object SystemUIStatusBarHooks {
         }
     }
 
-    private fun detailedSpeedSample(owner: Any): DetailedSpeedSample? =
-        XposedHelpers.getAdditionalInstanceField(owner, DETAILED_SPEED_SAMPLE) as? DetailedSpeedSample
+    private fun trafficSpeedSampler(owner: Any): TrafficSpeedSampler? =
+        XposedHelpers.getAdditionalInstanceField(owner, DETAILED_SPEED_SAMPLE) as? TrafficSpeedSampler
 
     private fun sampleDetailedNetSpeed(owner: Any, context: Context, nativeBaselineReset: Boolean) {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
         val capabilities = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities)
-        val existing = detailedSpeedSample(owner)
+        val existing = trafficSpeedSampler(owner)
         if (capabilities == null ||
             (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
                 !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
         ) {
-            existing?.delta = null
+            existing?.reset()
             return
         }
 
-        val state = existing ?: DetailedSpeedSample().also {
+        val state = existing ?: TrafficSpeedSampler().also {
             XposedHelpers.setAdditionalInstanceField(owner, DETAILED_SPEED_SAMPLE, it)
         }
-        val time = java.lang.System.nanoTime()
-        val elapsed = time - state.measureTime
-        val previous = if (nativeBaselineReset) null else state.delta
-        val duration = if (elapsed in 1..12_000_000_000L) elapsed else 4_000_000_000L
-        state.delta = sampleTrafficDelta(previous, duration)
-        state.measureTime = time
+        state.sample(nativeBaselineReset)
     }
 
     internal class NetSpeedTypefaceState(var base: Typeface? = null, var target: Typeface? = null)

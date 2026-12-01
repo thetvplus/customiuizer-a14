@@ -29,7 +29,7 @@ class StrongToastRuntimeConfigTest {
         val state = StrongToastRuntimeState.install(prefs)
         val first = state.snapshotRef.get()
         assertEquals(IslandEntranceStyle.TOP, first.entranceStyle)
-        val event = Object()
+        val event = Any()
         SystemUIStrongToastHooks.snapshotRef = state.snapshotRef
         SystemUIStrongToastHooks.storeSnapshot(event, first)
 
@@ -118,7 +118,7 @@ class StrongToastRuntimeConfigTest {
         val state = StrongToastRuntimeState.install(prefs)
         val original = state.snapshotRef.get()
         assertEquals(40, original.islandHeightDp)
-        val event = Object()
+        val event = Any()
         SystemUIStrongToastHooks.snapshotRef = state.snapshotRef
         SystemUIStrongToastHooks.storeSnapshot(event, original)
 
@@ -197,7 +197,7 @@ class StrongToastRuntimeConfigTest {
     fun eventSnapshotRemainsImmutableAfterLiveChange() {
         val first = StrongToastRuntimeSnapshot(StrongToastPresentationMode.DYNAMIC_ISLAND)
         val second = StrongToastRuntimeSnapshot(StrongToastPresentationMode.HIDE)
-        val view = Object()
+        val view = Any()
         SystemUIStrongToastHooks.snapshotRef = AtomicReference(first)
         SystemUIStrongToastHooks.storeSnapshot(view, first)
         SystemUIStrongToastHooks.snapshotRef = AtomicReference(second)

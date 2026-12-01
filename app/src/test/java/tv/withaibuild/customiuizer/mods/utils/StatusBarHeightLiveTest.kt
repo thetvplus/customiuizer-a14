@@ -197,7 +197,7 @@ class StatusBarHeightLiveTest {
         val chain = FakeChain(target = Any(), args = arrayOf(win))
         SystemStatusBarInsetsHooks.onLayoutWindowLw(chain)
 
-        val placer = (win.mWmService as FakeWindowState.FakeWindowManagerService)
+        val placer = win.mWmService
             .mWindowPlacerLocked as FakeWindowState.FakeWindowSurfacePlacer
 
         SystemStatusBarInsetsHooks.requestStatusBarTraversal()
@@ -218,7 +218,7 @@ class StatusBarHeightLiveTest {
         val chain = FakeChain(target = Any(), args = arrayOf(win))
         SystemStatusBarInsetsHooks.onLayoutWindowLw(chain)
 
-        val placer = (win.mWmService as FakeWindowState.FakeWindowManagerService)
+        val placer = win.mWmService
             .mWindowPlacerLocked as FakeWindowState.FakeWindowSurfacePlacer
 
         // First request for the initial generation.
@@ -360,7 +360,7 @@ class StatusBarHeightLiveTest {
         val chain = FakeChain(target = Any(), args = arrayOf(win))
         SystemStatusBarInsetsHooks.onLayoutWindowLw(chain)
 
-        val placer = (win.mWmService as FakeWindowState.FakeWindowManagerService)
+        val placer = win.mWmService
             .mWindowPlacerLocked as FakeWindowState.FakeWindowSurfacePlacer
 
         StatusBarHeightConfig.reconfigure(PrefMap().apply { put("system_statusbarheight", 11) })
@@ -382,7 +382,7 @@ class StatusBarHeightLiveTest {
         SystemStatusBarInsetsHooks.onLayoutWindowLw(chain)
 
         val placer = NoRequestTraversalPlacer()
-        val wmService = win.mWmService as FakeWindowState.FakeWindowManagerService
+        val wmService = win.mWmService
         wmService.mWindowPlacerLocked = placer
 
         SystemStatusBarInsetsHooks.requestStatusBarTraversal()
@@ -401,7 +401,7 @@ class StatusBarHeightLiveTest {
         val chain = FakeChain(target = Any(), args = arrayOf(win))
         SystemStatusBarInsetsHooks.onLayoutWindowLw(chain)
 
-        val wmService = win.mWmService as FakeWindowState.FakeWindowManagerService
+        val wmService = win.mWmService
         val placer = wmService.mWindowPlacerLocked as FakeWindowState.FakeWindowSurfacePlacer
         val displayContent = win.mDisplayContent as FakeWindowState.FakeDisplayContent
         val decor = displayContent.getDisplayPolicy().mDecorInsets
@@ -426,7 +426,7 @@ class StatusBarHeightLiveTest {
         val chain = FakeChain(target = Any(), args = arrayOf(win))
         SystemStatusBarInsetsHooks.onLayoutWindowLw(chain)
 
-        val wmService = win.mWmService as FakeWindowState.FakeWindowManagerService
+        val wmService = win.mWmService
         val placer = wmService.mWindowPlacerLocked as FakeWindowState.FakeWindowSurfacePlacer
         val displayContent = win.mDisplayContent as FakeWindowState.FakeDisplayContent
         val decor = displayContent.getDisplayPolicy().mDecorInsets
@@ -451,7 +451,7 @@ class StatusBarHeightLiveTest {
         val chain = FakeChain(target = Any(), args = arrayOf(win))
         SystemStatusBarInsetsHooks.onLayoutWindowLw(chain)
 
-        val wmService = win.mWmService as FakeWindowState.FakeWindowManagerService
+        val wmService = win.mWmService
         val placer = wmService.mWindowPlacerLocked as FakeWindowState.FakeWindowSurfacePlacer
         val displayContent = win.mDisplayContent as FakeWindowState.FakeDisplayContent
         val decor = displayContent.getDisplayPolicy().mDecorInsets
@@ -474,7 +474,7 @@ class StatusBarHeightLiveTest {
         val chain = FakeChain(target = Any(), args = arrayOf(win))
         SystemStatusBarInsetsHooks.onLayoutWindowLw(chain)
 
-        val wmService = win.mWmService as FakeWindowState.FakeWindowManagerService
+        val wmService = win.mWmService
         val placer = wmService.mWindowPlacerLocked as FakeWindowState.FakeWindowSurfacePlacer
         val displayContent = win.mDisplayContent as FakeWindowState.FakeDisplayContent
         val decor = displayContent.getDisplayPolicy().mDecorInsets
@@ -506,7 +506,7 @@ class StatusBarHeightLiveTest {
 
         setStatusBarHeightEffect(makeLiveEffect(ThrowingRuntimePlacer::class.java))
         val placer = ThrowingRuntimePlacer()
-        val wmService = win.mWmService as FakeWindowState.FakeWindowManagerService
+        val wmService = win.mWmService
         wmService.mWindowPlacerLocked = placer
 
         SystemStatusBarInsetsHooks.requestStatusBarTraversal()
@@ -527,7 +527,7 @@ class StatusBarHeightLiveTest {
 
         val oom = OutOfMemoryError("oom")
         setStatusBarHeightEffect(makeLiveEffect(ThrowingOomPlacer::class.java))
-        val wmService = win.mWmService as FakeWindowState.FakeWindowManagerService
+        val wmService = win.mWmService
         wmService.mWindowPlacerLocked = ThrowingOomPlacer(oom)
 
         val thrown = try {

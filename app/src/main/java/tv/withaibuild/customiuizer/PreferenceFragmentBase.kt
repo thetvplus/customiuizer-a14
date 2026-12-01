@@ -207,15 +207,15 @@ open class PreferenceFragmentBase : Fragment() {
                 return true
             }
             R.id.restartlauncher -> {
-                restartTarget("com.miui.home", R.string.restart_launcher_done, R.string.restart_launcher_failed)
+                restartTarget(SettingsRestartTarget.LAUNCHER)
                 return true
             }
             R.id.restartsystemui -> {
-                restartTargetProcess("com.android.systemui", R.string.restart_systemui_done, R.string.restart_systemui_failed)
+                restartTarget(SettingsRestartTarget.SYSTEM_UI)
                 return true
             }
             R.id.restartsecuritycenter -> {
-                restartTarget("com.miui.securitycenter", R.string.restart_securitycenter_done, R.string.restart_securitycenter_failed)
+                restartTarget(SettingsRestartTarget.SECURITY_CENTER)
                 return true
             }
             R.id.backuprestore -> {
@@ -367,63 +367,29 @@ open class PreferenceFragmentBase : Fragment() {
             .show()
     }
 
-    /**
-     * Restarts a package by force-stopping it (root shell). The system will restart it on demand.
-     */
-    private fun restartTarget(packageName: String, successRes: Int, failureRes: Int) {
+    private fun restartTarget(target: SettingsRestartTarget) {
         lifecycleScope.launch(Dispatchers.IO) {
-            val idResult = AppHelper.executeRootCommand("id")
-            if (idResult.first != 0 || !idResult.second.contains("uid=0")) {
+            val root = AppHelper.executeRootCommand("test \"\$(id -u)\" = 0")
+            if (root.first != 0) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(getValidContext(), R.string.restart_no_root, Toast.LENGTH_SHORT).show()
                 }
                 return@launch
             }
             if (!synchronizeForRestart()) return@launch
-            val cmd = "am force-stop $packageName"
-            val result = AppHelper.executeRootCommand(cmd)
+            val result = AppHelper.executeRootCommand(target.command)
             withContext(Dispatchers.Main) {
                 val ctx = getValidContext()
-                if (result.first == 0) {
-                    Toast.makeText(ctx, successRes, Toast.LENGTH_SHORT).show()
-                } else {
-                    Log.e("miuizer", "restart $packageName failed: exit=${result.first}, out=${result.second}")
-                    Toast.makeText(ctx, "$failureRes: ${result.second}", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-    /**
-     * Kills a running process by name (root shell). Used for SystemUI which should be restarted by the system.
-     */
-    private fun restartTargetProcess(processName: String, successRes: Int, failureRes: Int) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val idResult = AppHelper.executeRootCommand("id")
-            if (idResult.first != 0 || !idResult.second.contains("uid=0")) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(getValidContext(), R.string.restart_no_root, Toast.LENGTH_SHORT).show()
-                }
-                return@launch
-            }
-            if (!synchronizeForRestart()) return@launch
-            // pidof returns exit 1 when no process is found; handle that explicitly.
-            val pidResult = AppHelper.executeRootCommand("pidof $processName")
-            if (pidResult.first != 0 || pidResult.second.isBlank()) {
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(getValidContext(), R.string.restart_target_not_running, Toast.LENGTH_SHORT).show()
-                }
-                return@launch
-            }
-            val pids = pidResult.second.split("\\s+".toRegex()).filter { it.isNotEmpty() }.joinToString(" ")
-            val killResult = AppHelper.executeRootCommand("kill -9 $pids")
-            withContext(Dispatchers.Main) {
-                val ctx = getValidContext()
-                if (killResult.first == 0) {
-                    Toast.makeText(ctx, successRes, Toast.LENGTH_SHORT).show()
-                } else {
-                    Log.e("miuizer", "kill $processName failed: exit=${killResult.first}, out=${killResult.second}")
-                    Toast.makeText(ctx, "$failureRes: ${killResult.second}", Toast.LENGTH_LONG).show()
+                when {
+                    result.first == 0 -> Toast.makeText(ctx, target.success, Toast.LENGTH_SHORT).show()
+                    target.missingProcess(result.first) ->
+                        Toast.makeText(ctx, R.string.restart_target_not_running, Toast.LENGTH_SHORT).show()
+                    else -> {
+                        val reason = ctx.getString(target.failure)
+                        Log.e("miuizer", "$reason (exit=${result.first})")
+                        val message = if (result.second.isEmpty()) reason else "$reason: ${result.second}"
+                        Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }

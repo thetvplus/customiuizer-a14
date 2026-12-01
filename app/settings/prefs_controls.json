@@ -193,7 +193,7 @@
                     "android:title": "@string/system_side_volume_blur_title",
                     "android:summary": "@string/system_side_volume_blur_summary",
                     "android:defaultValue": "-1",
-                    "app:offtext": "@string/array_default",
+                    "app:offtext": "@string/appbehavior_follow_system",
                     "app:minValue": "-1",
                     "app:maxValue": "100",
                     "app:stepValue": "1",

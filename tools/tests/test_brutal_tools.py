@@ -238,6 +238,80 @@ class SourceHazardTest(unittest.TestCase):
             self.assertEqual({finding.fingerprint for finding in findings}, set(result["fingerprints"]))
             self.assertEqual({"pending"}, {finding["disposition"] for finding in result["findings"]})
 
+    def test_refresh_requires_full_scope_and_report_preserves_baseline(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            directory = root / "app/src/main/java"
+            directory.mkdir(parents=True)
+            (directory / "Other.kt").write_text("object Other", encoding="utf-8")
+            baseline = root / "baseline.json"
+            before = json.dumps({"scope": ["app/src/main/java"], "findings": [
+                {"fingerprint": "reviewed-elsewhere", "disposition": "accepted"}]})
+            baseline.write_text(before, encoding="utf-8")
+            args = ["--repo-root", td, "--baseline", "baseline.json"]
+            for options in (["--path", "app/src/main/java/Other.kt", "--write-baseline"],
+                            ["--json-output", str(baseline)]):
+                with self.subTest(options=options), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(1, source_hazard_scan.main(args + options))
+                    self.assertEqual(before, baseline.read_text(encoding="utf-8"))
+
+    def test_kotlin_local_owners_do_not_hide_member_findings(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = root / "Owners.kt"
+            path.write_text('''object Owners {
+    val before: android.view.View? = null
+    fun render(context: Context, factory: () -> View = { View(context) }) {
+        val local: View = factory()
+        if (true) { println("""literal } fun stray() {""") }
+        val afterNested: Activity? = null
+    }
+    init { /* outer /* fun ignored() { */ } */ val local: android.app.Activity? = null }
+    fun text() = "}"
+    val help = """var example: android.app.Activity? = null"""
+    val after: Activity? = null
+}
+interface Contract {
+    fun abstractMethod()
+    companion object {
+        val kept: View? = null
+    }
+}
+''', encoding="utf-8")
+            matches = [f.snippet for f in source_hazard_scan.scan_file(path, root)
+                       if f.rule == "STATIC_STRONG_ANDROID_OWNER"]
+            self.assertEqual(3, len(matches), matches)
+            for name in ("before", "after:", "kept"):
+                self.assertTrue(any(name in match for match in matches), matches)
+
+    def test_java_static_android_fields_are_visible_to_the_owner_check(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "Owner.java"
+            source.write_text("class Owner { private static volatile android.content.Context cached; }",
+                              encoding="utf-8")
+            self.assertIn("STATIC_STRONG_ANDROID_OWNER", {f.rule for f in source_hazard_scan.scan_file(source, root)})
+
+    def test_relocation_hint_never_accepts_or_disambiguates_copied_snippets(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "Code.kt"
+            statement = 'fun report() { System.out.println("report") }'
+            source.write_text(statement, encoding="utf-8")
+            finding, = source_hazard_scan.collect(root, ["Code.kt"])
+            raw = dict(vars(finding), fingerprint=finding.fingerprint, disposition="accepted")
+            (root / "baseline.json").write_text(json.dumps({"findings": [raw]}), encoding="utf-8")
+            report = root / "report.json"
+            for body, expected in [("\n" + statement, [1]),
+                                   ("\n" + statement + "\n" + statement.replace("report()", "other()"), [None, None])]:
+                source.write_text(body, encoding="utf-8")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    status = source_hazard_scan.main(["--repo-root", td, "--baseline", "baseline.json",
+                                                      "--path", "Code.kt", "--json-output", str(report)])
+                self.assertEqual(1, status)
+                entries = json.loads(report.read_text(encoding="utf-8"))["findings"]
+                self.assertEqual(expected, [item.get("previous_line_candidate") for item in entries])
+
     def test_finds_swallowed_throwable(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

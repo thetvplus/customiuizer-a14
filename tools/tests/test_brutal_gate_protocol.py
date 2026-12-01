@@ -64,6 +64,12 @@ class ClassifyExitCodeTest(unittest.TestCase):
 
 
 class RunCommandTest(unittest.TestCase):
+    def test_configured_python_keeps_the_runners_environment(self):
+        with tempfile.TemporaryDirectory() as td:
+            code, output = protocol.run_command(["python", "-c", "import sys; print(sys.executable)"], Path(td), 10)
+            self.assertEqual(0, code)
+            self.assertEqual(Path(sys.executable), Path(output.strip()))
+
     def test_runs_argv_no_shell(self):
         with tempfile.TemporaryDirectory() as td:
             script = Path(td) / "exit42.py"

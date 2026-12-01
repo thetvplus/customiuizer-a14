@@ -64,8 +64,8 @@ if (officialRelease) {
     }
 }
 
-val lastVersion = 313
-val lastVersionName = "r14.27.11"
+val lastVersion = 316
+val lastVersionName = "r14.27.13"
 
 fun resolveBuildRevision(): String {
     val prop = project.findProperty("buildRevision")?.toString()
@@ -247,6 +247,8 @@ android {
         // Generated settings pages own real resource references and must participate
         // in analysis; skipping them misclassifies live titles and arrays as unused.
         checkGeneratedSources = true
+        // Direct framework calls are intentional; KTX substitutions are a style preference.
+        disable += "UseKtx"
         // Supported translations intentionally fall back to the base strings when incomplete.
         warning += "MissingTranslation"
     }

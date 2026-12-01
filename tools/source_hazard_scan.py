@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
@@ -30,6 +31,8 @@ class Finding:
         raw = f"{self.rule}\0{self.path}\0{self.line}\0{normalized}".encode()
         return hashlib.sha256(raw).hexdigest()[:20]
 
+
+ANDROID_OWNER_TYPE = r"(?:(?:android|androidx)(?:\.\w+)*\.)?(?:Context|Activity|View|Fragment|Window|Drawable)"
 
 RULES: list[tuple[str, re.Pattern[str], str]] = [
     (
@@ -74,6 +77,9 @@ RULES: list[tuple[str, re.Pattern[str], str]] = [
             r"(?:var|val|[A-Za-z0-9_<>?.]+\s+)"
             r"[A-Za-z0-9_]*\s*(?::\s*)?"
             r"(?:Context|Activity|View|Fragment|Window|Drawable)\??\s*(?:=|;)"
+            rf"|\b(?:var|val)\s+\w+\s*:\s*{ANDROID_OWNER_TYPE}\??\s*(?:=|;)"
+            rf"|\bstatic\s+(?:(?:final|volatile|transient|private|protected|public)\s+)*"
+            rf"{ANDROID_OWNER_TYPE}\s+\w+\s*(?:=|;)"
         ),
         "potential strong Android owner; require scoped owner or WeakReference",
     ),
@@ -168,154 +174,66 @@ def find_block_end(text: str, open_brace_offset: int) -> int:
     return -1
 
 
-def _advance_past_string_or_comment(text: str, start: int) -> int:
-    """Return the first offset >= start that is not inside a string or comment.
-
-    Assumes the caller is positioned just before the opening delimiter.
-    """
-    i = start
-    n = len(text)
-    if i >= n:
-        return n
-    state = "normal"
-    while i < n:
-        c = text[i]
-        if state == "normal":
-            if c == '"':
-                state = "string"
-            elif c == "'":
-                state = "char"
-            elif c == "/" and i + 1 < n:
-                nxt = text[i + 1]
-                if nxt == "/":
-                    state = "line_comment"
-                    i += 1
-                elif nxt == "*":
-                    state = "block_comment"
-                    i += 1
-            i += 1
-        elif state == "string":
-            if c == "\\" and i + 1 < n:
-                i += 1
-            elif c == '"':
-                state = "normal"
-                return i + 1
-            i += 1
-        elif state == "char":
-            if c == "\\" and i + 1 < n:
-                i += 1
-            elif c == "'":
-                state = "normal"
-                return i + 1
-            i += 1
-        elif state == "line_comment":
-            if c == "\n":
-                state = "normal"
-                return i + 1
-            i += 1
-        elif state == "block_comment":
-            if c == "*" and i + 1 < n and text[i + 1] == "/":
-                state = "normal"
-                i += 1
-                return i + 1
-            i += 1
-    return n
+# Preserve offsets while parsing Kotlin headers and matching body braces.
+_KOTLIN_LITERAL = re.compile(r'''"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|//[^\n]*|/\*''')
+_KOTLIN_COMMENT_EDGE = re.compile(r"/\*|\*/")
+_KOTLIN_TOKEN = re.compile(r"\b(?:fun|init|val|var|class|interface|object|constructor)\b|[(){}=;]")
 
 
-def _find_block_body_end(text: str, start: int) -> int:
-    """For a `fun` or `init` token at [start], find the matching `}` of its body.
-
-    Returns -1 for expression bodies, abstract/no-body declarations, or invalid syntax.
-    """
-    n = len(text)
-    i = _advance_past_string_or_comment(text, start)
-    state = "normal"
-    paren_depth = 0
-    seen_equals = False
-    while i < n:
-        c = text[i]
-        if state == "normal":
-            if c == '"':
-                state = "string"
-                i += 1
-                continue
-            if c == "'":
-                state = "char"
-                i += 1
-                continue
-            if c == "/" and i + 1 < n:
-                nxt = text[i + 1]
-                if nxt == "/":
-                    state = "line_comment"
-                    i += 2
-                    continue
-                if nxt == "*":
-                    state = "block_comment"
-                    i += 2
-                    continue
-            if c == "(":
-                paren_depth += 1
-            elif c == ")":
-                if paren_depth > 0:
-                    paren_depth -= 1
-            elif c == "=" and paren_depth == 0:
-                seen_equals = True
-            elif c == "{" and paren_depth == 0:
-                if seen_equals:
-                    return -1
-                return find_block_end(text, i)
-            elif c == ";" or c == "\n":
-                if seen_equals:
-                    # Expression body without a block.
-                    return -1
-            i += 1
-        elif state == "string":
-            if c == "\\" and i + 1 < n:
-                i += 2
-                continue
-            if c == '"':
-                state = "normal"
-            i += 1
-        elif state == "char":
-            if c == "\\" and i + 1 < n:
-                i += 2
-                continue
-            if c == "'":
-                state = "normal"
-            i += 1
-        elif state == "line_comment":
-            if c == "\n":
-                state = "normal"
-            i += 1
-        elif state == "block_comment":
-            if c == "*" and i + 1 < n and text[i + 1] == "/":
-                state = "normal"
-                i += 1
-            i += 1
-    return -1
+def kotlin_structure(text: str) -> str:
+    """Mask literals and comments without moving structural tokens."""
+    chunks = []
+    pos = 0
+    while match := _KOTLIN_LITERAL.search(text, pos):
+        chunks.append(text[pos:match.start()])
+        end = match.end()
+        if match[0] == "/*":
+            depth = 1
+            for edge in _KOTLIN_COMMENT_EDGE.finditer(text, end):
+                depth += 1 if edge[0] == "/*" else -1
+                if depth == 0:
+                    end = edge.end()
+                    break
+            else:
+                end = len(text)
+        chunks.append(" " * (end - match.start()))
+        pos = end
+    return "".join(chunks) + text[pos:]
 
 
-def kotlin_function_and_init_ranges(text: str) -> list[tuple[int, int]]:
-    """Return (start, end) offsets of Kotlin `fun` and `init` block bodies."""
-    ranges: list[tuple[int, int]] = []
-    token_pattern = re.compile(r"\b(?:fun|init)\b")
-    i = 0
-    n = len(text)
-    while True:
-        m = token_pattern.search(text, i)
-        if not m:
-            break
-        i = m.end()
-        # Skip if the token is inside a string or comment.
-        probe = _advance_past_string_or_comment(text, m.start())
-        if probe <= m.start():
-            continue
-        end = _find_block_body_end(text, m.start())
-        if end > 0:
-            # The body starts at the `{` we just found; store the open offset for containment checks.
-            body_open = text.rfind("{", m.start(), end)
-            if body_open >= 0:
-                ranges.append((body_open, end))
+def kotlin_function_and_init_ranges(code: str) -> list[tuple[int, int]]:
+    """Offsets of Kotlin block bodies in masked source."""
+    braces = []
+    ranges = []
+    header = None
+    parens = 0
+    has_parameters = False
+    for match in _KOTLIN_TOKEN.finditer(code):
+        token = match[0]
+        if token == "{":
+            is_body = parens == 0 and (header == "init" or (header == "fun" and has_parameters))
+            braces.append((match.start(), is_body))
+            if parens == 0:
+                header = None
+        elif token == "}":
+            if braces:
+                start, is_body = braces.pop()
+                if is_body:
+                    ranges.append((start, match.start()))
+            if parens == 0:
+                header = None
+        elif token in ("fun", "init"):
+            header = token
+            parens = 0
+            has_parameters = False
+        elif header is not None:
+            if token == "(":
+                parens += 1
+            elif token == ")":
+                parens = max(0, parens - 1)
+                has_parameters = True
+            elif parens == 0:
+                header = None
     return ranges
 
 
@@ -369,13 +287,17 @@ def scan_file(path: Path, repo_root: Path) -> list[Finding]:
         return []
     rel = path.relative_to(repo_root).as_posix()
     findings: list[Finding] = []
-    fun_ranges = kotlin_function_and_init_ranges(text) if path.suffix == ".kt" else []
+    kotlin_code = kotlin_structure(text) if path.suffix == ".kt" else ""
+    fun_ranges = kotlin_function_and_init_ranges(kotlin_code) if kotlin_code else []
+    lines = text.splitlines()
     for rule, pattern, _ in RULES:
         for match in pattern.finditer(text):
-            if rule == "STATIC_STRONG_ANDROID_OWNER" and fun_ranges and _inside_any(match.start(), fun_ranges):
-                continue
+            if rule == "STATIC_STRONG_ANDROID_OWNER" and kotlin_code:
+                end = match.end() - 1
+                if kotlin_code[end] == " " or _inside_any(end, fun_ranges):
+                    continue
             line = line_number(text, match.start())
-            source_line = text.splitlines()[line - 1] if text.splitlines() else ""
+            source_line = lines[line - 1]
             if f"BRUTAL_ALLOW:{rule}" in source_line:
                 continue
             snippet = re.sub(r"\s+", " ", match.group(0))[:220].rstrip()
@@ -406,16 +328,38 @@ def collect(root: Path, paths: list[str], baseline: dict[str, str] | None = None
     return findings
 
 
-def load_baseline(path: Path) -> dict[str, str]:
-    if not path.exists():
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8"))
+def baseline_dispositions(data: dict) -> dict[str, str]:
     by_fingerprint: dict[str, str] = {}
     for entry in data.get("findings", []):
         fp = entry.get("fingerprint")
         if fp:
             by_fingerprint[fp] = entry.get("disposition", "pending")
     return by_fingerprint
+
+
+def historical_lines(findings: list[Finding], reviewed: list[dict]) -> dict[str, int]:
+    """Suggest only one-to-one textual matches for review. The gate uses exact fingerprints."""
+    def key(rule: str, path: str, snippet: str) -> tuple[str, str, str]:
+        return rule, path, " ".join(snippet.split())
+
+    active = {f.fingerprint for f in findings}
+    old_lines = {}
+    for entry in reviewed:
+        if entry.get("fingerprint") in active or not all(k in entry for k in ("rule", "path", "line", "snippet")):
+            continue
+        identity = key(entry["rule"], entry["path"], entry["snippet"])
+        old_lines[identity] = None if identity in old_lines else entry["line"]
+
+    reviewed_fingerprints = {entry.get("fingerprint") for entry in reviewed}
+    unmatched = [f for f in findings if f.fingerprint not in reviewed_fingerprints]
+    frequency = Counter(key(f.rule, f.path, f.snippet) for f in unmatched)
+    result = {}
+    for finding in unmatched:
+        identity = key(finding.rule, finding.path, finding.snippet)
+        line = old_lines.get(identity)
+        if line is not None and frequency[identity] == 1:
+            result[finding.fingerprint] = line
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -442,7 +386,20 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.repo_root).resolve()
     paths = args.path or SCOPES[args.scope]
     baseline_path = root / args.baseline
-    baseline = load_baseline(baseline_path) if baseline_path.exists() else {}
+    if args.json_output:
+        report = Path(args.json_output)
+        if report.resolve() == baseline_path.resolve() or (
+            report.exists() and baseline_path.exists() and report.samefile(baseline_path)
+        ):
+            print("Report output would overwrite the review baseline", file=sys.stderr)
+            return 1
+    data = json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.is_file() else {}
+    baseline = baseline_dispositions(data)
+    if args.write_baseline and baseline_path.is_file():
+        stored_scope = data.get("scope", SCOPES["production"])
+        if set(paths) != set(stored_scope) or any(not (root / path).exists() for path in paths):
+            print("Refusing to prune without the full stored source scope", file=sys.stderr)
+            return 1
     findings = collect(root, paths, baseline=baseline)
 
     if args.write_baseline:
@@ -471,6 +428,7 @@ def main(argv: list[str] | None = None) -> int:
         new_findings = [f for f in findings if f.disposition == "pending"]
     else:
         new_findings = [f for f in findings if f.fingerprint not in baseline]
+    candidates = historical_lines(findings, data.get("findings", [])) if new_findings else {}
     payload = {
         "total": len(findings),
         "baseline": len(baseline),
@@ -478,16 +436,21 @@ def main(argv: list[str] | None = None) -> int:
         "findings": [dict(asdict(f), fingerprint=f.fingerprint) for f in new_findings],
     }
     if args.json_output:
+        for entry in payload["findings"]:
+            if entry["fingerprint"] in candidates:
+                entry["previous_line_candidate"] = candidates[entry["fingerprint"]]
         out = Path(args.json_output)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
     if new_findings:
-        print(f"New source hazards: {len(new_findings)}")
+        print(f"Source hazards requiring review: {len(new_findings)}")
         for f in new_findings:
-            print(f"  {f.path}:{f.line}: {f.rule}: {f.snippet}")
+            old = candidates.get(f.fingerprint)
+            hint = f" [same snippet previously at line {old}]" if old is not None else ""
+            print(f"  {f.path}:{f.line}: {f.rule}: {f.snippet}{hint}")
         return 1
-    print(f"Source hazard scan passed: {len(findings)} reviewed finding(s), 0 new")
+    print(f"Source hazard scan passed: {len(findings)} finding(s), 0 outside the selected gate")
     return 0
 
 

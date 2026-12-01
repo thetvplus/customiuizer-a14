@@ -115,7 +115,7 @@ class NotificationAutoExpandResolverTest {
         )
         assertEquals(
             "setSystemExpanded must resolve to the exact boxed Boolean overload when present",
-            java.lang.Boolean::class.java,
+            Boolean::class.javaObjectType,
             abi.setSystemExpandedMethod.parameterTypes[0],
         )
     }

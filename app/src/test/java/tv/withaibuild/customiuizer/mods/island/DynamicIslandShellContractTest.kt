@@ -1,16 +1,16 @@
 package tv.withaibuild.customiuizer.mods.island
 
+import tv.withaibuild.customiuizer.testsupport.repositoryFile
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
 class DynamicIslandShellContractTest {
     @Test fun everyIslandActivityUsesTheModuleWindowAndNativeForeheadHasNoAdapter() {
-        var root = File(java.lang.System.getProperty("user.dir")!!).absoluteFile
-        while (!File(root, "app/src/main").exists()) root = root.parentFile
-        val base = File(root, "app/src/main/java/tv/withaibuild/customiuizer/mods")
-        val island = File(base, "island")
-        val controller = File(island, "IslandActivityController.kt").readText()
+        val controllerFile = repositoryFile("app/src/main/java/tv/withaibuild/customiuizer/mods/island/IslandActivityController.kt")
+        val island = checkNotNull(controllerFile.parentFile)
+        val base = checkNotNull(island.parentFile)
+        val controller = controllerFile.readText()
         assertTrue(controller.contains("IslandActivityView(context)"))
         assertTrue(controller.contains("window!!.addView(touchWindow, params)"))
         for (name in listOf("IslandNativeLayout.kt", "IslandNativeMotion.kt", "IslandNativeModeFeedback.kt")) {

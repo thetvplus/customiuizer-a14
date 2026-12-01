@@ -16,7 +16,7 @@ object SettingsMemoryTrim {
 
     @JvmStatic
     fun releaseRegenerableCaches() {
-        Helpers.memoryCache.evictAll()
+        AppIconCache.evictAll()
         AppHelper.installedAppsList = null
         Helpers.shareAppsList = null
         Helpers.openWithAppsList = null

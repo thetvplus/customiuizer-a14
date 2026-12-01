@@ -40,13 +40,13 @@ class ModuleHelperFatalBoundaryTest {
 
     @Test
     fun callMethodSilentlyReturnsNotExistSymbolForMissingMethod() {
-        val result = ModuleHelper.callMethodSilently(Object(), "nonExistentMethod")
+        val result = ModuleHelper.callMethodSilently(Any(), "nonExistentMethod")
         assertSame(ModuleHelper.NOT_EXIST_SYMBOL, result)
     }
 
     @Test
     fun getObjectFieldSilentlyReturnsNotExistSymbolForMissingField() {
-        val result = ModuleHelper.getObjectFieldSilently(Object(), "nonExistentField")
+        val result = ModuleHelper.getObjectFieldSilently(Any(), "nonExistentField")
         assertSame(ModuleHelper.NOT_EXIST_SYMBOL, result)
     }
 

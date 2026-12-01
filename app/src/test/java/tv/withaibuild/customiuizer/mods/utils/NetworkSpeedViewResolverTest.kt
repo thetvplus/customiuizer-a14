@@ -18,7 +18,7 @@ class NetworkSpeedViewResolverTest {
         val probe: (String, ClassLoader) -> Class<*>? = { name, _ ->
             if (name == AOSP_NAME) String::class.java else null
         }
-        assertEquals(AOSP_NAME, DeviceInfoMonitor.resolveNetworkSpeedViewClassName(loader, probe))
+        assertEquals(String::class.java, DeviceInfoMonitor.resolveNetworkSpeedViewClass(loader, probe))
     }
 
     @Test
@@ -27,14 +27,14 @@ class NetworkSpeedViewResolverTest {
         val probe: (String, ClassLoader) -> Class<*>? = { name, _ ->
             if (name == MIUI_NAME) String::class.java else null
         }
-        assertEquals(MIUI_NAME, DeviceInfoMonitor.resolveNetworkSpeedViewClassName(loader, probe))
+        assertEquals(String::class.java, DeviceInfoMonitor.resolveNetworkSpeedViewClass(loader, probe))
     }
 
     @Test
     fun returnsNullWhenNeitherClassExists() {
         val loader = ClassLoader.getSystemClassLoader()
         val probe: (String, ClassLoader) -> Class<*>? = { _, _ -> null }
-        assertNull(DeviceInfoMonitor.resolveNetworkSpeedViewClassName(loader, probe))
+        assertNull(DeviceInfoMonitor.resolveNetworkSpeedViewClass(loader, probe))
     }
 
     @Test
@@ -42,7 +42,7 @@ class NetworkSpeedViewResolverTest {
         val loader = ClassLoader.getSystemClassLoader()
         val probe: (String, ClassLoader) -> Class<*>? = { _, _ -> throw OutOfMemoryError("oom") }
         try {
-            DeviceInfoMonitor.resolveNetworkSpeedViewClassName(loader, probe)
+            DeviceInfoMonitor.resolveNetworkSpeedViewClass(loader, probe)
             fail("OutOfMemoryError must propagate")
         } catch (_: OutOfMemoryError) {
             // Expected.

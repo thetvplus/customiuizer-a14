@@ -46,7 +46,7 @@ import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toArgb
 import tv.withaibuild.customiuizer.ui.settingsView
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import org.junit.Rule
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -104,8 +104,6 @@ class PreferenceNavigationUiTest {
     @Before
     fun launchSettings() {
         val application = RuntimeEnvironment.getApplication()
-        Helpers.withinAppContext = true
-        Helpers.appContentResolver = application.contentResolver
         AppHelper.appPrefs = application.getSharedPreferences(AppHelper.prefsName, 0)
         miui.os.Build.IS_INTERNATIONAL_BUILD = false
         Settings.Global.putFloat(application.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
@@ -121,8 +119,6 @@ class PreferenceNavigationUiTest {
         maintenanceReceiver?.let { activity.unregisterReceiver(it) }
         if (::controller.isInitialized) controller.pause().stop().destroy()
         AppHelper.appPrefs = null
-        Helpers.appContentResolver = null
-        Helpers.withinAppContext = false
         miui.os.Build.IS_INTERNATIONAL_BUILD = false
     }
 
@@ -214,7 +210,7 @@ class PreferenceNavigationUiTest {
             compose.onNode(hasText(preference.title.toString()) and hasAnyAncestor(isDialog())).assertIsDisplayed()
             compose.onNodeWithText("null").assertDoesNotExist()
             val layouts = ArrayList<TextLayoutResult>()
-            compose.onNode(hasText((preference as ListPreference).entries.first().toString()) and
+            compose.onNode(hasText(preference.entries.first().toString()) and
                 hasAnyAncestor(isDialog()), useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { action -> assertTrue(action(layouts)) }
             val style = layouts.single().layoutInput.style
@@ -446,6 +442,19 @@ class PreferenceNavigationUiTest {
         }
     }
 
+    @Test fun appearanceReadsAllThreeSystemScalesAndHandlesNonFiniteValues() {
+        Settings.Global.putFloat(activity.contentResolver, Settings.Global.WINDOW_ANIMATION_SCALE, 0.5f)
+        Settings.Global.putFloat(activity.contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 2f)
+        Settings.Global.putString(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, "NaN")
+        openSettingsPage("pref_key_system", "pref_key_system_cat_appearance")
+        val page = currentPage() as SubFragment
+        for ((suffix, expected) in listOf("window" to 5, "transition" to 20, "animator" to 10)) {
+            val key = "pref_key_system_animationscale_$suffix"
+            assertEquals(expected, requireNotNull(page.findPreference<SeekBarPreference>(key)).getValue())
+            assertEquals(expected, requireNotNull(AppHelper.appPrefs).getInt(key, -1))
+        }
+    }
+
     @Test fun previousSearchPathsResolveMovedRowsAndKeepTheirBindings() {
         for ((sub, key) in listOf(
             "pref_key_system_cat_statusbar" to "pref_key_system_statusbarheight",
@@ -639,7 +648,7 @@ class PreferenceNavigationUiTest {
                 assertTrue("Filters stay below fixed search", filters.top >= header.bottom)
                 assertTrue("Rows stay below the filters", list.top >= filters.bottom)
                 assertTrue("Only the list viewport shrinks", list.height > 0 && list.height < height)
-                if (originalTop == null) originalTop = header.top else assertEquals(originalTop!!, header.top, .5f)
+                if (originalTop == null) originalTop = header.top else assertEquals(originalTop, header.top, .5f)
             }
             system.performClick().assertIsSelected()
             waitFor(appLabel("Application 2"))

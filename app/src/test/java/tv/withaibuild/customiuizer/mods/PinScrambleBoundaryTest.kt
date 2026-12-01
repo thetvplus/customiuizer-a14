@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.testsupport.repositorySource
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
@@ -18,7 +19,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import tv.withaibuild.customiuizer.utils.HookUtils
-import java.io.File
 import java.lang.reflect.Executable
 import java.lang.reflect.InvocationTargetException
 
@@ -137,10 +137,8 @@ class PinScrambleBoundaryTest {
     }
 
     @Test fun theInstallerUsesTheBehaviorallyTestedCallback() {
-        var root = File(java.lang.System.getProperty("user.dir")).absoluteFile
         val relative = "app/src/main/java/tv/withaibuild/customiuizer/mods/SystemLockScreenHooks.kt"
-        while (!File(root, relative).isFile) root = root.parentFile ?: error("Repository not found")
-        val source = File(root, relative).readText().replace("\r\n", "\n")
+        val source = repositorySource(relative).replace("\r\n", "\n")
         val start = source.indexOf("fun ScramblePINHook(")
         val end = source.indexOf("internal fun createScramblePinHook()", start)
         assertTrue(start >= 0 && end > start)

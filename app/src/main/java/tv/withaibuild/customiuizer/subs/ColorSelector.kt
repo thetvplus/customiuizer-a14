@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.ui.SettingsSection
+import tv.withaibuild.customiuizer.ui.SettingsSlider
 import tv.withaibuild.customiuizer.ui.settingsView
 import tv.withaibuild.customiuizer.utils.AppHelper
 import java.util.Locale
@@ -63,13 +64,13 @@ class ColorSelector : SubFragment() {
             }
             TextButton(onClick = { hexOpen = true }) { Text(formatted, style = MaterialTheme.typography.titleMedium) }
             SettingsSection(stringResource(R.string.settings_color_hue) + " · " + hue.roundToInt() + "°")
-            Slider(hue, { hue = it }, valueRange = 0f..360f)
+            SettingsSlider(hue, { hue = it }, valueRange = 0f..360f)
             SettingsSection(stringResource(R.string.settings_color_saturation) + " · " + (saturation * 100).roundToInt() + "%")
-            Slider(saturation, { saturation = it })
+            SettingsSlider(saturation, { saturation = it })
             SettingsSection(stringResource(R.string.settings_color_brightness) + " · " + (brightness * 100).roundToInt() + "%")
-            Slider(brightness, { brightness = it })
+            SettingsSlider(brightness, { brightness = it })
             SettingsSection(stringResource(R.string.settings_color_opacity) + " · " + (opacity * 100 / 255) + "%")
-            Slider(opacity.toFloat(), { opacity = it.roundToInt() }, valueRange = 0f..255f)
+            SettingsSlider(opacity.toFloat(), { opacity = it.roundToInt() }, valueRange = 0f..255f)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { setColor(Color.WHITE) }) { Text(stringResource(R.string.white_color)) }
                 OutlinedButton(onClick = { setColor(Color.BLACK) }) { Text(stringResource(R.string.black_color)) }

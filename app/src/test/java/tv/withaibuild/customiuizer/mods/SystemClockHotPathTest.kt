@@ -455,7 +455,7 @@ class SystemClockHotPathTest {
 
         override fun setTextColor(color: Int) {
             currentTextColorValue = color
-            val colors = ColorStateList.valueOf(color) ?: ColorStateList(arrayOf(IntArray(0)), intArrayOf(color))
+            val colors = ColorStateList(arrayOf(IntArray(0)), intArrayOf(color))
             textColorsValue = colors
             setTextColorCalls.add(colors)
             super.setTextColor(colors)
@@ -577,7 +577,7 @@ class SystemClockHotPathTest {
     }
 
     private fun colorStateList(color: Int): ColorStateList =
-        ColorStateList.valueOf(color) ?: ColorStateList(arrayOf(IntArray(0)), intArrayOf(color))
+        ColorStateList(arrayOf(IntArray(0)), intArrayOf(color))
 
     private fun setOriginalStyle(
         clock: RecordingTextView,
@@ -882,12 +882,12 @@ class SystemClockHotPathTest {
 
         SystemClockHooks.initClockStyle(clock, "clock", marginOn)
         val lp1 = clock.layoutParams as LinearLayout.LayoutParams
-        assertTrue(lp1!!.leftMargin > 0)
+        assertTrue(lp1.leftMargin > 0)
         assertTrue(lp1.rightMargin > 0)
 
         SystemClockHooks.initClockStyle(clock, "clock", marginOff)
         val lp2 = clock.layoutParams as LinearLayout.LayoutParams
-        assertEquals("left margin must restore", 5, lp2!!.leftMargin)
+        assertEquals("left margin must restore", 5, lp2.leftMargin)
         assertEquals("right margin must restore", 7, lp2.rightMargin)
     }
 

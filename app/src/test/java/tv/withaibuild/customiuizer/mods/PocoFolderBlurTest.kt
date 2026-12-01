@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.testsupport.interfaceProxy
 import android.view.View
 import android.view.animation.Interpolator
 import android.view.animation.LinearInterpolator
@@ -24,7 +25,6 @@ import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.lang.reflect.Executable
 import java.lang.reflect.Method
-import java.lang.reflect.Proxy
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -66,20 +66,20 @@ class PocoFolderBlurTest {
 
     @Before fun framework() {
         previous = XposedHelpers.moduleInst
-        XposedHelpers.moduleInst = proxy(XposedInterface::class.java) { _, name, args ->
+        XposedHelpers.moduleInst = interfaceProxy(XposedInterface::class.java) { _, name, args ->
             when (name) {
                 "deoptimize" -> { operations.add(args!![0] as Executable); deoptAllowed }
                 "log" -> { (args?.get(2) as? String)?.let(logs::add); null }
                 "hook" -> {
                     val method = args!![0] as Method
                     operations.add(method)
-                    proxy(XposedInterface.HookBuilder::class.java) { builder, operation, values ->
+                    interfaceProxy(XposedInterface.HookBuilder::class.java) { builder, operation, values ->
                         when (operation) {
                             "setPriority", "setExceptionMode" -> builder
                             "intercept" -> {
                                 check(method != rejected) { "Rejected" }
                                 active[method] = values!![0] as XposedInterface.Hooker
-                                proxy(XposedInterface.HookHandle::class.java) { _, action, _ ->
+                                interfaceProxy(XposedInterface.HookHandle::class.java) { _, action, _ ->
                                     when (action) {
                                         "getExecutable" -> method
                                         "unhook" -> { retired.add(method); active.remove(method); null }
@@ -103,7 +103,7 @@ class PocoFolderBlurTest {
         isFolderBackground = { folderImage })
 
     private fun call(method: Method, args: List<Any?> = emptyList(), native: (List<Any?>) -> Any? = { false }): Any? =
-        active.getValue(method).intercept(proxy(XposedInterface.Chain::class.java) { _, name, values ->
+        active.getValue(method).intercept(interfaceProxy(XposedInterface.Chain::class.java) { _, name, values ->
             when (name) {
                 "getArg" -> args[values!![0] as Int]
                 "getArgs" -> args
@@ -226,7 +226,7 @@ class PocoFolderBlurTest {
             applicationInfo = ApplicationInfo().apply { packageName = poco }
         })
         val context = object : ContextWrapper(application) { override fun getPackageName() = poco }
-        val param = proxy(PackageReadyParam::class.java) { _, name, _ ->
+        val param = interfaceProxy(PackageReadyParam::class.java) { _, name, _ ->
             when (name) {
                 "getPackageName" -> poco
                 "getClassLoader" -> javaClass.classLoader
@@ -275,6 +275,4 @@ class PocoFolderBlurTest {
         assertSame(native, assertThrows(Throwable::class.java) { call(publish) { throw native } })
     }
 
-    private fun <T> proxy(type: Class<T>, body: (Any, String, Array<out Any?>?) -> Any?): T = type.cast(
-        Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { self, method, args -> body(self, method.name, args) })
 }

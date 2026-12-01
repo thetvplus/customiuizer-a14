@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.testsupport.repositorySource
 import android.app.Application
 import android.content.Context
 import io.github.libxposed.api.XposedInterface
@@ -12,7 +13,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
-import java.io.File
 import java.lang.reflect.Executable
 import java.lang.reflect.Proxy
 
@@ -84,9 +84,7 @@ class InputMethodInstallContractTest {
         assertTrue(screenshotFeature.contains("} finally {\n            XposedHelpers.closeBridge()"))
     }
     private fun source(path: String): String {
-        var root = File(java.lang.System.getProperty("user.dir")).absoluteFile
-        while (!File(root, path).isFile) root = root.parentFile ?: error("Repository not found")
-        return File(root, path).readText().replace("\r\n", "\n")
+        return repositorySource(path).replace("\r\n", "\n")
     }
     private class Chain : XposedInterface.Chain {
         val result = Any(); var calls = 0

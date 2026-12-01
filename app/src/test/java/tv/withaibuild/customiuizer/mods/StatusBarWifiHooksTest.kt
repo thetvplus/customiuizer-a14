@@ -1,12 +1,12 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.testsupport.interfaceProxy
 import android.view.View
 import com.android.systemui.statusbar.StatusBarWifiView
 import com.android.systemui.statusbar.phone.StatusBarSignalPolicy.WifiIconState
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Method
-import java.lang.reflect.Proxy
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -33,7 +33,7 @@ class StatusBarWifiHooksTest {
 
     @Before fun setup() {
         FeatureInstallStateTestAccess.clear()
-        XposedHelpers.moduleInst=proxy(XposedInterface::class.java) { name,args -> when(name) {
+        XposedHelpers.moduleInst=interfaceProxy(XposedInterface::class.java) { name,args -> when(name) {
             "hook" -> builder(args!![0] as Method)
             else -> throw AssertionError(name)
         } }
@@ -59,7 +59,7 @@ class StatusBarWifiHooksTest {
     private fun register(activity: Boolean,mode: Int): List<FeatureInstallResult> {
         MainModule.mPrefs.replaceSnapshot(mapOf("system_networkindicator_wifi" to activity,
             "system_statusbaricons_wifistandard" to mode.toString()))
-        val param=proxy(PackageReadyParam::class.java) { name,_ -> when(name) {
+        val param=interfaceProxy(PackageReadyParam::class.java) { name,_ -> when(name) {
             "getClassLoader" -> target.declaringClass.classLoader
             "getPackageName" -> "com.android.systemui"
             else -> throw AssertionError(name)
@@ -219,14 +219,14 @@ class StatusBarWifiHooksTest {
         fun applyWifiState(state: Any?)=Unit
     }
     class NoActivity { fun applyWifiState(state: WifiIconState?)=Unit }
-    private fun builder(method: Method): XposedInterface.HookBuilder = proxy(XposedInterface.HookBuilder::class.java) { name,args ->
+    private fun builder(method: Method): XposedInterface.HookBuilder = interfaceProxy(XposedInterface.HookBuilder::class.java) { name,args ->
         when(name) {
             "setPriority" -> { assertEquals(XposedInterface.PRIORITY_DEFAULT,args!![0]); builder(method) }
             "setExceptionMode" -> { assertEquals(XposedInterface.ExceptionMode.PASSTHROUGH,args!![0]); builder(method) }
             "intercept" -> {
                 installs++;hooks.add(args!![0] as XposedInterface.Hooker)
                 installFailure?.let { throw it }
-                proxy(XposedInterface.HookHandle::class.java) { member,_ -> when(member) {
+                interfaceProxy(XposedInterface.HookHandle::class.java) { member,_ -> when(member) {
                     "getExecutable" -> method
                     "unhook" -> null
                     else -> throw AssertionError(member)
@@ -235,8 +235,6 @@ class StatusBarWifiHooksTest {
             else -> throw AssertionError(name)
         }
     }
-    private fun <T> proxy(type: Class<T>,body: (String,Array<out Any?>?)->Any?): T = type.cast(
-        Proxy.newProxyInstance(type.classLoader,arrayOf(type)) { _,method,args -> body(method.name,args) })!!
     private inner class Chain(val view: StatusBarWifiView,val state: WifiIconState?,val failure: Throwable?=null,
         val index: Int=0,val root: Chain?=null,val nativeWritesActivity: Boolean=true): XposedInterface.Chain {
         val counters get()=root ?: this

@@ -4,6 +4,32 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r14.27.13 — 2026-12-01
+
+versionCode 316. Changes since r14.27.11-313:
+
+### Release summary
+
+- The dual-row status bar restores notification icons on cutout screens and battery readings when the view reattaches. Detailed network speed now accounts for delayed updates and network switches.
+- Lowering notification shade blur preserves the Control Center theme's native opacity. Enter 0 for a transparent side volume bar, then restart System UI to apply the setting.
+- Restarting system components from settings no longer hangs on large command output. Appearance settings also handle invalid animation scale readings.
+
+### User changes
+
+- Adjusting notification shade blur now preserves Control Center theme opacity and panel transitions.
+- Fixed missing notification icons in the dual-row cutout layout and stale or empty battery readings after status-bar views reattach.
+- The side-volume blur setting labels its default “Follow system”. Enter 0 to select a transparent background.
+- Fixed spikes in the detailed status-bar network speed after delayed updates or changes to the measured interfaces or traffic counters.
+- Fixed a hang when restarting the launcher, System UI, or Security Center from settings if the root tool produced a large volume of diagnostics. Failure messages now name the affected action.
+- Appearance settings show 1× for a non-finite system animation scale. All three scales can still be adjusted independently.
+
+### Engineering notes
+
+- Battery views reuse the latest reading when they reattach. Network speed samples use elapsed time for comparable counters and establish a new baseline when the source changes.
+- The app icon loader owns its cache. Partial source hazard scans preserve the scope of the full review baseline.
+- Updated the Android SDK, Compose and Python build tools. The runtime target remains HyperOS 1 on Android 14.
+- Fast CI reports JVM test and Android lint counts in the job summary and keeps additional compiler diagnostics in expandable log groups. Develop and signed candidate artifacts use the repository’s 14-day retention limit.
+
 ## r14.27.11-313 — 2026-11-28
 
 versionCode 313. Changes since r14.27.11:

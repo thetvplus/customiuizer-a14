@@ -38,6 +38,7 @@ import java.time.Duration
 @Config(sdk = [34], qualifiers = "w1080dp-h2400dp-mdpi", shadows = [IslandLaunchPackageManagerShadow::class, IslandLifecycleFrameShadow::class],
     instrumentedPackages = ["tv.withaibuild.customiuizer.mods.island.IslandWaveView"])
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class IslandActivityLifecycleTest {
     @Test fun volumeFeedbackShowsAndReusesSpeakerAndMuteGlyphsInTheExistingIconSlot() {
         val controller = controller(powerSaveMotion = true)
@@ -2345,7 +2346,7 @@ class IslandActivityLifecycleTest {
         revealMedia() // The expiry/render path sees the already-published native state.
         assertEquals(0, adds)
         latest = IslandPipSnapshot(2, 0)
-        controller.pipChanged(latest!!); revealMedia()
+        controller.pipChanged(latest); revealMedia()
         assertEquals(1, adds)
     }
 
@@ -2368,7 +2369,7 @@ class IslandActivityLifecycleTest {
         assertEquals(IslandWindowPresentation.Phase.IDLE, presentation.phase)
         assertFalse(org.robolectric.util.ReflectionHelpers.getField(controller, "frameRecheckQueued"))
         latest = IslandPipSnapshot(2, 0)
-        controller.pipChanged(latest!!)
+        controller.pipChanged(latest)
         drawFrames = true; revealMedia()
         assertEquals(2, adds)
     }
@@ -3213,7 +3214,7 @@ class IslandActivityLifecycleTest {
         var starts = 0
         repeat(30) {
             shell!!.performClick()
-            clock = clock.copy(clock = clock.clock!!.copy(base = clock.clock!!.base + 1))
+            clock = clock.copy(clock = clock.clock!!.copy(base = clock.clock.base + 1))
             registry.update(clock.kind, clock)
             org.robolectric.util.ReflectionHelpers.callInstanceMethod<Boolean>(controller, "render")
             drain()

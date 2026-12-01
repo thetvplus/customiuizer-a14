@@ -116,8 +116,10 @@ def run_command(
     merged = os.environ.copy()
     if env:
         merged.update(env)
+    # A bare python can resolve to the base interpreter on Windows even inside a venv.
+    command = [sys.executable, *argv[1:]] if argv and argv[0] == "python" else list(argv)
     proc = subprocess.run(
-        list(argv),
+        command,
         cwd=cwd,
         shell=False,
         text=True,

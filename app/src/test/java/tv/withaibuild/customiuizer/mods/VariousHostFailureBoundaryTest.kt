@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import tv.withaibuild.customiuizer.testsupport.repositorySource
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -95,10 +96,8 @@ class VariousHostFailureBoundaryTest {
         } finally { activity.pause().stop().destroy() }
     }
     @Test fun installedBindingsUseTheTestedCallbacks() {
-        var root = java.io.File(java.lang.System.getProperty("user.dir")).absoluteFile
         val path = "app/src/main/java/tv/withaibuild/customiuizer/mods/Various.kt"
-        while (!java.io.File(root, path).isFile) root = root.parentFile ?: error("Repository not found")
-        val source = java.io.File(root, path).readText()
+        val source = repositorySource(path)
         assertTrue(source.contains("Message::class.java, batteryTemperatureHook(finalFieldName))"))
         assertTrue(source.contains("\"startUi\", showCallUiHook())"))
         assertTrue(source.contains("Bundle::class.java, inCallBrightnessHook(lpparam.classLoader))"))

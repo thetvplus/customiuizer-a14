@@ -137,7 +137,7 @@ class StatusBarDisplayRegistryTest {
         var owner: Any? = Any()
         val cleanups = mutableListOf<String>()
         val state = registry.bind(owner!!, 0)
-        state.registrations.register(owner!!) { cleanups.add("cleanup") }
+        state.registrations.register(owner) { cleanups.add("cleanup") }
 
         owner = null
         @Suppress("UNUSED_VARIABLE")
@@ -156,7 +156,7 @@ class StatusBarDisplayRegistryTest {
         var owner: Any? = Any()
         val cleanups = mutableListOf<String>()
         val state = registry.getOrCreatePending(owner!!)
-        state.registrations.register(owner!!) { cleanups.add("cleanup") }
+        state.registrations.register(owner) { cleanups.add("cleanup") }
 
         owner = null
         @Suppress("UNUSED_VARIABLE")
@@ -174,7 +174,7 @@ class StatusBarDisplayRegistryTest {
         val registry = StatusBarDisplayRegistry<Any, Any>()
         var owner: Any? = Any()
         val state = registry.bind(owner!!, 0)
-        state.registrations.register(owner!!) {
+        state.registrations.register(owner) {
             state.registrations.register(Any()) { }
         }
 
