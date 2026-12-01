@@ -417,9 +417,16 @@ def check_badging(badging: str, name: str, code: int) -> None:
 
 
 def check_signature(signature: str) -> None:
-    require("Verified using v2 scheme (APK Signature Scheme v2): true" in signature, "APK V2 signature verification failed")
-    certificates = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-f]+)", signature)
-    require(certificates == [CERT], "APK must have exactly the historical A14 signer")
+    lines = signature.splitlines()
+    require("Verified using v2 scheme (APK Signature Scheme v2): true" in lines, "APK V2 signature verification failed")
+    counts = [line for line in lines if line.startswith("Number of signers:")]
+    require(counts == ["Number of signers: 1"], "APK must have exactly one signer")
+    # Build Tools 37 labels its V2 signer by scheme. Earlier versions numbered it.
+    certificates = [line for line in lines if "certificate SHA-256 digest:" in line]
+    require(len(certificates) == 1 and certificates[0] in (
+                f"V2 Signer: certificate SHA-256 digest: {CERT}",
+                f"Signer #1 certificate SHA-256 digest: {CERT}"),
+            "APK must have exactly the historical A14 signer")
 
 
 def verify_apk(apk: Path, sha: str, name: str, code: int) -> dict:

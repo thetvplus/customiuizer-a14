@@ -27,7 +27,7 @@ sdkVersion:'34'
 targetSdkVersion:'34'
 native-code: 'arm64-v8a'
 """
-SIGNATURE = f"Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: {release.CERT}\n"
+SIGNATURE = f"Verified using v2 scheme (APK Signature Scheme v2): true\nNumber of signers: 1\nSigner #1 certificate SHA-256 digest: {release.CERT}\n"
 
 
 def setUpModule():
@@ -369,6 +369,20 @@ class ApkTrustTest(unittest.TestCase):
                           SIGNATURE + f"Signer #2 certificate SHA-256 digest: {release.CERT}\n"):
             with self.assertRaises(ValueError):
                 release.check_signature(signature)
+
+    def test_build_tools_37_v2_signer_requires_one_exact_historical_certificate(self):
+        modern = SIGNATURE.replace("Signer #1", "V2 Signer:")
+        release.check_signature(modern + "V2 Signer: public key SHA-256 digest: " + "0" * 64 + "\n")
+        for invalid in (
+            modern.replace("Number of signers: 1", "Number of signers: 2"),
+            modern.replace("Number of signers: 1\n", ""),
+            modern.replace(release.CERT, "0" * 64),
+            modern.replace("V2 Signer:", "Unknown signer:"),
+            modern + f"V2 Signer: certificate SHA-256 digest: {release.CERT}\n",
+            modern + f"Signer #2 certificate SHA-256 digest: {release.CERT}\n",
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                release.check_signature(invalid)
 
     def test_embedded_provenance_cannot_claim_another_commit(self):
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, ANDROID_HOME=temp):
