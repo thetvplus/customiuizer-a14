@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.TrafficStats
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -33,6 +32,7 @@ import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
+import tv.withaibuild.customiuizer.mods.netspeed.TrafficSpeedSampler
 import tv.withaibuild.customiuizer.mods.utils.CustomTextIconTintRoute
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.statusbariconvisibility.StatusBarIconVisibilityEffect
@@ -56,7 +56,6 @@ import tv.withaibuild.customiuizer.utils.HookUtils
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.lang.ref.WeakReference
 import java.lang.reflect.Field
-import java.net.NetworkInterface
 import java.util.ArrayList
 import java.util.HashSet
 import java.util.concurrent.atomic.AtomicLong
@@ -1897,88 +1896,6 @@ object SystemUIStatusBarHooks {
         }
     }
 
-    private class DetailedSpeedSample {
-        // The native background Handler writes the sample; the display path reads one pair.
-        var measureTime = 0L
-        @Volatile var delta: NetSpeedDelta? = null
-    }
-
-    private fun sampleTrafficDelta(previous: NetSpeedDelta?, elapsedNanos: Long): NetSpeedDelta {
-        var tx = 0L
-        var rx = 0L
-        var sampled = false
-
-        try {
-            val list = NetworkInterface.getNetworkInterfaces()
-            while (list != null && list.hasMoreElements()) {
-                val iface = list.nextElement()
-                if (iface.isUp && !iface.isVirtual && !iface.isLoopback && !iface.isPointToPoint && "" != iface.name) {
-                    val ifaceTx = TrafficStats.getTxBytes(iface.name)
-                    val ifaceRx = TrafficStats.getRxBytes(iface.name)
-                    // TrafficStats returns UNSUPPORTED (-1) for interfaces it cannot account
-                    // for. Accumulating that would silently corrupt the running total.
-                    if (ifaceTx < 0 || ifaceRx < 0) continue
-                    tx += ifaceTx
-                    rx += ifaceRx
-                    sampled = true
-                }
-            }
-        } catch (t: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(t)
-            XposedHelpers.log(t)
-            sampled = false
-        }
-
-        if (!sampled) {
-            // No interface could be accounted for individually; fall back to the
-            // process-wide counters rather than publishing a synthetic total.
-            tx = TrafficStats.getTotalTxBytes()
-            rx = TrafficStats.getTotalRxBytes()
-        }
-
-        return computeNetSpeedDelta(tx, rx, previous?.txTotal ?: 0L, previous?.rxTotal ?: 0L, elapsedNanos)
-    }
-
-    /** Result of turning one traffic sample into a speed plus the next baseline. */
-    internal data class NetSpeedDelta(
-        val txSpeed: Long,
-        val rxSpeed: Long,
-        val txTotal: Long,
-        val rxTotal: Long,
-    )
-
-    /**
-     * Converts a cumulative traffic sample into per-second speeds and the baseline for the
-     * next sample.
-     *
-     * An unavailable sample (`TrafficStats.UNSUPPORTED`) must never be stored as a baseline:
-     * the following successful sample would subtract a negative total and report the entire
-     * cumulative byte counter as a single interval of traffic. Such a sample re-baselines
-     * instead, which the existing zero-baseline rule already reports as 0.
-     */
-    internal fun computeNetSpeedDelta(
-        newTxBytes: Long,
-        newRxBytes: Long,
-        prevTxTotal: Long,
-        prevRxTotal: Long,
-        elapsedNanos: Long,
-    ): NetSpeedDelta {
-        if (newTxBytes < 0 || newRxBytes < 0) return NetSpeedDelta(0L, 0L, 0L, 0L)
-
-        var txDelta = newTxBytes - prevTxTotal
-        var rxDelta = newRxBytes - prevRxTotal
-        if (txDelta < 0 || prevTxTotal == 0L) txDelta = 0
-        if (rxDelta < 0 || prevRxTotal == 0L) rxDelta = 0
-
-        val elapsedSeconds = elapsedNanos / 1_000_000_000.0
-        return NetSpeedDelta(
-            txSpeed = Math.round(txDelta / elapsedSeconds),
-            rxSpeed = Math.round(rxDelta / elapsedSeconds),
-            txTotal = newTxBytes,
-            rxTotal = newRxBytes,
-        )
-    }
-
     /**
      * Formats [bytes] as a human-readable network speed string.
      *
@@ -2067,7 +1984,7 @@ object SystemUIStatusBarHooks {
                 val owner = tick.controller(handler) ?: return
                 if (!visible.getBoolean(nativeState.get(owner))) {
                     // Minimalism mode can leave the stock tick running while the icon is hidden.
-                    detailedSpeedSample(owner)?.delta = null
+                    trafficSpeedSampler(owner)?.reset()
                     return
                 }
                 val hostContext = context.get(owner) as Context
@@ -2079,7 +1996,7 @@ object SystemUIStatusBarHooks {
             controller, "updateText", Array<String>::class.java,
             createDetailedNetSpeedTextHook(emptyText, nativeState, visible) { owner ->
                 val hostContext = context.get(owner) as Context
-                val sample = detailedSpeedSample(owner)?.delta
+                val sample = trafficSpeedSampler(owner)?.latest
                 formatDetailedNetSpeedText(
                     sample?.txSpeed ?: 0L, sample?.rxSpeed ?: 0L,
                     currentOrBuildDetailedNetSpeedFormatSnapshot(), ModuleHelper.getModuleRes(hostContext),
@@ -2103,30 +2020,25 @@ object SystemUIStatusBarHooks {
         }
     }
 
-    private fun detailedSpeedSample(owner: Any): DetailedSpeedSample? =
-        XposedHelpers.getAdditionalInstanceField(owner, DETAILED_SPEED_SAMPLE) as? DetailedSpeedSample
+    private fun trafficSpeedSampler(owner: Any): TrafficSpeedSampler? =
+        XposedHelpers.getAdditionalInstanceField(owner, DETAILED_SPEED_SAMPLE) as? TrafficSpeedSampler
 
     private fun sampleDetailedNetSpeed(owner: Any, context: Context, nativeBaselineReset: Boolean) {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
         val capabilities = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities)
-        val existing = detailedSpeedSample(owner)
+        val existing = trafficSpeedSampler(owner)
         if (capabilities == null ||
             (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
                 !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
         ) {
-            existing?.delta = null
+            existing?.reset()
             return
         }
 
-        val state = existing ?: DetailedSpeedSample().also {
+        val state = existing ?: TrafficSpeedSampler().also {
             XposedHelpers.setAdditionalInstanceField(owner, DETAILED_SPEED_SAMPLE, it)
         }
-        val time = java.lang.System.nanoTime()
-        val elapsed = time - state.measureTime
-        val previous = if (nativeBaselineReset) null else state.delta
-        val duration = if (elapsed in 1..12_000_000_000L) elapsed else 4_000_000_000L
-        state.delta = sampleTrafficDelta(previous, duration)
-        state.measureTime = time
+        state.sample(nativeBaselineReset)
     }
 
     internal class NetSpeedTypefaceState(var base: Typeface? = null, var target: Typeface? = null)

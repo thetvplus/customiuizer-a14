@@ -4,6 +4,8 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+- Fixed spikes in the detailed status-bar network speed after delayed updates or changes to the measured interfaces or traffic counters.
+
 - Fixed a hang when restarting the launcher, System UI, or Security Center from settings if the root tool produced a large volume of diagnostics. Failure messages now name the affected action.
 - Appearance settings show 1× for a non-finite system animation scale. All three scales can still be adjusted independently.
 
