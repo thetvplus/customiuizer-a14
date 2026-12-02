@@ -34,6 +34,8 @@ class ColorSelector : SubFragment() {
     private var saturation by mutableFloatStateOf(0f)
     private var brightness by mutableFloatStateOf(1f)
     private var opacity by mutableIntStateOf(255)
+    private val iosBatteryColor get() = key?.startsWith("pref_key_system_statusbar_ios_battery_color_") == true
+    private val automaticBatteryColor get() = iosBatteryColor || key?.startsWith("pref_key_system_batteryindicator") == true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +44,7 @@ class ColorSelector : SubFragment() {
         if (saved != null && saved.size == 3) {
             hue = saved[0]; saturation = saved[1]; brightness = saved[2]
             opacity = savedInstanceState.getInt("color.alpha", 255)
-        } else setColor(AppHelper.getIntOfAppPrefs(key, Color.WHITE))
+        } else setColor(AppHelper.getIntOfAppPrefs(key, if (iosBatteryColor) Color.TRANSPARENT else Color.WHITE))
     }
 
     private fun setColor(color: Int) {
@@ -74,7 +76,7 @@ class ColorSelector : SubFragment() {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { setColor(Color.WHITE) }) { Text(stringResource(R.string.white_color)) }
                 OutlinedButton(onClick = { setColor(Color.BLACK) }) { Text(stringResource(R.string.black_color)) }
-                if (key?.contains("pref_key_system_batteryindicator") == true)
+                if (automaticBatteryColor)
                     OutlinedButton(onClick = { setColor(Color.TRANSPARENT) }) { Text(stringResource(R.string.auto_color)) }
             }
         }

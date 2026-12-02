@@ -1270,7 +1270,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemUIStatusBarHooks.NetSpeedStyleHook(lpparam)",
-      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1 || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
+      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1 || (prefs.getBoolean(\"system_statusbar_dualrows\") && prefs.getBoolean(\"system_statusbar_netspeed_atsecondrow\")) || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -1698,7 +1698,7 @@
       "target": "SYSTEM_UI",
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
-      "installHook": "SystemUIStatusBarHooks.DualRowsStatusbarHook(lpparam)",
+      "installHook": "SystemUIStatusBarHooks.DualRowsStatusbarHook(lpparam, mPrefs)",
       "enableCondition": "prefs.getBoolean(\"system_statusbar_dualrows\")",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
@@ -1829,7 +1829,7 @@
       "phase": "PACKAGE_READY",
       "installer": "CommonPackageFeatures (MainModule)",
       "installHook": "ModsSystem.StatusBarHeightHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_statusbarheight\", 11) > 11 && packageName in RESOURCE_PACKAGES",
+      "enableCondition": "{ prefs -> StatusBarHeightFeature.evaluateEnabled(prefs, lpparam.packageName.orEmpty()) }",
       "allowedProcess": "android; com.android.systemui; com.miui.home",
       "deniedProcess": ""
     },
@@ -3103,7 +3103,7 @@
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
       "installHook": "{ SystemStatusBarInsetsHooks.StatusBarInsetsHeightHook(lpparam) lpparam.classLoader.let(StatusBarHeightResources::install) }",
-      "enableCondition": "StatusBarHeightConfig.isEnabled(prefs)",
+      "enableCondition": "StatusBarHeightConfig.isEnabled(prefs) || prefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },
@@ -3457,6 +3457,19 @@
       "enableCondition": "{ prefs -> LauncherHomeIndicatorFeature.enabled(prefs, lpparam.packageName.orEmpty()) }",
       "allowedProcess": "com.miui.home; com.mi.android.globallauncher",
       "deniedProcess": "secondary processes"
+    },
+    {
+      "featureIdInt": 274,
+      "featureIdName": "system_cc_tile_toggle_toast",
+      "name": "Quick Settings toggle feedback",
+      "preferenceKey": "system_cc_tile_toggle_toast",
+      "target": "SYSTEM_UI",
+      "phase": "PACKAGE_READY",
+      "installer": "SystemUiFeatures",
+      "installHook": "tv.withaibuild.customiuizer.mods.QsToggleToast.install(lpparam)",
+      "enableCondition": "{ prefs -> QsToggleToastFeature.evaluateEnabled(prefs) }",
+      "allowedProcess": "com.android.systemui",
+      "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     }
   ],
   "scope": [

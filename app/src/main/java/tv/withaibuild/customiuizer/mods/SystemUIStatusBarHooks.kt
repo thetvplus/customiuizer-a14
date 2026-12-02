@@ -505,13 +505,21 @@ object SystemUIStatusBarHooks {
         } else if (iconType == 92) {
             subKey = "showdevicetemperature"
         }
+        val oneLinePerLane = !fromController && MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
         val customSizeDp = StatusbarViewMaths.resolveCustomTextSizeDp(
             MainModule.mPrefs.getInt("system_statusbar_${subKey}_fontsize", 0)
         )
-        if (customSizeDp != null) {
-            iconTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, customSizeDp)
+        val sizeDp = customSizeDp ?: if (oneLinePerLane) when (iconType) {
+            91 -> 12f
+            92 -> 10.5f
+            else -> null
+        } else null
+        if (sizeDp != null) {
+            iconTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sizeDp)
         }
-        val oneLinePerLane = !fromController && MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
+        if (oneLinePerLane && iconType == 91) {
+            iconTextView.typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.NORMAL)
+        }
         val dualRows = (!oneLinePerLane && optIsDualContent(MainModule.mPrefs.getStringAsInt("system_statusbar_${subKey}_content", 1))
             && !MainModule.mPrefs.getBoolean("system_statusbar_${subKey}_singlerow"))
         val lineCount = if (dualRows) 2 else 1
@@ -528,9 +536,10 @@ object SystemUIStatusBarHooks {
             iconTextView,
             MainModule.mPrefs.getBoolean("system_statusbar_${subKey}_bold")
         )
-        var leftMargin = MainModule.mPrefs.getInt("system_statusbar_${subKey}_leftmargin", 8)
+        val defaultMargin = if (iconType == 91) 4 else 8
+        var leftMargin = MainModule.mPrefs.getInt("system_statusbar_${subKey}_leftmargin", defaultMargin)
         leftMargin = HookUtils.dp2px(leftMargin * 0.5f).toInt()
-        var rightMargin = MainModule.mPrefs.getInt("system_statusbar_${subKey}_rightmargin", 8)
+        var rightMargin = MainModule.mPrefs.getInt("system_statusbar_${subKey}_rightmargin", defaultMargin)
         rightMargin = HookUtils.dp2px(rightMargin * 0.5f).toInt()
         if (iconTextView is BatteryReadingText) iconTextView.setNeighborSpacing(leftMargin, rightMargin)
         else iconTextView.setPaddingRelative(leftMargin, 0, rightMargin, 0)
@@ -555,7 +564,12 @@ object SystemUIStatusBarHooks {
         } else if (align == 4) {
             iconTextView.textAlignment = View.TEXT_ALIGNMENT_TEXT_END
         }
-        if (oneLinePerLane) {
+        if (oneLinePerLane && iconTextView is BatteryReadingText) {
+            iconTextView.fitToLane(
+                iconTextView.textSize,
+                StatusBarTextFit.MIN_TEXT_SIZE_DP * res.displayMetrics.density,
+            )
+        } else if (oneLinePerLane) {
             val requested = iconTextView.textSize.toInt().coerceAtLeast(1)
             val minimum = (StatusBarTextFit.MIN_TEXT_SIZE_DP * res.displayMetrics.density).toInt().coerceAtLeast(1)
             if (requested > minimum) {
@@ -879,13 +893,13 @@ object SystemUIStatusBarHooks {
         atRight: Boolean,
         classLoader: ClassLoader,
         before: View? = null,
-    ) {
+    ): BatteryReadingText? {
         val iconView = createStatusbarTextIcon(
             parent.context,
             LinearLayout.LayoutParams(-2, ViewGroup.LayoutParams.MATCH_PARENT),
             iconType,
             false,
-        ) ?: return
+        ) ?: return null
         val index = when {
             atRight -> 0
             before?.parent === parent -> parent.indexOfChild(before)
@@ -898,6 +912,7 @@ object SystemUIStatusBarHooks {
             XposedHelpers.log("DeviceInfoMonitor: TYPE92_VIEW_CREATED fromController=false side=$side")
         }
         CustomTextIconTintRoute.register(iconView, classLoader, side)
+        return iconView.findViewWithTag("network_speed_number") as? BatteryReadingText
     }
 
     private fun bindSecondRowOnAttach(owner: View, secondRight: LinearLayout) {
@@ -1026,7 +1041,11 @@ object SystemUIStatusBarHooks {
                         if (onLower) secondRight else upperRight
                     } else if (onLower) lowerLeft else left
                     // The flexible notification host consumes remaining width after the readings.
-                    addDualRowsDeviceInfoIcons(group, 91, layout.batteryAtRight, loader, lowerNotifications)
+                    val reading = addDualRowsDeviceInfoIcons(group, 91, layout.batteryAtRight, loader, lowerNotifications)
+                    if (group === lowerLeft && lowerNotifications != null && reading != null) {
+                        reading.notificationHost = lowerNotifications
+                        rows.readingBesideNotifications = reading
+                    }
                 }
                 if (layout.showDeviceTemp) {
                     addDualRowsDeviceInfoIcons(if (layout.tempAtRight) secondRight else left, 92, layout.tempAtRight, loader)
@@ -2363,6 +2382,9 @@ object SystemUIStatusBarHooks {
         val resources = speedView.resources
         val original = getNetSpeedOriginalStyleState(speedView, numberText, unitText)
         val fontSize = snapshot.fontSize
+        val compactDefault = MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF) &&
+            !MainModule.mPrefs.getBoolean("system_netspeed_use_clock_style")
+        val compactSize = if (compactDefault) resources.dp2px(8.5f) else Float.MAX_VALUE
         val fixedWidth = snapshot.fixedWidth
         val singleOrDual = speedStyle == 2 || speedStyle == 3
         var layoutParamsReady = true
@@ -2392,7 +2414,7 @@ object SystemUIStatusBarHooks {
             if (fontSize > 13) {
                 numberText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize * 0.5f)
             } else {
-                numberText.setTextSize(TypedValue.COMPLEX_UNIT_PX, original.numberTextSizePx)
+                numberText.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(original.numberTextSizePx, compactSize))
             }
 
             numberText.textAlignment = if (snapshot.align > 1) {
@@ -2457,7 +2479,7 @@ object SystemUIStatusBarHooks {
                     if (fontSize > 13) {
                         unit.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize * 0.5f)
                     } else {
-                        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, original.unitTextSizePx)
+                        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(original.unitTextSizePx, compactSize))
                     }
                     unit.textAlignment = if (snapshot.align > 1) {
                         when (snapshot.align) {

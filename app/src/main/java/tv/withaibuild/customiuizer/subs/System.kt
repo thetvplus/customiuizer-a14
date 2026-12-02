@@ -15,7 +15,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.MultiSelectListPreference
-import androidx.preference.TwoStatePreference
 import miui.os.Build
 import tv.withaibuild.customiuizer.PrefsProvider
 import tv.withaibuild.customiuizer.R
@@ -66,9 +65,8 @@ class System : SubFragment() {
         }
         if (sub == "pref_key_system_island_layout_cat") configureIslandOffsetRange()
         if (sub == "pref_key_system_statusbar_layout_cat") configureStatusBarHeights()
-        if (sub == "pref_key_system_statusbar_duo_cat" || sub == "pref_key_system_statusbar_batterystyle_cat") {
-            configureBatteryStyleToggles()
-        }
+        if (sub == "pref_key_system_statusbar_batterystyle_cat") configureBatteryPresentation()
+        if (sub == "pref_key_system_cat_statusbar") showBatteryPresentationSummary()
         if (sub == "pref_key_system_cat_toasts") {
             val position = findPreference<ListPreferenceEx>("pref_key_system_toast_position")
             fun showOffset(value: Any?) {
@@ -95,28 +93,50 @@ class System : SubFragment() {
         }
     }
 
-    private fun configureBatteryStyleToggles() {
-        val preferences = AppHelper.appPrefs ?: return
-        val keys = listOf("pref_key_system_statusbar_duo", "pref_key_system_statusbar_batterystyle",
-            "pref_key_system_statusbar_ios_battery")
-        val active = keys.filter { preferences.getBoolean(it, false) }
-        if (active.size > 1) {
-            preferences.edit().apply { active.drop(1).forEach { putBoolean(it, false) } }.apply()
-        }
-        for (key in keys) {
-            val toggle = findPreference<TwoStatePreference>(key) ?: continue
-            toggle.isChecked = preferences.getBoolean(key, false)
-            toggle.setOnPreferenceChangeListener { _, enabled ->
-                if (enabled == true) {
-                    val edit = preferences.edit()
-                    for (other in keys) edit.putBoolean(other, key == other)
-                    edit.apply()
-                    for (other in keys) {
-                        if (other != key) findPreference<TwoStatePreference>(other)?.isChecked = false
-                    }
-                }
-                true
+    private val batteryModes = mapOf(
+        "duo" to "pref_key_system_statusbar_duo",
+        "classic" to "pref_key_system_statusbar_batterystyle",
+        "ios" to "pref_key_system_statusbar_ios_battery",
+    )
+
+    private fun currentBatteryPresentation() = batteryModes.entries.firstOrNull {
+        AppHelper.appPrefs?.getBoolean(it.value, false) == true
+    }?.key ?: "default"
+
+    private fun showBatteryPresentationSummary() {
+        val modes = resources.getStringArray(R.array.statusbar_battery_presentation_values)
+        val label = resources.getStringArray(R.array.statusbar_battery_presentation)
+        findPreference<Preference>("pref_key_system_statusbar_batterystyle_cat")?.summary =
+            label.getOrNull(modes.indexOf(currentBatteryPresentation()))
+    }
+
+    private fun configureBatteryPresentation() {
+        val choice = findPreference<ListPreferenceEx>("pref_key_system_statusbar_battery_presentation") ?: return
+        fun show(mode: String) {
+            for (key in batteryModes.keys) {
+                findPreference<Preference>("pref_key_system_statusbar_battery_options_$key")?.isVisible = key == mode
             }
+        }
+        choice.value = currentBatteryPresentation()
+        show(choice.value)
+        choice.setOnPreferenceChangeListener { preference, value ->
+            val mode = value?.toString() ?: return@setOnPreferenceChangeListener false
+            if (mode != "default" && mode !in batteryModes) return@setOnPreferenceChangeListener false
+            val edit = AppHelper.appPrefs?.edit() ?: return@setOnPreferenceChangeListener false
+            for ((style, key) in batteryModes) edit.putBoolean(key, style == mode)
+            edit.apply()
+            syncPendingListSelection(preference, mode)
+            show(mode)
+            true
+        }
+        val requested = arguments?.getString("mod") ?: return
+        var target = findPreference<Preference>(requested)
+        while (target != null) {
+            if (!target.isVisible) {
+                redirectPreferenceHighlight(requested, choice.key)
+                break
+            }
+            target = target.parent
         }
     }
 
@@ -392,7 +412,6 @@ class System : SubFragment() {
                 findPreference<Preference>("pref_key_system_statusbar_batterytempandcurrent_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_batterytempandcurrent); true }
                 findPreference<Preference>("prefs_system_statusbar_showdevicetemperature_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_showdevicetemperature); true }
                 findPreference<Preference>("pref_key_system_statusbar_batterystyle_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, false, R.id.prefs_system_statusbar_batterystyle); true }
-                findPreference<Preference>("pref_key_system_statusbar_duo_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_duo); true }
                 findPreference<Preference>("pref_key_system_statusbar_mobile_signal_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_mobilesignal); true }
                 findPreference<Preference>("pref_key_system_statusbaricons_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_hideicons); true }
                 findPreference<Preference>("pref_key_system_statusbaricons_atright_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_righticons); true }
@@ -557,6 +576,7 @@ class System : SubFragment() {
 
     override fun onResume() {
         super.onResume()
+        if (sub == "pref_key_system_cat_statusbar") showBatteryPresentationSummary()
         if (sub != "pref_key_system_island_actions_cat") return
         val values = resources.getIntArray(R.array.global_actions_island_music_val)
         val labels = resources.getStringArray(R.array.global_actions_island_music)

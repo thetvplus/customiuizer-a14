@@ -155,7 +155,7 @@ class PreferenceNavigationUiTest {
             .putBoolean("pref_key_system_island_media", true).apply()
         Helpers.getAllMods(activity, true)
         val standaloneKeys = Helpers.allModsList.filter { it.page != null }.mapNotNull { it.sub }.toSet()
-        assertEquals("All standalone page entries must be indexed", 37, standaloneKeys.size)
+        assertEquals("All standalone page entries must be indexed", 36, standaloneKeys.size)
         val visited = mutableSetOf<String>()
         capturePage("home")
         for (key in arrayOf("pref_key_system", "pref_key_launcher", "pref_key_controls", "pref_key_various")) {
@@ -198,6 +198,31 @@ class PreferenceNavigationUiTest {
             assertPreferencePageVisible(currentPage())
         }
         assertEquals(standaloneKeys, visited)
+    }
+
+    @Test
+    fun batteryStyleKeepsOneActiveOptionGroupAndPreservesOtherStyleParameters() {
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        prefs.edit().putInt("pref_key_system_statusbar_duo_size", 23)
+            .putBoolean("pref_key_system_statusbar_duo", true).apply()
+        openSettingsPage("pref_key_system", "pref_key_system_cat_statusbar")
+        val status = currentPage() as SubFragment
+        requireNotNull(status.findPreference<Preference>("pref_key_system_statusbar_batterystyle_cat")).performClick()
+        settleNavigation()
+        val page = currentPage() as SubFragment
+        val choice = requireNotNull(page.findPreference<ListPreference>("pref_key_system_statusbar_battery_presentation"))
+        fun isVisible(style: String) = requireNotNull(
+            page.findPreference<Preference>("pref_key_system_statusbar_battery_options_$style")).isVisible
+        assertEquals("duo", choice.value)
+        assertTrue(isVisible("duo"))
+        assertFalse(isVisible("ios"))
+        assertTrue(choice.callChangeListener("ios"))
+        assertFalse(isVisible("duo"))
+        assertTrue(isVisible("ios"))
+        assertFalse(isVisible("classic"))
+        assertTrue(prefs.getBoolean("pref_key_system_statusbar_ios_battery", false))
+        assertFalse(prefs.getBoolean("pref_key_system_statusbar_duo", true))
+        assertEquals(23, prefs.getInt("pref_key_system_statusbar_duo_size", 0))
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)

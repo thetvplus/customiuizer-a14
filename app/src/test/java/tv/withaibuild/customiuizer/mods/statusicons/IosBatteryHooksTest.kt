@@ -3,6 +3,7 @@ package tv.withaibuild.customiuizer.mods.statusicons
 import tv.withaibuild.customiuizer.testsupport.interfaceProxy
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.View
 import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.statusbar.views.MiuiBatteryMeterIconView
 import io.github.libxposed.api.XposedInterface
@@ -32,7 +33,8 @@ class IosBatteryHooksTest {
     private val canvas = Canvas(bitmap)
 
     @Before fun setup() {
-        MainModule.mPrefs.replaceSnapshot(emptyMap<String, Any>())
+        MainModule.mPrefs.replaceSnapshot(mapOf("system_statusbar_ios_battery_leftmargin" to 0,
+            "system_statusbar_ios_battery_rightmargin" to 0))
         DarkIconDispatcher.failure = null; DarkIconDispatcher.resolves = 0
         XposedHelpers.moduleInst = interfaceProxy(XposedInterface::class.java) { name, args ->
             assertEquals("hook", name)
@@ -108,7 +110,7 @@ class IosBatteryHooksTest {
             assertEquals("mode $mode", if (mode == 0 || mode == 3) 0 else 1, chain.nativeCalls)
         }
         view.mBatteryStyle = 0
-        for (field in listOf("mUseLegacyDrawable", "mPerformanceMode", "mQuickCharging")) {
+        for (field in listOf("mUseLegacyDrawable", "mPerformanceMode")) {
             view.javaClass.getField(field).setBoolean(view, true)
             Chain("onDarkChangeInternal", view).invoke()
             val fallback = Chain("onDraw", view); fallback.invoke(); assertEquals(1, fallback.nativeCalls)
@@ -129,15 +131,14 @@ class IosBatteryHooksTest {
         meter.layout(0, 0, 88, 44); view.layout(0, 0, 88, 44); text.layout(0, 0, 88, 44)
         Chain("onDarkChangeInternal", view).invoke()
         assertTrue(ink(view)!!.active)
-        val shader = text.paint.shader
-        assertNotNull(shader)
+        assertEquals(View.INVISIBLE, text.visibility)
         assertEquals("100", text.text.toString())
         assertEquals(android.graphics.Color.WHITE, text.currentTextColor)
-        repeat(10) { Chain("onDraw", view).invoke(); assertSame(shader, text.paint.shader) }
-        view.mQuickCharging = true
+        repeat(10) { Chain("onDraw", view).invoke(); assertEquals(View.INVISIBLE, text.visibility) }
+        view.mUseLegacyDrawable = true
         Chain("onDarkChangeInternal", view).invoke()
         assertFalse(ink(view)!!.active)
-        assertNull(text.paint.shader)
+        assertEquals(View.VISIBLE, text.visibility)
         val fallback = Chain("onDraw", view); fallback.invoke(); assertEquals(1, fallback.nativeCalls)
     }
     @Test fun failedStateRefreshDropsOldInkAndNativeExceptionsEscapeExactlyOnce() {
@@ -187,36 +188,36 @@ class IosBatteryHooksTest {
         MainModule.mPrefs.replaceSnapshot(mapOf("system_statusbar_ios_battery_leftmargin" to 4,
             "system_statusbar_ios_battery_rightmargin" to 8))
     }
-    @Test fun failedThemeSyncReturnsNativeSpacingAndTheNativeDigitShaderTogether() {
+    @Test fun failedThemeSyncReturnsNativeSpacingAndTheNativeDigitTogether() {
         enableSpacing(); assertEquals(FeatureInstallResult.INSTALLED, install())
         val (meter, view, text) = inlineMeter()
         try {
             Chain("onDarkChangeInternal", view).invoke()
             assertEquals(4, meter.paddingLeft); assertEquals(7, meter.paddingRight)
-            assertNotNull(text.paint.shader); assertTrue(ink(view)!!.active)
+            assertEquals(View.INVISIBLE, text.visibility); assertTrue(ink(view)!!.active)
             DarkIconDispatcher.failure = IllegalStateException("theme resolution")
             val callback = Chain("onDarkChangeInternal", view)
             assertSame(callback.result, callback.invoke()); assertEquals(1, callback.nativeCalls)
             assertEquals(2, meter.paddingLeft); assertEquals(3, meter.paddingRight)
-            assertNull(text.paint.shader); assertFalse(ink(view)!!.active)
+            assertEquals(View.VISIBLE, text.visibility); assertFalse(ink(view)!!.active)
             val native = Chain("onDraw", view); native.invoke(); assertEquals(1, native.nativeCalls)
-        } finally { ink(view)?.clearDigits(); StatusIconSpacing.restore(meter) }
+        } finally { ink(view)?.children?.release(1, false, false); StatusIconSpacing.restore(meter) }
     }
     @Test fun initialSyncFailureCleansUnpublishedDigitAndSpacingOwnersAndPreservesFatalIdentity() {
         enableSpacing(); assertEquals(FeatureInstallResult.INSTALLED, install())
         for (failure in listOf(IllegalStateException("first spacing write"), OutOfMemoryError("first spacing write fatal"))) {
             val (meter, view, text) = inlineMeter()
             try {
-                meter.paddingFailure = failure // Fails after native text contrast was already installed.
+                meter.paddingFailure = failure // Fails after native child ownership was already installed.
                 val callback = Chain("onDarkChangeInternal", view)
                 val thrown = runCatching { callback.invoke() }.exceptionOrNull()
                 if (failure is OutOfMemoryError) assertSame(failure, thrown) else assertNull(thrown)
                 assertEquals(1, callback.nativeCalls)
-                assertNull("An uncommitted ink must not keep its native text shader", text.paint.shader)
+                assertEquals(View.VISIBLE, text.visibility)
                 assertNull("Only a complete sync may publish the ink", ink(view))
                 assertNull(XposedHelpers.getAdditionalInstanceField(meter, "a14.status.spacing"))
                 assertEquals(2, meter.paddingLeft); assertEquals(3, meter.paddingRight)
-            } finally { ink(view)?.clearDigits(); StatusIconSpacing.restore(meter) }
+            } finally { ink(view)?.children?.release(1, false, false); StatusIconSpacing.restore(meter) }
         }
     }
     private inner class Chain(val name: String, val view: MiuiBatteryMeterIconView, val failure: Throwable? = null) : XposedInterface.Chain {

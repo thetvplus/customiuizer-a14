@@ -3,10 +3,7 @@ package tv.withaibuild.customiuizer.mods.statusicons
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Rect
 import android.view.View
-import android.widget.FrameLayout
-import android.widget.TextView
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,9 +18,10 @@ import tv.withaibuild.customiuizer.utils.PrefMap
 @Config(sdk = [34], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class IosBatteryInkTest {
+    private val testPalette = IosBatteryPalette(listOf(Color.WHITE, Color.WHITE, Color.RED, Color.YELLOW, Color.GREEN, Color.GREEN))
     private fun fillColor(ink: IosBatteryInk) = org.robolectric.util.ReflectionHelpers.getField<android.graphics.Paint>(ink, "fill").color
     private fun update(ink: IosBatteryInk, level: Int, saver: Boolean = false, low: Boolean = false, charging: Boolean = false) =
-        ink.update(level, Color.WHITE, Color.RED, Color.YELLOW, Color.GREEN, saver, low, charging)
+        ink.update(level, Color.WHITE, IosBatteryState.resolve(level, saver, low, charging, false), testPalette)
 
     @Test fun saverAndLowStateHavePriorityOverChargingWithoutLosingNativeColors() {
         val ink = IosBatteryInk()
@@ -68,56 +66,37 @@ class IosBatteryInkTest {
         } finally { bitmap.recycle() }
     }
 
-    @Test fun inlinePercentageCentersItsInkAndRestoresNativeTranslation() {
-        val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup()
-        val context = activity.get()
-        val host = FrameLayout(context)
-        context.setContentView(host)
-        val icon = View(context)
-        val text = TextView(context).apply {
-            this.text = "100"
-            setSingleLine(true)
-            translationX = 3f
-            translationY = -2f
-        }
-        host.addView(icon)
-        host.addView(text)
-        host.layout(0, 0, 110, 52)
-        icon.layout(4, 4, 92, 48)
-        text.measure(View.MeasureSpec.makeMeasureSpec(88, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(44, View.MeasureSpec.EXACTLY))
-        text.layout(0, 0, 88, 44)
-        val binding = BatteryDigitContrast(icon, text)
-        try {
-            binding.update(100, Color.WHITE, Color.WHITE)
-            val location = IntArray(2).also(text::getLocationInWindow)
-            val iconLocation = IntArray(2).also(icon::getLocationInWindow)
-            val bounds = Rect().apply { text.paint.getTextBounds("100", 0, 3, this) }
-            val scale = minOf(88f / IosBatteryInk.WIDTH, 44f / IosBatteryInk.HEIGHT)
-            val centerX = iconLocation[0] + (88 - IosBatteryInk.WIDTH * scale) / 2 + IosBatteryInk.BODY_CENTER_X * scale
-            assertEquals(centerX, location[0] + text.compoundPaddingLeft +
-                text.layout.getLineLeft(0) + bounds.exactCenterX(), 1.5f)
-            assertEquals(iconLocation[1] + 22f, location[1] + text.baseline + bounds.exactCenterY(), 1.5f)
-        } finally {
-            binding.close()
-            activity.pause().stop().destroy()
-        }
-        assertEquals(3f, text.translationX, 0f)
-        assertEquals(-2f, text.translationY, 0f)
-    }
-    @Test fun chargingGlyphRemainsOwnedByTheNativeParentOverlay() {
+    @Test fun inlineNumberAndChargingMarkPunchThroughTheFill() {
         val view = View(RuntimeEnvironment.getApplication()).apply { layout(0, 0, 88, 44) }
         val ink = IosBatteryInk().apply { active = true }
-        val images = listOf(false, true).map { charging ->
+        val counts = listOf(false to false, true to false, true to true).map { (inline, bolt) ->
             val bitmap = Bitmap.createBitmap(88, 44, Bitmap.Config.ARGB_8888)
             try {
-                ink.update(50, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, false, false, charging)
+                ink.update(100, Color.WHITE, IosBatteryState.NORMAL, testPalette, inline, bolt)
                 assertTrue(ink.draw(Canvas(bitmap), view))
-                IntArray(88 * 44).also { bitmap.getPixels(it, 0, 88, 0, 0, 88, 44) }
+                val pixels = IntArray(88 * 44)
+                bitmap.getPixels(pixels, 0, 88, 0, 0, 88, 44)
+                pixels.count { Color.alpha(it) >= 240 }
             } finally { bitmap.recycle() }
         }
-        assertArrayEquals("The parent supplies the charging glyph; only native colors may change here", images[0], images[1])
+        assertNotEquals(counts[0], counts[1])
+        assertNotEquals(counts[1], counts[2])
     }
+
+    @Test fun configuredColorsAndNativeStatePrecedenceRemainIndependent() {
+        val prefs = PrefMap().apply {
+            put("system_statusbar_ios_battery_color_full", Color.CYAN)
+            put("system_statusbar_ios_battery_color_quick", Color.MAGENTA)
+        }
+        val palette = IosBatteryPalette.read(prefs)
+        fun state(saver: Boolean = false, low: Boolean = false, charging: Boolean = false, quick: Boolean = false) =
+            IosBatteryState.resolve(100, saver, low, charging, quick)
+        assertEquals(Color.CYAN, palette.color(state(), Color.WHITE))
+        assertEquals(Color.MAGENTA, palette.color(state(charging = true, quick = true), Color.WHITE))
+        assertEquals(IosBatteryState.LOW, state(low = true, charging = true, quick = true))
+        assertEquals(IosBatteryState.SAVER, state(saver = true, low = true, charging = true, quick = true))
+    }
+
     @Test fun disabledAndConflictingPresentationOwnersCannotInstallTheBatteryStyle() {
         val prefs = PrefMap()
         assertFalse(IosStatusBarBatteryFeature.evaluateEnabled(prefs))

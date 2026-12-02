@@ -171,7 +171,7 @@
               "attributes": {
                 "android:key": "pref_key_system_statusbar_batterytempandcurrent_leftmargin",
                 "android:title": "@string/system_statusbar_battery_reading_start_spacing",
-                "android:defaultValue": "8",
+                "android:defaultValue": "4",
                 "app:minValue": "0",
                 "app:maxValue": "10",
                 "app:stepValue": "1",
@@ -184,7 +184,7 @@
               "attributes": {
                 "android:key": "pref_key_system_statusbar_batterytempandcurrent_rightmargin",
                 "android:title": "@string/system_statusbar_battery_reading_end_spacing",
-                "android:defaultValue": "8",
+                "android:defaultValue": "4",
                 "app:minValue": "0",
                 "app:maxValue": "10",
                 "app:stepValue": "1",

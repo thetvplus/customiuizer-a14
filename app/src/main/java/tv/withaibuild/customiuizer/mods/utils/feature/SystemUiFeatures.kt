@@ -1348,6 +1348,7 @@ internal class NetSpeedStyleFeature(
     companion object {
         @JvmStatic
         fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_detailednetspeed_style", 1) > 1 ||
+        (prefs.getBoolean("system_statusbar_dualrows") && prefs.getBoolean("system_statusbar_netspeed_atsecondrow")) ||
         prefs.getBoolean("system_netspeed_boldfont") ||
         prefs.getBoolean("system_netspeed_use_clock_style") ||
         prefs.getInt("system_netspeed_fontsize", 13) > 13 ||
@@ -1670,6 +1671,20 @@ internal class QSHapticFeature(
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
     override fun installHook() = SystemAudioHooks.QSHapticHook(lpparam)
+}
+
+internal class QsToggleToastFeature(private val lpparam: PackageReadyParam) : FeatureDefinition {
+    override val id = QsToggleToastFeatureId
+    override val name = "Quick Settings toggle feedback"
+    override val preferenceKey = "system_cc_tile_toggle_toast"
+    override val phase = InstallPhase.PACKAGE_READY
+    override val target = FeatureTarget.SYSTEM_UI
+    override fun isEnabled(prefs: PrefMap) = evaluateEnabled(prefs)
+    override fun install() = tv.withaibuild.customiuizer.mods.QsToggleToast.install(lpparam)
+
+    companion object {
+        fun evaluateEnabled(prefs: PrefMap) = prefs.getBoolean("system_cc_tile_toggle_toast")
+    }
 }
 
 internal class CollapseCCAfterClickFeature(
@@ -2874,6 +2889,15 @@ object SystemUiFeatures {
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> CollapseCCAfterClickFeature.evaluateEnabled(prefs) },
             factory = { CollapseCCAfterClickFeature(lpparam, mPrefs) },
+        ),
+        LazyFeatureSpec(
+            id = QsToggleToastFeatureId,
+            name = "Quick Settings toggle feedback",
+            preferenceKey = "system_cc_tile_toggle_toast",
+            target = FeatureTarget.SYSTEM_UI,
+            phase = InstallPhase.PACKAGE_READY,
+            enabled = { prefs -> QsToggleToastFeature.evaluateEnabled(prefs) },
+            factory = { QsToggleToastFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = LongClickTileOpenInFreeFormFeatureId,

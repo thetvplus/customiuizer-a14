@@ -1139,3 +1139,8 @@ data object ClassicSignalFeatureId : FeatureId {
     override val id = 271
     override val name = "system_statusbar_signal_dots"
 }
+
+data object QsToggleToastFeatureId : FeatureId {
+    override val id = 274
+    override val name = "system_cc_tile_toggle_toast"
+}

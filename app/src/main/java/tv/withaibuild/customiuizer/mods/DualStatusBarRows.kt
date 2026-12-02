@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import tv.withaibuild.customiuizer.mods.statusicons.BatteryReadingText
 import tv.withaibuild.customiuizer.utils.PrefMap
 import kotlin.math.roundToInt
 
@@ -116,6 +117,7 @@ internal class DualStatusBarRows(
 ) : FrameLayout(context) {
     private var offsetPx = offsetDp * resources.displayMetrics.density
     private var windowHeight = 0
+    var readingBesideNotifications: BatteryReadingText? = null
 
     init {
         clipChildren = true
@@ -156,6 +158,7 @@ internal class DualStatusBarRows(
         applyVerticalPadding(upper, top, bottom)
         applyVerticalPadding(lower, top, bottom)
         alignUpperCutout(MeasureSpec.getSize(widthMeasureSpec))
+        readingBesideNotifications?.refreshNotificationWidth()
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 

@@ -20,6 +20,29 @@
             {
               "type": "section",
               "attributes": {
+                "android:title": "@string/settings_layout_gestures"
+              },
+              "children": [
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:key": "pref_key_system_statusbar_layout_cat",
+                    "android:title": "@string/settings_statusbar_layout"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:key": "pref_key_system_statusbarcontrols_cat",
+                    "android:summary": "@string/system_statusbarcontrols_summ",
+                    "android:title": "@string/system_statusbarcontrols_title"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
                 "android:title": "@string/settings_clock_network"
               },
               "children": [
@@ -71,14 +94,6 @@
                 "android:title": "@string/settings_battery_device"
               },
               "children": [
-                {
-                  "type": "action",
-                  "attributes": {
-                    "android:key": "pref_key_system_statusbar_duo_cat",
-                    "android:title": "@string/system_statusbar_duo_title",
-                    "android:summary": "@string/system_statusbar_duo_summ"
-                  }
-                },
                 {
                   "type": "action",
                   "attributes": {
@@ -153,29 +168,6 @@
                     "android:entryValues": "@array/maxsbicons_val",
                     "app:valueAsSummary": "true",
                     "android:defaultValue": "0"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "section",
-              "attributes": {
-                "android:title": "@string/settings_layout_gestures"
-              },
-              "children": [
-                {
-                  "type": "action",
-                  "attributes": {
-                    "android:key": "pref_key_system_statusbar_layout_cat",
-                    "android:title": "@string/settings_statusbar_layout"
-                  }
-                },
-                {
-                  "type": "action",
-                  "attributes": {
-                    "android:key": "pref_key_system_statusbarcontrols_cat",
-                    "android:summary": "@string/system_statusbarcontrols_summ",
-                    "android:title": "@string/system_statusbarcontrols_title"
                   }
                 }
               ]
@@ -696,6 +688,14 @@
                 {
                   "type": "toggle",
                   "attributes": {
+                    "android:key": "pref_key_system_statusbar_enable_weather_param",
+                    "android:title": "@string/system_statusbar_enable_weather_param_title",
+                    "android:summary": "@string/system_weather_tq_source_summary"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
                     "android:key": "pref_key_system_drawer_date_centeralign",
                     "android:title": "@string/system_betterpopups_center_title",
                     "android:dependency": "pref_key_system_drawer_hidedate",
@@ -766,6 +766,14 @@
                     "android:key": "pref_key_system_cc_tile_style_cat",
                     "android:persistent": "false",
                     "android:title": "@string/system_cc_tile_style_cat_tile"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_cc_tile_toggle_toast",
+                    "android:title": "@string/system_cc_tile_toggle_toast_title",
+                    "android:summary": "@string/system_cc_tile_toggle_toast_summary"
                   }
                 },
                 {

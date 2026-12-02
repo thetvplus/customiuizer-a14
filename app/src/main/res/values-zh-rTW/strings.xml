@@ -879,7 +879,12 @@
     <string name="system_statusbar_clock_chip_verticalpadding_title">垂直邊距</string>
     <string name="system_statusbar_clock_spread2rows_title">時鐘跨兩排顯示</string>
     <string name="system_statusbar_dualrows_left_ratio_title">無瀏海裝置的左側寬度</string>
-    <string name="system_statusbar_enable_weather_param_title">格式中使用 tq 顯示天氣</string>
+    <string name="system_statusbar_enable_weather_param_title">啟用日期與時鐘天氣</string>
+    <string name="system_weather_tq_source_summary">允許在通知中心日期與其他自訂時鐘格式中使用 tq 顯示天氣。</string>
+    <string name="system_cc_tile_toggle_toast_title">顯示磁貼開關提示</string>
+    <string name="system_cc_tile_toggle_toast_summary">開關狀態實際改變後顯示提示。啟用後需重新啟動系統介面。</string>
+    <string name="system_cc_tile_state_on">%1$s已開啟</string>
+    <string name="system_cc_tile_state_off">%1$s已關閉</string>
     <string name="system_statusbar_iconsize_title">狀態欄圖示大小</string>
     <string name="system_statusbar_mobile_digital_signal_in2rows_title">雙 SIM 卡時以雙排顯示</string>
     <string name="system_statusbar_mobile_digital_signal_title">以數字 dBm 格式顯示訊號強度</string>

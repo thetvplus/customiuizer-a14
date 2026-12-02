@@ -2,21 +2,21 @@ package tv.withaibuild.customiuizer.mods.statusicons
 
 import android.animation.ArgbEvaluator
 import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Path
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.TextView
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Modifier
-import kotlin.math.roundToInt
+import java.util.WeakHashMap
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.CleanupActions
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
-import tv.withaibuild.customiuizer.utils.G4RoundRectGeometry
+import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 
 /** Only the native battery ImageView's ink. Native slots, percent text, state,
  * accessibility, hiding and invalidation stay owned by SystemUI. */
@@ -34,9 +34,13 @@ internal object IosBatteryHooks {
         val digitOwner = XposedHelpers.findClassIfExists("com.android.systemui.statusbar.views.MiuiBatteryMeterView", param.classLoader)
         val digitField = digitOwner?.let { XposedHelpers.findFieldIfExists(it, "mBatteryTextDigitView") }
             ?.takeIf { TextView::class.java.isAssignableFrom(it.type) }
+        val internalBolt = digitOwner?.let { XposedHelpers.findFieldIfExists(it, "mBatteryChargingInView") }
+        val externalBolt = digitOwner?.let { XposedHelpers.findFieldIfExists(it, "mBatteryChargingView") }
         val evaluator = ArgbEvaluator()
-        val leftSpacing = MainModule.mPrefs.getInt("system_statusbar_ios_battery_leftmargin", 0)
-        val rightSpacing = MainModule.mPrefs.getInt("system_statusbar_ios_battery_rightmargin", 0)
+        var palette = IosBatteryPalette.read(MainModule.mPrefs)
+        val instances = WeakHashMap<View, IosBatteryInk>()
+        val leftSpacing = MainModule.mPrefs.getInt("system_statusbar_ios_battery_leftmargin", 4)
+        val rightSpacing = MainModule.mPrefs.getInt("system_statusbar_ios_battery_rightmargin", 2)
         val level = field("mLevel", integer); val style = field("mBatteryStyle", integer)
         val legacy = field("mUseLegacyDrawable", boolean); val performance = field("mPerformanceMode", boolean)
         val quick = field("mQuickCharging", boolean); val charging = field("mCharging", boolean)
@@ -45,8 +49,6 @@ internal object IosBatteryHooks {
         val light = field("mLightColor", integer); val dark = field("mDarkColor", integer)
         val intensity = field("mDarkIntensity", Float::class.javaPrimitiveType!!)
         val areas = field("mTintAreas", java.util.ArrayList::class.java)
-        val lowColor = field("mBatteryLowColor", integer); val saverColor = field("mBatteryPowerSaveColor", integer)
-        val chargeColor = field("mBatteryChargingColor", integer)
         val dispatcher = Class.forName("com.android.systemui.plugins.DarkIconDispatcher", false, owner.classLoader)
         val getTint = dispatcher.getDeclaredMethod("getTint", java.util.ArrayList::class.java, View::class.java, integer)
         val inAreas = dispatcher.getDeclaredMethod("isInAreas", java.util.ArrayList::class.java, View::class.java)
@@ -60,27 +62,40 @@ internal object IosBatteryHooks {
         fun sync(view: View, ink: IosBatteryInk) {
             ink.active = false
             val nativeStyle = style.getInt(view)
-            // Style 1's number is a separate native TextView in the parent frame.
-            // Only replace the ink underneath it; style 2 is digit-only and stays native.
+            // Style 0 is icon only, 1 has an inline number, 3 has the native external percentage.
             val slot = StatusIconSpacing.slot(view, "com.android.systemui.statusbar.views.MiuiBatteryMeterView")
-            val number = if (nativeStyle == 1 && digitOwner?.isInstance(slot) == true) digitField?.get(slot) as? TextView else null
-            val admitted = !legacy.getBoolean(view) && !performance.getBoolean(view) && !quick.getBoolean(view) &&
-                (nativeStyle == 0 || nativeStyle == 3 || nativeStyle == 1 && number != null) && level.getInt(view) in 0..100
-            if (!admitted) { ink.clearDigits(); StatusIconSpacing.restore(slot); return }
+            val meter = slot.takeIf { digitOwner?.isInstance(it) == true }
+            val number = if (nativeStyle == 1 && meter != null) digitField?.get(meter) as? TextView else null
+            val isCharging = charging.getBoolean(view)
+            val insideCharge = meter?.let { internalBolt?.get(it) as? View }
+            val outsideCharge = meter?.let { externalBolt?.get(it) as? View }
+            val overlay = if (nativeStyle == 1) outsideCharge else insideCharge
+            val nativeLevel = level.getInt(view)
+            val admitted = !legacy.getBoolean(view) && !performance.getBoolean(view) &&
+                (nativeStyle == 0 || nativeStyle == 3 || nativeStyle == 1 && number != null) && nativeLevel in 0..100
+            if (!admitted) {
+                ink.children.release(nativeStyle, isCharging, legacy.getBoolean(view))
+                StatusIconSpacing.restore(slot)
+                return
+            }
             val regions = areas.get(view)
             val base = if (useTint.getBoolean(view)) getTint.invoke(null, regions, view, tint.getInt(view)) as Int
                 else if (inAreas.invoke(null, regions, view) == true)
                     evaluator.evaluate(intensity.getFloat(view).coerceIn(0f, 1f), light.getInt(view), dark.getInt(view)) as Int
                 else light.getInt(view)
-            ink.update(level.getInt(view), base, lowColor.getInt(view), saverColor.getInt(view), chargeColor.getInt(view),
-                saver.getBoolean(view), low.getBoolean(view), charging.getBoolean(view))
-            ink.inlineDigits(view, number)
+            val state = IosBatteryState.resolve(nativeLevel, saver.getBoolean(view), low.getBoolean(view),
+                isCharging, quick.getBoolean(view))
+            // Keep the Android charging mark when this ROM has no verified native child to replace.
+            val drawBolt = isCharging && overlay != null
+            ink.update(nativeLevel, base, state, palette, number != null, drawBolt, view.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+            ink.children.number(number)
+            ink.children.charging(if (drawBolt) overlay else null, nativeStyle)
             ink.active = true
             StatusIconSpacing.update(slot, if (spacingReady) leftSpacing else 0, if (spacingReady) rightSpacing else 0)
         }
         fun clear(view: View, ink: IosBatteryInk?, failure: Throwable? = null) {
             val cleanup = CleanupActions(failure)
-            cleanup.run { ink?.let { it.active = false; it.clearDigits() } }
+            cleanup.run { ink?.let { it.active = false; it.children.release(style.getInt(view), charging.getBoolean(view), legacy.getBoolean(view)) } }
             cleanup.run { StatusIconSpacing.restore(StatusIconSpacing.slot(view,
                 "com.android.systemui.statusbar.views.MiuiBatteryMeterView")) }
             cleanup.finish()
@@ -91,15 +106,16 @@ internal object IosBatteryHooks {
             try {
                 sync(view, created)
                 XposedHelpers.setAdditionalInstanceField(view, OWNER, created)
+                instances[view] = created
                 return created
             } catch (error: Throwable) {
-                // First sync can fail after installing the native text shader or
+                // First sync can fail after installing the native child visibility or
                 // slot spacing, before this ink has been published on its View.
                 clear(view, created, error)
                 throw error
             }
         }
-        return PreparedHookBatch().install(listOf(
+        val result = PreparedHookBatch().install(listOf(
             update to object : MethodHook() {
                 override fun intercept(chain: XposedInterface.Chain): Any? {
                     val result = chain.proceed()
@@ -132,83 +148,28 @@ internal object IosBatteryHooks {
                 }
             },
         ))
-    }
-}
-
-/** No View/Context references, timers or frame clock. Unit ink is prepared once. */
-internal class IosBatteryInk {
-    private val body = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
-    private val cap = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val frame = Path().apply { G4RoundRectGeometry.build(this, 19.3f, 10.5f, 2.8f); offset(.5f, .5f) }
-    private val terminal = Path().apply { G4RoundRectGeometry.build(this, 1.5f, 3.9f, .7f); offset(20.5f, 3.8f) }
-    private val content = Path().apply { G4RoundRectGeometry.build(this, 16.7f, 7.9f, 1.5f); offset(1.8f, 1.8f) }
-    var active = false
-    private var level = 0
-    private var base = 0
-    private var digits: BatteryDigitContrast? = null
-    fun inlineDigits(icon: View, text: TextView?) {
-        if (text == null) { clearDigits(); return }
-        val current = digits
-        val binding = if (current?.matches(icon, text) == true) current else {
-            current?.close(); BatteryDigitContrast(icon, text).also { digits = it }
-        }
-        binding.update(level, base, fill.color)
-    }
-    fun clearDigits() { digits?.close(); digits = null }
-    fun update(level: Int, color: Int, lowColor: Int, saverColor: Int, chargingColor: Int,
-        saver: Boolean, low: Boolean, charging: Boolean) {
-        this.level = level.coerceIn(0, 100)
-        base = color
-        // 22G100's verified precedence is saver, low, then charging. Color values
-        // remain native HyperOS theme values, not unverified Apple RGBA constants.
-        fill.color = when { saver -> saverColor; low -> lowColor; charging -> chargingColor; else -> color }
-        body.color = (color and 0x00ffffff) or (((color ushr 24) * .24f).toInt() shl 24)
-        outline.color = (color and 0x00ffffff) or (((color ushr 24) * .55f).toInt() shl 24)
-        cap.color = outline.color
-    }
-    fun draw(canvas: Canvas, view: View): Boolean {
-        if (!active) return false
-        val width = view.width - view.paddingLeft - view.paddingRight
-        val height = view.height - view.paddingTop - view.paddingBottom
-        if (width <= 0 || height <= 0) return false
-        // Fit the existing native allocation. 22 x 11.5 is a verified iconSize=1
-        // branch, selected here as an Android ratio, not the measured 16 Pro default.
-        // The rounded frame is an Android approximation. The parent meter owns
-        // charging glyphs; drawing another bolt here would duplicate its overlay.
-        val scale = minOf(width / WIDTH, height / HEIGHT)
-        // Keep the physical stroke at a whole pixel at fractional display densities.
-        // Paths remain cached in unit space; only the paint width follows the allocation.
-        outline.strokeWidth = scale.roundToInt().coerceAtLeast(1) / scale
-        val saved = canvas.save()
-        try {
-            canvas.translate(view.paddingLeft + (width - WIDTH * scale) * .5f,
-                view.paddingTop + (height - HEIGHT * scale) * .5f)
-            canvas.scale(scale, scale)
-            canvas.drawPath(frame, body)
-            val inline = digits != null
-            if (!inline) canvas.drawPath(frame, outline)
-            canvas.drawPath(terminal, cap)
-            val clip = canvas.save()
-            try {
-                if (inline) {
-                    canvas.clipRect(0f, 0f, inlineFillEdge(level), HEIGHT)
-                    canvas.drawPath(frame, fill)
-                } else {
-                    canvas.clipRect(1.8f, 1.8f, 1.8f + 16.7f * level / 100f, 9.7f)
-                    canvas.drawPath(content, fill)
+        if (result.isActive) {
+            val main = Handler(Looper.getMainLooper())
+            val refresh = Runnable {
+                val next = IosBatteryPalette.read(MainModule.mPrefs)
+                if (palette != next) {
+                    palette = next
+                    for ((view, ink) in instances) {
+                        try { sync(view, ink) }
+                        catch (failure: Throwable) { ModuleHelper.guarded { clear(view, ink, failure) } }
+                        view.invalidate()
+                    }
                 }
-            } finally { canvas.restoreToCount(clip) }
-        } finally { canvas.restoreToCount(saved) }
-        return true
-    }
-
-    companion object {
-        const val WIDTH = 22f
-        const val HEIGHT = 11.5f
-        const val BODY_CENTER_X = .5f + 19.3f / 2f
-
-        fun inlineFillEdge(level: Int): Float = .5f + 19.3f * level / 100f
+            }
+            ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
+                override fun onChange(key: String?) {
+                    if (key == null || key in IosBatteryPalette.keys) {
+                        main.removeCallbacks(refresh)
+                        main.post(refresh)
+                    }
+                }
+            }, IosBatteryHooks)
+        }
+        return result
     }
 }

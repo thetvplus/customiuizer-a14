@@ -806,7 +806,12 @@
     <string name="system_statusbaricons_atsecondrow_title">系统图标移到第2排显示</string>
     <string name="system_statusbar_mobile_signal_cat_title">移动网络标识</string>
     <string name="system_statusbar_clocktweak_title">时钟</string>
-    <string name="system_statusbar_enable_weather_param_title">格式中使用tq显示天气信息</string>
+    <string name="system_statusbar_enable_weather_param_title">启用日期和时钟天气</string>
+    <string name="system_weather_tq_source_summary">允许在通知中心日期和其他自定义时钟格式中使用 tq 显示天气。</string>
+    <string name="system_cc_tile_toggle_toast_title">显示磁贴开关提示</string>
+    <string name="system_cc_tile_toggle_toast_summary">开关状态实际改变后显示一条提示。启用后需重启系统界面。</string>
+    <string name="system_cc_tile_state_on">%1$s已开启</string>
+    <string name="system_cc_tile_state_off">%1$s已关闭</string>
     <string name="system_statusbaricons_change_position_title">图标位置</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">移动信号和Wi-Fi移至左侧显示</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">交换移动信号和Wi-Fi位置</string>

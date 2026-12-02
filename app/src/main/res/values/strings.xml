@@ -870,6 +870,7 @@
     <string name="system_statusbar_batterytempandcurrent_reverseorder_title">Reverse order</string>
     <string name="system_statusbar_showdevicetemperature_title">Device temperature</string>
     <string name="system_statusbar_batterystyle_title">Style the battery icon</string>
+    <string name="system_statusbar_ios_battery_title">iOS battery (experimental)</string>
     <string name="system_statusbar_batterystyle_digit_title">Battery digit</string>
     <string name="system_statusbar_batterystyle_mark_fontsize_title">Percentage mark\'s font size</string>
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">Percentage mark\'s vertical offset</string>
@@ -899,7 +900,12 @@
     <string name="system_statusbaricons_change_position_title">Icon position</string>
     <string name="system_statusbar_mobile_signal_cat_title">Mobile network indicators</string>
     <string name="system_statusbar_clocktweak_title">Clock</string>
-    <string name="system_statusbar_enable_weather_param_title">Use tq to display weather when formatting</string>
+    <string name="system_statusbar_enable_weather_param_title">Enable weather in date and clock formats</string>
+    <string name="system_weather_tq_source_summary">Enables tq in notification center dates and other custom clock formats.</string>
+    <string name="system_cc_tile_toggle_toast_title">Show tile status after toggling</string>
+    <string name="system_cc_tile_toggle_toast_summary">Show a short message after a switch changes state. Restart SystemUI to enable.</string>
+    <string name="system_cc_tile_state_on">%1$s turned on</string>
+    <string name="system_cc_tile_state_off">%1$s turned off</string>
     <string name="system_statusbaricons_netspeed_title">Network speed indicator</string>
     <string name="system_statusbaricons_clock_title">Clock</string>
     <string name="various_allow_untrusted_touch_title">Allow untrusted touch</string>

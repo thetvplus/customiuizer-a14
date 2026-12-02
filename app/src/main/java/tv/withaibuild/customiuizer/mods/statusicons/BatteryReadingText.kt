@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods.statusicons
 
 import android.content.Context
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Space
@@ -10,6 +11,15 @@ import android.widget.TextView
 internal class BatteryReadingText(context: Context) : TextView(context) {
     private var neighborStart = 0
     private var neighborEnd = 0
+    var notificationHost: ViewGroup? = null
+    private var notificationWidth = 0
+    private var requestedSize = 0f
+    private var minimumSize = 0f
+
+    fun fitToLane(requested: Float, minimum: Float) {
+        requestedSize = requested
+        minimumSize = minOf(requested, minimum)
+    }
 
     fun setNeighborSpacing(start: Int, end: Int) {
         neighborStart = start
@@ -20,7 +30,50 @@ internal class BatteryReadingText(context: Context) : TextView(context) {
         val start = if (neighborStart > 0 && hasNeighbor(-1)) neighborStart else 0
         val end = if (neighborEnd > 0 && hasNeighbor(1)) neighborEnd else 0
         if (paddingStart != start || paddingEnd != end) setPaddingRelative(start, paddingTop, end, paddingBottom)
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val available = MeasureSpec.getSize(widthMeasureSpec)
+        val reserved = if (notificationWidth > 0 && MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.AT_MOST)
+            MeasureSpec.makeMeasureSpec((available - notificationWidth).coerceAtLeast(0), MeasureSpec.AT_MOST)
+        else widthMeasureSpec
+        if (requestedSize > 0f) fitText(reserved, heightMeasureSpec)
+        super.onMeasure(reserved, heightMeasureSpec)
+    }
+
+    private fun fitText(widthSpec: Int, heightSpec: Int) {
+        val currentSize = textSize
+        var size = requestedSize
+        if (MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED && text.isNotEmpty()) {
+            val width = MeasureSpec.getSize(widthSpec) - compoundPaddingLeft - compoundPaddingRight
+            val wanted = paint.measureText(text, 0, text.length)
+            if (wanted > 0f) size = (currentSize * (width - 1) / wanted).coerceIn(minimumSize, requestedSize)
+        }
+        if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
+            val height = MeasureSpec.getSize(heightSpec) - compoundPaddingTop - compoundPaddingBottom
+            val lineHeight = paint.descent() - paint.ascent()
+            if (lineHeight > 0f) size = minOf(size, currentSize * height / lineHeight)
+        }
+        size = size.coerceAtLeast(1f)
+        if (kotlin.math.abs(size - currentSize) >= .5f) setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+    }
+
+    fun refreshNotificationWidth() {
+        val next = notificationHost?.let { firstNotificationWidth(it, 5) } ?: 0
+        if (notificationWidth == next) return
+        notificationWidth = next
+        forceLayout()
+        (parent as? View)?.forceLayout()
+    }
+
+    private fun firstNotificationWidth(view: View, depth: Int): Int {
+        if (view.visibility != VISIBLE || depth == 0) return 0
+        if (view is android.widget.ImageView) {
+            return view.layoutParams?.width?.takeIf { it > 0 } ?: view.measuredWidth
+        }
+        if (view !is ViewGroup) return 0
+        for (index in 0 until view.childCount) {
+            val width = firstNotificationWidth(view.getChildAt(index), depth - 1)
+            if (width > 0) return width
+        }
+        return 0
     }
 
     private fun hasNeighbor(step: Int): Boolean {

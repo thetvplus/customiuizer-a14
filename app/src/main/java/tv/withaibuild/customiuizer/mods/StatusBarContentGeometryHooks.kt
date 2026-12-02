@@ -28,6 +28,8 @@ object StatusBarContentGeometryHooks {
     private val attachedBars = ArrayList<WeakReference<View>>(2)
     private var dualHeight: DualStatusBarHeight? = null
     private var dualOffset = StatusBarContentGeometry.RAW_DEFAULT
+    private var keyguardHeader: WeakReference<View>? = null
+    private var refreshKeyguardHeight: (() -> Unit)? = null
     private val preferenceObserver = object : ModuleHelper.PreferenceObserver {
         override fun onChange(key: String?) {
             if (key != null &&
@@ -39,6 +41,7 @@ object StatusBarContentGeometryHooks {
             mainHandler.post {
                 if (dualHeight != null && (key == null || DualStatusBarHeight.isHeightPreference(key))) {
                     dualHeight = DualStatusBarHeight.read(MainModule.mPrefs)
+                    refreshKeyguardHeight?.invoke()
                 }
                 if (dualHeight != null && (key == null || key == StatusBarContentGeometry.DUAL_OFFSET_PREF)) {
                     dualOffset = MainModule.mPrefs.getInt(StatusBarContentGeometry.DUAL_OFFSET_PREF, dualOffset)
@@ -54,6 +57,7 @@ object StatusBarContentGeometryHooks {
             dualHeight = DualStatusBarHeight.read(MainModule.mPrefs)
             dualOffset = MainModule.mPrefs.getInt(StatusBarContentGeometry.DUAL_OFFSET_PREF,
                 MainModule.mPrefs.getInt(StatusBarContentGeometry.PREF_KEY, StatusBarContentGeometry.RAW_DEFAULT))
+            hookKeyguardHeader(lpparam.classLoader)
         }
         ModuleHelper.observePreferenceChange(preferenceObserver, this)
         val afterBind = object : MethodHook() {
@@ -73,6 +77,40 @@ object StatusBarContentGeometryHooks {
             "com.android.systemui.statusbar.phone.PhoneStatusBarView",
             lpparam.classLoader, "updateStatusBarHeight", NativeHeightCallback(),
         )
+    }
+
+    private fun hookKeyguardHeader(loader: ClassLoader) = ModuleHelper.guarded {
+        val type = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiKeyguardStatusBarView", loader)
+        val update = type.getDeclaredMethod("updateKeyguardStatusBarHeight").apply { isAccessible = true }
+        val hook = ModuleHelper.hookMethod(update, object : MethodHook() {
+            override fun after(callback: AfterHookCallback) {
+                if (callback.getThrowable() != null) return
+                val view = callback.getThisObject() as? View ?: return
+                val layout = view.layoutParams ?: return
+                val config = dualHeight ?: return
+                val total = layout.height
+                if (total <= 0) return
+                if (keyguardHeader?.get() !== view) keyguardHeader = WeakReference(view)
+                val safeTop = view.display?.cutout?.safeInsetTop ?: 0
+                val upper = config.split(total, view.resources.displayMetrics.density, 0, safeTop).upper
+                if (upper != total) {
+                    layout.height = upper
+                    view.layoutParams = layout
+                }
+            }
+        })
+        if (hook != null) {
+            ModuleHelper.findAndHookMethod(type, "miuiOnAttachedToWindow", object : MethodHook() {
+                override fun after(callback: AfterHookCallback) {
+                    if (callback.getThrowable() == null) {
+                        ModuleHelper.guarded { update.invoke(callback.getThisObject()) }
+                    }
+                }
+            })
+            refreshKeyguardHeight = {
+                ModuleHelper.guarded { keyguardHeader?.get()?.takeIf { it.isAttachedToWindow }?.let(update::invoke) }
+            }
+        }
     }
 
     internal class NativeHeightCallback : MethodHook() {

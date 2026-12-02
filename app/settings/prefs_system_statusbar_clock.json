@@ -11,13 +11,6 @@
       }
     },
     {
-      "type": "toggle",
-      "attributes": {
-        "android:key": "pref_key_system_statusbar_enable_weather_param",
-        "android:title": "@string/system_statusbar_enable_weather_param_title"
-      }
-    },
-    {
       "type": "section",
       "attributes": {
         "android:title": "@string/system_statusbar_clocktweak_title",
