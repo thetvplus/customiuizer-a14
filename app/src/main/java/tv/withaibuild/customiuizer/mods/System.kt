@@ -25,10 +25,12 @@ import tv.withaibuild.customiuizer.mods.utils.HookDiagnostics
 import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
+import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.CustomMethodUnhooker
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import tv.withaibuild.customiuizer.mods.utils.StatusBarContentGeometry
 import tv.withaibuild.customiuizer.mods.utils.StatusBarHeightConfig
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.io.ByteArrayOutputStream
@@ -241,6 +243,10 @@ object System {
 
     @JvmStatic
     fun StatusBarHeightHook(lpparam: PackageReadyParam) {
+        if (MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)) {
+            installLauncherStatusBarHeight(lpparam.classLoader)
+            return
+        }
         val resources = ModuleHelper.findContext(lpparam)?.resources ?: Resources.getSystem()
         StatusBarHeightConfig.configure(MainModule.mPrefs, resources)
 
@@ -250,6 +256,26 @@ object System {
         ModuleHelper.replacePkgAndFrameworkValue(pkgName, "dimen", "status_bar_height", heightDp)
         ModuleHelper.replacePkgAndFrameworkValue(pkgName, "dimen", "status_bar_height_portrait", heightDp)
         ModuleHelper.replacePkgAndFrameworkValue(pkgName, "dimen", "status_bar_height_landscape", heightDp)
+    }
+
+    private fun installLauncherStatusBarHeight(loader: ClassLoader) {
+        ModuleHelper.findAndHookMethod(
+            "com.miui.home.launcher.DeviceConfig", loader, "getWorkspacePaddingTop",
+            Context::class.java, object : MethodHook() {
+                override fun after(callback: AfterHookCallback) {
+                    val nativeTop = callback.getResult() as? Float ?: return
+                    if (nativeTop <= 0f) return
+                    val context = callback.getArgs()[0] as Context
+                    val resources = context.resources
+                    val frameworkId = resources.getIdentifier("status_bar_height", "dimen", "android")
+                    val workspaceId = resources.getIdentifier("status_bar_height", "dimen", context.packageName)
+                    if (frameworkId == 0 || workspaceId == 0) return
+                    // Keep the native foldable adjustment and native zero-padding modes.
+                    callback.setResult(nativeTop - resources.getDimension(workspaceId) +
+                        resources.getDimensionPixelSize(frameworkId))
+                }
+            },
+        )
     }
 
     @JvmStatic

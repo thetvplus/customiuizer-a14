@@ -11,6 +11,7 @@ import tv.withaibuild.customiuizer.mods.utils.FeatureSpec
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
 import tv.withaibuild.customiuizer.mods.utils.LazyFeatureSpec
+import tv.withaibuild.customiuizer.mods.utils.StatusBarContentGeometry
 import tv.withaibuild.customiuizer.utils.PrefMap
 
 object CommonPackageFeatures {
@@ -110,9 +111,12 @@ internal class StatusBarHeightFeature(
         )
 
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap, packageName: String): Boolean =
-            prefs.getInt("system_statusbarheight", 11) > 11 &&
-                packageName in RESOURCE_PACKAGES
+        fun evaluateEnabled(prefs: PrefMap, packageName: String): Boolean {
+            if (prefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)) {
+                return packageName == "com.miui.home" || packageName == "com.mi.android.globallauncher"
+            }
+            return prefs.getInt("system_statusbarheight", 11) > 11 && packageName in RESOURCE_PACKAGES
+        }
     }
 
     override fun isEnabledCondition(prefs: PrefMap) =

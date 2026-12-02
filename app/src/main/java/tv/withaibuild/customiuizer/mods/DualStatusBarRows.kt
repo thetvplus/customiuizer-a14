@@ -1,14 +1,10 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.content.Context
-import android.view.Surface
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
-import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.utils.PrefMap
-import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
-import java.lang.reflect.Method
 import kotlin.math.roundToInt
 
 internal data class DualStatusBarHeight(
@@ -22,34 +18,43 @@ internal data class DualStatusBarHeight(
     }
 
     fun resolve(native: Int, density: Float, safeTop: Int): Rows {
-        val minimum = (16 * density).roundToInt()
+        val minimum = (MIN_ROW_DP * density).roundToInt()
         return Rows(
             (native + ((common + upper) * density).roundToInt()).coerceAtLeast(maxOf(minimum, safeTop)),
-            (native + ((common + lower) * density).roundToInt()).coerceAtLeast(minimum),
+            lowerHeight(density),
             (gap * density).roundToInt(),
         )
     }
 
+    // The system publishes the total. Subtract the same lower-row and spacing budget
+    // to preserve the ROM-sized upper row, including its single native top padding.
     fun split(available: Int, density: Float, nativeTopPadding: Int, safeTop: Int): Rows {
         val spacing = (gap * density).roundToInt().coerceAtMost((available - 2).coerceAtLeast(0))
         val rowSpace = (available - spacing).coerceAtLeast(0)
         if (rowSpace < 2) return Rows(rowSpace, 0, spacing)
-        val adjustment = ((common + upper) * density).roundToInt() -
-            ((common + lower) * density).roundToInt()
-        val minimum = (16 * density).roundToInt().coerceAtLeast(1)
+        val minimum = (MIN_ROW_DP * density).roundToInt()
         val minimumUpper = maxOf(1, safeTop, minimum - nativeTopPadding).coerceAtMost(rowSpace - 1)
-        val maximumUpper = (rowSpace - minimum).coerceAtLeast(minimumUpper)
-        val upperHeight = ((rowSpace + adjustment - nativeTopPadding) / 2)
-            .coerceIn(minimumUpper, maximumUpper)
-        return Rows(upperHeight, rowSpace - upperHeight, spacing)
+        val lowerHeight = lowerHeight(density).coerceIn(1, rowSpace - minimumUpper)
+        return Rows(rowSpace - lowerHeight, lowerHeight, spacing)
     }
 
+    private fun lowerHeight(density: Float): Int =
+        ((LOWER_ROW_DP + common + lower).coerceAtLeast(MIN_ROW_DP) * density).roundToInt().coerceAtLeast(1)
+
     companion object {
+        private const val LOWER_ROW_DP = 21
+        private const val MIN_ROW_DP = 16
+
+        const val COMMON_PREF = "system_statusbar_dualrows_height"
+        const val UPPER_PREF = "system_statusbar_dualrows_upper_height"
+        const val LOWER_PREF = "system_statusbar_dualrows_lower_height"
+        const val GAP_PREF = "system_statusbar_dualrows_gap"
+
         fun read(prefs: PrefMap) = DualStatusBarHeight(
-            prefs.getInt("system_statusbar_dualrows_height", 12).coerceIn(0, 24) - 12,
-            prefs.getInt("system_statusbar_dualrows_upper_height", 12).coerceIn(0, 24) - 12,
-            prefs.getInt("system_statusbar_dualrows_lower_height", 12).coerceIn(0, 24) - 12,
-            prefs.getInt("system_statusbar_dualrows_gap", 0).coerceIn(0, 12),
+            prefs.getInt(COMMON_PREF, 12).coerceIn(0, 24) - 12,
+            prefs.getInt(UPPER_PREF, 12).coerceIn(0, 24) - 12,
+            prefs.getInt(LOWER_PREF, 12).coerceIn(0, 24) - 12,
+            prefs.getInt(GAP_PREF, 0).coerceIn(0, 12),
         )
     }
 }
@@ -63,6 +68,9 @@ internal class DualStatusBarRows(
     private val height: DualStatusBarHeight,
     private val upper: LinearLayout,
     private val lower: LinearLayout,
+    private val upperStart: View,
+    private val upperEnd: View,
+    private val cutoutSpace: View?,
     offsetDp: Float,
 ) : FrameLayout(context) {
     private var offsetPx = offsetDp * resources.displayMetrics.density
@@ -105,7 +113,35 @@ internal class DualStatusBarRows(
         val bottom = (-offset).coerceAtLeast(0)
         applyVerticalPadding(upper, top, bottom)
         applyVerticalPadding(lower, top, bottom)
+        alignUpperCutout(MeasureSpec.getSize(widthMeasureSpec))
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun alignUpperCutout(width: Int) {
+        val space = cutoutSpace ?: return
+        if (space.parent !== upper || space.visibility != VISIBLE) return
+        val bounds = rootWindowInsets?.displayCutout?.boundingRectTop ?: return
+        val host = parent as? View ?: return
+        val start = host.paddingLeft + (layoutParams as LayoutParams).leftMargin + paddingLeft
+        val leftWidth = bounds.left - start
+        val rightWidth = start + width - paddingLeft - paddingRight - bounds.right
+        if (bounds.isEmpty || leftWidth <= 0 || rightWidth <= 0) return
+
+        val leading = upperStart.layoutParams as LinearLayout.LayoutParams
+        val trailing = upperEnd.layoutParams as LinearLayout.LayoutParams
+        if (leading.width != 0 || trailing.width != 0 || leading.weight <= 0f || trailing.weight <= 0f) return
+        val rtl = upper.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val first = if (rtl) trailing else leading
+        val last = if (rtl) leading else trailing
+        val spacer = space.layoutParams as LinearLayout.LayoutParams
+        val totalWeight = first.weight + last.weight
+        val weight = totalWeight * leftWidth / (leftWidth + rightWidth)
+        if (spacer.width != bounds.width() || first.weight != weight) {
+            spacer.width = bounds.width()
+            first.weight = weight
+            last.weight = totalWeight - weight
+            upper.forceLayout()
+        }
     }
 
     private fun applyVerticalPadding(row: LinearLayout, top: Int, bottom: Int) {
@@ -114,32 +150,4 @@ internal class DualStatusBarRows(
         }
     }
 
-    companion object {
-        fun nativeHeightHooks(loader: ClassLoader, height: DualStatusBarHeight): List<Pair<Method, MethodHook>> {
-            val utils = XposedHelpers.findClass("com.android.internal.policy.SystemBarUtils", loader)
-            val current = utils.getDeclaredMethod("getStatusBarHeight", Context::class.java)
-            val rotated = utils.getDeclaredMethod("getStatusBarHeightForRotation", Context::class.java, Int::class.javaPrimitiveType)
-            fun hook(rotationAware: Boolean) = object : MethodHook() {
-                override fun after(callback: AfterHookCallback) {
-                    if (callback.getThrowable() != null) return
-                    val native = callback.getResult() as Int
-                    if (native <= 0) return
-                    val context = callback.getArg(0) as Context
-                    val safeTop = if (height.common + height.upper < 0) {
-                        val display = context.display
-                        val cutout = display.cutout
-                        val rotation = if (rotationAware) callback.getArg(1) as Int else display.rotation
-                        if (cutout == null) 0 else when ((rotation - display.rotation) and 3) {
-                            Surface.ROTATION_90 -> cutout.safeInsetRight
-                            Surface.ROTATION_180 -> cutout.safeInsetBottom
-                            Surface.ROTATION_270 -> cutout.safeInsetLeft
-                            else -> cutout.safeInsetTop
-                        }
-                    } else 0
-                    callback.setResult(height.resolve(native, context.resources.displayMetrics.density, safeTop).total)
-                }
-            }
-            return listOf(current to hook(false), rotated to hook(true))
-        }
-    }
 }

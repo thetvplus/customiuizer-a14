@@ -1413,4 +1413,5 @@
     <string name="system_statusbar_dualrows_lower">Lower row</string>
     <string name="array_battery_voltage">Voltage</string>
     <string name="array_battery_current_voltage">Current and voltage</string>
+    <string name="system_statusbar_dualrows_restart_device">Restart the device to apply the system status bar height.</string>
 </resources>

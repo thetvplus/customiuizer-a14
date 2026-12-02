@@ -960,6 +960,7 @@ object SystemUIStatusBarHooks {
                     clipChildren = false
                 }
                 left.setTag("mStatusBarLeftContainer")
+                left.gravity = (left.gravity and Gravity.VERTICAL_GRAVITY_MASK.inv()) or Gravity.CENTER_VERTICAL
                 val rightParams = right.layoutParams
                 upper.removeView(right)
                 upper.addView(upperRight, rightIndex, rightParams)
@@ -980,7 +981,7 @@ object SystemUIStatusBarHooks {
                 }
                 val density = context.resources.displayMetrics
                 left.setPaddingRelative(
-                    StatusBarHeightConfig.dpToPx(layout.firstRowLeftPadding, density), left.paddingTop,
+                    left.paddingStart + StatusBarHeightConfig.dpToPx(layout.firstRowLeftPadding, density), left.paddingTop,
                     left.paddingEnd, left.paddingBottom,
                 )
                 upperRight.setPaddingRelative(0, 0,
@@ -989,7 +990,8 @@ object SystemUIStatusBarHooks {
                 val index = parent.indexOfChild(upper)
                 val params = upper.layoutParams
                 parent.removeView(upper)
-                val rows = DualStatusBarRows(context, height, upper, lower, offset).apply {
+                val cutoutSpace = XposedHelpers.getObjectField(sbView, "mCutoutSpace") as? View
+                val rows = DualStatusBarRows(context, height, upper, lower, left, upperRight, cutoutSpace, offset).apply {
                     id = upper.id
                     setPaddingRelative(upper.paddingStart, upper.paddingTop, upper.paddingEnd, upper.paddingBottom)
                 }
@@ -1018,8 +1020,7 @@ object SystemUIStatusBarHooks {
                 }
             }
         }
-        val hooks = DualStatusBarRows.nativeHeightHooks(loader, height) + (inflate to mountRows)
-        check(PreparedHookBatch().install(hooks).isActive)
+        check(ModuleHelper.hookMethod(inflate, mountRows) != null)
         installStatusBarViewLifecycleHook(lpparam)
     }
 
@@ -2737,15 +2738,34 @@ object SystemUIStatusBarHooks {
     @JvmStatic
     fun HorizMarginHook(lpparam: PackageReadyParam) {
         ensureStatusBarLayoutRuntimeState()
+        val provider = XposedHelpers.findClass("com.android.systemui.statusbar.phone.StatusBarContentInsetsProvider", lpparam.classLoader)
+        val dualRows = MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
+        val contextField = if (dualRows) XposedHelpers.findField(provider, "context") else null
         val horizHook = object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
                 val layout = currentOrBuildStatusBarLayoutSnapshot()
-                val leftMarginPx = HookUtils.dp2px(layout.horizMarginLeft.toFloat()).toInt()
-                val rightMarginPx = HookUtils.dp2px(layout.horizMarginRight.toFloat()).toInt()
-                callback.returnAndSkip(Pair(leftMarginPx, rightMarginPx))
+                val context = contextField?.get(callback.getThisObject()) as? Context
+                val density = context?.resources?.displayMetrics?.density
+                val leftMarginPx = density?.let { (layout.horizMarginLeft * it).toInt() }
+                    ?: HookUtils.dp2px(layout.horizMarginLeft.toFloat()).toInt()
+                val rightMarginPx = density?.let { (layout.horizMarginRight * it).toInt() }
+                    ?: HookUtils.dp2px(layout.horizMarginRight.toFloat()).toInt()
+                val cutout = context?.display?.cutout
+                if (cutout == null) {
+                    callback.returnAndSkip(Pair(leftMarginPx, rightMarginPx))
+                    return
+                }
+                val bounds = cutout.boundingRectTop
+                val screenWidth = context.resources.displayMetrics.widthPixels
+                val cornerLeft = if (bounds.left == 0) bounds.right else 0
+                val cornerRight = if (bounds.right == screenWidth) screenWidth - bounds.left else 0
+                callback.returnAndSkip(Pair(
+                    maxOf(leftMarginPx, cutout.safeInsetLeft, cornerLeft),
+                    maxOf(rightMarginPx, cutout.safeInsetRight, cornerRight),
+                ))
             }
         }
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.StatusBarContentInsetsProvider", lpparam.classLoader, "getStatusBarContentInsetsForCurrentRotation", horizHook)
+        ModuleHelper.findAndHookMethod(provider, "getStatusBarContentInsetsForCurrentRotation", horizHook)
     }
 
     @JvmStatic

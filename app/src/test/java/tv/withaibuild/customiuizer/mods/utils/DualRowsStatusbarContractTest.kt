@@ -13,9 +13,17 @@ class DualRowsStatusbarContractTest {
     fun rowsUseNativeHeightAndOwnTheirIndividualSpace() {
         val config = DualStatusBarHeight(common = 2, upper = 3, lower = -1, gap = 4)
         val rows = config.resolve(native = 100, density = 2f, safeTop = 90)
-        assertEquals(220, rows.total)
-        assertEquals(DualStatusBarHeight.Rows(110, 102, 8), rows)
-        assertEquals(DualStatusBarHeight.Rows(96, 102, 8), config.split(206, 2f, 14, 76))
+        assertEquals(162, rows.total)
+        assertEquals(DualStatusBarHeight.Rows(110, 44, 8), rows)
+        assertEquals(DualStatusBarHeight.Rows(96, 44, 8), config.split(148, 2f, 14, 76))
+    }
+
+    @Test
+    fun defaultLowerRowDoesNotRepeatTheUpperCutoutBudget() {
+        val config = DualStatusBarHeight(0, 0, 0, 0)
+        val rows = config.resolve(native = 100, density = 2.86875f, safeTop = 100)
+        assertEquals(DualStatusBarHeight.Rows(100, 60, 0), rows)
+        assertEquals(DualStatusBarHeight.Rows(64, 60, 0), config.split(124, 2.86875f, 36, 64))
     }
 
     @Test

@@ -26,7 +26,11 @@ class DualRowsNotificationAndBatteryTest {
             val context = activity.get()
             val upper = LinearLayout(context)
             val lower = LinearLayout(context)
-            val rows = DualStatusBarRows(context, DualStatusBarHeight(0, 0, 0, 8), upper, lower, 0f)
+            val start = View(context).also { upper.addView(it) }
+            val end = View(context).also { upper.addView(it) }
+            val rows = DualStatusBarRows(
+                context, DualStatusBarHeight(0, 0, 0, 8), upper, lower, start, end, null, 0f,
+            )
             rows.updateWindowBounds(112, 0f)
             rows.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY))

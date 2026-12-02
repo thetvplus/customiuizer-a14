@@ -15,7 +15,7 @@
           "attributes": {
             "android:key": "pref_key_system_statusbar_dualrows",
             "android:title": "@string/system_statusbar_dualrows_title",
-            "android:summary": "@string/system_statusbar_dualrows_summ"
+            "android:summary": "@string/system_statusbar_dualrows_restart_device"
           }
         },
         {
@@ -76,7 +76,7 @@
             "android:key": "pref_key_system_statusbar_dualrows_height",
             "android:title": "@string/system_statusbar_dualrows_height_title",
             "android:dependency": "pref_key_system_statusbar_dualrows",
-            "android:summary": "@string/needs_systemui_restart",
+            "android:summary": "@string/system_statusbar_dualrows_restart_device",
             "app:indentLevel": "1",
             "android:defaultValue": "12",
             "app:minValue": "0",
@@ -93,7 +93,7 @@
             "android:key": "pref_key_system_statusbar_dualrows_upper_height",
             "android:title": "@string/system_statusbar_dualrows_upper_height_title",
             "android:dependency": "pref_key_system_statusbar_dualrows",
-            "android:summary": "@string/needs_systemui_restart",
+            "android:summary": "@string/system_statusbar_dualrows_restart_device",
             "app:indentLevel": "1",
             "android:defaultValue": "12",
             "app:minValue": "0",
@@ -110,7 +110,7 @@
             "android:key": "pref_key_system_statusbar_dualrows_lower_height",
             "android:title": "@string/system_statusbar_dualrows_lower_height_title",
             "android:dependency": "pref_key_system_statusbar_dualrows",
-            "android:summary": "@string/needs_systemui_restart",
+            "android:summary": "@string/system_statusbar_dualrows_restart_device",
             "app:indentLevel": "1",
             "android:defaultValue": "12",
             "app:minValue": "0",
@@ -127,7 +127,7 @@
             "android:key": "pref_key_system_statusbar_dualrows_gap",
             "android:title": "@string/system_statusbar_dualrows_gap_title",
             "android:dependency": "pref_key_system_statusbar_dualrows",
-            "android:summary": "@string/needs_systemui_restart",
+            "android:summary": "@string/system_statusbar_dualrows_restart_device",
             "app:indentLevel": "1",
             "android:defaultValue": "0",
             "app:minValue": "0",

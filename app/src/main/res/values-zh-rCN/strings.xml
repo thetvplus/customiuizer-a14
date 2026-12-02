@@ -1389,4 +1389,5 @@
     <string name="system_statusbar_dualrows_lower">下栏</string>
     <string name="array_battery_voltage">电压</string>
     <string name="array_battery_current_voltage">电流和电压</string>
+    <string name="system_statusbar_dualrows_restart_device">重启手机后应用系统状态栏高度。</string>
 </resources>

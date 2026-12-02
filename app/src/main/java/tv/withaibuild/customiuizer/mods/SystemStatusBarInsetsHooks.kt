@@ -12,6 +12,7 @@ import tv.withaibuild.customiuizer.mods.statusbarheight.InsetsTypeEncoding
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightAbi
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightEffect
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightRuntime
+import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResources
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResolver
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
@@ -401,7 +402,10 @@ object SystemStatusBarInsetsHooks {
 
         var config = StatusBarHeightConfig.currentState()
 
-        if (dualRowsWindow) return chain.proceed()
+        if (dualRowsWindow) {
+            isStatusBarWindow(win, effect) // Keep the owner for resource-change traversal.
+            return chain.proceed()
+        }
         if (!config.enabled) {
             // Disabled path must not perform status-bar discovery on unknown WindowStates.
             // Only a previously identified status bar gets its original height restored.
@@ -531,7 +535,8 @@ object SystemStatusBarInsetsHooks {
 
         // One snapshot for the entire post-proceed callback.
         val config = StatusBarHeightConfig.currentState()
-        if (!config.enabled || dualRowsWindow) return result
+        val dualRows = dualRowsWindow
+        if (!config.enabled && !dualRows) return result
 
         try {
             val args = chain.args
@@ -545,11 +550,16 @@ object SystemStatusBarInsetsHooks {
             val originalInsetTop = nonDecorInsets.top
             val originalFrameTop = nonDecorFrame.top
 
-            val configuredPx = args[0]?.let { displayContent ->
-                val metrics = effect.readDisplayContentMetrics(displayContent)
-                if (metrics == null) config.configuredPx
-                else StatusBarHeightConfig.configuredPxFor(config.configuredDp, metrics)
-            } ?: config.configuredPx
+            val metrics = args[0]?.let(effect::readDisplayContentMetrics)
+            val configuredPx = if (dualRows) {
+                val width = args[2] as? Int ?: return result
+                val height = args[3] as? Int ?: return result
+                StatusBarHeightResources.dualHeightPx(width > height, metrics?.density ?: config.density)
+                    ?: return result
+            } else {
+                metrics?.let { StatusBarHeightConfig.configuredPxFor(config.configuredDp, it) }
+                    ?: config.configuredPx
+            }
 
             val newInsetTop = computeNonDecorTop(originalInsetTop, configuredPx, true)
             if (newInsetTop == originalInsetTop) return result
@@ -658,7 +668,7 @@ object SystemStatusBarInsetsHooks {
     }
 
     @JvmStatic
-    internal fun requestStatusBarTraversal() {
+    internal fun requestStatusBarTraversal(force: Boolean = false) {
         val effect = statusBarHeightEffect ?: return
         val win = statusBarHeightRuntime.latestKnownStatusBar?.get() ?: return
         try {
@@ -668,7 +678,7 @@ object SystemStatusBarInsetsHooks {
 
             val newGen = StatusBarHeightConfig.generation.get()
             val lastGen = statusBarHeightRuntime.lastRefreshGeneration.getAndSet(newGen)
-            if (lastGen == newGen) {
+            if (!force && lastGen == newGen) {
                 logLive("refresh coalesced gen=$newGen", "refresh")
                 return
             }

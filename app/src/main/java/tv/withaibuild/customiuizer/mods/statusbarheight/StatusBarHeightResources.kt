@@ -4,12 +4,20 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.AssetManager
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.hardware.display.DisplayManager
 import android.os.Handler
+import android.view.Display
 import android.net.Uri
 import android.util.TypedValue
 import io.github.libxposed.api.XposedInterface
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.PrefsProvider
+import tv.withaibuild.customiuizer.mods.DualStatusBarHeight
+import tv.withaibuild.customiuizer.mods.SystemStatusBarInsetsHooks
+import tv.withaibuild.customiuizer.mods.utils.StatusBarContentGeometry
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
@@ -19,6 +27,7 @@ import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.Helpers
 import java.lang.ref.WeakReference
 import java.io.File
+import kotlin.math.roundToInt
 
 /** One platform-owned definition. Desired enabled is ALWAYS false, including on disk.
  * Native updateState validates target/idmap before this module changes only runtime state 2 -> 3.
@@ -31,6 +40,13 @@ internal object StatusBarHeightResources {
         "status_bar_height_portrait", "status_bar_height_landscape")
     private var controller: Controller? = null
     @Volatile private var ready = false
+    @Volatile private var published: Heights? = null
+
+    private data class Heights(val portraitDp: Float, val landscapeDp: Float, val dualRows: Boolean)
+
+    fun dualHeightPx(landscape: Boolean, density: Float): Int? = published?.takeIf { it.dualRows }?.let {
+        ((if (landscape) it.landscapeDp else it.portraitDp) * density).roundToInt()
+    }
 
     /** Called only after the existing invalidation receiver authenticates the module sender.
      * Capacity one integer, owned by this SS feature. A failed IPC retains the last known value.
@@ -60,7 +76,7 @@ internal object StatusBarHeightResources {
                     ?: return chain.proceed()
                 val user = chain.getArg(1) as Int
                 return updateState(clearDesired = { abi.setEnabled.invoke(settings, id, user, false) == true },
-                    proceed = { chain.proceed() }, enabled = { ready && activeHeight() != null && !removed },
+                    proceed = { chain.proceed() }, enabled = { ready && hasActiveHeight() && !removed },
                     readState = { abi.getState.invoke(settings, id, user) as Int },
                     enableRuntime = { abi.setState.invoke(settings, id, user, 3) == true })
             }
@@ -69,7 +85,7 @@ internal object StatusBarHeightResources {
         // while OMS already owns its lock, before native persistence and PM asset updates.
         check(ModuleHelper.hookMethod(abi.updateTargets, object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
-                if (activeHeight() == null || removed) return
+                if (!hasActiveHeight() || removed) return
                 val owner = callback.getThisObject() ?: return
                 val settings = abi.settings.get(owner)
                 val targets = callback.getArg(0) as? Set<*> ?: return
@@ -111,8 +127,36 @@ internal object StatusBarHeightResources {
         if (!removeIdmap() && idmapExists()) return false
         return delete() || !exists()
     }
-    private fun activeHeight(): Int? = MainModule.mPrefs.getInt(StatusBarHeightConfig.PREF_KEY,
-        StatusBarHeightConfig.DEFAULT_SENTINEL).takeIf { it > StatusBarHeightConfig.DEFAULT_SENTINEL }
+    private fun hasActiveHeight(): Boolean = MainModule.mPrefs.let {
+        StatusBarHeightConfig.isEnabled(it) || it.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
+    }
+
+    private fun resolveHeights(context: Context, abi: Access): Heights? {
+        val prefs = MainModule.mPrefs
+        val manual = prefs.getInt(StatusBarHeightConfig.PREF_KEY, StatusBarHeightConfig.DEFAULT_SENTINEL)
+            .takeIf { it > StatusBarHeightConfig.DEFAULT_SENTINEL }
+        if (!prefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)) {
+            return manual?.toFloat()?.let { Heights(it, it, false) }
+        }
+
+        val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        val resources = (display?.let(context::createDisplayContext) ?: context).resources
+        val density = resources.displayMetrics.density
+        val cutout = display?.cutout
+        val vertical = if (cutout == null) 0 else maxOf(cutout.safeInsetTop, cutout.safeInsetBottom)
+        val horizontal = if (cutout == null) 0 else maxOf(cutout.safeInsetLeft, cutout.safeInsetRight)
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val portraitSafeTop = if (landscape) horizontal else vertical
+        val landscapeSafeTop = if (landscape) vertical else horizontal
+        val rows = DualStatusBarHeight.read(prefs)
+        val manualPx = manual?.let { StatusBarHeightConfig.dpToPx(it, resources) }
+        val (portraitNative, landscapeNative) = manualPx?.let { it to it } ?: abi.stockHeights(resources)
+        return Heights(
+            rows.resolve(maxOf(portraitNative, portraitSafeTop), density, portraitSafeTop).total / density,
+            rows.resolve(maxOf(landscapeNative, landscapeSafeTop), density, landscapeSafeTop).total / density,
+            true,
+        )
+    }
 
     private fun attach(owner: Any, abi: Access) {
         if (controller?.owns(owner) == true) return
@@ -128,18 +172,24 @@ internal object StatusBarHeightResources {
         private val handler = XposedHelpers.callStaticMethod(abi.ioThread, "getHandler") as Handler
         private var closed = false
         private var registered = false
-        private var applied: Int? = null
+        private var applied: Heights? = null
         // Normally one old record + one active definition. Revocation may retire both records.
         private val retired = ArrayList<Any>(2)
         private var creationFailed = false
         private val observer = object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) {
-                if (key == null || key == StatusBarHeightConfig.PREF_KEY) schedule()
+                when (key) {
+                    null, StatusBarHeightConfig.PREF_KEY, StatusBarContentGeometry.DUAL_ROWS_PREF,
+                    DualStatusBarHeight.COMMON_PREF, DualStatusBarHeight.UPPER_PREF,
+                    DualStatusBarHeight.LOWER_PREF, DualStatusBarHeight.GAP_PREF -> schedule()
+                }
             }
         }
         private val uninstall = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = ModuleHelper.guarded {
-                if (intent.action == Intent.ACTION_PACKAGE_FULLY_REMOVED &&
+                if (intent.action == Intent.ACTION_CONFIGURATION_CHANGED) {
+                    if (MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)) schedule()
+                } else if (intent.action == Intent.ACTION_PACKAGE_FULLY_REMOVED &&
                     intent.data?.schemeSpecificPart == Helpers.modulePkg &&
                     intent.getIntExtra(Intent.EXTRA_UID, -1).let { it in 0..99999 } &&
                     !intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
@@ -151,7 +201,8 @@ internal object StatusBarHeightResources {
         private val reconcile = Runnable { ModuleHelper.guarded {
             if (closed) return@guarded
             val service = owner.get() ?: return@guarded
-            val height = if (removed) null else activeHeight()
+            val height = if (removed) null else resolveHeights(context, abi)
+            val hadDualRows = applied?.dualRows == true
             if (applied == height && registered && retired.isEmpty()) return@guarded
             val token = android.os.Binder.clearCallingIdentity()
             try {
@@ -174,8 +225,14 @@ internal object StatusBarHeightResources {
                         creationFailed = true // No unbounded retries/orphans after an uncertain native failure.
                         throw error
                     } else abi.unregister.invoke(impl, abi.id)
+                    val previousHeight = published
+                    published = height
                     try { abi.updateTargets.invoke(service, targets) }
-                    catch (error: Throwable) { creationFailed = true; throw error }
+                    catch (error: Throwable) {
+                        published = previousHeight
+                        creationFailed = true
+                        throw error
+                    }
                     applied = height
                     registered = true
                     if (previous != null) {
@@ -188,7 +245,8 @@ internal object StatusBarHeightResources {
                         if (ModuleHelper.guarded(false) { abi.retire(impl, settings, old) }) cleanup.remove()
                     }
                 }
-                XposedHelpers.log("[StatusBarResources] heightDp=$height desiredEnabled=false")
+                if (hadDualRows || height?.dualRows == true) SystemStatusBarInsetsHooks.requestStatusBarTraversal(force = true)
+                XposedHelpers.log("[StatusBarResources] heights=$height desiredEnabled=false")
             } finally { android.os.Binder.restoreCallingIdentity(token) }
         } }
         fun owns(value: Any) = owner.get() === value
@@ -198,6 +256,8 @@ internal object StatusBarHeightResources {
                 context.registerReceiver(uninstall, IntentFilter(Intent.ACTION_PACKAGE_FULLY_REMOVED).apply {
                     addDataScheme("package")
                 }, null, handler, Context.RECEIVER_EXPORTED)
+                context.registerReceiver(uninstall, IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED),
+                    null, handler, Context.RECEIVER_NOT_EXPORTED)
                 schedule()
             } catch (error: Throwable) { close(); throw error }
         }
@@ -258,7 +318,16 @@ internal object StatusBarHeightResources {
         val targetPackage = XposedHelpers.findField(userPackage, "packageName")
         val targetUser = XposedHelpers.findField(userPackage, "userId")
         private val constructor = builder.getConstructor(String::class.java, String::class.java, String::class.java)
-        private val setValue = method(builder, "setResourceValue", String::class.java, int, int)
+        private val setValue = method(builder, "setResourceValue", String::class.java, int, int, String::class.java)
+        private val asset = type("android.content.res.ApkAssets")
+        private val assetBuilder = type("android.content.res.AssetManager\$Builder")
+        private val createAssets = assetBuilder.getDeclaredConstructor()
+        private val addAsset = method(assetBuilder, "addApkAssets", asset)
+        private val buildAssets = method(assetBuilder, "build")
+        private val assetPath = method(asset, "getAssetPath")
+        private val activeAssets = method(AssetManager::class.java, "getApkAssets")
+        private val encodeDimension = method(TypedValue::class.java, "createComplexDimension",
+            Float::class.javaPrimitiveType!!, int)
         private val build = method(builder, "build")
         private val contents = overlay.declaredFields.single { it.type == internal }.apply { isAccessible = true }
         private val entries = XposedHelpers.findField(internal, "entries")
@@ -275,13 +344,46 @@ internal object StatusBarHeightResources {
                 idmapExists = { idmapExists.invoke(manager, previous) == true },
                 delete = { deleteFabricated.invoke(manager, path) == true }, exists = { File(path).exists() })
         }
-        fun fabricate(dp: Int): Any {
+        @Suppress("DEPRECATION")
+        fun stockHeights(resources: Resources): Pair<Int, Int> {
+            val builder = createAssets.newInstance()
+            for (asset in activeAssets.invoke(resources.assets) as Array<*>) {
+                val path = assetPath.invoke(asset) as String
+                // Keep the ROM's assets and theme overlays. Drop only our own published value
+                // so recomputing after configuration changes cannot feed the total back in.
+                if (path.contains("/android-$overlayName-") || path.contains("@android-$overlayName-")) continue
+                addAsset.invoke(builder, asset)
+            }
+            return (buildAssets.invoke(builder) as AssetManager).use { assets ->
+                val config = Configuration(resources.configuration).apply { orientation = Configuration.ORIENTATION_PORTRAIT }
+                val stock = Resources(assets, resources.displayMetrics, config)
+                val id = stock.getIdentifier("status_bar_height_default", "dimen", "android")
+                require(id != 0)
+                val portrait = stock.getDimensionPixelSize(id)
+                config.orientation = Configuration.ORIENTATION_LANDSCAPE
+                stock.updateConfiguration(config, resources.displayMetrics)
+                portrait to stock.getDimensionPixelSize(id)
+            }
+        }
+
+        fun fabricate(height: Heights): Any {
             val instance = constructor.newInstance("android", overlayName, "android")
-            require(dp in 1..0x7fffff)
-            val complex = (dp shl 8) or TypedValue.COMPLEX_UNIT_DIP // Signed 23.0 mantissa, dip unit.
-            for (dimension in dimensions) setValue.invoke(instance, "android:dimen/$dimension", TypedValue.TYPE_INT_DEC, complex)
-            // This ROM's public builder accepts integers only. Change the newly built entries,
-            // never a framework static or shared object, to the actual dimension wire type.
+            fun set(dimension: String, value: Float, configuration: String?) {
+                val complex = encodeDimension.invoke(null, value, TypedValue.COMPLEX_UNIT_DIP) as Int
+                setValue.invoke(instance, "android:dimen/$dimension", TypedValue.TYPE_INT_DEC, complex, configuration)
+            }
+            for (dimension in dimensions) {
+                when (dimension) {
+                    "status_bar_height_portrait" -> set(dimension, height.portraitDp, null)
+                    "status_bar_height_landscape" -> set(dimension, height.landscapeDp, null)
+                    else -> {
+                        set(dimension, height.portraitDp, null)
+                        if (height.landscapeDp != height.portraitDp) set(dimension, height.landscapeDp, "land")
+                    }
+                }
+            }
+            // The A14 builder accepts integers only. Change the newly fabricated entries
+            // to the dimension wire type before publishing the overlay.
             val result = requireNotNull(contents.get(build.invoke(instance)))
             for (value in entries.get(result) as List<*>) dataType.setInt(value, TypedValue.TYPE_DIMENSION)
             return result
