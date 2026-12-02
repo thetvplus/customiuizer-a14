@@ -7,8 +7,8 @@ import android.widget.LinearLayout
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.utils.PrefMap
-import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import java.lang.reflect.Method
 import kotlin.math.roundToInt
 
 internal data class DualStatusBarHeight(
@@ -115,7 +115,7 @@ internal class DualStatusBarRows(
     }
 
     companion object {
-        fun installNativeHeight(loader: ClassLoader, height: DualStatusBarHeight) {
+        fun nativeHeightHooks(loader: ClassLoader, height: DualStatusBarHeight): List<Pair<Method, MethodHook>> {
             val utils = XposedHelpers.findClass("com.android.internal.policy.SystemBarUtils", loader)
             val current = utils.getDeclaredMethod("getStatusBarHeight", Context::class.java)
             val rotated = utils.getDeclaredMethod("getStatusBarHeightForRotation", Context::class.java, Int::class.javaPrimitiveType)
@@ -139,7 +139,7 @@ internal class DualStatusBarRows(
                     callback.setResult(height.resolve(native, context.resources.displayMetrics.density, safeTop).total)
                 }
             }
-            check(PreparedHookBatch().install(listOf(current to hook(false), rotated to hook(true))).isActive)
+            return listOf(current to hook(false), rotated to hook(true))
         }
     }
 }

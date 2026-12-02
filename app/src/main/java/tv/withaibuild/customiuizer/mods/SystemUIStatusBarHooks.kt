@@ -745,8 +745,10 @@ object SystemUIStatusBarHooks {
                     override fun after(callback: AfterHookCallback) {
                         val sbView = callback.getThisObject() as View
                         statusBarMainHandler.post {
-                            statusBarDisplayRegistry.detach(sbView)
-                            statusBarDisplayRegistry.prune()
+                            if (!sbView.isAttachedToWindow) {
+                                statusBarDisplayRegistry.detach(sbView)
+                                statusBarDisplayRegistry.prune()
+                            }
                         }
                     }
                 },
@@ -792,6 +794,7 @@ object SystemUIStatusBarHooks {
 
         var networkSpeedView: View? = row.findViewWithTag(NETSPEED_ROW2_TAG)
         if (networkSpeedView == null) {
+            val classLoader = netSpeedSecondRowClassLoader ?: return
             val ctx = row.context
             val layoutResId = ctx.resources.getIdentifier("network_speed", "layout", "com.android.systemui")
             if (layoutResId == 0) return
@@ -799,22 +802,7 @@ object SystemUIStatusBarHooks {
             created.tag = NETSPEED_ROW2_TAG
             row.addView(created, 0, LinearLayout.LayoutParams(-2, ViewGroup.LayoutParams.MATCH_PARENT))
 
-            val classLoader = netSpeedSecondRowClassLoader ?: return
-            val DarkIconDispatcher = ModuleHelper.getDepInstance(classLoader, "com.android.systemui.plugins.DarkIconDispatcher")
-            if (DarkIconDispatcher == null) return
-
-            val added = try {
-                XposedHelpers.callMethod(DarkIconDispatcher, "addDarkReceiver", created)
-                true
-            } catch (t: Throwable) {
-                FatalErrors.unwrapAndRethrowIfFatal(t)
-                false
-            }
-            if (added) {
-                state.registrations.register(owner) {
-                    releaseRegistrationSilently(DarkIconDispatcher, "removeDarkReceiver", created, "network-speed-row2")
-                }
-            }
+            CustomTextIconTintRoute.register(created, classLoader, "network-speed-row2")
             networkSpeedView = created
         }
 
@@ -884,32 +872,38 @@ object SystemUIStatusBarHooks {
     }
 
     private fun addDualRowsDeviceInfoIcons(
-        parent: ViewGroup,
-        types: List<Int>,
-        insertAtStart: Boolean,
-        side: String,
+        parent: LinearLayout,
+        iconType: Int,
+        atRight: Boolean,
         classLoader: ClassLoader,
-        sbView: View,
-        state: StatusBarDisplayState<View, LinearLayout>,
     ) {
-        if (types.isEmpty()) return
-        for (iconType in types) {
-            val iconView = createStatusbarTextIcon(
-                parent.context,
-                LinearLayout.LayoutParams(-2, ViewGroup.LayoutParams.MATCH_PARENT),
-                iconType,
-                false,
-            ) ?: return
-            if (insertAtStart) parent.addView(iconView, 0) else parent.addView(iconView)
-            registerStatusbarTextIcon(iconView)
-            if (iconType == 92) {
-                XposedHelpers.log("DeviceInfoMonitor: TYPE92_VIEW_CREATED fromController=false side=$side")
-            }
-            val handle = CustomTextIconTintRoute.register(iconView, classLoader, side)
-            state.registrations.register(sbView) {
-                handle.release("generation-replaced")
-            }
+        val iconView = createStatusbarTextIcon(
+            parent.context,
+            LinearLayout.LayoutParams(-2, ViewGroup.LayoutParams.MATCH_PARENT),
+            iconType,
+            false,
+        ) ?: return
+        if (atRight) parent.addView(iconView, 0) else parent.addView(iconView)
+        registerStatusbarTextIcon(iconView)
+        val side = if (atRight) "right" else "left"
+        if (iconType == 92) {
+            XposedHelpers.log("DeviceInfoMonitor: TYPE92_VIEW_CREATED fromController=false side=$side")
         }
+        CustomTextIconTintRoute.register(iconView, classLoader, side)
+    }
+
+    private fun bindSecondRowOnAttach(owner: View, secondRight: LinearLayout) {
+        val attachment = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = ModuleHelper.guarded {
+                val state = resolveDisplayId(owner)?.let { statusBarDisplayRegistry.bind(owner, it) }
+                    ?: statusBarDisplayRegistry.getOrCreatePending(owner)
+                state.secondRow = WeakReference(secondRight)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) = Unit
+        }
+        secondRight.addOnAttachStateChangeListener(attachment)
+        if (secondRight.isAttachedToWindow) attachment.onViewAttachedToWindow(secondRight)
     }
 
     internal fun addDualRowNotificationArea(row: FrameLayout, area: View) {
@@ -933,9 +927,11 @@ object SystemUIStatusBarHooks {
         val notificationsLower = lower("notifications", true)
         val iconsLower = lower("icons", false)
         val batteryInfoLower = prefs.getStringAsInt("system_statusbar_dualrows_battery_info_row", 0)
-        DualStatusBarRows.installNativeHeight(lpparam.classLoader, height)
+        val loader = lpparam.classLoader
+        val host = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiPhoneStatusBarView", loader)
+        val inflate = host.getDeclaredMethod("onFinishInflate")
         ensureStatusBarLayoutRuntimeState()
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.MiuiPhoneStatusBarView", lpparam.classLoader, "onFinishInflate", object : MethodHook() {
+        val mountRows = object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
                 if (callback.getThrowable() != null) return
                 val sbView = callback.getThisObject() as FrameLayout
@@ -949,8 +945,6 @@ object SystemUIStatusBarHooks {
                 val fullscreen = XposedHelpers.getObjectField(sbView, "mFullscreenStatusBarNotificationIconArea") as View
                 val cutout = XposedHelpers.getObjectField(sbView, "mDripStatusBarNotificationIconArea") as View
 
-                val state = resolveDisplayId(sbView)?.let { statusBarDisplayRegistry.bind(sbView, it) }
-                    ?: statusBarDisplayRegistry.getOrCreatePending(sbView)
                 val layout = currentOrBuildStatusBarLayoutSnapshot()
                 val context = sbView.context
                 val rightIndex = upper.indexOfChild(right)
@@ -1012,21 +1006,20 @@ object SystemUIStatusBarHooks {
                     val group = if (layout.batteryAtRight) {
                         if (onLower) secondRight else upperRight
                     } else if (onLower) lowerLeft else left
-                    addDualRowsDeviceInfoIcons(group, listOf(91), layout.batteryAtRight,
-                        if (layout.batteryAtRight) "right" else "left", lpparam.classLoader, sbView, state)
+                    addDualRowsDeviceInfoIcons(group, 91, layout.batteryAtRight, loader)
                 }
                 if (layout.showDeviceTemp) {
-                    addDualRowsDeviceInfoIcons(if (layout.tempAtRight) secondRight else left, listOf(92),
-                        layout.tempAtRight, if (layout.tempAtRight) "right" else "left",
-                        lpparam.classLoader, sbView, state)
+                    addDualRowsDeviceInfoIcons(if (layout.tempAtRight) secondRight else left, 92, layout.tempAtRight, loader)
                 }
                 XposedHelpers.setAdditionalInstanceField(sbView, "dualRowsLayoutAdded", true)
                 if (layout.netspeedAtSecondRow) {
-                    state.secondRow = WeakReference(secondRight)
+                    bindSecondRowOnAttach(sbView, secondRight)
                     installNetSpeedSecondRowHook(lpparam)
                 }
             }
-        })
+        }
+        val hooks = DualStatusBarRows.nativeHeightHooks(loader, height) + (inflate to mountRows)
+        check(PreparedHookBatch().install(hooks).isActive)
         installStatusBarViewLifecycleHook(lpparam)
     }
 

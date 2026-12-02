@@ -3,6 +3,7 @@ package tv.withaibuild.customiuizer.mods.utils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -93,6 +94,19 @@ class StatusBarDisplayRegistryTest {
         assertSame(pending, bound)
         assertSame(bound, registry.get(0))
         assertEquals(listOf(bound), registry.allStatesSnapshot())
+    }
+
+    @Test
+    fun pendingReplacementDoesNotInheritPreviousOwnersSecondRow() {
+        val registry = StatusBarDisplayRegistry<Any, Any>()
+        val previous = Any()
+        val previousRow = Any()
+        registry.bind(previous, 0).secondRow = WeakReference(previousRow)
+        val replacement = Any()
+        val pending = registry.getOrCreatePending(replacement)
+
+        assertSame(pending, registry.bind(replacement, 0))
+        assertNull(pending.secondRow)
     }
 
     @Test

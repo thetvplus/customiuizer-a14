@@ -702,8 +702,8 @@ object DeviceInfoMonitor {
     ): Properties? {
         val props = DeviceInfoFormatter.readBatteryProps() ?: Properties()
         val content = cfg.batteryContentOpt
-        fun fill(key: String, value: () -> Int?) {
-            if (props.getProperty(key)?.trim()?.toIntOrNull() == null) {
+        fun fill(key: String, valid: (Int) -> Boolean = { true }, value: () -> Int?) {
+            if (props.getProperty(key)?.trim()?.toIntOrNull()?.let(valid) != true) {
                 value()?.let { props.setProperty(key, it.toString()) }
             }
         }
@@ -715,7 +715,7 @@ object DeviceInfoMonitor {
             }
         }
         if (showBattery && content in 2..7 && content != 3) {
-            fill("POWER_SUPPLY_VOLTAGE_NOW") {
+            fill("POWER_SUPPLY_VOLTAGE_NOW", valid = { it > 0 }) {
                 battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
                     ?.takeIf { it in 1..Int.MAX_VALUE / 1000 }?.times(1000)
             }
