@@ -3,7 +3,10 @@ package tv.withaibuild.customiuizer.mods.statusicons
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +66,44 @@ class IosBatteryInkTest {
             assertFalse(ink.draw(Canvas(bitmap), view))
             assertEquals(Color.TRANSPARENT, bitmap.getPixel(5, 5))
         } finally { bitmap.recycle() }
+    }
+
+    @Test fun inlinePercentageCentersItsInkAndRestoresNativeTranslation() {
+        val activity = org.robolectric.Robolectric.buildActivity(android.app.Activity::class.java).setup()
+        val context = activity.get()
+        val host = FrameLayout(context)
+        context.setContentView(host)
+        val icon = View(context)
+        val text = TextView(context).apply {
+            this.text = "100"
+            setSingleLine(true)
+            translationX = 3f
+            translationY = -2f
+        }
+        host.addView(icon)
+        host.addView(text)
+        host.layout(0, 0, 110, 52)
+        icon.layout(4, 4, 92, 48)
+        text.measure(View.MeasureSpec.makeMeasureSpec(88, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(44, View.MeasureSpec.EXACTLY))
+        text.layout(0, 0, 88, 44)
+        val binding = BatteryDigitContrast(icon, text)
+        try {
+            binding.update(100, Color.WHITE, Color.WHITE)
+            val location = IntArray(2).also(text::getLocationInWindow)
+            val iconLocation = IntArray(2).also(icon::getLocationInWindow)
+            val bounds = Rect().apply { text.paint.getTextBounds("100", 0, 3, this) }
+            val scale = minOf(88f / IosBatteryInk.WIDTH, 44f / IosBatteryInk.HEIGHT)
+            val centerX = iconLocation[0] + (88 - IosBatteryInk.WIDTH * scale) / 2 + IosBatteryInk.BODY_CENTER_X * scale
+            assertEquals(centerX, location[0] + text.compoundPaddingLeft +
+                text.layout.getLineLeft(0) + bounds.exactCenterX(), 1.5f)
+            assertEquals(iconLocation[1] + 22f, location[1] + text.baseline + bounds.exactCenterY(), 1.5f)
+        } finally {
+            binding.close()
+            activity.pause().stop().destroy()
+        }
+        assertEquals(3f, text.translationX, 0f)
+        assertEquals(-2f, text.translationY, 0f)
     }
     @Test fun chargingGlyphRemainsOwnedByTheNativeParentOverlay() {
         val view = View(RuntimeEnvironment.getApplication()).apply { layout(0, 0, 88, 44) }

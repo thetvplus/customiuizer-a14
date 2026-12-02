@@ -467,7 +467,18 @@ class PreferenceNavigationUiTest {
                 ReflectionHelpers.ClassParameter.from(String::class.java, sub),
                 ReflectionHelpers.ClassParameter.from(String::class.java, key)))
             settleNavigation()
-            assertTrue(requireNotNull((currentPage() as SubFragment).findPreference<Preference>(key)).isVisible)
+            val page = currentPage() as SubFragment
+            val preference = requireNotNull(page.findPreference<Preference>(key))
+            if (key == "pref_key_system_statusbarheight") {
+                assertFalse(preference.isVisible)
+                val customize = requireNotNull(page.findPreference<CheckBoxPreferenceEx>("pref_key_system_statusbarheight_custom"))
+                assertTrue(customize.isVisible)
+                assertTrue(customize.callChangeListener(true))
+                customize.isChecked = true
+                assertTrue(preference.isVisible)
+            } else {
+                assertTrue(preference.isVisible)
+            }
             pressToolbarBack()
             assertSame(home, currentPage())
         }

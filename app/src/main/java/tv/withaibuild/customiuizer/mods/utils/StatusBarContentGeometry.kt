@@ -10,6 +10,7 @@ package tv.withaibuild.customiuizer.mods.utils
 object StatusBarContentGeometry {
 
     const val PREF_KEY = "system_statusbar_content_vertical_offset"
+    const val DUAL_OFFSET_PREF = "system_statusbar_dualrows_vertical_offset"
     const val RAW_DEFAULT = 20
     const val RAW_SHIFT = 20
     const val DP_DIVIDER = 2f

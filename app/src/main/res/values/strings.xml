@@ -1401,10 +1401,21 @@
     <string name="a14_app_filter_system">System apps</string>
     <string name="a14_app_filter_third_party">Third-party apps</string>
     <string name="a14_app_filter_empty">No matching apps.</string>
-    <string name="system_statusbar_dualrows_height_title">Both rows height adjustment</string>
-    <string name="system_statusbar_dualrows_upper_height_title">Upper row height adjustment</string>
-    <string name="system_statusbar_dualrows_lower_height_title">Lower row height adjustment</string>
+    <string name="system_statusbar_layout_mode_title">Layout mode</string>
+    <string name="system_statusbar_layout_height_title">Height</string>
+    <string name="system_statusbar_single_height_title">Single-row height</string>
+    <string name="system_statusbar_single_height_custom">Customize single-row height</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">Single-row content offset</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">Dual-row content offset</string>
+    <string name="system_statusbar_battery_reading_start_spacing">Gap to preceding content</string>
+    <string name="system_statusbar_battery_reading_end_spacing">Gap to following content</string>
+    <string name="system_statusbar_dualrows_height_title">Total dual-row height</string>
+    <string name="system_statusbar_dualrows_upper_height_title">Upper row height</string>
+    <string name="system_statusbar_dualrows_lower_height_title">Lower row height</string>
     <string name="system_statusbar_dualrows_gap_title">Gap between rows</string>
+    <string name="system_statusbar_dualrows_equation">%1$d + %2$d + %3$d dp</string>
+    <string name="system_statusbar_dualrows_height_note">Upper row + lower row + gap. Changing the total adjusts both rows and keeps the gap.</string>
+    <string name="system_statusbar_dualrows_reset_height">Reset dual-row heights</string>
     <string name="system_statusbar_dualrows_clock_row_title">Clock row</string>
     <string name="system_statusbar_dualrows_notifications_row_title">Notification icons row</string>
     <string name="system_statusbar_dualrows_icons_row_title">System icons, signal, Wi-Fi, battery and Duo row</string>
@@ -1413,5 +1424,5 @@
     <string name="system_statusbar_dualrows_lower">Lower row</string>
     <string name="array_battery_voltage">Voltage</string>
     <string name="array_battery_current_voltage">Current and voltage</string>
-    <string name="system_statusbar_dualrows_restart_device">Restart the device to apply the system status bar height.</string>
+    <string name="system_statusbar_dualrows_restart_device">Restart the device after switching between single and dual rows.</string>
 </resources>

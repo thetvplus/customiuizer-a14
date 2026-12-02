@@ -44,6 +44,8 @@ internal object CurrentPreferenceContract {
         "pref_key_qs_autorotate_state",
         // Retained verbatim for old backups; the mode key takes precedence after upgrade.
         "pref_key_system_island_waveform",
+        "pref_key_system_statusbar_dualrows_dimensions",
+        "pref_key_system_statusbarheight_saved",
     )
 
     val LEGACY_MIGRATIONS = mapOf(

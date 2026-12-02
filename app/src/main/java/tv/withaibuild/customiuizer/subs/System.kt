@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.MultiSelectListPreference
+import androidx.preference.TwoStatePreference
 import miui.os.Build
 import tv.withaibuild.customiuizer.PrefsProvider
 import tv.withaibuild.customiuizer.R
@@ -64,6 +65,10 @@ class System : SubFragment() {
             showVolumeOptions(style?.value)
         }
         if (sub == "pref_key_system_island_layout_cat") configureIslandOffsetRange()
+        if (sub == "pref_key_system_statusbar_layout_cat") configureStatusBarHeights()
+        if (sub == "pref_key_system_statusbar_duo_cat" || sub == "pref_key_system_statusbar_batterystyle_cat") {
+            configureBatteryStyleToggles()
+        }
         if (sub == "pref_key_system_cat_toasts") {
             val position = findPreference<ListPreferenceEx>("pref_key_system_toast_position")
             fun showOffset(value: Any?) {
@@ -87,6 +92,31 @@ class System : SubFragment() {
             updateDetailedNetSpeedOptions(
                 findPreference<ListPreferenceEx>("pref_key_system_detailednetspeed_style")?.value
             )
+        }
+    }
+
+    private fun configureBatteryStyleToggles() {
+        val preferences = AppHelper.appPrefs ?: return
+        val keys = listOf("pref_key_system_statusbar_duo", "pref_key_system_statusbar_batterystyle",
+            "pref_key_system_statusbar_ios_battery")
+        val active = keys.filter { preferences.getBoolean(it, false) }
+        if (active.size > 1) {
+            preferences.edit().apply { active.drop(1).forEach { putBoolean(it, false) } }.apply()
+        }
+        for (key in keys) {
+            val toggle = findPreference<TwoStatePreference>(key) ?: continue
+            toggle.isChecked = preferences.getBoolean(key, false)
+            toggle.setOnPreferenceChangeListener { _, enabled ->
+                if (enabled == true) {
+                    val edit = preferences.edit()
+                    for (other in keys) edit.putBoolean(other, key == other)
+                    edit.apply()
+                    for (other in keys) {
+                        if (other != key) findPreference<TwoStatePreference>(other)?.isChecked = false
+                    }
+                }
+                true
+            }
         }
     }
 

@@ -12,24 +12,52 @@ internal data class DualStatusBarHeight(
     val upper: Int,
     val lower: Int,
     val gap: Int,
+    val dimensions: Dimensions? = null,
 ) {
+    data class Dimensions(val upper: Int, val lower: Int, val gap: Int) {
+        fun encode() = "$upper,$lower,$gap"
+
+        companion object {
+            fun decode(value: String): Dimensions? {
+                val fields = value.split(',')
+                if (fields.size != 3) return null
+                val upper = fields[0].toIntOrNull()?.takeIf { it in 0..MAX_UPPER_DP } ?: return null
+                val lower = fields[1].toIntOrNull()?.takeIf { it in MIN_ROW_DP..MAX_LOWER_DP } ?: return null
+                val gap = fields[2].toIntOrNull()?.takeIf { it in 0..MAX_GAP_DP } ?: return null
+                return Dimensions(upper.takeIf { it >= MIN_ROW_DP } ?: 0, lower, gap)
+            }
+        }
+    }
+
     data class Rows(val upper: Int, val lower: Int, val gap: Int) {
         val total: Int get() = upper + lower + gap
+
+        fun withTotal(total: Int, minimumUpper: Int): Rows {
+            val change = total - this.total
+            val rowSpace = total - gap
+            val lowerBound = maxOf(minimumUpper, rowSpace - MAX_LOWER_DP)
+            val upperBound = minOf(MAX_UPPER_DP, rowSpace - MIN_ROW_DP)
+            val newUpper = (upper + change / 2).coerceIn(lowerBound, upperBound)
+            return Rows(newUpper, rowSpace - newUpper, gap)
+        }
     }
 
     fun resolve(native: Int, density: Float, safeTop: Int): Rows {
         val minimum = (MIN_ROW_DP * density).roundToInt()
+        val explicitUpper = dimensions?.upper?.takeIf { it != 0 }
         return Rows(
-            (native + ((common + upper) * density).roundToInt()).coerceAtLeast(maxOf(minimum, safeTop)),
+            (explicitUpper?.let { (it * density).roundToInt() }
+                ?: (native + ((if (dimensions == null) common + upper else 0) * density).roundToInt()))
+                .coerceAtLeast(maxOf(minimum, safeTop)),
             lowerHeight(density),
-            (gap * density).roundToInt(),
+            spacing(density),
         )
     }
 
     // The system publishes the total. Subtract the same lower-row and spacing budget
     // to preserve the ROM-sized upper row, including its single native top padding.
     fun split(available: Int, density: Float, nativeTopPadding: Int, safeTop: Int): Rows {
-        val spacing = (gap * density).roundToInt().coerceAtMost((available - 2).coerceAtLeast(0))
+        val spacing = spacing(density).coerceAtMost((available - 2).coerceAtLeast(0))
         val rowSpace = (available - spacing).coerceAtLeast(0)
         if (rowSpace < 2) return Rows(rowSpace, 0, spacing)
         val minimum = (MIN_ROW_DP * density).roundToInt()
@@ -39,22 +67,35 @@ internal data class DualStatusBarHeight(
     }
 
     private fun lowerHeight(density: Float): Int =
-        ((LOWER_ROW_DP + common + lower).coerceAtLeast(MIN_ROW_DP) * density).roundToInt().coerceAtLeast(1)
+        ((dimensions?.lower ?: (LOWER_ROW_DP + common + lower).coerceAtLeast(MIN_ROW_DP)) * density)
+            .roundToInt().coerceAtLeast(1)
+
+    private fun spacing(density: Float) = ((dimensions?.gap ?: gap) * density).roundToInt()
+
+    fun usesNativeUpper() = dimensions?.let { it.upper == 0 } ?: (common + upper == 0)
 
     companion object {
-        private const val LOWER_ROW_DP = 21
-        private const val MIN_ROW_DP = 16
+        const val LOWER_ROW_DP = 21
+        const val MIN_ROW_DP = 16
+        const val MAX_UPPER_DP = 100
+        const val MAX_LOWER_DP = 80
+        const val MAX_GAP_DP = 24
 
         const val COMMON_PREF = "system_statusbar_dualrows_height"
         const val UPPER_PREF = "system_statusbar_dualrows_upper_height"
         const val LOWER_PREF = "system_statusbar_dualrows_lower_height"
         const val GAP_PREF = "system_statusbar_dualrows_gap"
+        const val DIMENSIONS_PREF = "system_statusbar_dualrows_dimensions"
+
+        fun isHeightPreference(key: String?) =
+            key == DIMENSIONS_PREF || key == COMMON_PREF || key == UPPER_PREF || key == LOWER_PREF || key == GAP_PREF
 
         fun read(prefs: PrefMap) = DualStatusBarHeight(
             prefs.getInt(COMMON_PREF, 12).coerceIn(0, 24) - 12,
             prefs.getInt(UPPER_PREF, 12).coerceIn(0, 24) - 12,
             prefs.getInt(LOWER_PREF, 12).coerceIn(0, 24) - 12,
             prefs.getInt(GAP_PREF, 0).coerceIn(0, 12),
+            Dimensions.decode(prefs.getString(DIMENSIONS_PREF, "")),
         )
     }
 }
@@ -65,7 +106,7 @@ internal data class DualStatusBarHeight(
  */
 internal class DualStatusBarRows(
     context: Context,
-    private val height: DualStatusBarHeight,
+    private var height: DualStatusBarHeight,
     private val upper: LinearLayout,
     private val lower: LinearLayout,
     private val upperStart: View,
@@ -87,10 +128,11 @@ internal class DualStatusBarRows(
         addView(lower, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    fun updateWindowBounds(height: Int, offset: Float) {
-        if (windowHeight == height && offsetPx == offset) return
-        windowHeight = height
+    fun updateWindowBounds(window: Int, offset: Float, dimensions: DualStatusBarHeight = height) {
+        if (windowHeight == window && offsetPx == offset && height == dimensions) return
+        windowHeight = window
         offsetPx = offset
+        height = dimensions
         requestLayout()
     }
 

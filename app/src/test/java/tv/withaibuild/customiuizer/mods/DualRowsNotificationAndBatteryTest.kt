@@ -15,10 +15,34 @@ import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import tv.withaibuild.customiuizer.mods.utils.DeviceInfoMonitor
 import tv.withaibuild.customiuizer.mods.utils.DeviceInfoMonitorState
+import tv.withaibuild.customiuizer.mods.statusicons.BatteryReadingText
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DualRowsNotificationAndBatteryTest {
+    @Test
+    fun batteryReadingUsesSpacingOnlyWhenTheAdjacentSlotDrawsContent() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val lane = LinearLayout(context).apply { tag = BatteryReadingText.LANE }
+        val left = FrameLayout(context).also { lane.addView(it) }
+        val icon = View(context).also { left.addView(it) }
+        val reading = BatteryReadingText(context).apply {
+            text = "378 mA"
+            setNeighborSpacing(12, 9)
+        }
+        lane.addView(FrameLayout(context).apply { addView(reading) })
+        fun measure() {
+            reading.forceLayout()
+            reading.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.AT_MOST))
+        }
+        measure()
+        assertEquals(12, reading.paddingStart)
+        assertEquals(0, reading.paddingEnd)
+        icon.visibility = View.GONE
+        measure()
+        assertEquals(0, reading.paddingStart)
+    }
     @Test
     fun rowsRespectConfiguredGapAndStayInsideTheWindowBound() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup()

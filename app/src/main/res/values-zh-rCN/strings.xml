@@ -1377,10 +1377,20 @@
     <string name="a14_app_filter_system">系统应用</string>
     <string name="a14_app_filter_third_party">第三方应用</string>
     <string name="a14_app_filter_empty">没有符合条件的应用。</string>
-    <string name="system_statusbar_dualrows_height_title">上下栏统一高度调整</string>
-    <string name="system_statusbar_dualrows_upper_height_title">上栏高度微调</string>
-    <string name="system_statusbar_dualrows_lower_height_title">下栏高度微调</string>
+    <string name="system_statusbar_layout_mode_title">布局模式</string>
+    <string name="system_statusbar_layout_height_title">高度</string>
+    <string name="system_statusbar_single_height_title">单排状态栏高度</string>
+    <string name="system_statusbar_single_height_custom">自定义单排高度</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">单排内容垂直偏移</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">双排内容垂直偏移</string>
+    <string name="system_statusbar_battery_reading_start_spacing">与前一项的间距</string>
+    <string name="system_statusbar_battery_reading_end_spacing">与后一项的间距</string>
+    <string name="system_statusbar_dualrows_height_title">双排状态栏总高</string>
+    <string name="system_statusbar_dualrows_upper_height_title">上栏高度</string>
+    <string name="system_statusbar_dualrows_lower_height_title">下栏高度</string>
     <string name="system_statusbar_dualrows_gap_title">上下栏间距</string>
+    <string name="system_statusbar_dualrows_height_note">上栏＋下栏＋间距。调整总高会联动上下栏，保留间距。</string>
+    <string name="system_statusbar_dualrows_reset_height">恢复双排默认高度</string>
     <string name="system_statusbar_dualrows_clock_row_title">时间所在栏</string>
     <string name="system_statusbar_dualrows_notifications_row_title">通知图标所在栏</string>
     <string name="system_statusbar_dualrows_icons_row_title">系统图标、信号、Wi-Fi、电池和三合一图标所在栏</string>
@@ -1389,5 +1399,5 @@
     <string name="system_statusbar_dualrows_lower">下栏</string>
     <string name="array_battery_voltage">电压</string>
     <string name="array_battery_current_voltage">电流和电压</string>
-    <string name="system_statusbar_dualrows_restart_device">重启手机后应用系统状态栏高度。</string>
+    <string name="system_statusbar_dualrows_restart_device">切换单排或双排后需重启手机。</string>
 </resources>

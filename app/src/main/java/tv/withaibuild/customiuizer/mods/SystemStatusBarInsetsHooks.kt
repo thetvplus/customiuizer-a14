@@ -195,15 +195,14 @@ object SystemStatusBarInsetsHooks {
 
     /** `WindowManager.LayoutParams.TYPE_STATUS_BAR` = 2000. */
     private const val TYPE_STATUS_BAR = 2000
-    @Volatile private var dualRowsWindow = false
+    @Volatile internal var dualRowsWindow = false
+        private set
 
     /** The display-aware preference observer installed in system_server. */
     private val statusBarHeightObserver = object : ModuleHelper.PreferenceObserver {
         override fun onChange(key: String?) {
-            if (key != null && key != StatusBarHeightConfig.PREF_KEY &&
-                key != StatusBarContentGeometry.DUAL_ROWS_PREF) return
+            if (dualRowsWindow || (key != null && key != StatusBarHeightConfig.PREF_KEY)) return
             try {
-                dualRowsWindow = MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
                 val oldGen = StatusBarHeightConfig.generation.get()
                 val change = StatusBarHeightConfig.reconfigure(MainModule.mPrefs)
                 val newGen = StatusBarHeightConfig.generation.get()

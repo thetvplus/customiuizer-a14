@@ -167,6 +167,13 @@ open class SubFragment : PreferenceFragmentBase() {
         highlightKey = null
     }
 
+    internal fun redirectPreferenceHighlight(from: String, to: String) {
+        if (highlightKey != from) return
+        val target = findPreference<Preference>(to) as? PreferenceState ?: return
+        highlightKey = to
+        target.applyHighlight()
+    }
+
     /** Editors explicitly persist their own draft; navigation and ordinary settings need no view traversal. */
     open fun saveSharedPrefs() = Unit
     open fun loadSharedPrefs() = Unit

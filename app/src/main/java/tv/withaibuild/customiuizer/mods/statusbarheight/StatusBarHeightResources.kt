@@ -17,7 +17,6 @@ import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.PrefsProvider
 import tv.withaibuild.customiuizer.mods.DualStatusBarHeight
 import tv.withaibuild.customiuizer.mods.SystemStatusBarInsetsHooks
-import tv.withaibuild.customiuizer.mods.utils.StatusBarContentGeometry
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
@@ -49,7 +48,7 @@ internal object StatusBarHeightResources {
     }
 
     /** Called only after the existing invalidation receiver authenticates the module sender.
-     * Capacity one integer, owned by this SS feature. A failed IPC retains the last known value.
+     * A failed IPC retains the last known geometry.
      */
     fun committedPreference(context: Context): Map<String, Any> {
         val current = controller ?: return emptyMap()
@@ -60,9 +59,15 @@ internal object StatusBarHeightResources {
                     PrefsProvider.COMMITTED_HEIGHT, null, null)
                 val value = result?.takeIf { it.containsKey(PrefsProvider.HEIGHT_DP) }?.getInt(PrefsProvider.HEIGHT_DP)
                 if (value != null && value in StatusBarHeightConfig.DEFAULT_SENTINEL..80) current.committedHeight = value
+                result?.getString(PrefsProvider.DUAL_HEIGHT_DIMENSIONS)?.let {
+                    current.committedDualDimensions = DualStatusBarHeight.Dimensions.decode(it)?.encode().orEmpty()
+                }
             }
         } finally { android.os.Binder.restoreCallingIdentity(token) }
-        return mapOf("pref_key_" + StatusBarHeightConfig.PREF_KEY to current.committedHeight)
+        return mapOf(
+            "pref_key_" + StatusBarHeightConfig.PREF_KEY to current.committedHeight,
+            "pref_key_" + DualStatusBarHeight.DIMENSIONS_PREF to current.committedDualDimensions,
+        )
     }
 
     fun install(loader: ClassLoader) = ModuleHelper.guarded {
@@ -127,15 +132,14 @@ internal object StatusBarHeightResources {
         if (!removeIdmap() && idmapExists()) return false
         return delete() || !exists()
     }
-    private fun hasActiveHeight(): Boolean = MainModule.mPrefs.let {
-        StatusBarHeightConfig.isEnabled(it) || it.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
-    }
+    private fun hasActiveHeight(): Boolean = SystemStatusBarInsetsHooks.dualRowsWindow ||
+        StatusBarHeightConfig.isEnabled(MainModule.mPrefs)
 
     private fun resolveHeights(context: Context, abi: Access): Heights? {
         val prefs = MainModule.mPrefs
         val manual = prefs.getInt(StatusBarHeightConfig.PREF_KEY, StatusBarHeightConfig.DEFAULT_SENTINEL)
             .takeIf { it > StatusBarHeightConfig.DEFAULT_SENTINEL }
-        if (!prefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)) {
+        if (!SystemStatusBarInsetsHooks.dualRowsWindow) {
             return manual?.toFloat()?.let { Heights(it, it, false) }
         }
 
@@ -149,8 +153,7 @@ internal object StatusBarHeightResources {
         val portraitSafeTop = if (landscape) horizontal else vertical
         val landscapeSafeTop = if (landscape) vertical else horizontal
         val rows = DualStatusBarHeight.read(prefs)
-        val manualPx = manual?.let { StatusBarHeightConfig.dpToPx(it, resources) }
-        val (portraitNative, landscapeNative) = manualPx?.let { it to it } ?: abi.stockHeights(resources)
+        val (portraitNative, landscapeNative) = abi.stockHeights(resources)
         return Heights(
             rows.resolve(maxOf(portraitNative, portraitSafeTop), density, portraitSafeTop).total / density,
             rows.resolve(maxOf(landscapeNative, landscapeSafeTop), density, landscapeSafeTop).total / density,
@@ -167,6 +170,7 @@ internal object StatusBarHeightResources {
     private class Controller(serviceOwner: Any, private val abi: Access) : AutoCloseable {
         @Volatile var committedHeight = MainModule.mPrefs.getInt(StatusBarHeightConfig.PREF_KEY,
             StatusBarHeightConfig.DEFAULT_SENTINEL)
+        @Volatile var committedDualDimensions = MainModule.mPrefs.getString(DualStatusBarHeight.DIMENSIONS_PREF, "")
         private val owner = WeakReference(serviceOwner)
         private val context = XposedHelpers.callMethod(serviceOwner, "getContext") as Context
         private val handler = XposedHelpers.callStaticMethod(abi.ioThread, "getHandler") as Handler
@@ -178,17 +182,15 @@ internal object StatusBarHeightResources {
         private var creationFailed = false
         private val observer = object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) {
-                when (key) {
-                    null, StatusBarHeightConfig.PREF_KEY, StatusBarContentGeometry.DUAL_ROWS_PREF,
-                    DualStatusBarHeight.COMMON_PREF, DualStatusBarHeight.UPPER_PREF,
-                    DualStatusBarHeight.LOWER_PREF, DualStatusBarHeight.GAP_PREF -> schedule()
-                }
+                val dual = SystemStatusBarInsetsHooks.dualRowsWindow
+                if (key == null || if (dual) DualStatusBarHeight.isHeightPreference(key)
+                    else key == StatusBarHeightConfig.PREF_KEY) schedule()
             }
         }
         private val uninstall = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = ModuleHelper.guarded {
                 if (intent.action == Intent.ACTION_CONFIGURATION_CHANGED) {
-                    if (MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)) schedule()
+                    if (SystemStatusBarInsetsHooks.dualRowsWindow) schedule()
                 } else if (intent.action == Intent.ACTION_PACKAGE_FULLY_REMOVED &&
                     intent.data?.schemeSpecificPart == Helpers.modulePkg &&
                     intent.getIntExtra(Intent.EXTRA_UID, -1).let { it in 0..99999 } &&

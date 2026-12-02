@@ -177,24 +177,38 @@ internal class IosBatteryInk {
         // branch, selected here as an Android ratio, not the measured 16 Pro default.
         // The rounded frame is an Android approximation. The parent meter owns
         // charging glyphs; drawing another bolt here would duplicate its overlay.
-        val scale = minOf(width / 22f, height / 11.5f)
+        val scale = minOf(width / WIDTH, height / HEIGHT)
         // Keep the physical stroke at a whole pixel at fractional display densities.
         // Paths remain cached in unit space; only the paint width follows the allocation.
         outline.strokeWidth = scale.roundToInt().coerceAtLeast(1) / scale
         val saved = canvas.save()
         try {
-            canvas.translate(view.paddingLeft + (width - 22f * scale) * .5f,
-                view.paddingTop + (height - 11.5f * scale) * .5f)
+            canvas.translate(view.paddingLeft + (width - WIDTH * scale) * .5f,
+                view.paddingTop + (height - HEIGHT * scale) * .5f)
             canvas.scale(scale, scale)
             canvas.drawPath(frame, body)
-            canvas.drawPath(frame, outline)
+            val inline = digits != null
+            if (!inline) canvas.drawPath(frame, outline)
             canvas.drawPath(terminal, cap)
             val clip = canvas.save()
             try {
-                canvas.clipRect(1.8f, 1.8f, 1.8f + 16.7f * level / 100f, 9.7f)
-                canvas.drawPath(content, fill)
+                if (inline) {
+                    canvas.clipRect(0f, 0f, inlineFillEdge(level), HEIGHT)
+                    canvas.drawPath(frame, fill)
+                } else {
+                    canvas.clipRect(1.8f, 1.8f, 1.8f + 16.7f * level / 100f, 9.7f)
+                    canvas.drawPath(content, fill)
+                }
             } finally { canvas.restoreToCount(clip) }
         } finally { canvas.restoreToCount(saved) }
         return true
+    }
+
+    companion object {
+        const val WIDTH = 22f
+        const val HEIGHT = 11.5f
+        const val BODY_CENTER_X = .5f + 19.3f / 2f
+
+        fun inlineFillEdge(level: Int): Float = .5f + 19.3f * level / 100f
     }
 }

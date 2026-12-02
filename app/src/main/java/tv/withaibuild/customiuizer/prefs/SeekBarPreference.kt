@@ -181,6 +181,7 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
     }
 
     private fun saveValue() {
+        if (!isPersistent) return
         val k = key ?: return
         if (values.contains(getValue())) AppHelper.appPrefs?.edit()?.putInt(k, getValue())?.apply()
     }

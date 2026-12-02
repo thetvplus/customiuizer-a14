@@ -38,6 +38,7 @@ import tv.withaibuild.customiuizer.mods.utils.DeviceInfoMonitor
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.statusbariconvisibility.StatusBarIconVisibilityEffect
 import tv.withaibuild.customiuizer.mods.statusbariconvisibility.StatusBarIconVisibilityResolver
+import tv.withaibuild.customiuizer.mods.statusicons.BatteryReadingText
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.HookInstallStateMachine
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -531,7 +532,8 @@ object SystemUIStatusBarHooks {
         leftMargin = HookUtils.dp2px(leftMargin * 0.5f).toInt()
         var rightMargin = MainModule.mPrefs.getInt("system_statusbar_${subKey}_rightmargin", 8)
         rightMargin = HookUtils.dp2px(rightMargin * 0.5f).toInt()
-        iconTextView.setPaddingRelative(leftMargin, 0, rightMargin, 0)
+        if (iconTextView is BatteryReadingText) iconTextView.setNeighborSpacing(leftMargin, rightMargin)
+        else iconTextView.setPaddingRelative(leftMargin, 0, rightMargin, 0)
         val verticalOffset = MainModule.mPrefs.getInt("system_statusbar_${subKey}_verticaloffset", 8)
         val offsetPx = if (verticalOffset != 8) {
             HookUtils.dp2px((verticalOffset - 8) * 0.5f)
@@ -573,7 +575,7 @@ object SystemUIStatusBarHooks {
         val type = DeviceInfoMonitor.resolveNetworkSpeedViewClass(mContext.classLoader) ?: return null
         val iconView = XposedHelpers.newInstance(type, mContext) as LinearLayout
         iconView.tag = "slot_text_icon"
-        val number = TextView(mContext).apply {
+        val number = (if (iconType == 91) BatteryReadingText(mContext) else TextView(mContext)).apply {
             tag = "network_speed_number"
             gravity = android.view.Gravity.CENTER_VERTICAL
             textDirection = View.TEXT_DIRECTION_LOCALE
@@ -876,6 +878,7 @@ object SystemUIStatusBarHooks {
         iconType: Int,
         atRight: Boolean,
         classLoader: ClassLoader,
+        before: View? = null,
     ) {
         val iconView = createStatusbarTextIcon(
             parent.context,
@@ -883,7 +886,12 @@ object SystemUIStatusBarHooks {
             iconType,
             false,
         ) ?: return
-        if (atRight) parent.addView(iconView, 0) else parent.addView(iconView)
+        val index = when {
+            atRight -> 0
+            before?.parent === parent -> parent.indexOfChild(before)
+            else -> -1
+        }
+        parent.addView(iconView, index)
         registerStatusbarTextIcon(iconView)
         val side = if (atRight) "right" else "left"
         if (iconType == 92) {
@@ -915,7 +923,8 @@ object SystemUIStatusBarHooks {
     fun DualRowsStatusbarHook(lpparam: PackageReadyParam, prefs: PrefMap) {
         val height = DualStatusBarHeight.read(prefs)
         val offset = StatusBarContentGeometry.resolveOffsetDp(
-            prefs.getInt(StatusBarContentGeometry.PREF_KEY, StatusBarContentGeometry.RAW_DEFAULT),
+            prefs.getInt(StatusBarContentGeometry.DUAL_OFFSET_PREF,
+                prefs.getInt(StatusBarContentGeometry.PREF_KEY, StatusBarContentGeometry.RAW_DEFAULT)),
         )
         fun lower(component: String, default: Boolean) =
             when (prefs.getStringAsInt("system_statusbar_dualrows_${component}_row", 0)) {
@@ -949,13 +958,20 @@ object SystemUIStatusBarHooks {
                 val context = sbView.context
                 val rightIndex = upper.indexOfChild(right)
                 val lower = LinearLayout(context)
-                val lowerLeft = LinearLayout(context).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
-                val secondRight = LinearLayout(context).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+                val lowerLeft = LinearLayout(context).apply {
+                    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    tag = BatteryReadingText.LANE
+                }
+                val secondRight = LinearLayout(context).apply {
+                    gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                    tag = BatteryReadingText.LANE
+                }
                 val leftWeight = layout.dualRowsLeftRatio.coerceIn(3, 7).toFloat()
                 lower.addView(lowerLeft, LinearLayout.LayoutParams(0, -1, leftWeight))
                 lower.addView(secondRight, LinearLayout.LayoutParams(0, -1, 10f - leftWeight))
                 val upperRight = LinearLayout(context).apply {
                     id = right.id
+                    tag = BatteryReadingText.LANE
                     gravity = Gravity.END or Gravity.CENTER_VERTICAL
                     clipChildren = false
                 }
@@ -965,14 +981,15 @@ object SystemUIStatusBarHooks {
                 upper.removeView(right)
                 upper.addView(upperRight, rightIndex, rightParams)
                 XposedHelpers.setObjectField(sbView, "mSystemIconArea", upperRight)
-                if (notificationsLower) {
+                val lowerNotifications = if (notificationsLower) {
                     (fullscreen.parent as? ViewGroup)?.removeView(fullscreen)
                     (cutout.parent as? ViewGroup)?.removeView(cutout)
                     val notifications = FrameLayout(context)
                     addDualRowNotificationArea(notifications, fullscreen)
                     addDualRowNotificationArea(notifications, cutout)
                     lowerLeft.addView(notifications, LinearLayout.LayoutParams(0, -1, 1f))
-                }
+                    notifications
+                } else null
                 while (right.childCount > 0) {
                     val child = right.getChildAt(0)
                     right.removeViewAt(0)
@@ -1008,7 +1025,8 @@ object SystemUIStatusBarHooks {
                     val group = if (layout.batteryAtRight) {
                         if (onLower) secondRight else upperRight
                     } else if (onLower) lowerLeft else left
-                    addDualRowsDeviceInfoIcons(group, 91, layout.batteryAtRight, loader)
+                    // The flexible notification host consumes remaining width after the readings.
+                    addDualRowsDeviceInfoIcons(group, 91, layout.batteryAtRight, loader, lowerNotifications)
                 }
                 if (layout.showDeviceTemp) {
                     addDualRowsDeviceInfoIcons(if (layout.tempAtRight) secondRight else left, 92, layout.tempAtRight, loader)

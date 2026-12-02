@@ -6,8 +6,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import tv.withaibuild.customiuizer.mods.DualStatusBarHeight
+import tv.withaibuild.customiuizer.utils.PrefMap
 
 class DualRowsStatusbarContractTest {
+
+    @Test
+    fun totalResizesBothRowsAndKeepsTheGapWithinPhysicalLimits() {
+        val rows = DualStatusBarHeight.Rows(35, 21, 4)
+        assertEquals(DualStatusBarHeight.Rows(39, 25, 4), rows.withTotal(68, 35))
+        assertEquals(DualStatusBarHeight.Rows(35, 16, 4), rows.withTotal(55, 35))
+        assertEquals(DualStatusBarHeight.Rows(100, 80, 4), rows.withTotal(184, 35))
+    }
+
+    @Test
+    fun atomicDimensionsWinOverLegacyOffsetsAndRespectCutoutFloor() {
+        val prefs = PrefMap().apply {
+            put(StatusBarHeightConfig.PREF_KEY, 80)
+            put(DualStatusBarHeight.COMMON_PREF, 24)
+            put(DualStatusBarHeight.LOWER_PREF, 24)
+            put(DualStatusBarHeight.DIMENSIONS_PREF, DualStatusBarHeight.Dimensions(30, 24, 3).encode())
+        }
+        val density = 2.86875f
+        val config = DualStatusBarHeight.read(prefs)
+        val rows = config.resolve(100, density, 100)
+        assertEquals(DualStatusBarHeight.Rows(100, 69, 9), rows)
+        assertEquals(DualStatusBarHeight.Rows(64, 69, 9), config.split(rows.total - 36, density, 36, 64))
+    }
 
     @Test
     fun rowsUseNativeHeightAndOwnTheirIndividualSpace() {

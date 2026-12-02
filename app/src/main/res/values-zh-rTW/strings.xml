@@ -1367,5 +1367,19 @@
     <string name="a14_app_filter_system">系統應用程式</string>
     <string name="a14_app_filter_third_party">第三方應用程式</string>
     <string name="a14_app_filter_empty">找不到符合條件的應用程式。</string>
-    <string name="system_statusbar_dualrows_restart_device">重新啟動手機後套用系統狀態列高度。</string>
+    <string name="system_statusbar_layout_mode_title">版面模式</string>
+    <string name="system_statusbar_layout_height_title">高度</string>
+    <string name="system_statusbar_single_height_title">單排狀態列高度</string>
+    <string name="system_statusbar_single_height_custom">自訂單排高度</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">單排內容垂直位移</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">雙排內容垂直位移</string>
+    <string name="system_statusbar_battery_reading_start_spacing">與前一項的間距</string>
+    <string name="system_statusbar_battery_reading_end_spacing">與後一項的間距</string>
+    <string name="system_statusbar_dualrows_height_title">雙排狀態列總高度</string>
+    <string name="system_statusbar_dualrows_upper_height_title">上排高度</string>
+    <string name="system_statusbar_dualrows_lower_height_title">下排高度</string>
+    <string name="system_statusbar_dualrows_gap_title">上下排間距</string>
+    <string name="system_statusbar_dualrows_height_note">上排＋下排＋間距。調整總高度會同步調整上下排，保留間距。</string>
+    <string name="system_statusbar_dualrows_reset_height">還原雙排預設高度</string>
+    <string name="system_statusbar_dualrows_restart_device">切換單排或雙排後須重新啟動手機。</string>
 </resources>
