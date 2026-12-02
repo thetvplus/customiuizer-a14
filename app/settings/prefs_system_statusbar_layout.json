@@ -19,15 +19,6 @@
           }
         },
         {
-          "type": "toggle",
-          "attributes": {
-            "android:key": "pref_key_system_statusbar_dualrows_clock_span2rows",
-            "android:dependency": "pref_key_system_statusbar_dualrows",
-            "app:indentLevel": "1",
-            "android:title": "@string/system_statusbar_clock_spread2rows_title"
-          }
-        },
-        {
           "type": "slider",
           "attributes": {
             "android:key": "pref_key_system_statusbar_dualrows_left_ratio",
@@ -77,6 +68,128 @@
             "app:maxValue": "40",
             "app:stepValue": "1",
             "app:format": "%s dp"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_height",
+            "android:title": "@string/system_statusbar_dualrows_height_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "12",
+            "app:minValue": "0",
+            "app:maxValue": "24",
+            "app:stepValue": "1",
+            "app:format": "%s dp",
+            "app:negativeShift": "12",
+            "app:showplus": "true"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_upper_height",
+            "android:title": "@string/system_statusbar_dualrows_upper_height_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "12",
+            "app:minValue": "0",
+            "app:maxValue": "24",
+            "app:stepValue": "1",
+            "app:format": "%s dp",
+            "app:negativeShift": "12",
+            "app:showplus": "true"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_lower_height",
+            "android:title": "@string/system_statusbar_dualrows_lower_height_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "12",
+            "app:minValue": "0",
+            "app:maxValue": "24",
+            "app:stepValue": "1",
+            "app:format": "%s dp",
+            "app:negativeShift": "12",
+            "app:showplus": "true"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_gap",
+            "android:title": "@string/system_statusbar_dualrows_gap_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "0",
+            "app:minValue": "0",
+            "app:maxValue": "12",
+            "app:stepValue": "1",
+            "app:format": "%s dp"
+          }
+        },
+        {
+          "type": "choice",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_clock_row",
+            "android:title": "@string/system_statusbar_dualrows_clock_row_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "0",
+            "android:entries": "@array/statusbar_dualrows_entries",
+            "android:entryValues": "@array/statusbar_dualrows_values",
+            "app:valueAsSummary": "true"
+          }
+        },
+        {
+          "type": "choice",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_notifications_row",
+            "android:title": "@string/system_statusbar_dualrows_notifications_row_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "0",
+            "android:entries": "@array/statusbar_dualrows_entries",
+            "android:entryValues": "@array/statusbar_dualrows_values",
+            "app:valueAsSummary": "true"
+          }
+        },
+        {
+          "type": "choice",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_icons_row",
+            "android:title": "@string/system_statusbar_dualrows_icons_row_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "0",
+            "android:entries": "@array/statusbar_dualrows_entries",
+            "android:entryValues": "@array/statusbar_dualrows_values",
+            "app:valueAsSummary": "true"
+          }
+        },
+        {
+          "type": "choice",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_battery_info_row",
+            "android:title": "@string/system_statusbar_dualrows_battery_info_row_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "0",
+            "android:entries": "@array/statusbar_dualrows_entries",
+            "android:entryValues": "@array/statusbar_dualrows_values",
+            "app:valueAsSummary": "true"
           }
         }
       ]

@@ -20,10 +20,31 @@ import tv.withaibuild.customiuizer.mods.utils.DeviceInfoMonitorState
 @Config(sdk = [34])
 class DualRowsNotificationAndBatteryTest {
     @Test
+    fun rowsRespectConfiguredGapAndStayInsideTheWindowBound() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup()
+        try {
+            val context = activity.get()
+            val upper = LinearLayout(context)
+            val lower = LinearLayout(context)
+            val rows = DualStatusBarRows(context, DualStatusBarHeight(0, 0, 0, 8), upper, lower, 0f)
+            rows.updateWindowBounds(112, 0f)
+            rows.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY))
+            rows.layout(0, 0, 400, 200)
+            val gap = (8 * context.resources.displayMetrics.density + .5f).toInt()
+            assertEquals(gap, lower.top - upper.bottom)
+            assertEquals(112, lower.bottom)
+            assertEquals(400, lower.width)
+        } finally {
+            activity.pause().stop().destroy()
+        }
+    }
+
+    @Test
     fun nativeCutoutSwitchKeepsBothNotificationHostsMeasurable() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup()
         try {
-            val row = LinearLayout(activity.get()).apply { orientation = LinearLayout.VERTICAL }
+            val row = FrameLayout(activity.get())
             val full = FrameLayout(row.context)
             val cutout = FrameLayout(row.context).apply {
                 layoutParams = LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)

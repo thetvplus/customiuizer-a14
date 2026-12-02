@@ -165,8 +165,14 @@ object StatusBarContentGeometryHooks {
                 if (windowHeight <= 0) return
                 val lp = view.layoutParams ?: return
                 val offset = currentOffsetPx(view)
-                val dualRows = MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
-                val customLayout = dualRows || abs(offset) >= .5f
+                val dualRows = XposedHelpers.getAdditionalInstanceField(view, "dualRowsLayoutAdded") == true
+                if (dualRows) {
+                    applyContainer(view, nextWindow, true)
+                    val rows = view.findViewById<View>(statusBarContentsId(view)) as? DualStatusBarRows
+                    rows?.updateWindowBounds(windowHeight, offset)
+                    return
+                }
+                val customLayout = abs(offset) >= .5f
                 val customHeight = MainModule.mPrefs.getInt(
                     StatusBarHeightConfig.PREF_KEY, StatusBarHeightConfig.DEFAULT_SENTINEL,
                 ) > StatusBarHeightConfig.DEFAULT_SENTINEL
@@ -212,12 +218,23 @@ object StatusBarContentGeometryHooks {
         private fun applyContents(
             view: View, windowHeight: Int, nativeOwnerHeight: Int, dualRows: Boolean, offset: Float,
         ) {
+            val id = statusBarContentsId(view)
+            val next = if (id != 0) view.findViewById<View>(id)
+                else (view as? ViewGroup)?.getChildAt(0)
+            applyContentsGeometry(next, windowHeight, nativeOwnerHeight, dualRows, offset)
+        }
+
+        private fun statusBarContentsId(view: View): Int {
             if (!contentsIdResolved) {
                 contentsId = view.resources.getIdentifier(CONTENTS_ID, "id", PACKAGE_SYSTEMUI)
                 contentsIdResolved = true
             }
-            val next = if (contentsId != 0) view.findViewById<View>(contentsId)
-                else (view as? ViewGroup)?.getChildAt(0)
+            return contentsId
+        }
+
+        private fun applyContentsGeometry(
+            next: View?, windowHeight: Int, nativeOwnerHeight: Int, dualRows: Boolean, offset: Float,
+        ) {
             if (content?.get() !== next) {
                 releaseContents()
                 content = next?.let { WeakReference(it) }

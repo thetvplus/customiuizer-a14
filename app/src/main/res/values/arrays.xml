@@ -680,6 +680,8 @@
 		<item>@string/array_current</item>
 		<item>@string/array_temp_power</item>
 		<item>@string/array_power_current</item>
+		<item>@string/array_battery_voltage</item>
+		<item>@string/array_battery_current_voltage</item>
 	</string-array>
 
 	<string-array name="devicetempdetails">
@@ -868,4 +870,15 @@
         <item>120</item>
         <item>125</item>
     </string-array>
+	<string-array name="battery_details_values">
+		<item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item>
+	</string-array>
+	<string-array name="statusbar_dualrows_entries">
+		<item>@string/array_default</item>
+		<item>@string/system_statusbar_dualrows_upper</item>
+		<item>@string/system_statusbar_dualrows_lower</item>
+	</string-array>
+	<string-array name="statusbar_dualrows_values">
+		<item>0</item><item>1</item><item>2</item>
+	</string-array>
 </resources>

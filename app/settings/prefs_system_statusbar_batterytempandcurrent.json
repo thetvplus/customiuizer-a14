@@ -31,7 +31,7 @@
                 "android:key": "pref_key_system_statusbar_batterytempandcurrent_content",
                 "android:title": "@string/system_statusbar_batterytempandcurrent_content_title",
                 "android:entries": "@array/batterydetails",
-                "android:entryValues": "@array/five_state_val",
+                "android:entryValues": "@array/battery_details_values",
                 "app:valueAsSummary": "true",
                 "android:defaultValue": "1"
               }

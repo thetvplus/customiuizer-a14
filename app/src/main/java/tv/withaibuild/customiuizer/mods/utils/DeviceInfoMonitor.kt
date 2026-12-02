@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -91,10 +92,10 @@ object DeviceInfoMonitor {
             batteryTempDecimal = batteryTempDecimal,
             batteryFixCurrentRatio = batteryFixCurrentRatio,
             batteryPositive = batteryPositive,
-            batterySingleRow = batterySingleRow,
+            batterySingleRow = dualRows || batterySingleRow,
             batteryReverseOrder = batteryReverseOrder,
             batteryHideUnit = batteryHideUnit,
-            deviceTempSingleRow = deviceTempSingleRow,
+            deviceTempSingleRow = dualRows || deviceTempSingleRow,
             deviceTempReverseOrder = deviceTempReverseOrder,
             deviceTempHideUnit = deviceTempHideUnit,
             batteryContentOpt = batteryContentOpt,
@@ -134,7 +135,7 @@ object DeviceInfoMonitor {
     private var activeBgHandler: Handler? = null
     private var screenReceiver: BroadcastReceiver? = null
 
-    private var chargeUtilsClass: Class<*>? = null
+    @Volatile private var batteryBroadcast: Intent? = null
     private var lpClassLoader: ClassLoader? = null
 
     private val preferenceObserver = object : ModuleHelper.PreferenceObserver {
@@ -175,10 +176,6 @@ object DeviceInfoMonitor {
             }
             hookNetworkSpeedView(lpparam, networkSpeedViewClass)
             XposedHelpers.log("DeviceInfoMonitor: NETWORK_SPEED_VIEW_CLASS=$networkSpeedViewClass")
-        }
-
-        if (cfg.showBatteryDetail && cfg.batteryInCharge) {
-            chargeUtilsClass = DeviceInfoChargeVisibility.resolveChargeUtilsClass(lpparam.classLoader)
         }
 
         // Icon slot placement is a StatusBarIconController concern and is skipped when DualRows
@@ -252,9 +249,6 @@ object DeviceInfoMonitor {
     private fun onConfigMayHaveChanged() {
         val mPrefs = MainModule.mPrefs ?: return
         val newConfig = buildConfig(mPrefs)
-        if (newConfig.showBatteryDetail && newConfig.batteryInCharge && chargeUtilsClass == null) {
-            chargeUtilsClass = lpClassLoader?.let { DeviceInfoChargeVisibility.resolveChargeUtilsClass(it) }
-        }
         synchronized(monitorLock) {
             config = newConfig
             activeMainHandler?.removeMessages(UPDATE_MESSAGE)
@@ -529,6 +523,13 @@ object DeviceInfoMonitor {
                 synchronized(monitorLock) {
                     if (screenReceiver !== this) return@guarded
                     when (intent.action) {
+                        Intent.ACTION_BATTERY_CHANGED -> {
+                            val wasCharging = charging(batteryBroadcast)
+                            batteryBroadcast = intent
+                            if (config?.batteryInCharge == true && wasCharging != charging(intent)) {
+                                requestImmediateTickLocked()
+                            }
+                        }
                         Intent.ACTION_SCREEN_ON -> {
                             monitorState.screenOn = true
                             requestImmediateTickLocked()
@@ -542,11 +543,12 @@ object DeviceInfoMonitor {
                 }
             }
         }.also { receiver ->
-            context.registerReceiver(
+            batteryBroadcast = context.registerReceiver(
                 receiver,
                 IntentFilter().apply {
                     addAction(Intent.ACTION_SCREEN_ON)
                     addAction(Intent.ACTION_SCREEN_OFF)
+                    addAction(Intent.ACTION_BATTERY_CHANGED)
                 },
                 Context.RECEIVER_NOT_EXPORTED
             )
@@ -556,6 +558,7 @@ object DeviceInfoMonitor {
     private fun stopScreenReceiverLocked() {
         val receiver = screenReceiver ?: return
         screenReceiver = null
+        batteryBroadcast = null
         try {
             activeContext?.unregisterReceiver(receiver)
         } catch (oom: OutOfMemoryError) {
@@ -591,12 +594,6 @@ object DeviceInfoMonitor {
     private fun doMonitorTick(mContext: Context, cfg: ConfigSnapshot, handlerId: Long) {
         if (!monitorState.screenOn || !cfg.hasDeviceInfoWork || cfg !== config) return
         if (!monitorState.isActiveBg(handlerId)) return
-
-        val powerMgr = mContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        if (powerMgr != null && !powerMgr.isInteractive) {
-            monitorState.screenOn = false
-            return
-        }
 
         try {
             val data = readDeviceData(mContext, cfg, handlerId)
@@ -654,14 +651,17 @@ object DeviceInfoMonitor {
     private fun readDeviceData(mContext: Context, cfg: ConfigSnapshot, handlerId: Long): DeviceData? {
         if (!monitorState.isActiveBg(handlerId)) return null
 
-        val shouldShowBattery = if (cfg.showBatteryDetail) shouldShowBatteryInfo(cfg) else false
+        val battery = batteryBroadcast
+        val shouldShowBattery = cfg.showBatteryDetail && (!cfg.batteryInCharge || charging(battery))
         val shouldShowTemp = cfg.showDeviceTemp
         val needBatteryTemp = shouldShowTemp && DeviceInfoFormatter.needsBatteryTemperature(cfg.deviceTempContentOpt)
         val needCpuTemp = shouldShowTemp && DeviceInfoFormatter.needsCpuTemperature(cfg.deviceTempContentOpt)
 
         if (!shouldShowBattery && !shouldShowTemp) return DeviceData(false, "", false, "")
 
-        val props: Properties? = if (shouldShowBattery || needBatteryTemp) DeviceInfoFormatter.readBatteryProps() else null
+        val props = if (shouldShowBattery || needBatteryTemp) {
+            readBatteryProps(mContext, battery, cfg, shouldShowBattery, needBatteryTemp)
+        } else null
         val cpuProps: String? = if (needCpuTemp) DeviceInfoFormatter.readCpuTemp(ModuleHelper.getCPUThermalId()) else null
 
         val batteryFailed = shouldShowBattery && props == null
@@ -686,84 +686,53 @@ object DeviceInfoMonitor {
         val deviceText = if (shouldShowTemp) DeviceInfoFormatter.formatDeviceInfo(fmtCfg, props, cpuProps) else ""
 
         return DeviceData(
-            batteryShow = shouldShowBattery,
+            batteryShow = shouldShowBattery && batteryText.isNotEmpty(),
             batteryText = batteryText,
             tempShow = shouldShowTemp && deviceText.isNotEmpty(),
             tempText = deviceText
         )
     }
 
-    private fun shouldShowBatteryInfo(cfg: ConfigSnapshot): Boolean {
-        if (!cfg.batteryInCharge) return true
-        val chargeUtils = chargeUtilsClass ?: return true
-        val batteryStatus = ModuleHelper.getStaticObjectFieldSilently(chargeUtils, "sBatteryStatus")
-        // Keep the resolved class across ticks. Clearing it on NOT_EXIST would fail-open
-        // on the next pass (`chargeUtilsClass ?: return true`) and show the reading.
-        return DeviceInfoChargeVisibility.shouldShowWhenInChargeOnly(
-            batteryStatus,
-            ModuleHelper.NOT_EXIST_SYMBOL,
-        )
+    private fun readBatteryProps(
+        context: Context,
+        battery: Intent?,
+        cfg: ConfigSnapshot,
+        showBattery: Boolean,
+        needDeviceTemp: Boolean,
+    ): Properties? {
+        val props = DeviceInfoFormatter.readBatteryProps() ?: Properties()
+        val content = cfg.batteryContentOpt
+        fun fill(key: String, value: () -> Int?) {
+            if (props.getProperty(key)?.trim()?.toIntOrNull() == null) {
+                value()?.let { props.setProperty(key, it.toString()) }
+            }
+        }
+        if (showBattery && content != 6) {
+            fill("POWER_SUPPLY_CURRENT_NOW") {
+                val current = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+                    ?.takeUnless { it == Int.MIN_VALUE }
+                if (cfg.batteryFixCurrentRatio) current?.div(1000) else current
+            }
+        }
+        if (showBattery && content in 2..7 && content != 3) {
+            fill("POWER_SUPPLY_VOLTAGE_NOW") {
+                battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
+                    ?.takeIf { it in 1..Int.MAX_VALUE / 1000 }?.times(1000)
+            }
+        }
+        if (needDeviceTemp || showBattery && (content == 1 || content == 4)) {
+            fill("POWER_SUPPLY_TEMP") {
+                battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+                    ?.takeUnless { it == Int.MIN_VALUE }
+            }
+        }
+        return props.takeUnless { it.isEmpty }
     }
 }
 
-internal object DeviceInfoChargeVisibility {
-    private val CHARGE_UTILS_CLASSES = arrayOf(
-        "com.miui.charge.ChargeUtils",
-        "com.android.keyguard.charge.ChargeUtils",
-    )
-
-    fun resolveChargeUtilsClass(
-        classLoader: ClassLoader,
-        find: (String, ClassLoader) -> Class<*>? = { name, loader ->
-            XposedHelpers.findClassIfExists(name, loader)
-        },
-    ): Class<*>? {
-        for (name in CHARGE_UTILS_CLASSES) {
-            val found = find(name, classLoader)
-            if (found != null) return found
-        }
-        return null
-    }
-
-    /**
-     * Upstream v24.10.12: when "show when charging only" is on and ChargeUtils was found,
-     * a missing `sBatteryStatus` hides the reading instead of showing it unconditionally.
-     * A missing ChargeUtils class still skips the in-charge filter (show).
-     */
-    fun shouldShowWhenInChargeOnly(
-        batteryStatus: Any?,
-        notExistSymbol: Any,
-    ): Boolean {
-        if (batteryStatus == null || batteryStatus === notExistSymbol) return false
-        return try {
-            readIsCharging(batteryStatus) ?: false
-        } catch (oom: OutOfMemoryError) {
-            throw oom
-        } catch (t: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(t)
-            false
-        }
-    }
-
-    fun shouldShowWhenInChargeOnly(
-        batteryStatus: Any?,
-        notExistSymbol: Any,
-        isCharging: (Any) -> Boolean?,
-    ): Boolean {
-        if (batteryStatus == null || batteryStatus === notExistSymbol) return false
-        return try {
-            isCharging(batteryStatus) ?: false
-        } catch (oom: OutOfMemoryError) {
-            throw oom
-        } catch (t: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(t)
-            false
-        }
-    }
-
-    private fun readIsCharging(status: Any): Boolean? =
-        XposedHelpers.callMethod(status, "isCharging") as? Boolean
-}
+internal fun charging(battery: Intent?): Boolean =
+    battery?.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN) ==
+        BatteryManager.BATTERY_STATUS_CHARGING
 
 internal data class DeviceInfoPlacement(
     val hasDeviceInfoWork: Boolean,

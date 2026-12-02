@@ -2016,7 +2016,7 @@ internal class DualRowsStatusbarFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemUIStatusBarHooks.DualRowsStatusbarHook(lpparam)
+    override fun installHook() = SystemUIStatusBarHooks.DualRowsStatusbarHook(lpparam, mPrefs)
 }
 
 internal class ColorizeNotificationCardFeature(

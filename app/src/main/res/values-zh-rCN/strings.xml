@@ -835,7 +835,7 @@
     <string name="system_statusbar_batterytempandcurrent_temp_decimal_title">温度总显示成小数</string>
     <string name="system_statusbar_dualsimin2rows_title">双排信号栏</string>
     <string name="system_statusbar_dualrows_title">双排状态栏</string>
-    <string name="system_statusbar_dualrows_summ">状态栏高度建议值34–40，上边距建议值2</string>
+    <string name="system_statusbar_dualrows_summ">使用上下两个完整栏位，重启系统界面后生效。</string>
     <string name="system_statusbar_dualsimin2rows_style_title">图标样式</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">右侧间距</string>
     <string name="system_statusbar_mobile_digital_signal_title">信号强度数字化显示</string>
@@ -1377,4 +1377,16 @@
     <string name="a14_app_filter_system">系统应用</string>
     <string name="a14_app_filter_third_party">第三方应用</string>
     <string name="a14_app_filter_empty">没有符合条件的应用。</string>
+    <string name="system_statusbar_dualrows_height_title">上下栏统一高度调整</string>
+    <string name="system_statusbar_dualrows_upper_height_title">上栏高度微调</string>
+    <string name="system_statusbar_dualrows_lower_height_title">下栏高度微调</string>
+    <string name="system_statusbar_dualrows_gap_title">上下栏间距</string>
+    <string name="system_statusbar_dualrows_clock_row_title">时间所在栏</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">通知图标所在栏</string>
+    <string name="system_statusbar_dualrows_icons_row_title">系统图标、信号、Wi-Fi、电池和三合一图标所在栏</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">电池信息所在栏</string>
+    <string name="system_statusbar_dualrows_upper">上栏</string>
+    <string name="system_statusbar_dualrows_lower">下栏</string>
+    <string name="array_battery_voltage">电压</string>
+    <string name="array_battery_current_voltage">电流和电压</string>
 </resources>

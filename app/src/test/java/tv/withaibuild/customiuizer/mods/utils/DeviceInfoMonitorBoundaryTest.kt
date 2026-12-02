@@ -2,7 +2,6 @@ package tv.withaibuild.customiuizer.mods.utils
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Properties
 
@@ -43,8 +42,7 @@ class DeviceInfoMonitorBoundaryTest {
             deviceTempContentOpt = 1
         )
         val text = DeviceInfoFormatter.formatBatteryInfo(cfg, Properties())
-        assertTrue(text.isNotEmpty())
-        assertEquals("0℃\n0mA", text)
+        assertEquals("", text)
     }
 
     @Test
@@ -71,10 +69,7 @@ class DeviceInfoMonitorBoundaryTest {
             deviceTempContentOpt = 1
         )
         val text = DeviceInfoFormatter.formatBatteryInfo(cfg, props)
-        // No exception, finite string, no NaN/Infinity markers.
-        assertTrue(text.isNotEmpty())
-        assertTrue("output must be finite and printable: $text", text.toFloatOrNull() == null || text.toFloatOrNull()!!.isFinite())
-        assertTrue(text.contains("0"))
+        assertEquals("", text)
     }
 
     @Test

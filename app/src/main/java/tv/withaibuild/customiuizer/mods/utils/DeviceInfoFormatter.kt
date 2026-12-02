@@ -51,7 +51,7 @@ object DeviceInfoFormatter {
     internal fun readBatteryProps(): Properties? {
         return try {
             FileInputStream("/sys/class/power_supply/battery/uevent").use { fis ->
-                Properties().apply { load(fis) }
+                Properties().apply { load(fis) }.takeUnless { it.isEmpty }
             }
         } catch (t: Throwable) {
             FatalErrors.unwrapAndRethrowIfFatal(t)
@@ -79,64 +79,40 @@ object DeviceInfoFormatter {
      */
     @JvmStatic
     internal fun formatBatteryInfo(cfg: DeviceInfoConfig, props: Properties): String {
-        val opt = cfg.batteryContentOpt
-        var simpleTempVal = ""
-        if (opt == 1 || opt == 4) {
-            val tempVal = parseSysfsInt(props.getProperty("POWER_SUPPLY_TEMP"))
-            simpleTempVal = if (cfg.batteryTempDecimal) {
-                (tempVal / 10f).toString()
-            } else {
-                if (tempVal % 10 == 0) (tempVal / 10).toString() else (tempVal / 10f).toString()
-            }
+        val hideTemperature = cfg.batteryHideUnit == 1 || cfg.batteryHideUnit == 2
+        val hideElectrical = cfg.batteryHideUnit == 1 || cfg.batteryHideUnit == 3
+        val temperature = props.getProperty("POWER_SUPPLY_TEMP")?.trim()?.toIntOrNull()
+        val current = props.getProperty("POWER_SUPPLY_CURRENT_NOW")?.trim()?.toIntOrNull()
+            ?.let { -Math.round(it / if (cfg.batteryFixCurrentRatio) 1f else 1000f) }
+        val voltage = props.getProperty("POWER_SUPPLY_VOLTAGE_NOW")?.trim()?.toIntOrNull()
+            ?.takeIf { it > 0 }?.div(1_000_000f)
+
+        fun temperatureText(): String? = temperature?.let {
+            val number = if (cfg.batteryTempDecimal || it % 10 != 0) (it / 10f).toString() else (it / 10).toString()
+            number + if (hideTemperature) "" else "\u2103"
         }
-
-        val currentRatio = if (cfg.batteryFixCurrentRatio) 1f else 1000f
-        val curReadVal = parseSysfsInt(props.getProperty("POWER_SUPPLY_CURRENT_NOW"))
-        var rawCurr = -1 * Math.round(curReadVal / currentRatio)
-
-        var currVal = ""
-        var currUnit = "mA"
-        if (opt == 1 || opt == 3 || opt == 5) {
-            if (cfg.batteryPositive) rawCurr = Math.abs(rawCurr)
-            if (Math.abs(rawCurr) > 999) {
-                currUnit = "A"
-                currVal = formatMonitorTwoDecimals(rawCurr / 1000f)
-            } else {
-                currVal = rawCurr.toString()
-            }
+        fun currentText(): String? = current?.let {
+            val value = if (cfg.batteryPositive) kotlin.math.abs(it) else it
+            if (kotlin.math.abs(value.toLong()) >= 1000) {
+                formatMonitorTwoDecimals(value / 1000f) + if (hideElectrical) "" else "A"
+            } else value.toString() + if (hideElectrical) "" else "mA"
         }
+        fun voltageText(): String? = voltage?.let { formatMonitorTwoDecimals(it) + if (hideElectrical) "" else "V" }
+        fun powerText(): String? = if (voltage != null && current != null) {
+            formatMonitorTwoDecimals(kotlin.math.abs(voltage * current) / 1000) + if (hideElectrical) "" else "W"
+        } else null
 
-        val hideUnit = cfg.batteryHideUnit
-        val tempUnit = if (hideUnit == 1 || hideUnit == 2) "" else "℃"
-        val powerUnit = if (hideUnit == 1 || hideUnit == 3) "" else "W"
-        val finalCurrUnit = if (hideUnit == 1 || hideUnit == 3) "" else currUnit
-
-        var simpleWatt = ""
-        if (opt == 2 || opt == 4 || opt == 5) {
-            val voltVal = parseSysfsInt(props.getProperty("POWER_SUPPLY_VOLTAGE_NOW")) / 1000f / 1000f
-            simpleWatt = formatMonitorTwoDecimals(Math.abs(voltVal * rawCurr) / 1000)
+        val readings = when (cfg.batteryContentOpt) {
+            1 -> listOfNotNull(temperatureText(), currentText())
+            2 -> listOfNotNull(powerText())
+            4 -> listOfNotNull(temperatureText(), powerText())
+            5 -> listOfNotNull(currentText(), powerText())
+            6 -> listOfNotNull(voltageText())
+            7 -> listOfNotNull(currentText(), voltageText())
+            else -> listOfNotNull(currentText())
         }
-
-        val splitChar = if (cfg.batterySingleRow) " " else "\n"
-        return when (opt) {
-            1 -> if (cfg.batteryReverseOrder) {
-                currVal + finalCurrUnit + splitChar + simpleTempVal + tempUnit
-            } else {
-                simpleTempVal + tempUnit + splitChar + currVal + finalCurrUnit
-            }
-            4 -> if (cfg.batteryReverseOrder) {
-                simpleWatt + powerUnit + splitChar + simpleTempVal + tempUnit
-            } else {
-                simpleTempVal + tempUnit + splitChar + simpleWatt + powerUnit
-            }
-            2 -> simpleWatt + powerUnit
-            5 -> if (cfg.batteryReverseOrder) {
-                simpleWatt + powerUnit + splitChar + currVal + finalCurrUnit
-            } else {
-                currVal + finalCurrUnit + splitChar + simpleWatt + powerUnit
-            }
-            else -> currVal + finalCurrUnit
-        }
+        val separator = if (cfg.batterySingleRow) " " else "\n"
+        return (if (cfg.batteryReverseOrder) readings.asReversed() else readings).joinToString(separator)
     }
 
     /**
@@ -157,10 +133,10 @@ object DeviceInfoFormatter {
      */
     @JvmStatic
     internal fun formatDeviceInfo(cfg: DeviceInfoConfig, props: Properties?, cpuProps: String?): String {
-        val tempUnit = if (cfg.deviceTempHideUnit) "" else "℃"
+        val tempUnit = if (cfg.deviceTempHideUnit) "" else "\u2103"
         val splitChar = if (cfg.deviceTempSingleRow) " " else "\n"
-        val batteryPart = if (needsBatteryTemperature(cfg.deviceTempContentOpt)) props?.let {
-            formatMonitorOneDecimal(parseSysfsInt(it.getProperty("POWER_SUPPLY_TEMP")) / 10f) + tempUnit
+        val batteryPart = if (needsBatteryTemperature(cfg.deviceTempContentOpt)) props?.getProperty("POWER_SUPPLY_TEMP")?.trim()?.toIntOrNull()?.let {
+            formatMonitorOneDecimal(it / 10f) + tempUnit
         } else null
         val cpuPart = if (needsCpuTemperature(cfg.deviceTempContentOpt)) cpuProps?.takeUnless { it.isEmpty() }?.let {
             formatMonitorOneDecimal(parseSysfsInt(it) / 1000f) + tempUnit

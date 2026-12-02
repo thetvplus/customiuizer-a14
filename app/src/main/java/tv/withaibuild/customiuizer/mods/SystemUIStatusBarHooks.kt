@@ -44,6 +44,8 @@ import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.OwnedRegistrations
 import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.ResourceHooks
+import tv.withaibuild.customiuizer.mods.utils.StatusBarHeightConfig
+import tv.withaibuild.customiuizer.mods.utils.StatusBarContentGeometry
 import tv.withaibuild.customiuizer.mods.utils.StatusBarDisplayRegistry
 import tv.withaibuild.customiuizer.mods.utils.StatusBarDisplayState
 import tv.withaibuild.customiuizer.mods.utils.StatusBarNetworkSpeedDispatcher
@@ -184,7 +186,6 @@ internal data class StatusBarLayoutSnapshot(
     val id: Long,
     val firstRowLeftPadding: Int,
     val firstRowRightPadding: Int,
-    val clockSpan2Rows: Boolean,
     val showBatteryDetail: Boolean,
     val showDeviceTemp: Boolean,
     val batteryAtRight: Boolean,
@@ -383,7 +384,6 @@ object SystemUIStatusBarHooks {
             "system_statusbar_dualrows_firstrow_horizmargin",
             "system_statusbar_dualrows_firstrow_horizmargin_left",
             "system_statusbar_dualrows_firstrow_horizmargin_right",
-            "system_statusbar_dualrows_clock_span2rows",
             "system_statusbar_batterytempandcurrent",
             "system_statusbar_showdevicetemperature",
             "system_statusbar_batterytempandcurrent_atright",
@@ -510,11 +510,14 @@ object SystemUIStatusBarHooks {
         if (customSizeDp != null) {
             iconTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, customSizeDp)
         }
-        val dualRows = (optIsDualContent(MainModule.mPrefs.getStringAsInt("system_statusbar_${subKey}_content", 1))
+        val oneLinePerLane = !fromController && MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
+        val dualRows = (!oneLinePerLane && optIsDualContent(MainModule.mPrefs.getStringAsInt("system_statusbar_${subKey}_content", 1))
             && !MainModule.mPrefs.getBoolean("system_statusbar_${subKey}_singlerow"))
         val lineCount = if (dualRows) 2 else 1
         iconTextView.includeFontPadding = false
         iconTextView.setSingleLine(false)
+        if (oneLinePerLane) iconTextView.setHorizontallyScrolling(false)
+        if (oneLinePerLane) iconTextView.ellipsize = android.text.TextUtils.TruncateAt.END
         iconTextView.maxLines = lineCount
         if (dualRows) {
             val textSizeDp = iconTextView.textSize / res.displayMetrics.density
@@ -550,15 +553,19 @@ object SystemUIStatusBarHooks {
         } else if (align == 4) {
             iconTextView.textAlignment = View.TEXT_ALIGNMENT_TEXT_END
         }
-        StatusBarTextFit.enableShrinkToFit(
-            iconTextView,
-            lineCount,
-            iconTextView.lineSpacingMultiplier,
-        )
+        if (oneLinePerLane) {
+            val requested = iconTextView.textSize.toInt().coerceAtLeast(1)
+            val minimum = (StatusBarTextFit.MIN_TEXT_SIZE_DP * res.displayMetrics.density).toInt().coerceAtLeast(1)
+            if (requested > minimum) {
+                iconTextView.setAutoSizeTextTypeUniformWithConfiguration(minimum, requested, 1, TypedValue.COMPLEX_UNIT_PX)
+            }
+        } else {
+            StatusBarTextFit.enableShrinkToFit(iconTextView, lineCount, iconTextView.lineSpacingMultiplier)
+        }
         StatusBarTextFit.applyVerticalOffset(iconTextView, offsetPx)
     }
 
-    private fun optIsDualContent(opt: Int): Boolean = opt == 1 || opt == 4 || opt == 5
+    private fun optIsDualContent(opt: Int): Boolean = opt == 1 || opt == 4 || opt == 5 || opt == 7
 
     @JvmStatic
     fun createStatusbarTextIcon(mContext: Context, lp: LinearLayout.LayoutParams, iconType: Int, fromController: Boolean): View? {
@@ -905,176 +912,122 @@ object SystemUIStatusBarHooks {
         }
     }
 
-    internal fun addDualRowNotificationArea(row: LinearLayout, area: View) {
-        // The cutout host originally gets its width from weight in a horizontal row.
-        row.addView(area, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    internal fun addDualRowNotificationArea(row: FrameLayout, area: View) {
+        // The cutout host received width from a weight in its original horizontal row.
+        row.addView(area, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
 
     @JvmStatic
-    fun DualRowsStatusbarHook(lpparam: PackageReadyParam) {
+    fun DualRowsStatusbarHook(lpparam: PackageReadyParam, prefs: PrefMap) {
+        val height = DualStatusBarHeight.read(prefs)
+        val offset = StatusBarContentGeometry.resolveOffsetDp(
+            prefs.getInt(StatusBarContentGeometry.PREF_KEY, StatusBarContentGeometry.RAW_DEFAULT),
+        )
+        fun lower(component: String, default: Boolean) =
+            when (prefs.getStringAsInt("system_statusbar_dualrows_${component}_row", 0)) {
+                1 -> false
+                2 -> true
+                else -> default
+            }
+        val clockLower = lower("clock", false)
+        val notificationsLower = lower("notifications", true)
+        val iconsLower = lower("icons", false)
+        val batteryInfoLower = prefs.getStringAsInt("system_statusbar_dualrows_battery_info_row", 0)
+        DualStatusBarRows.installNativeHeight(lpparam.classLoader, height)
         ensureStatusBarLayoutRuntimeState()
         ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.MiuiPhoneStatusBarView", lpparam.classLoader, "onFinishInflate", object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
+                if (callback.getThrowable() != null) return
                 val sbView = callback.getThisObject() as FrameLayout
                 if (XposedHelpers.getAdditionalInstanceField(sbView, "dualRowsLayoutAdded") != null) return
-                // A new inflation is a generation boundary for this display. Resolve the display
-                // now if possible; otherwise the view stays in the identity-scoped pending bucket
-                // until onAttachedToWindow provides a real displayId.
-                val displayId = resolveDisplayId(sbView)
-                val state = if (displayId != null) {
-                    statusBarDisplayRegistry.bind(sbView, displayId)
-                } else {
-                    statusBarDisplayRegistry.getOrCreatePending(sbView)
-                }
+                val left = XposedHelpers.getObjectField(sbView, "mStatusBarLeftContainer") as? LinearLayout ?: return
+                val upper = left.parent as? LinearLayout ?: return
+                val parent = upper.parent as? FrameLayout ?: return
+                val right = XposedHelpers.getObjectField(sbView, "mSystemIconArea") as? ViewGroup ?: return
+                if (right.parent !== upper) return
+                val clock = XposedHelpers.getObjectField(sbView, "mClock") as? TextView ?: return
+                val fullscreen = XposedHelpers.getObjectField(sbView, "mFullscreenStatusBarNotificationIconArea") as View
+                val cutout = XposedHelpers.getObjectField(sbView, "mDripStatusBarNotificationIconArea") as View
+
+                val state = resolveDisplayId(sbView)?.let { statusBarDisplayRegistry.bind(sbView, it) }
+                    ?: statusBarDisplayRegistry.getOrCreatePending(sbView)
                 val layout = currentOrBuildStatusBarLayoutSnapshot()
-                val firstRowLeftPadding = layout.firstRowLeftPadding
-                val firstRowRightPadding = layout.firstRowRightPadding
-                val clock2Rows = layout.clockSpan2Rows
-                val mContext = sbView.context
-                val leftContainer = XposedHelpers.getObjectField(sbView, "mStatusBarLeftContainer") as LinearLayout
-                leftContainer.setTag("mStatusBarLeftContainer")
-                val statusBarcontents = leftContainer.parent as LinearLayout
-                val leftLayout = LinearLayout(mContext)
-                val rightLayout = LinearLayout(mContext)
-                statusBarcontents.addView(leftLayout, 0)
-                statusBarcontents.addView(rightLayout)
-                leftLayout.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-                rightLayout.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-                val leftGroup: LinearLayout
-
-                if (clock2Rows) {
-                    val mMiuiClock = XposedHelpers.getObjectField(sbView, "mClock") as TextView
-                    leftContainer.removeView(mMiuiClock)
-                    leftGroup = LinearLayout(mContext)
-                    leftLayout.addView(mMiuiClock)
-                    leftLayout.addView(leftGroup)
-                    leftLayout.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    val groupLp = LinearLayout.LayoutParams(0, -1, 1f)
-                    leftGroup.layoutParams = groupLp
-                } else {
-                    leftGroup = leftLayout
-                    if (firstRowLeftPadding > 0) {
-                        leftContainer.setPaddingRelative(firstRowLeftPadding, 0, 0, 0)
-                    }
+                val context = sbView.context
+                val rightIndex = upper.indexOfChild(right)
+                val lower = LinearLayout(context)
+                val lowerLeft = LinearLayout(context).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+                val secondRight = LinearLayout(context).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+                val leftWeight = layout.dualRowsLeftRatio.coerceIn(3, 7).toFloat()
+                lower.addView(lowerLeft, LinearLayout.LayoutParams(0, -1, leftWeight))
+                lower.addView(secondRight, LinearLayout.LayoutParams(0, -1, 10f - leftWeight))
+                val upperRight = LinearLayout(context).apply {
+                    id = right.id
+                    gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                    clipChildren = false
                 }
-                leftGroup.orientation = LinearLayout.VERTICAL
-                statusBarcontents.removeView(leftContainer)
-                leftGroup.addView(leftContainer)
-                val secondLeft = LinearLayout(mContext)
-                leftGroup.addView(secondLeft)
-                leftLayout.id = leftContainer.id
-                leftContainer.id = View.NO_ID
-                XposedHelpers.setObjectField(sbView, "mStatusBarLeftContainer", leftLayout)
-
-                val rightContainer = XposedHelpers.getObjectField(callback.getThisObject(), "mSystemIconArea") as ViewGroup
-                val mFullscreenStatusBarNotificationIconArea = XposedHelpers.getObjectField(callback.getThisObject(), "mFullscreenStatusBarNotificationIconArea") as View
-                rightContainer.removeView(mFullscreenStatusBarNotificationIconArea)
-                addDualRowNotificationArea(secondLeft, mFullscreenStatusBarNotificationIconArea)
-                val mDripStatusBarNotificationIconArea = XposedHelpers.getObjectField(callback.getThisObject(), "mDripStatusBarNotificationIconArea") as View
-                leftContainer.removeView(mDripStatusBarNotificationIconArea)
-                addDualRowNotificationArea(secondLeft, mDripStatusBarNotificationIconArea)
-                secondLeft.orientation = LinearLayout.VERTICAL
-                val leftLp = LinearLayout.LayoutParams(-1, 0, 1f)
-                leftContainer.layoutParams = leftLp
-                secondLeft.layoutParams = leftLp
-                secondLeft.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-
-                XposedHelpers.setObjectField(callback.getThisObject(), "mSystemIconArea", rightLayout)
-                val firstRight = LinearLayout(mContext)
-                rightLayout.addView(firstRight)
-                firstRight.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                if (firstRowRightPadding > 0) {
-                    firstRight.setPaddingRelative(0, 0, firstRowRightPadding, 0)
+                left.setTag("mStatusBarLeftContainer")
+                val rightParams = right.layoutParams
+                upper.removeView(right)
+                upper.addView(upperRight, rightIndex, rightParams)
+                XposedHelpers.setObjectField(sbView, "mSystemIconArea", upperRight)
+                if (notificationsLower) {
+                    (fullscreen.parent as? ViewGroup)?.removeView(fullscreen)
+                    (cutout.parent as? ViewGroup)?.removeView(cutout)
+                    val notifications = FrameLayout(context)
+                    addDualRowNotificationArea(notifications, fullscreen)
+                    addDualRowNotificationArea(notifications, cutout)
+                    lowerLeft.addView(notifications, LinearLayout.LayoutParams(0, -1, 1f))
                 }
-                val secondRight = LinearLayout(mContext)
-                rightLayout.addView(secondRight)
-                secondRight.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-
-                rightLayout.orientation = LinearLayout.VERTICAL
-                val rightLp = LinearLayout.LayoutParams(-1, 0, 1f)
-                firstRight.layoutParams = rightLp
-                secondRight.layoutParams = rightLp
-
-                val rightChildCount = rightContainer.childCount
-                for (i in rightChildCount - 1 downTo 0) {
-                    val child = rightContainer.getChildAt(i)
-                    rightContainer.removeView(child)
-                    firstRight.addView(child, 0)
+                while (right.childCount > 0) {
+                    val child = right.getChildAt(0)
+                    right.removeViewAt(0)
+                    val target = if (iconsLower && child !== fullscreen) secondRight else upperRight
+                    target.addView(child)
                 }
-
-                rightLayout.id = rightContainer.id
-                rightContainer.id = View.NO_ID
-
-                val showBatteryDetail = layout.showBatteryDetail
-                val showDeviceTemp = layout.showDeviceTemp
-                val batteryAtRight = layout.batteryAtRight
-                val tempAtRight = layout.tempAtRight
-                val leftIconTypes = ArrayList<Int>()
-                val rightIconTypes = ArrayList<Int>()
-                if (showBatteryDetail) {
-                    if (batteryAtRight) rightIconTypes.add(91) else leftIconTypes.add(91)
-                }
-                if (showDeviceTemp) {
-                    if (tempAtRight) rightIconTypes.add(92) else leftIconTypes.add(92)
-                }
-                addDualRowsDeviceInfoIcons(
-                    parent = leftContainer,
-                    types = leftIconTypes,
-                    insertAtStart = false,
-                    side = "left",
-                    classLoader = lpparam.classLoader,
-                    sbView = sbView,
-                    state = state,
+                val density = context.resources.displayMetrics
+                left.setPaddingRelative(
+                    StatusBarHeightConfig.dpToPx(layout.firstRowLeftPadding, density), left.paddingTop,
+                    left.paddingEnd, left.paddingBottom,
                 )
-                addDualRowsDeviceInfoIcons(
-                    parent = secondRight,
-                    types = rightIconTypes,
-                    insertAtStart = true,
-                    side = "right",
-                    classLoader = lpparam.classLoader,
-                    sbView = sbView,
-                    state = state,
-                )
+                upperRight.setPaddingRelative(0, 0,
+                    StatusBarHeightConfig.dpToPx(layout.firstRowRightPadding, density), 0)
 
-                statusBarcontents.removeView(rightContainer)
+                val index = parent.indexOfChild(upper)
+                val params = upper.layoutParams
+                parent.removeView(upper)
+                val rows = DualStatusBarRows(context, height, upper, lower, offset).apply {
+                    id = upper.id
+                    setPaddingRelative(upper.paddingStart, upper.paddingTop, upper.paddingEnd, upper.paddingBottom)
+                }
+                upper.id = View.NO_ID
+                upper.setPadding(0, 0, 0, 0)
+                parent.addView(rows, index, params)
+                if (clockLower && clock.parent === left) {
+                    left.removeView(clock)
+                    lowerLeft.addView(clock, 0)
+                }
 
-                XposedHelpers.setAdditionalInstanceField(callback.getThisObject(), "leftLayout", leftLayout)
-                XposedHelpers.setAdditionalInstanceField(callback.getThisObject(), "rightLayout", rightLayout)
-                XposedHelpers.setAdditionalInstanceField(callback.getThisObject(), "dualRowsLayoutAdded", true)
-
+                if (layout.showBatteryDetail) {
+                    val onLower = if (batteryInfoLower == 0) layout.batteryAtRight else batteryInfoLower == 2
+                    val group = if (layout.batteryAtRight) {
+                        if (onLower) secondRight else upperRight
+                    } else if (onLower) lowerLeft else left
+                    addDualRowsDeviceInfoIcons(group, listOf(91), layout.batteryAtRight,
+                        if (layout.batteryAtRight) "right" else "left", lpparam.classLoader, sbView, state)
+                }
+                if (layout.showDeviceTemp) {
+                    addDualRowsDeviceInfoIcons(if (layout.tempAtRight) secondRight else left, listOf(92),
+                        layout.tempAtRight, if (layout.tempAtRight) "right" else "left",
+                        lpparam.classLoader, sbView, state)
+                }
+                XposedHelpers.setAdditionalInstanceField(sbView, "dualRowsLayoutAdded", true)
                 if (layout.netspeedAtSecondRow) {
-                    // The second row for this display is where the network speed view lives.
-                    // The hook itself is installed at most once per process via a state machine.
                     state.secondRow = WeakReference(secondRight)
                     installNetSpeedSecondRowHook(lpparam)
                 }
             }
         })
-
         installStatusBarViewLifecycleHook(lpparam)
-
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.MiuiPhoneStatusBarView", lpparam.classLoader, "updateCutoutLocation", object : MethodHook(-1000) {
-            override fun after(callback: AfterHookCallback) {
-                val mCurrentStatusBarType = XposedHelpers.getObjectField(callback.getThisObject(), "mCurrentStatusBarType") as Int
-                val leftLayout = XposedHelpers.getAdditionalInstanceField(callback.getThisObject(), "leftLayout") as LinearLayout?
-                val rightLayout = XposedHelpers.getAdditionalInstanceField(callback.getThisObject(), "rightLayout") as LinearLayout?
-
-                if (leftLayout != null && rightLayout != null) {
-                    if (mCurrentStatusBarType == 0) {
-                        val leftWidth = currentOrBuildStatusBarLayoutSnapshot().dualRowsLeftRatio
-                        val leftLayoutLp = LinearLayout.LayoutParams(0, -1, leftWidth.toFloat())
-                        leftLayout.layoutParams = leftLayoutLp
-                        val rightLayoutLp = LinearLayout.LayoutParams(0, -1, (10 - leftWidth).toFloat())
-                        rightLayout.layoutParams = rightLayoutLp
-                    } else {
-                        val leftLayoutLp = LinearLayout.LayoutParams(0, -1, 1f)
-                        leftLayout.layoutParams = leftLayoutLp
-                        val rightLayoutLp = LinearLayout.LayoutParams(0, -1, 1f)
-                        rightLayout.layoutParams = rightLayoutLp
-                    }
-                }
-            }
-        })
     }
 
     private fun initDigitalSignalView(mContext: Context, digitalTextView: TextView) {
@@ -2337,7 +2290,6 @@ object SystemUIStatusBarHooks {
             id = idGenerator.incrementAndGet(),
             firstRowLeftPadding = if (firstRowHorizMargin) prefs.getInt("system_statusbar_dualrows_firstrow_horizmargin_left", 0) else 0,
             firstRowRightPadding = if (firstRowHorizMargin) prefs.getInt("system_statusbar_dualrows_firstrow_horizmargin_right", 0) else 0,
-            clockSpan2Rows = prefs.getBoolean("system_statusbar_dualrows_clock_span2rows"),
             showBatteryDetail = showBatteryDetail,
             showDeviceTemp = showDeviceTemp,
             batteryAtRight = showBatteryDetail && prefs.getBoolean("system_statusbar_batterytempandcurrent_atright"),

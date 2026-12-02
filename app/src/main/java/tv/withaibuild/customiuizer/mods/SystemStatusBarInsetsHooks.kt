@@ -17,6 +17,7 @@ import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.StatusBarHeightConfig
+import tv.withaibuild.customiuizer.mods.utils.StatusBarContentGeometry
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -146,6 +147,7 @@ object SystemStatusBarInsetsHooks {
         }
 
         StatusBarHeightConfig.configure(MainModule.mPrefs, resources)
+        dualRowsWindow = MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
 
         // Publish the frozen ABI and install the H1 callback.  This must not happen unless both
         // ABI resolution and configuration succeeded.
@@ -192,12 +194,15 @@ object SystemStatusBarInsetsHooks {
 
     /** `WindowManager.LayoutParams.TYPE_STATUS_BAR` = 2000. */
     private const val TYPE_STATUS_BAR = 2000
+    @Volatile private var dualRowsWindow = false
 
     /** The display-aware preference observer installed in system_server. */
     private val statusBarHeightObserver = object : ModuleHelper.PreferenceObserver {
         override fun onChange(key: String?) {
-            if (key != null && key != StatusBarHeightConfig.PREF_KEY) return
+            if (key != null && key != StatusBarHeightConfig.PREF_KEY &&
+                key != StatusBarContentGeometry.DUAL_ROWS_PREF) return
             try {
+                dualRowsWindow = MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
                 val oldGen = StatusBarHeightConfig.generation.get()
                 val change = StatusBarHeightConfig.reconfigure(MainModule.mPrefs)
                 val newGen = StatusBarHeightConfig.generation.get()
@@ -396,6 +401,7 @@ object SystemStatusBarInsetsHooks {
 
         var config = StatusBarHeightConfig.currentState()
 
+        if (dualRowsWindow) return chain.proceed()
         if (!config.enabled) {
             // Disabled path must not perform status-bar discovery on unknown WindowStates.
             // Only a previously identified status bar gets its original height restored.
@@ -471,7 +477,7 @@ object SystemStatusBarInsetsHooks {
         // One snapshot per callback; all further decisions use this local state.
         val config = StatusBarHeightConfig.currentState()
 
-        if (!config.enabled) return chain.proceed()
+        if (!config.enabled || dualRowsWindow) return chain.proceed()
 
         val win = chain.thisObject ?: return chain.proceed()
         // setFrames is a global WindowState method. Discovery already happened in
@@ -525,7 +531,7 @@ object SystemStatusBarInsetsHooks {
 
         // One snapshot for the entire post-proceed callback.
         val config = StatusBarHeightConfig.currentState()
-        if (!config.enabled) return result
+        if (!config.enabled || dualRowsWindow) return result
 
         try {
             val args = chain.args
@@ -801,7 +807,7 @@ object SystemStatusBarInsetsHooks {
 
         override fun intercept(chain: XposedInterface.Chain): Any? {
             val config = StatusBarHeightConfig.currentState()
-            if (!config.enabled) return chain.proceed()
+            if (!config.enabled || dualRowsWindow) return chain.proceed()
             if (statusBarType == TYPE_UNRESOLVED) return chain.proceed()
             val configuredPx = config.configuredPx
             if (configuredPx <= 0) return chain.proceed()

@@ -1,51 +1,31 @@
 package tv.withaibuild.customiuizer.mods.utils
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import tv.withaibuild.customiuizer.mods.DualStatusBarHeight
 
 class DualRowsStatusbarContractTest {
 
     @Test
-    fun dualRowsStacksRowsVerticallyAndFillsParentHeight() {
-        val source = source("app/src/main/java/tv/withaibuild/customiuizer/mods/SystemUIStatusBarHooks.kt")
-        val dualRows = methodBody(source, "fun DualRowsStatusbarHook")
+    fun rowsUseNativeHeightAndOwnTheirIndividualSpace() {
+        val config = DualStatusBarHeight(common = 2, upper = 3, lower = -1, gap = 4)
+        val rows = config.resolve(native = 100, density = 2f, safeTop = 90)
+        assertEquals(220, rows.total)
+        assertEquals(DualStatusBarHeight.Rows(110, 102, 8), rows)
+        assertEquals(DualStatusBarHeight.Rows(96, 102, 8), config.split(206, 2f, 14, 76))
+    }
 
-        assertTrue(
-            "left row group must be vertical so weight-1 rows stack instead of sitting side by side",
-            dualRows.contains("leftGroup.orientation = LinearLayout.VERTICAL"),
-        )
-        assertTrue(
-            "right column must stay vertical",
-            dualRows.contains("rightLayout.orientation = LinearLayout.VERTICAL"),
-        )
-        assertTrue(
-            "dual-row columns must fill the status-bar contents height",
-            dualRows.contains("LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)"),
-        )
-        val addIcons = methodBody(source, "private fun addDualRowsDeviceInfoIcons")
-        assertTrue(
-            "custom text icons must use MATCH_PARENT height for shrink-to-fit",
-            addIcons.contains("LinearLayout.LayoutParams(-2, ViewGroup.LayoutParams.MATCH_PARENT)"),
-        )
-        assertTrue("generation guard must remain", dualRows.contains("dualRowsLayoutAdded"))
-        assertTrue(
-            "dual-row left custom icons must be created when atRight is off",
-            dualRows.contains("parent = leftContainer") && dualRows.contains("side = \"left\""),
-        )
-        assertTrue(
-            "dual-row right custom icons must stay on the second right row",
-            dualRows.contains("parent = secondRight") && dualRows.contains("side = \"right\""),
-        )
-        assertFalse(
-            "system icons must not be scaled to fit a short dual-row",
-            dualRows.contains("scaleX") || dualRows.contains("scaleY"),
-        )
-        assertFalse(
-            "dual-row layout must not translate the whole MiuiPhoneStatusBarView",
-            dualRows.contains("translationY"),
-        )
+    @Test
+    fun theLowerRowStartsBelowTheCutoutAtMinimumHeights() {
+        val config = DualStatusBarHeight(common = -12, upper = -12, lower = -12, gap = 3)
+        val rows = config.resolve(native = 80, density = 2f, safeTop = 72)
+        assertEquals(DualStatusBarHeight.Rows(72, 32, 6), rows)
+        val actual = config.split(rows.total - 12, 2f, 12, 60)
+        assertEquals(60, actual.upper)
+        assertEquals(32, actual.lower)
     }
 
     @Test
@@ -75,20 +55,4 @@ class DualRowsStatusbarContractTest {
         throw IllegalStateException("Could not find $relativePath")
     }
 
-    private fun methodBody(source: String, signature: String): String {
-        val start = source.indexOf(signature)
-        if (start < 0) throw IllegalStateException("Missing $signature")
-        val brace = source.indexOf('{', start)
-        var depth = 0
-        for (i in brace until source.length) {
-            when (source[i]) {
-                '{' -> depth++
-                '}' -> {
-                    depth--
-                    if (depth == 0) return source.substring(brace, i + 1)
-                }
-            }
-        }
-        throw IllegalStateException("Unbalanced braces for $signature")
-    }
 }

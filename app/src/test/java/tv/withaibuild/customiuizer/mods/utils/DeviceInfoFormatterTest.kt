@@ -60,7 +60,18 @@ class DeviceInfoFormatterTest {
         }
         val cfg = baseConfig().copy(batteryContentOpt = 2)
         val text = DeviceInfoFormatter.formatBatteryInfo(cfg, props)
-        assertEquals("0.00W", text)
+        assertEquals("", text)
+    }
+
+    @Test
+    fun voltageAndDischargeCurrentKeepTheirUnitsWhenReversed() {
+        val props = Properties().apply {
+            setProperty("POWER_SUPPLY_CURRENT_NOW", "-450000")
+            setProperty("POWER_SUPPLY_VOLTAGE_NOW", "4180000")
+        }
+        val config = baseConfig().copy(batteryContentOpt = 7, batterySingleRow = true, batteryReverseOrder = true)
+        assertEquals("4.18V 450mA", DeviceInfoFormatter.formatBatteryInfo(config, props))
+        assertEquals("4.18V", DeviceInfoFormatter.formatBatteryInfo(config.copy(batteryContentOpt = 6), props))
     }
 
     @Test

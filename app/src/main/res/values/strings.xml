@@ -875,7 +875,7 @@
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">Percentage mark\'s vertical offset</string>
     <string name="system_statusbar_dualsimin2rows_title">Dual SIM signal bars in dual rows</string>
     <string name="system_statusbar_dualrows_title">Dual rows in status bar</string>
-    <string name="system_statusbar_dualrows_summ">Need increase statusbar height on some devices</string>
+    <string name="system_statusbar_dualrows_summ">Use two full-height rows. Restart SystemUI to apply.</string>
     <string name="system_statusbar_dualsimin2rows_style_title">Icon style</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">Right margin</string>
     <string name="system_statusbar_mobiletype_single_title">Display mobile network type independently</string>
@@ -1401,4 +1401,16 @@
     <string name="a14_app_filter_system">System apps</string>
     <string name="a14_app_filter_third_party">Third-party apps</string>
     <string name="a14_app_filter_empty">No matching apps.</string>
+    <string name="system_statusbar_dualrows_height_title">Both rows height adjustment</string>
+    <string name="system_statusbar_dualrows_upper_height_title">Upper row height adjustment</string>
+    <string name="system_statusbar_dualrows_lower_height_title">Lower row height adjustment</string>
+    <string name="system_statusbar_dualrows_gap_title">Gap between rows</string>
+    <string name="system_statusbar_dualrows_clock_row_title">Clock row</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">Notification icons row</string>
+    <string name="system_statusbar_dualrows_icons_row_title">System icons, signal, Wi-Fi, battery and Duo row</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">Battery info row</string>
+    <string name="system_statusbar_dualrows_upper">Upper row</string>
+    <string name="system_statusbar_dualrows_lower">Lower row</string>
+    <string name="array_battery_voltage">Voltage</string>
+    <string name="array_battery_current_voltage">Current and voltage</string>
 </resources>
