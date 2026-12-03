@@ -112,7 +112,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_netspeed_use_clock_style_title">Durum çubuğu saatiyle aynı metin stilini kullan</string>
     <string name="system_netspeed_rowspacing_title">Ağ hızı satır aralığı</string>
     <string name="system_netspeed_rowspacing_summ">Yükleme ve indirme satırları arasındaki boşluğu ayarlar; değişiklikten sonra SystemUI yeniden başlatılmalıdır</string>
-    <string name="system_netspeed_prerequisite_note">Önce sistem ayarlarından "Gerçek zamanlı ağ hızını göster" seçeneğini açın</string>
+    <string name="system_show_network_speed_title">Anlık ağ hızını göster</string>
     <string name="system_statusbarcontrols_title">Durum çubuğu hareketleri</string>
     <string name="system_statusbarcontrols_summ">Slaytta seçilen eylemleri gerçekleştirin ve çift dokunun</string>
     <string name="system_statusbarcontrols_sens_title">Ayar hassasiyeti</string>

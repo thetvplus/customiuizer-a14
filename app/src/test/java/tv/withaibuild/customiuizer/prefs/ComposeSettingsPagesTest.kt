@@ -17,6 +17,27 @@ import tv.withaibuild.customiuizer.R
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class ComposeSettingsPagesTest {
+    @Test fun networkSpeedVisibilityDisablesFormattingWithoutPersistingOrChangingTheStyle() {
+        val context = RuntimeEnvironment.getApplication()
+        val manager = PreferenceManager(context)
+        val screen = ComposeSettingsPages.create(R.id.prefs_system_detailednetspeed, context, manager)
+        manager.setPreferences(screen)
+        screen.onAttached()
+        try {
+            val master = requireNotNull(manager.findPreference<CheckBoxPreferenceEx>("pref_key_system_show_network_speed"))
+            val style = requireNotNull(manager.findPreference<ListPreferenceEx>("pref_key_system_detailednetspeed_style"))
+            val original = style.value
+            assertFalse(master.isPersistent)
+            for (enabled in listOf(true, false, true)) {
+                master.isChecked = enabled
+                assertEquals(enabled, style.isEnabled)
+                assertEquals(original, style.value)
+            }
+        } finally {
+            screen.onDetached()
+        }
+    }
+
     @Test fun volumeStyleDefaultsToSideAndKeepsTheSavedCompactChoice() {
         val context = RuntimeEnvironment.getApplication()
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)

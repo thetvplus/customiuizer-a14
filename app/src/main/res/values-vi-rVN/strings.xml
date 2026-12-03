@@ -130,7 +130,7 @@
     <string name="system_netspeed_fontsize_title">Cỡ chữ của tốc độ mạng</string>
     <string name="system_netspeed_rowspacing_title">Khoảng cách dòng tốc độ mạng</string>
     <string name="system_netspeed_rowspacing_summ">Điều chỉnh khoảng cách giữa dòng tải lên và tải xuống; cần khởi động lại SystemUI sau khi thay đổi</string>
-    <string name="system_netspeed_prerequisite_note">Trước tiên hãy bật "Hiển thị tốc độ mạng thời gian thực" trong cài đặt hệ thống</string>
+    <string name="system_show_network_speed_title">Hiển thị tốc độ mạng theo thời gian thực</string>
     <string name="system_netspeed_use_clock_style_title">Dùng kiểu chữ giống đồng hồ trên thanh trạng thái</string>
     <string name="system_statusbarcontrols_title">Cử chỉ thanh trạng thái</string>
     <string name="system_statusbarcontrols_summ">Thực hiện hành động đã chọn khi vuốt và nhấp đúp</string>

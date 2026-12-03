@@ -74,6 +74,7 @@ import org.robolectric.util.ReflectionHelpers
 import tv.withaibuild.customiuizer.mods.GlobalActions
 import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
 import tv.withaibuild.customiuizer.prefs.CheckBoxPreferenceEx
+import tv.withaibuild.customiuizer.prefs.ScreenDisplay
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.prefs.SeekBarPreference
@@ -465,6 +466,36 @@ class PreferenceNavigationUiTest {
             pressToolbarBack()
             assertSame(home, currentPage())
         }
+    }
+
+    @Test fun screenOffersSmallestWidthAndNativeContrastWithDeveloperOptionsOff() {
+        val developerMode = Settings.Global.DEVELOPMENT_SETTINGS_ENABLED
+        Settings.Global.putInt(activity.contentResolver, developerMode, 0)
+        openSettingsPage("pref_key_system", "pref_key_system_cat_screen")
+        val transport = MaintenanceTransport(activity.baseContext)
+        ReflectionHelpers.setField(activity, "mBase", transport)
+        val page = currentPage() as SubFragment
+        val width = requireNotNull(page.findPreference<Preference>("pref_key_system_smallest_width"))
+        assertTrue(width.summary.toString().contains("dpi"))
+        width.performClick()
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        val input = dialog.findViewById<android.view.ViewGroup>(androidx.appcompat.R.id.custom)!!
+            .getChildAt(0) as android.widget.EditText
+        input.setText("1")
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertTrue(dialog.isShowing)
+        assertTrue(input.error != null)
+        input.setText("400")
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertFalse(dialog.isShowing)
+        val sent = requireNotNull(transport.lastIntent)
+        assertEquals(ScreenDisplay.SET_WIDTH, sent.action)
+        assertEquals(400, sent.getIntExtra(ScreenDisplay.VALUE, -1))
+        requireNotNull(page.findPreference<Preference>("pref_key_system_contrast")).performClick()
+        val contrast = requireNotNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("com.android.systemui", contrast.`package`)
+        assertEquals("com.android.intent.action.SHOW_CONTRAST_DIALOG", contrast.action)
+        assertEquals(0, Settings.Global.getInt(activity.contentResolver, developerMode))
     }
 
     @Test fun appearanceReadsAllThreeSystemScalesAndHandlesNonFiniteValues() {
@@ -1684,10 +1715,12 @@ class PreferenceNavigationUiTest {
     private class MaintenanceTransport(base: Context) : ContextWrapper(base) {
         var failure: Throwable? = null
         var sends = 0
+        var lastIntent: Intent? = null
         override fun sendOrderedBroadcast(intent: Intent, receiverPermission: String?, options: Bundle?,
             resultReceiver: BroadcastReceiver?, scheduler: Handler?, initialCode: Int, initialData: String?, initialExtras: Bundle?,
         ) {
             sends++
+            lastIntent = intent
             failure?.let { throw it }
             assertEquals("android", intent.`package`)
             // Run the ordered result chain against a local framework fixture, preserving the real callback path.

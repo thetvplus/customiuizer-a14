@@ -152,7 +152,18 @@
     <string name="system_netspeed_fontsize_title">网速字体大小</string>
     <string name="system_netspeed_rowspacing_title">双排网速行间距</string>
     <string name="system_netspeed_rowspacing_summ">调整上传与下载两行之间的距离，修改后需重启系统界面</string>
-    <string name="system_netspeed_prerequisite_note">需先在手机系统设置中开启“显示实时网速”</string>
+    <string name="system_show_network_speed_title">显示实时网速</string>
+    <string name="system_smallest_width_title">最小宽度</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">请输入 %1$d–%2$d dp</string>
+    <string name="system_contrast_title">对比度</string>
+    <string name="system_contrast_unavailable">当前系统无法打开对比度设置。</string>
+    <string name="system_display_write_failed">系统未能应用此设置。</string>
+    <string-array name="system_contrast_levels">
+        <item>标准</item>
+        <item>中</item>
+        <item>高</item>
+    </string-array>
     <string name="system_netspeed_use_clock_style_title">文字样式与状态栏时钟保持一致</string>
     <string name="system_netspeed_clock_style_size_summ">双排状态栏和详细网速的字号可单独调整。</string>
     <string name="system_statusbarcontrols_title">状态栏手势</string>

@@ -128,7 +128,7 @@
     <string name="system_netspeed_fontsize_title">Velikost písma rychlosti sítě</string>
     <string name="system_netspeed_rowspacing_title">Řádkování rychlosti sítě</string>
     <string name="system_netspeed_rowspacing_summ">Upraví mezery mezi řádky odesílání a stahování; po změně je nutné restartovat SystemUI</string>
-    <string name="system_netspeed_prerequisite_note">Nejprve v systémovém nastavení zapněte "Zobrazit rychlost sítě v reálném čase"</string>
+    <string name="system_show_network_speed_title">Zobrazovat aktuální rychlost sítě</string>
     <string name="system_netspeed_use_clock_style_title">Použít styl textu hodin ve stavovém řádku</string>
     <string name="system_statusbarcontrols_title">Gesta stavového řádku</string>
     <string name="system_statusbarcontrols_summ">Provádění vybraných akcí na snímku a dvojité klepnutí</string>

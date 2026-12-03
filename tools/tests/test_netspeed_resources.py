@@ -24,7 +24,7 @@ STRING_KEYS = [
     "system_netspeed_use_clock_style_title",
     "system_netspeed_rowspacing_title",
     "system_netspeed_rowspacing_summ",
-    "system_netspeed_prerequisite_note",
+    "system_show_network_speed_title",
 ]
 
 
@@ -57,12 +57,14 @@ class NetSpeedResourceTest(unittest.TestCase):
         self.assertEqual("100", row.get(f"{{{ns['android']}}}defaultValue"))
         self.assertEqual("5", row.get(f"{{{ns['miuizer']}}}stepValue"))
 
-    def test_prerequisite_preference_non_interactive(self):
+    def test_native_visibility_switch_is_interactive_and_never_saved_in_module_preferences(self):
         xml_path = RES_ROOT / "xml" / "prefs_system_detailednetspeed.xml"
-        ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
-        text = ET.tostring(read_element(xml_path), encoding="unicode")
-        self.assertIn('android:selectable="false"', text, "prerequisite note must not be clickable")
-        self.assertIn('android:persistent="false"', text, "prerequisite note must not save state")
+        android = "{http://schemas.android.com/apk/res/android}"
+        switch = read_element(xml_path)[0]
+        self.assertTrue(switch.tag.endswith("CheckBoxPreferenceEx"))
+        self.assertEqual("pref_key_system_show_network_speed", switch.get(android + "key"))
+        self.assertEqual("false", switch.get(android + "persistent"))
+        self.assertNotEqual("false", switch.get(android + "selectable"))
 
     def test_all_locale_strings_present_and_unique(self):
         for locale in LOCALES:

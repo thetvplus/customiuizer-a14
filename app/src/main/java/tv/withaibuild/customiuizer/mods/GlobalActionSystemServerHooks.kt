@@ -9,11 +9,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Point
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
+import android.view.Display
 import android.widget.Toast
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface
@@ -33,6 +35,7 @@ import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.mods.utils.hasConfiguredActionCode
 import tv.withaibuild.customiuizer.mods.utils.hasConfiguredToggle
 import tv.withaibuild.customiuizer.prefs.AnimationScale
+import tv.withaibuild.customiuizer.prefs.ScreenDisplay
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.MaintenanceJournal
 
@@ -100,7 +103,10 @@ object GlobalActionSystemServerHooks {
                     val windowManager = callback.getThisObject() ?: return
                     val context = XposedHelpers.getObjectField(windowManager, "mContext") as? Context
                         ?: return
-                    val filter = IntentFilter(GlobalActions.SET_ANIMATION_SCALE_ACTION)
+                    val filter = IntentFilter(GlobalActions.SET_ANIMATION_SCALE_ACTION).apply {
+                        addAction(ScreenDisplay.SET_WIDTH)
+                        addAction(ScreenDisplay.SET_NETWORK_SPEED)
+                    }
                     ModuleHelper.registerModuleReceiver(
                         context,
                         "animationScaleBridgeReceiver",
@@ -108,15 +114,24 @@ object GlobalActionSystemServerHooks {
                             override fun onReceive(context: Context, intent: Intent) {
                                 var handled = false
                                 ModuleHelper.guarded {
-                                    if (intent.action != GlobalActions.SET_ANIMATION_SCALE_ACTION) {
-                                        return@guarded
-                                    }
                                     if (!ModuleHelper.isTrustedBroadcast(
                                             this,
                                             Helpers.modulePkg,
                                             rejectionResultCode = GlobalActions.ACTION_FAILED
                                         )
                                     ) {
+                                        return@guarded
+                                    }
+                                    if (intent.action != GlobalActions.SET_ANIMATION_SCALE_ACTION) {
+                                        val user = maintenanceContext(context, getSentFromUid()) ?: return@guarded
+                                        val value = intent.getIntExtra(ScreenDisplay.VALUE, -1)
+                                        handled = when (intent.action) {
+                                            ScreenDisplay.SET_WIDTH -> setSmallestWidth(user, value)
+                                            ScreenDisplay.SET_NETWORK_SPEED -> value in 0..1 && Settings.System.putInt(
+                                                user.contentResolver, ScreenDisplay.NETWORK_SPEED, value
+                                            )
+                                            else -> false
+                                        }
                                         return@guarded
                                     }
                                     val type = intent.getIntExtra(
@@ -154,6 +169,22 @@ object GlobalActionSystemServerHooks {
                 }
             }
         )
+    }
+
+    private fun setSmallestWidth(user: Context, widthDp: Int): Boolean {
+        val global = XposedHelpers.findClass("android.view.WindowManagerGlobal", null)
+        val wm = XposedHelpers.callStaticMethod(global, "getWindowManagerService") ?: return false
+        val userId = XposedHelpers.callMethod(user, "getUserId") as Int
+        val display = Display.DEFAULT_DISPLAY
+        if (widthDp == ScreenDisplay.RESET_WIDTH) {
+            XposedHelpers.callMethod(wm, "clearForcedDisplayDensityForUser", display, userId)
+        } else {
+            val size = Point()
+            XposedHelpers.callMethod(wm, "getBaseDisplaySize", display, size)
+            val dpi = ScreenDisplay.densityForWidth(minOf(size.x, size.y), widthDp) ?: return false
+            XposedHelpers.callMethod(wm, "setForcedDisplayDensityForUser", display, dpi, userId)
+        }
+        return true
     }
 
     @JvmStatic

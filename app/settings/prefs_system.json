@@ -1124,6 +1124,28 @@
             {
               "type": "section",
               "attributes": {
+                "android:title": "@string/prefs_group_display"
+              },
+              "children": [
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:key": "pref_key_system_smallest_width",
+                    "android:title": "@string/system_smallest_width_title"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:key": "pref_key_system_contrast",
+                    "android:title": "@string/system_contrast_title"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
                 "android:title": "@string/system_mods_rotation"
               },
               "children": [

@@ -243,6 +243,7 @@ class System : SubFragment() {
         super.onViewCreated(view, savedInstanceState)
         when (sub) {
             "pref_key_system_cat_screen" -> {
+                bindScreenDisplay()
                 findPreference<Preference>("pref_key_system_orientationlock")?.setOnPreferenceChangeListener { _, newValue ->
                     val act = activity ?: return@setOnPreferenceChangeListener false
                     val pm = act.packageManager
@@ -551,6 +552,7 @@ class System : SubFragment() {
                 editor?.apply()
             }
             "pref_key_system_detailednetspeed_cat" -> {
+                bindNetworkSpeedSwitch()
                 findPreference<ListPreferenceEx>("pref_key_system_detailednetspeed_style")?.setOnPreferenceChangeListener { preference, newValue ->
                     syncPendingListSelection(preference, newValue)
                     updateDetailedNetSpeedOptions(newValue)
@@ -568,6 +570,7 @@ class System : SubFragment() {
 
     override fun onResume() {
         super.onResume()
+        if (sub == "pref_key_system_cat_screen") refreshScreenDisplay()
         if (sub == "pref_key_system_cat_statusbar") showBatteryPresentationSummary()
         if (sub != "pref_key_system_island_actions_cat") return
         val values = resources.getIntArray(R.array.global_actions_island_music_val)

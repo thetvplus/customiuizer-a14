@@ -131,7 +131,18 @@
     <string name="system_netspeed_clock_style_size_summ">雙排狀態列和詳細網速的字級可單獨調整。</string>
     <string name="system_netspeed_rowspacing_title">雙排網速行距</string>
     <string name="system_netspeed_rowspacing_summ">調整上傳與下載兩行之間的距離，修改後需重新啟動系統介面</string>
-    <string name="system_netspeed_prerequisite_note">請先在手機系統設定中開啟「顯示即時網路速度」</string>
+    <string name="system_show_network_speed_title">顯示即時網路速度</string>
+    <string name="system_smallest_width_title">最小寬度</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">請輸入 %1$d–%2$d dp</string>
+    <string name="system_contrast_title">對比度</string>
+    <string name="system_contrast_unavailable">目前系統無法開啟對比度設定。</string>
+    <string name="system_display_write_failed">系統無法套用此設定。</string>
+    <string-array name="system_contrast_levels">
+        <item>標準</item>
+        <item>中</item>
+        <item>高</item>
+    </string-array>
     <string name="system_statusbarcontrols_title">狀態列手勢</string>
     <string name="system_statusbarcontrols_summ">滑動雙擊時執行所選動作</string>
     <string name="system_statusbarcontrols_sens_title">調整靈敏度</string>

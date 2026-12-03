@@ -810,6 +810,7 @@ object SystemUIStatusBarHooks {
 
         var networkSpeedView: View? = row.findViewWithTag(NETSPEED_ROW2_TAG)
         if (networkSpeedView == null) {
+            if (payload.visible != true) return
             val classLoader = netSpeedSecondRowClassLoader ?: return
             val ctx = row.context
             val layoutResId = ctx.resources.getIdentifier("network_speed", "layout", "com.android.systemui")

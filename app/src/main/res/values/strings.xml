@@ -158,7 +158,18 @@
     <string name="system_netspeed_fontsize_title">Network speed\'s font size</string>
     <string name="system_netspeed_rowspacing_title">Network speed row spacing</string>
     <string name="system_netspeed_rowspacing_summ">Adjusts spacing between upload and download rows; restart SystemUI after changing</string>
-    <string name="system_netspeed_prerequisite_note">Enable "Show real-time network speed" in system settings first</string>
+    <string name="system_show_network_speed_title">Show real-time network speed</string>
+    <string name="system_smallest_width_title">Smallest width</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">Enter %1$d–%2$d dp</string>
+    <string name="system_contrast_title">Contrast</string>
+    <string name="system_contrast_unavailable">The system contrast dialog is unavailable.</string>
+    <string name="system_display_write_failed">The system could not apply this setting.</string>
+    <string-array name="system_contrast_levels">
+        <item>Standard</item>
+        <item>Medium</item>
+        <item>High</item>
+    </string-array>
     <string name="system_netspeed_use_clock_style_title">Match status bar clock text style</string>
     <string name="system_netspeed_clock_style_size_summ">Dual rows and detailed speeds use their own font size.</string>
     <string name="system_statusbarcontrols_title">Status bar gestures</string>

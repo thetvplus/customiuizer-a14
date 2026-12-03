@@ -127,7 +127,7 @@
     <string name="system_netspeed_fontsize_title">Размер шрифта сетевой скорости</string>
     <string name="system_netspeed_rowspacing_title">Межстрочный интервал скорости сети</string>
     <string name="system_netspeed_rowspacing_summ">Настраивает расстояние между строками исходящей и входящей скорости; после изменения требуется перезапуск SystemUI</string>
-    <string name="system_netspeed_prerequisite_note">Сначала включите "Показывать скорость сети" в настройках системы</string>
+    <string name="system_show_network_speed_title">Показывать скорость сети</string>
     <string name="system_netspeed_use_clock_style_title">Использовать стиль текста часов в строке состояния</string>
     <string name="system_statusbarcontrols_title">Жесты строки состояния</string>
     <string name="system_statusbarcontrols_summ">Выполняет выбранные действия на скольжение и двойное нажатие</string>

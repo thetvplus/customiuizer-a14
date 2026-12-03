@@ -3,20 +3,20 @@
   "attributes": {},
   "children": [
     {
+      "type": "toggle",
+      "attributes": {
+        "android:key": "pref_key_system_show_network_speed",
+        "android:title": "@string/system_show_network_speed_title",
+        "android:persistent": "false"
+      }
+    },
+    {
       "type": "section",
       "attributes": {
-        "android:title": "@string/prefs_group_behavior"
+        "android:title": "@string/prefs_group_behavior",
+        "android:dependency": "pref_key_system_show_network_speed"
       },
       "children": [
-        {
-          "type": "action",
-          "attributes": {
-            "android:key": "pref_key_system_netspeed_prerequisite",
-            "android:title": "@string/system_netspeed_prerequisite_note",
-            "android:persistent": "false",
-            "android:selectable": "false"
-          }
-        },
         {
           "type": "slider",
           "attributes": {
@@ -92,7 +92,8 @@
     {
       "type": "section",
       "attributes": {
-        "android:title": "@string/prefs_group_text"
+        "android:title": "@string/prefs_group_text",
+        "android:dependency": "pref_key_system_show_network_speed"
       },
       "children": [
         {
@@ -145,7 +146,8 @@
     {
       "type": "section",
       "attributes": {
-        "android:title": "@string/prefs_group_spacing"
+        "android:title": "@string/prefs_group_spacing",
+        "android:dependency": "pref_key_system_show_network_speed"
       },
       "children": [
         {
