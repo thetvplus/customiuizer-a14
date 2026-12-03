@@ -291,8 +291,7 @@
     <string name="system_hidelsclock_summ">Remover el bloque superior que contiene reloj, fecha y otra información</string>
     <string name="system_hidelshint_title">Ocultar sugerencia de desbloqueo</string>
     <string name="system_nosos_title">Sin llamada de emergencia</string>
-    <string name="system_lswallpaper_title">Aplicar fondo de pantalla usando cualquier aplicación</string>
-    <string name="system_lswallpaper_summ">Permitir que las apps de terceros puedan cambiar el fondo de pantalla de bloqueo. Temas debe de estar instalado con permisos de acceso a almacenamiento.</string>
+    <string name="system_lswallpaper_title">Permitir que otras aplicaciones cambien el fondo de la pantalla de bloqueo</string>
     <string name="system_taptounlock_title">Toca para desbloquear</string>
     <string name="system_taptounlock_summ">Iniciar desbloqueo tocando el área inferior de la pantalla de bloqueo</string>
     <string name="system_dttosleep_title">Doble toque para bloquear</string>

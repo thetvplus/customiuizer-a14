@@ -1469,7 +1469,6 @@
                   "attributes": {
                     "android:key": "pref_key_system_lswallpaper",
                     "android:title": "@string/system_lswallpaper_title",
-                    "android:summary": "@string/system_lswallpaper_summ",
                     "android:defaultValue": "false"
                   }
                 }

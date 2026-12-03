@@ -318,8 +318,7 @@
     <string name="system_hidelsclock_summ">Remova o bloco superior contendo o relógio, data e outros dados.</string>
     <string name="system_hidelshint_title">Ocultar dica de desbloqueio</string>
     <string name="system_nosos_title">Ocultar chamada de emergência</string>
-    <string name="system_lswallpaper_title">Aplicar plano de fundo usando qualquer app</string>
-    <string name="system_lswallpaper_summ">Faça com que apps de terceiros possam definir o plano de fundo da tela de bloqueio. O app Temas deve ser instalado e ter permissão de acesso ao armazenamento.</string>
+    <string name="system_lswallpaper_title">Permitir que outros apps definam o papel de parede da tela de bloqueio</string>
     <string name="system_taptounlock_title">Toque para desbloquear</string>
     <string name="system_taptounlock_summ">Inicie o desbloqueio do dispositivo tocando na área inferior da tela de bloqueio</string>
     <string name="system_dttosleep_title">Toque duas vezes para desligar</string>

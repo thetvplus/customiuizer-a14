@@ -318,8 +318,7 @@
     <string name="system_hidelsclock_summ">Xóa khu vực trên cùng chứa đồng hồ, ngày và các dữ liệu khác</string>
     <string name="system_hidelshint_title">Ẩn gợi ý mở khóa</string>
     <string name="system_nosos_title">Xóa cuộc gọi khẩn cấp</string>
-    <string name="system_lswallpaper_title">Áp dụng hình nền cho bất kỳ ứng dụng nào</string>
-    <string name="system_lswallpaper_summ">Cho phép các ứng dụng của bên thứ ba đặt hình nền màn hình khóa. Ứng dụng chủ đề phải được cài đặt và cấp quyền truy cập bộ nhớ.</string>
+    <string name="system_lswallpaper_title">Cho phép ứng dụng bên thứ ba đặt hình nền màn hình khóa</string>
     <string name="system_taptounlock_title">Nhấn để mở khóa</string>
     <string name="system_taptounlock_summ">Nhấn vào khu vực màn hình khóa ở cuối màn hình để mở khóa thiết bị</string>
     <string name="system_dttosleep_title">Nhấn đúp để tắt màn hình</string>

@@ -318,8 +318,7 @@
     <string name="system_hidelsclock_summ">時計や日付などの情報が表示されるトップブロック部分を非表示にします</string>
     <string name="system_hidelshint_title">ロック解除のヒントを非表示にする</string>
     <string name="system_nosos_title">緊急通報を無効化する</string>
-    <string name="system_lswallpaper_title">任意のアプリで壁紙を適用する</string>
-    <string name="system_lswallpaper_summ">サードパーティーのアプリでロック画面の壁紙を設定可能にします。テーマアプリをインストールし、ストレージのアクセス権限を許可する必要があります。</string>
+    <string name="system_lswallpaper_title">サードパーティ製アプリによるロック画面の壁紙設定を許可</string>
     <string name="system_taptounlock_title">タップでロックを解除する</string>
     <string name="system_taptounlock_summ">ロック画面の下部をタップでロック解除の操作を可能にします</string>
     <string name="system_dttosleep_title">ダブルタップでスリープにする</string>

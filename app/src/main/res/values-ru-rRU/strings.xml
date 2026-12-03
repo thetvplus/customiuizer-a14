@@ -308,8 +308,7 @@
     <string name="system_hidelsclock_summ">Удаляет верхний блок, содержащий часы, дату и другие данные</string>
     <string name="system_hidelshint_title">Скрыть подсказку разблокировки</string>
     <string name="system_nosos_title">Запретить экстренные вызовы</string>
-    <string name="system_lswallpaper_title">Установка обоев любым приложением</string>
-    <string name="system_lswallpaper_summ">Позволяет сторонним приложениям устанавливать обои для экрана блокировки. Приложение Темы должно быть установлено с разрешением на доступ к памяти устройства.</string>
+    <string name="system_lswallpaper_title">Разрешить сторонним приложениям менять обои экрана блокировки</string>
     <string name="system_taptounlock_title">Разблокировка нажатием</string>
     <string name="system_taptounlock_summ">Нажатие на нижнюю область экрана блокировки начинает разблокировку устройства</string>
     <string name="system_dttosleep_title">Сон по двойному нажатию</string>

@@ -274,8 +274,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_hidelsclock_summ">Saat, tarih ve diğer verileri içeren üst bloğu kaldırın</string>
     <string name="system_hidelshint_title">Kilit açma ipucunu gizle</string>
     <string name="system_nosos_title">Acil arama yok</string>
-    <string name="system_lswallpaper_title">Herhangi bir uygulamayı kullanarak duvar kağıdı uygulayın</string>
-    <string name="system_lswallpaper_summ">Üçüncü taraf uygulamalarının kilit ekranı duvar kağıdını ayarlayabilmesini sağlayın. Temalar uygulaması yüklenmeli ve depolama erişim izni verilmelidir.</string>
+    <string name="system_lswallpaper_title">Üçüncü taraf uygulamaların kilit ekranı duvar kâğıdını ayarlamasına izin ver</string>
     <string name="system_taptounlock_title">Kilidi açmak için dokunun</string>
     <string name="system_taptounlock_summ">Alt kilit ekranı alanına dokunarak cihaz kilidini açmayı başlatın</string>
     <string name="system_dttosleep_title">Uyutmak için iki kez dokun</string>

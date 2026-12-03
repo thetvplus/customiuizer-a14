@@ -940,16 +940,9 @@ object SystemClockHooks {
 
                     val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
                     val snapshot = ensureClockStyleSnapshot(mContext.resources)
-                    if (enableWeatherParam) {
-                        try {
-                            WeatherDataController.initContext(mContext, thisObject,
-                                needsWeatherData(snapshot, statusbarClockTweak, ccClockTweak, hideDateView, hideDrawerDate))
-                        } catch (oom: OutOfMemoryError) {
-                            throw oom
-                        } catch (t: Throwable) {
-                            FatalErrors.unwrapAndRethrowIfFatal(t)
-                            XposedHelpers.log(t)
-                        }
+                    ModuleHelper.guarded {
+                        WeatherDataController.initContext(mContext, thisObject,
+                            needsWeatherData(snapshot, statusbarClockTweak, ccClockTweak, hideDateView, hideDrawerDate))
                     }
 
                     val effectiveStatusBarSeconds = statusbarClockTweak && snapshot.showStatusBarSeconds
@@ -973,14 +966,14 @@ object SystemClockHooks {
                     val handler = Handler(mContext.mainLooper)
                     val observer = object : ModuleHelper.PreferenceObserver {
                         override fun onChange(key: String?) {
-                            if (key !in CLOCK_STYLE_PREFERENCE_KEYS) return
+                            if (key != null && key !in CLOCK_STYLE_PREFERENCE_KEYS) return
                             val controller = controllerRef.get() ?: return
                             val context = XposedHelpers.getObjectField(controller, "mContext") as? Context ?: return
                             handler.post {
                                 try {
                                     val res = context.resources
                                     val freshSnapshot = refreshClockStyleSnapshot(res)
-                                    if (enableWeatherParam) ModuleHelper.guarded {
+                                    ModuleHelper.guarded {
                                         WeatherDataController.setEnabled(needsWeatherData(freshSnapshot,
                                             statusbarClockTweak, ccClockTweak, hideDateView, hideDrawerDate))
                                     }

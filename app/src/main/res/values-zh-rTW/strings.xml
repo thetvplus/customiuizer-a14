@@ -305,8 +305,7 @@
     <string name="system_hidelsclock_summ">移除包含時鐘、數據和其他數據的頂部區域</string>
     <string name="system_hidelshint_title">隱藏解鎖提示</string>
     <string name="system_nosos_title">移除緊急呼叫</string>
-    <string name="system_lswallpaper_title">將壁紙應用到任意應用</string>
-    <string name="system_lswallpaper_summ">讓第三方應用能夠設置鎖屏壁紙。必須安裝主題應用並給予其儲存訪問權限。</string>
+    <string name="system_lswallpaper_title">允許第三方應用程式設定鎖定畫面桌布</string>
     <string name="system_taptounlock_title">點擊解鎖</string>
     <string name="system_taptounlock_summ">點擊螢幕底部鎖屏區域解鎖設備</string>
     <string name="system_dttosleep_title">雙擊熄屏</string>
@@ -889,7 +888,7 @@
     <string name="system_statusbar_dualrows_left_ratio_title">下欄左側寬度比例</string>
     <string name="system_statusbar_netspeed_lower_title">將網速移至下欄</string>
     <string name="system_statusbar_enable_weather_param_title">啟用日期與時鐘天氣</string>
-    <string name="system_weather_tq_source_summary">允許在通知中心日期與其他自訂時鐘格式中使用 tq 顯示天氣。</string>
+    <string name="system_weather_tq_source_summary">在通知中心的日期格式中加入 tq 即可顯示天氣，無須開啟狀態列時鐘自訂。</string>
     <string name="system_cc_tile_toggle_toast_title">顯示磁貼開關提示</string>
     <string name="system_cc_tile_toggle_toast_summary">開關狀態實際改變後顯示提示。啟用後需重新啟動系統介面。</string>
     <string name="system_cc_tile_state_on">%1$s已開啟</string>

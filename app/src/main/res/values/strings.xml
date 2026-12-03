@@ -371,8 +371,7 @@
     <string name="system_hidelsclock_summ">Remove top block containing clock, date and other data</string>
     <string name="system_hidelshint_title">Hide unlock hint</string>
     <string name="system_nosos_title">No emergency calls</string>
-    <string name="system_lswallpaper_title">Apply wallpaper using any app</string>
-    <string name="system_lswallpaper_summ">Make third-party apps be able to set lock screen wallpaper. Themes app must be installed and given storage access permission.</string>
+    <string name="system_lswallpaper_title">Allow third-party apps to set the lock screen wallpaper</string>
     <string name="system_taptounlock_title">Tap to unlock</string>
     <string name="system_taptounlock_summ">Start device unlocking by tapping on bottom lock screen area</string>
     <string name="system_dttosleep_title">Double tap to sleep</string>
@@ -911,7 +910,7 @@
     <string name="system_statusbar_mobile_signal_cat_title">Mobile network indicators</string>
     <string name="system_statusbar_clocktweak_title">Clock</string>
     <string name="system_statusbar_enable_weather_param_title">Enable weather in date and clock formats</string>
-    <string name="system_weather_tq_source_summary">Enables tq in notification center dates and other custom clock formats.</string>
+    <string name="system_weather_tq_source_summary">Add tq to the notification center date format to show weather there. The status bar clock can stay unchanged.</string>
     <string name="system_cc_tile_toggle_toast_title">Show tile status after toggling</string>
     <string name="system_cc_tile_toggle_toast_summary">Show a short message after a switch changes state. Restart SystemUI to enable.</string>
     <string name="system_cc_tile_state_on">%1$s turned on</string>

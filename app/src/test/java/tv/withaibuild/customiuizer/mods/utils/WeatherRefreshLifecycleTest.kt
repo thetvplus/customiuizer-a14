@@ -110,6 +110,18 @@ class WeatherRefreshLifecycleTest {
         assertTrue(context.screenReceivers.isEmpty())
     }
 
+    @Test fun initiallyDisabledWeatherCanStartWithoutRecreatingTheClock() {
+        val context = QueryContext()
+        WeatherDataController.initContext(context, clock, enabled = false)
+        scopes.add(currentJob())
+        assertTrue(context.ticks.isEmpty())
+        WeatherDataController.setEnabled(true)
+        awaitSettled(currentJob())
+        assertEquals(1, calls.get())
+        assertEquals(1, clock.updates)
+        assertEquals(1, context.ticks.size)
+    }
+
     @Test fun disablingDemandReleasesSubscriptionsAndReenablingRefreshesOnce() {
         val context = QueryContext()
         initialize(context)

@@ -800,8 +800,7 @@
     <string name="launcher_closedrawer_title">启动应用后关闭抽屉</string>
     <string name="system_networkindicator_wifi_title">隐藏 Wi-Fi 网络活动指示器</string>
     <string name="system_networkindicator_mobile_title">隐藏移动网络活动指示器</string>
-    <string name="system_lswallpaper_title">将壁纸应用到任意应用</string>
-    <string name="system_lswallpaper_summ">让第三方应用能够设置锁屏壁纸。必须安装主题应用并给予其存储访问权限。</string>
+    <string name="system_lswallpaper_title">允许第三方应用设置锁屏壁纸</string>
     <string name="system_betterpopups_center_title">居中显示</string>
     <string name="launcher_pinch_title">双指捏合</string>
     <string name="launcher_spread_title">双指展开</string>
@@ -818,7 +817,7 @@
     <string name="system_statusbar_mobile_signal_cat_title">移动网络标识</string>
     <string name="system_statusbar_clocktweak_title">时钟</string>
     <string name="system_statusbar_enable_weather_param_title">启用日期和时钟天气</string>
-    <string name="system_weather_tq_source_summary">允许在通知中心日期和其他自定义时钟格式中使用 tq 显示天气。</string>
+    <string name="system_weather_tq_source_summary">在通知中心的日期格式中加入 tq 即可显示天气，无需开启状态栏时钟自定义。</string>
     <string name="system_cc_tile_toggle_toast_title">显示磁贴开关提示</string>
     <string name="system_cc_tile_toggle_toast_summary">开关状态实际改变后显示一条提示。启用后需重启系统界面。</string>
     <string name="system_cc_tile_state_on">%1$s已开启</string>
