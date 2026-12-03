@@ -87,6 +87,7 @@
     <string name="system_statusbar_content_vertical_offset_title">垂直偏移</string>
     <string name="system_statusbar_content_vertical_offset_summ">仅移动内容，不改变状态栏高度。</string>
     <string name="system_statusbar_iconsize_title">图标大小</string>
+    <string name="system_statusbar_iconsize_summ">同时调整原生图标、时钟大小和通知图标间距。</string>
     <string name="system_statusbarcolor_title">背景色同步</string>
     <string name="system_statusbarcolor_summ">尽量将状态栏和应用操作栏的背景颜色保持一致</string>
     <string name="system_statusbarcolor_apps_title">黑名单</string>
@@ -104,7 +105,7 @@
     <string name="system_statusbar_clock_chip_endcolor_title">结束颜色</string>
     <string name="system_statusbar_clock_chip_customtextcolor_title">自定义文字颜色</string>
     <string name="system_statusbar_clock_chip_orientation_vertical_title">垂直渐变</string>
-    <string name="system_clock_time_format_title">24小时制</string>
+    <string name="system_clock_time_format_title">强制使用 24 小时制</string>
     <string name="system_clock_fixedwidth_summ">建议显示秒时才调整宽度</string>
     <string name="system_statusbar_clock_align_title">水平对齐</string>
     <string name="system_clock_leadingzero_title">小时补0</string>
@@ -154,6 +155,7 @@
     <string name="system_netspeed_rowspacing_summ">调整上传与下载两行之间的距离，修改后需重启系统界面</string>
     <string name="system_netspeed_prerequisite_note">需先在手机系统设置中开启“显示实时网速”</string>
     <string name="system_netspeed_use_clock_style_title">文字样式与状态栏时钟保持一致</string>
+    <string name="system_netspeed_clock_style_size_summ">双排状态栏和详细网速的字号可单独调整。</string>
     <string name="system_statusbarcontrols_title">状态栏手势</string>
     <string name="system_statusbarcontrols_summ">滑动、双击与长按时执行所选动作</string>
     <string name="system_statusbarcontrols_sens_title">调整灵敏度</string>
@@ -969,7 +971,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">调整移至左侧的整组图标，100% 使用系统尺寸。修改后需重启系统界面。</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">左侧图标垂直偏移</string>
     <string name="system_statusbar_lefticons_offset_summ">负值向上，正值向下，0 保持系统对齐。修改后需重启系统界面。</string>
-    <string name="system_statusbar_duo_title">Duo 三合一图标</string>
     <string name="system_statusbar_duo_summ">电量、Wi-Fi 与蜂窝信号合为一个图标；双卡跟随默认数据卡。</string>
     <string name="system_statusbar_duo_restart">更改后重启系统界面。Duo 的尺寸与百分比独立设置；不兼容时保留系统图标。</string>
     <string name="system_statusbar_duo_percent_title">显示电量百分比</string>
@@ -1333,7 +1334,7 @@
     <string name="settings_category_system">屏幕与锁屏</string>
     <string name="settings_animation_scales">系统动画速度</string>
     <string name="settings_background_capture">背景与截图</string>
-    <string name="settings_battery_customization">自定义电池样式</string>
+    <string name="settings_battery_customization">自定义</string>
     <string name="settings_battery_device">电池与设备状态</string>
     <string name="settings_bounds">间距与边距</string>
     <string name="settings_capture">截图</string>
@@ -1398,7 +1399,7 @@
     <string name="system_statusbar_dualrows_reset_height">恢复双排默认高度</string>
     <string name="system_statusbar_dualrows_clock_row_title">时间所在栏</string>
     <string name="system_statusbar_dualrows_notifications_row_title">通知图标所在栏</string>
-    <string name="system_statusbar_dualrows_icons_row_title">系统图标、信号、Wi-Fi、电池和三合一图标所在栏</string>
+    <string name="system_statusbar_dualrows_icons_row_title">系统图标所在栏（信号、Wi-Fi 和电量样式）</string>
     <string name="system_statusbar_dualrows_battery_info_row_title">电池信息所在栏</string>
     <string name="system_statusbar_dualrows_upper">上栏</string>
     <string name="system_statusbar_dualrows_lower">下栏</string>

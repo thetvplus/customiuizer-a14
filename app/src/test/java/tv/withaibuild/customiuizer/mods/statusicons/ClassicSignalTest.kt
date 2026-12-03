@@ -39,7 +39,7 @@ class ClassicSignalTest {
     private val hooks = LinkedHashMap<String, XposedInterface.Hooker>()
     private val preferences = MainModule.mPrefs.getAll()
     private var attempts = 0
-    private var failAt = 0
+    private var failingMethod: String? = null
     private var unhooks = 0
     private lateinit var activity: ActivityController<Activity>
     private lateinit var liveRoot: FrameLayout
@@ -65,7 +65,8 @@ class ClassicSignalTest {
             "setPriority", "setExceptionMode" -> builder(method)
             "intercept" -> {
                 hooks[method.name] = args!![0] as XposedInterface.Hooker
-                if (++attempts == failAt) throw IllegalStateException("install")
+                attempts++
+                if (method.name == failingMethod) throw IllegalStateException("install")
                 interfaceProxy(XposedInterface.HookHandle::class.java) { member, _ -> when (member) {
                     "getExecutable" -> method
                     "unhook" -> { unhooks++; null }
@@ -138,11 +139,11 @@ class ClassicSignalTest {
         assertEquals(0, second.mMobile!!.drawable.level)
     }
     @Test fun failedInstallAndNativeExceptionsCannotChangeTheImage() {
-        failAt = 2
+        failingMethod = "applyDarknessInternal"
         assertEquals(FeatureInstallResult.FAILED_TRANSIENT, install()); assertEquals(1, unhooks)
         val host = host(); val native = host.mMobile!!.drawable
         val chain = Chain(host); chain.invoke(); assertEquals(1, chain.calls); assertSame(native, host.mMobile!!.drawable)
-        failAt = 0; assertEquals(FeatureInstallResult.INSTALLED, install())
+        failingMethod = null; assertEquals(FeatureInstallResult.INSTALLED, install())
         Chain(host).invoke(); assertTrue(host.mMobile!!.drawable is ClassicSignalHooks.Dots)
         val error = IllegalStateException("native state")
         val failing = Chain(host) { throw error }
@@ -201,6 +202,16 @@ class ClassicSignalTest {
                 assertEquals(if (lock) android.graphics.Rect(2, 26, 127, 47) else android.graphics.Rect(2, 22, 102, 38), occupied)
             } finally { bitmap.recycle() }
         }
+    }
+    @Test fun largerDotsAndVerticalOffsetStayInsideANarrowSlot() {
+        val ink = ClassicSignalHooks.Dots(3f, 1.25f, 4f).apply { setBounds(0, 0, 48, 12); level = 5 }
+        val bitmap = Bitmap.createBitmap(48, 12, Bitmap.Config.ARGB_8888)
+        try {
+            ink.draw(Canvas(bitmap))
+            val occupied = (0 until bitmap.height).filter { y -> (0 until bitmap.width).any { x -> Color.alpha(bitmap.getPixel(x, y)) > 0 } }
+            assertEquals(8, occupied.first())
+            assertEquals(11, occupied.last())
+        } finally { bitmap.recycle() }
     }
     @Test fun unchangedNativeDeliveriesDoNotAddDrawableInvalidations() {
         var invalidations = 0

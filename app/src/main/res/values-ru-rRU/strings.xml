@@ -951,7 +951,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Изменяет всю группу значков, перенесённых влево. 100% сохраняет системный размер. Требуется перезапуск интерфейса системы.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Смещение значков слева по вертикали</string>
     <string name="system_statusbar_lefticons_offset_summ">Отрицательные значения сдвигают вверх, положительные — вниз. 0 dp сохраняет системное положение. Требуется перезапуск интерфейса системы.</string>
-    <string name="system_statusbar_duo_title">Duo: значок три в одном</string>
     <string name="system_statusbar_duo_summ">Кольцо заряда, Wi-Fi и мобильный сигнал в одном значке; для двух SIM используется SIM для передачи данных по умолчанию</string>
     <string name="system_statusbar_duo_restart">После изменения настроек перезапустите интерфейс системы. Процент и размер Duo не зависят от скрытия и оформления системных значков. При несовместимости сохраняются исходные значки.</string>
     <string name="system_statusbar_duo_percent_title">Показывать заряд в процентах</string>
@@ -1309,7 +1308,7 @@
     <string name="settings_category_system">Экран и блокировка</string>
     <string name="settings_animation_scales">Скорость системной анимации</string>
     <string name="settings_background_capture">Фон и снимки экрана</string>
-    <string name="settings_battery_customization">Свой стиль батареи</string>
+    <string name="settings_battery_customization">Свой вариант</string>
     <string name="settings_battery_device">Батарея и состояние устройства</string>
     <string name="settings_bounds">Интервалы и отступы</string>
     <string name="settings_capture">Снимки экрана</string>

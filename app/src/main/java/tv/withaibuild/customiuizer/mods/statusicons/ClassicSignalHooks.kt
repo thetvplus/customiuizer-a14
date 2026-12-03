@@ -31,8 +31,10 @@ internal object ClassicSignalHooks {
     fun install(param: PackageReadyParam): FeatureInstallResult {
         require(param.packageName == "com.android.systemui")
         val loader = param.classLoader
-        val leftSpacing = MainModule.mPrefs.getInt("system_statusbar_signal_dots_leftmargin", 0)
-        val rightSpacing = MainModule.mPrefs.getInt("system_statusbar_signal_dots_rightmargin", 0)
+        val leftSpacing = MainModule.mPrefs.getInt("system_statusbar_signal_dots_leftmargin", 2)
+        val rightSpacing = MainModule.mPrefs.getInt("system_statusbar_signal_dots_rightmargin", 2)
+        val dotScale = MainModule.mPrefs.getInt("system_statusbar_signal_dots_scale", 100).coerceIn(75, 125) / 100f
+        val offsetDp = (MainModule.mPrefs.getInt("system_statusbar_signal_dots_verticaloffset", 8).coerceIn(0, 16) - 8) * .5f
         val host = Class.forName("com.android.systemui.statusbar.StatusBarMobileView", false, loader)
         val state = Class.forName("com.android.systemui.statusbar.phone.StatusBarSignalPolicy\$MobileIconState", false, loader)
         val icons = Class.forName("com.android.systemui.statusbar.mobile.TelephonyIcons", false, loader)
@@ -79,7 +81,7 @@ internal object ClassicSignalHooks {
             }
             // The image's attach listener owns the binding. A strong global
             // additional-field value would retain image -> parent -> weak key.
-            val binding = old?.takeUnless { it.closed } ?: Binding(target).also {
+            val binding = old?.takeUnless { it.closed } ?: Binding(target, dotScale, offsetDp).also {
                 XposedHelpers.setAdditionalInstanceField(view, OWNER, WeakReference(it))
             }
             try { binding.update(count, color.getInt(view), if (spacingReady) leftSpacing else 0, if (spacingReady) rightSpacing else 0) }
@@ -105,7 +107,7 @@ internal object ClassicSignalHooks {
         return if (index < 0 || table.size !in 5..6) null else (index * 5f / (table.size - 1)).roundToInt()
     }
 
-    internal class Binding(private val image: ImageView) : View.OnAttachStateChangeListener {
+    internal class Binding(private val image: ImageView, dotScale: Float = 1f, offsetDp: Float = 0f) : View.OnAttachStateChangeListener {
         // Release the previous image owner before capturing native Drawable/width.
         // A moved image can already display that owner's dots on its first frame.
         init { imageBinding(image)?.close() }
@@ -114,7 +116,7 @@ internal object ClassicSignalHooks {
         private var appliedWidth: Int? = null
         var closed = false
             private set
-        private val ink = Dots(image.resources.displayMetrics.density)
+        private val ink = Dots(image.resources.displayMetrics.density, dotScale, offsetDp)
         fun matches(target: ImageView) = image === target
         private var slot: View? = null
         private var hasState = false
@@ -186,7 +188,7 @@ internal object ClassicSignalHooks {
     }
 
     /** Independent circle drawing using measured normal/lockscreen aspect and spacing. */
-    internal class Dots(private val density: Float) : Drawable() {
+    internal class Dots(private val density: Float, private val dotScale: Float = 1f, private val offsetDp: Float = 0f) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         var lock = false
         var color = -1
@@ -194,7 +196,7 @@ internal object ClassicSignalHooks {
         private var tint: ColorStateList? = null
         private var mode = PorterDuff.Mode.SRC_IN
         private var filter: ColorFilter? = null
-        val ratio get() = if (lock) 127f / 72f else 102f / 60f
+        val ratio get() = (if (lock) 127f / 72f else 102f / 60f) * dotScale
         override fun getIntrinsicHeight() = ((if (lock) 24f else 20f) * density).roundToInt()
         override fun getIntrinsicWidth() = (intrinsicHeight * ratio).roundToInt()
         override fun onLevelChange(level: Int): Boolean { invalidateSelf(); return true }
@@ -216,18 +218,19 @@ internal object ClassicSignalHooks {
         override fun draw(canvas: Canvas) {
             if (bounds.isEmpty) return
             val sw = if (lock) 127f else 102f; val sh = if (lock) 72f else 60f
-            val scale = minOf(bounds.width() / sw, bounds.height() / sh)
+            val scale = minOf(bounds.width() / sw, bounds.height() / sh * dotScale)
             val left = bounds.exactCenterX() - sw * scale / 2
-            val cy = bounds.exactCenterY() + if (lock) .5f * scale else 0f
             val radius = (if (lock) 10.5f else 8f) * scale
+            val cy = (bounds.exactCenterY() + offsetDp * density + if (lock) .5f * scale else 0f)
+                .coerceIn(bounds.top + radius, bounds.bottom - radius)
             paint.color = color; paint.colorFilter = filter
+            paint.strokeWidth = scale.coerceAtLeast(1f).coerceAtMost(radius)
             for (i in 0..4) {
                 val filled = i < level.coerceIn(0, 5)
                 paint.alpha = opacity
                 paint.style = if (filled) Paint.Style.FILL else Paint.Style.STROKE
-                paint.strokeWidth = scale
                 canvas.drawCircle(left + ((if (lock) 12.5f else 10f) + i * (if (lock) 26f else 21f)) * scale, cy,
-                    if (filled) radius else radius - scale * .5f, paint)
+                    if (filled) radius else radius - paint.strokeWidth * .5f, paint)
             }
         }
         override fun setAlpha(alpha: Int) { opacity = alpha.coerceIn(0, 255); invalidateSelf() }

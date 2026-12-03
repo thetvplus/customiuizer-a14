@@ -959,7 +959,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Upravuje celou skupinu ikon přesunutých doleva. 100 % zachovává systémovou velikost. Vyžaduje restart systémového rozhraní.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Vertikální posun ikon vlevo</string>
     <string name="system_statusbar_lefticons_offset_summ">Záporné hodnoty posouvají nahoru, kladné dolů. 0 dp zachovává systémovou polohu. Vyžaduje restart systémového rozhraní.</string>
-    <string name="system_statusbar_duo_title">Duo: ikona tři v jednom</string>
     <string name="system_statusbar_duo_summ">Kruh baterie, Wi-Fi a mobilní signál v jedné ikoně; u dvou SIM se používá výchozí datová SIM</string>
     <string name="system_statusbar_duo_restart">Po změně nastavení restartujte systémové rozhraní. Procenta a velikost Duo jsou nezávislé na skrytí a stylu systémových ikon. Nekompatibilní zařízení zachovají původní ikony.</string>
     <string name="system_statusbar_duo_percent_title">Zobrazit procenta baterie</string>
@@ -1317,7 +1316,7 @@
     <string name="settings_category_system">Displej a zámek obrazovky</string>
     <string name="settings_animation_scales">Rychlost systémových animací</string>
     <string name="settings_background_capture">Pozadí a snímky obrazovky</string>
-    <string name="settings_battery_customization">Vlastní styl baterie</string>
+    <string name="settings_battery_customization">Vlastní</string>
     <string name="settings_battery_device">Baterie a stav zařízení</string>
     <string name="settings_bounds">Mezery a okraje</string>
     <string name="settings_capture">Snímky obrazovky</string>

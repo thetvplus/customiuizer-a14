@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="system_statusbar_battery_presentation_title">选择电量图标样式</string>
-    <string name="statusbar_ios_battery_color_normal">普通颜色</string>
-    <string name="statusbar_ios_battery_color_full">满电颜色</string>
-    <string name="statusbar_ios_battery_color_low">低电量颜色</string>
-    <string name="statusbar_ios_battery_color_saver">省电模式颜色</string>
-    <string name="statusbar_ios_battery_color_charging">充电颜色</string>
-    <string name="statusbar_ios_battery_color_quick">快充颜色</string>
-    <string name="system_statusbar_ios_battery_title">iOS 电池（实验性）</string>
+    <string name="system_statusbar_battery_presentation_title">样式</string>
+    <string name="statusbar_ios_battery_color_normal">常规</string>
+    <string name="statusbar_ios_battery_color_full">满电</string>
+    <string name="statusbar_ios_battery_color_low">低电量</string>
+    <string name="statusbar_ios_battery_color_saver">省电</string>
+    <string name="statusbar_ios_battery_color_charging">充电</string>
+    <string name="statusbar_ios_battery_color_quick">快充</string>
     <string name="system_statusbar_ios_battery_summ">采用 iOS 风格，系统开启内嵌百分比时数字居中。启用后会切换掉 Duo 和自定义电池样式。修改后需重启 SystemUI。</string>
 </resources>

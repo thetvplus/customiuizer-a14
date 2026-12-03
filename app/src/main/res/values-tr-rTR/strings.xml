@@ -958,7 +958,6 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Sola taşınan simge grubunun tamamını ayarlar. %100, sistem boyutunu korur. Sistem arayüzünün yeniden başlatılması gerekir.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Soldaki simgelerin dikey kaydırması</string>
     <string name="system_statusbar_lefticons_offset_summ">Negatif değerler yukarı, pozitif değerler aşağı kaydırır. 0 dp, sistem konumunu korur. Sistem arayüzünün yeniden başlatılması gerekir.</string>
-    <string name="system_statusbar_duo_title">Duo üçü bir arada simge</string>
     <string name="system_statusbar_duo_summ">Pil halkası, Wi-Fi ve mobil sinyal tek simgede; çift SIM için varsayılan veri SIM kartı kullanılır</string>
     <string name="system_statusbar_duo_restart">Ayar değişikliklerinden sonra sistem arayüzünü yeniden başlatın. Duo yüzdesi ve boyutu, sistem simgelerinin gizlenmesi ve stilinden bağımsızdır. Uyumsuz cihazlarda özgün simgeler korunur.</string>
     <string name="system_statusbar_duo_percent_title">Pil yüzdesini göster</string>
@@ -1316,7 +1315,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="settings_category_system">Ekran ve kilit ekranı</string>
     <string name="settings_animation_scales">Sistem animasyon hızı</string>
     <string name="settings_background_capture">Arka plan ve ekran görüntüleri</string>
-    <string name="settings_battery_customization">Özel pil stili</string>
+    <string name="settings_battery_customization">Özel</string>
     <string name="settings_battery_device">Pil ve cihaz durumu</string>
     <string name="settings_bounds">Aralıklar ve kenar boşlukları</string>
     <string name="settings_capture">Ekran görüntüleri</string>

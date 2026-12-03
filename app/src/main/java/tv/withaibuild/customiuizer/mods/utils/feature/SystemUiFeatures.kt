@@ -1348,7 +1348,7 @@ internal class NetSpeedStyleFeature(
     companion object {
         @JvmStatic
         fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_detailednetspeed_style", 1) > 1 ||
-        (prefs.getBoolean("system_statusbar_dualrows") && prefs.getBoolean("system_statusbar_netspeed_atsecondrow")) ||
+        prefs.getBoolean("system_statusbar_dualrows") ||
         prefs.getBoolean("system_netspeed_boldfont") ||
         prefs.getBoolean("system_netspeed_use_clock_style") ||
         prefs.getInt("system_netspeed_fontsize", 13) > 13 ||

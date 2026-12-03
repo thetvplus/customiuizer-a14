@@ -20,7 +20,7 @@
           "type": "toggle",
           "attributes": {
             "android:key": "pref_key_system_appbehavior_rotation",
-            "android:title": "@string/appbehavior_rotation",
+            "android:title": "@string/enable_mod",
             "android:summary": "@string/appbehavior_rotation_summary",
             "android:defaultValue": "false"
           }
@@ -47,7 +47,7 @@
           "type": "toggle",
           "attributes": {
             "android:key": "pref_key_system_appbehavior_volume",
-            "android:title": "@string/appbehavior_volume",
+            "android:title": "@string/enable_mod",
             "android:summary": "@string/appbehavior_volume_summary",
             "android:defaultValue": "false"
           }
@@ -74,7 +74,7 @@
           "type": "toggle",
           "attributes": {
             "android:key": "pref_key_system_appbehavior_brightness",
-            "android:title": "@string/appbehavior_brightness",
+            "android:title": "@string/enable_mod",
             "android:summary": "@string/appbehavior_brightness_summary",
             "android:defaultValue": "false"
           }
@@ -126,7 +126,7 @@
           "type": "toggle",
           "attributes": {
             "android:key": "pref_key_system_appbehavior_block",
-            "android:title": "@string/appbehavior_block",
+            "android:title": "@string/enable_mod",
             "android:summary": "@string/appbehavior_block_summary",
             "android:defaultValue": "false"
           }

@@ -27,7 +27,7 @@
           "attributes": {
             "android:key": "pref_key_system_statusbar_ios_battery_leftmargin",
             "android:title": "@string/system_statusbar_mobiletype_single_leftmargin_title",
-            "android:defaultValue": "4",
+            "android:defaultValue": "2",
             "app:minValue": "0",
             "app:maxValue": "16",
             "app:stepValue": "1",
@@ -40,7 +40,7 @@
           "attributes": {
             "android:key": "pref_key_system_statusbar_ios_battery_rightmargin",
             "android:title": "@string/system_statusbar_dualsimin2rows_rightmargin_title",
-            "android:defaultValue": "2",
+            "android:defaultValue": "0",
             "app:minValue": "0",
             "app:maxValue": "16",
             "app:stepValue": "1",
@@ -49,46 +49,54 @@
           }
         },
         {
-          "type": "color",
+          "type": "section",
           "attributes": {
-            "android:key": "pref_key_system_statusbar_ios_battery_color_normal",
-            "android:title": "@string/statusbar_ios_battery_color_normal"
-          }
-        },
-        {
-          "type": "color",
-          "attributes": {
-            "android:key": "pref_key_system_statusbar_ios_battery_color_full",
-            "android:title": "@string/statusbar_ios_battery_color_full"
-          }
-        },
-        {
-          "type": "color",
-          "attributes": {
-            "android:key": "pref_key_system_statusbar_ios_battery_color_low",
-            "android:title": "@string/statusbar_ios_battery_color_low"
-          }
-        },
-        {
-          "type": "color",
-          "attributes": {
-            "android:key": "pref_key_system_statusbar_ios_battery_color_saver",
-            "android:title": "@string/statusbar_ios_battery_color_saver"
-          }
-        },
-        {
-          "type": "color",
-          "attributes": {
-            "android:key": "pref_key_system_statusbar_ios_battery_color_charging",
-            "android:title": "@string/statusbar_ios_battery_color_charging"
-          }
-        },
-        {
-          "type": "color",
-          "attributes": {
-            "android:key": "pref_key_system_statusbar_ios_battery_color_quick",
-            "android:title": "@string/statusbar_ios_battery_color_quick"
-          }
+            "android:title": "@string/prefs_group_color"
+          },
+          "children": [
+            {
+              "type": "color",
+              "attributes": {
+                "android:key": "pref_key_system_statusbar_ios_battery_color_normal",
+                "android:title": "@string/statusbar_ios_battery_color_normal"
+              }
+            },
+            {
+              "type": "color",
+              "attributes": {
+                "android:key": "pref_key_system_statusbar_ios_battery_color_full",
+                "android:title": "@string/statusbar_ios_battery_color_full"
+              }
+            },
+            {
+              "type": "color",
+              "attributes": {
+                "android:key": "pref_key_system_statusbar_ios_battery_color_low",
+                "android:title": "@string/statusbar_ios_battery_color_low"
+              }
+            },
+            {
+              "type": "color",
+              "attributes": {
+                "android:key": "pref_key_system_statusbar_ios_battery_color_saver",
+                "android:title": "@string/statusbar_ios_battery_color_saver"
+              }
+            },
+            {
+              "type": "color",
+              "attributes": {
+                "android:key": "pref_key_system_statusbar_ios_battery_color_charging",
+                "android:title": "@string/statusbar_ios_battery_color_charging"
+              }
+            },
+            {
+              "type": "color",
+              "attributes": {
+                "android:key": "pref_key_system_statusbar_ios_battery_color_quick",
+                "android:title": "@string/statusbar_ios_battery_color_quick"
+              }
+            }
+          ]
         }
       ]
     },

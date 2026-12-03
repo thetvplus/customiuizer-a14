@@ -729,7 +729,13 @@ class SystemClockHotPathTest {
         val snapshot = buildSnapshot(prefs)
 
         assertEquals("hh:mm", snapshot.statusbarDefaultFormat)
+        assertEquals("HH:mm", snapshot.statusbarSystem24Format)
         assertFalse(snapshot.showStatusBarSeconds)
+    }
+
+    @Test fun appearanceOnlyLetsTheHostFormatItsClock() {
+        val snapshot = buildSnapshot(PrefMap().apply { put("system_statusbar_clock_bold", true) })
+        assertNull(SystemClockHooks.buildClockText("clock", snapshot, null, true, false))
     }
 
     @Test

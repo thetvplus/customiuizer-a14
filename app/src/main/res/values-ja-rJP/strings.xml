@@ -952,7 +952,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">左側に移動したアイコン全体を調整します。100% でシステム標準のサイズになります。システム UI の再起動が必要です。</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">左側アイコンの上下位置</string>
     <string name="system_statusbar_lefticons_offset_summ">負の値で上、正の値で下に移動します。0 dp でシステム標準の位置になります。システム UI の再起動が必要です。</string>
-    <string name="system_statusbar_duo_title">Duo 3-in-1アイコン</string>
     <string name="system_statusbar_duo_summ">バッテリーリング、Wi-Fi、携帯電話の電波を1つに表示。デュアルSIMでは既定のデータSIMを使用</string>
     <string name="system_statusbar_duo_restart">設定変更後はシステムUIを再起動してください。Duoの割合とサイズは標準アイコンの非表示やスタイルから独立しています。非対応端末では標準アイコンを維持します。</string>
     <string name="system_statusbar_duo_percent_title">バッテリー残量の割合を表示</string>
@@ -1310,7 +1309,7 @@
     <string name="settings_category_system">画面とロック画面</string>
     <string name="settings_animation_scales">システムアニメーション速度</string>
     <string name="settings_background_capture">背景とスクリーンショット</string>
-    <string name="settings_battery_customization">バッテリースタイルのカスタマイズ</string>
+    <string name="settings_battery_customization">カスタム</string>
     <string name="settings_battery_device">バッテリーと端末の状態</string>
     <string name="settings_bounds">間隔と余白</string>
     <string name="settings_capture">スクリーンショット</string>

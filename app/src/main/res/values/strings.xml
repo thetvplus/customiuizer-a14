@@ -96,6 +96,7 @@
     <string name="system_statusbar_content_vertical_offset_title">Vertical offset</string>
     <string name="system_statusbar_content_vertical_offset_summ">Moves content without changing the status bar height.</string>
     <string name="system_statusbar_iconsize_title">Status bar icon size</string>
+    <string name="system_statusbar_iconsize_summ">Changes the native icon and clock sizes and notification icon spacing.</string>
     <string name="system_statusbarcolor_title">Status bar background color</string>
     <string name="system_statusbarcolor_summ">Make status bar and app\'s action bar background colors the same where possible</string>
     <string name="system_statusbarcolor_apps_title">Black list</string>
@@ -113,7 +114,7 @@
     <string name="system_statusbar_clock_chip_customtextcolor_title">Custom text color</string>
     <string name="system_statusbar_clock_chip_orientation_vertical_title">Draw the gradient from the top to the bottom</string>
     <string name="system_statusbar_clock_chip_verticalpadding_title">Vertical padding</string>
-    <string name="system_clock_time_format_title">24-hour time format</string>
+    <string name="system_clock_time_format_title">Force 24-hour time</string>
     <string name="system_clock_leadingzero_title">Show leading zero to hours</string>
     <string name="system_clock_customformat_enable_title">Enable custom format</string>
     <string name="system_clock_customformat_setting_title">Set format</string>
@@ -160,6 +161,7 @@
     <string name="system_netspeed_rowspacing_summ">Adjusts spacing between upload and download rows; restart SystemUI after changing</string>
     <string name="system_netspeed_prerequisite_note">Enable "Show real-time network speed" in system settings first</string>
     <string name="system_netspeed_use_clock_style_title">Match status bar clock text style</string>
+    <string name="system_netspeed_clock_style_size_summ">Dual rows and detailed speeds use their own font size.</string>
     <string name="system_statusbarcontrols_title">Status bar gestures</string>
     <string name="system_statusbarcontrols_summ">Perform selected actions on slide and double tap</string>
     <string name="system_statusbarcontrols_sens_title">Adjustment sensitivity</string>
@@ -870,7 +872,7 @@
     <string name="system_statusbar_batterytempandcurrent_reverseorder_title">Reverse order</string>
     <string name="system_statusbar_showdevicetemperature_title">Device temperature</string>
     <string name="system_statusbar_batterystyle_title">Style the battery icon</string>
-    <string name="system_statusbar_ios_battery_title">iOS battery (experimental)</string>
+    <string name="system_statusbar_ios_battery_title" translatable="false">iOS</string>
     <string name="system_statusbar_batterystyle_digit_title">Battery digit</string>
     <string name="system_statusbar_batterystyle_mark_fontsize_title">Percentage mark\'s font size</string>
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">Percentage mark\'s vertical offset</string>
@@ -998,7 +1000,7 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Adjust the group of icons moved to the left. 100% uses the system size. Restart System UI after changing.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Left icon vertical offset</string>
     <string name="system_statusbar_lefticons_offset_summ">Negative values move up; positive values move down. 0 keeps system alignment. Restart System UI after changing.</string>
-    <string name="system_statusbar_duo_title">Duo three-in-one icon</string>
+    <string name="system_statusbar_duo_title" translatable="false">Duo</string>
     <string name="system_statusbar_duo_summ">Battery, Wi-Fi and cellular signal in one icon; dual SIM follows the default data SIM.</string>
     <string name="system_statusbar_duo_restart">Restart System UI after changes. Set Duo size and percentage independently; unsupported devices keep system icons.</string>
     <string name="system_statusbar_duo_percent_title">Show battery percentage</string>
@@ -1358,7 +1360,7 @@
     <string name="settings_category_system">Display &amp; Lock screen</string>
     <string name="settings_animation_scales">System animation speed</string>
     <string name="settings_background_capture">Background &amp; Screenshots</string>
-    <string name="settings_battery_customization">Custom battery style</string>
+    <string name="settings_battery_customization">Custom</string>
     <string name="settings_battery_device">Battery &amp; Device status</string>
     <string name="settings_bounds">Spacing &amp; Insets</string>
     <string name="settings_capture">Screenshots</string>
@@ -1424,7 +1426,7 @@
     <string name="system_statusbar_dualrows_reset_height">Reset dual-row heights</string>
     <string name="system_statusbar_dualrows_clock_row_title">Clock row</string>
     <string name="system_statusbar_dualrows_notifications_row_title">Notification icons row</string>
-    <string name="system_statusbar_dualrows_icons_row_title">System icons, signal, Wi-Fi, battery and Duo row</string>
+    <string name="system_statusbar_dualrows_icons_row_title">System icon row (signal, Wi-Fi and battery style)</string>
     <string name="system_statusbar_dualrows_battery_info_row_title">Battery info row</string>
     <string name="system_statusbar_dualrows_upper">Upper row</string>
     <string name="system_statusbar_dualrows_lower">Lower row</string>

@@ -100,15 +100,21 @@ internal class IosBatteryInk {
     var active = false
     private val track = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = LINE_WIDTH }
     private val symbol = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f }
     private val condensed = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-    private val frame = Path().apply { G4RoundRectGeometry.build(this, BODY_WIDTH, HEIGHT, 3.5f) }
-    private val rim = Path().apply { G4RoundRectGeometry.build(this, BODY_WIDTH - 1f, HEIGHT - 1f, 3f); offset(.5f, .5f) }
+    private val frame = Path().apply { G4RoundRectGeometry.build(this, BODY_WIDTH, HEIGHT, CORNER) }
+    private val rim = Path().apply {
+        G4RoundRectGeometry.build(this, BODY_WIDTH - LINE_WIDTH, HEIGHT - LINE_WIDTH, CORNER - LINE_WIDTH / 2)
+        offset(LINE_WIDTH / 2, LINE_WIDTH / 2)
+    }
     private val pin = Path().apply {
-        addRoundRect(BODY_WIDTH + 1f, 3.5f, WIDTH, 8f, .625f, .625f, Path.Direction.CW)
+        addRoundRect(BODY_WIDTH + 1f, 4.25f, WIDTH, 9.75f, .875f, .875f, Path.Direction.CW)
     }
     private val glyph = Path()
+    private val charge = Path()
+    private val remainder = Path()
+    private val unfilledGlyph = Path()
     private val number = Path()
     private val bounds = RectF()
     private val matrix = Matrix()
@@ -137,23 +143,41 @@ internal class IosBatteryInk {
             symbol.getTextPath(label, 0, label.length, 0f, 0f, number)
             number.computeBounds(bounds, true)
             if (!bounds.isEmpty) {
-                val scale = minOf((if (bolt) 13.3f else 16.5f) / bounds.width(), 8.25f / bounds.height())
+                val scale = minOf((if (bolt) 16.5f else 21f) / bounds.width(), 10f / bounds.height())
                 matrix.setTranslate(-bounds.centerX(), -bounds.centerY())
                 matrix.postScale(if (rtl) -scale else scale, scale)
-                matrix.postTranslate(BODY_WIDTH / 2f - if (bolt) 2.6f else 0f, HEIGHT / 2f)
+                matrix.postTranslate(BODY_WIDTH / 2f - if (bolt) 3.25f else 0f, HEIGHT / 2f)
                 number.transform(matrix, glyph)
             }
         }
-        if (bolt) addBolt(if (inline) 17.35f else BODY_WIDTH / 2f)
+        if (bolt) addBolt(if (inline) 22f else BODY_WIDTH / 2f)
+        val inset = if (inline) 0f else 2 * LINE_WIDTH
+        val height = HEIGHT - 2 * inset
+        val width = (BODY_WIDTH - 2 * inset) * level / 100f
+        val radius = if (inline) CORNER else height / 3.125f
+        charge.rewind()
+        if (level == 100 && inline) charge.set(frame)
+        else if (width > 0f) {
+            val fittedRadius = minOf(radius, width / 2)
+            val trim = if (inline) 0f else (radius - fittedRadius) / 2
+            G4RoundRectGeometry.build(charge, width, height - 2 * trim, fittedRadius)
+            charge.offset(inset, inset + trim)
+            if (inline) charge.op(frame, Path.Op.INTERSECT)
+        }
+        if (inline) remainder.op(frame, charge, Path.Op.DIFFERENCE)
+        if (!glyph.isEmpty) {
+            unfilledGlyph.op(glyph, charge, Path.Op.DIFFERENCE)
+            charge.op(glyph, Path.Op.DIFFERENCE)
+        } else unfilledGlyph.rewind()
     }
 
     private fun addBolt(center: Float) {
-        glyph.moveTo(center + .45f, 1.9f)
-        glyph.lineTo(center - 2.1f, 6.1f)
-        glyph.lineTo(center - .18f, 6.1f)
-        glyph.lineTo(center - .72f, 9.65f)
-        glyph.lineTo(center + 2.2f, 5.05f)
-        glyph.lineTo(center + .35f, 5.05f)
+        glyph.moveTo(center + .55f, 2.25f)
+        glyph.lineTo(center - 2.6f, 7.5f)
+        glyph.lineTo(center - .2f, 7.5f)
+        glyph.lineTo(center - .9f, 11.75f)
+        glyph.lineTo(center + 2.7f, 6.25f)
+        glyph.lineTo(center + .45f, 6.25f)
         glyph.close()
     }
 
@@ -173,26 +197,9 @@ internal class IosBatteryInk {
                 canvas.scale(-1f, 1f)
             }
             canvas.drawPath(pin, track)
-            if (!inline) {
-                outline.strokeWidth = scale.roundToInt().coerceAtLeast(1) / scale
-                canvas.drawPath(rim, outline)
-            }
-            val inset = if (inline) 0f else 2f
-            val edge = inset + (BODY_WIDTH - 2f * inset) * level / 100f
-            val filled = canvas.save()
-            try {
-                canvas.clipRect(inset, inset, edge, HEIGHT - inset)
-                if (!glyph.isEmpty) canvas.clipOutPath(glyph)
-                if (inline) canvas.drawPath(frame, fill)
-                else canvas.drawRoundRect(inset, inset, edge, HEIGHT - inset,
-                    minOf(1.55f, (edge - inset) * .5f), 1.55f, fill)
-            } finally { canvas.restoreToCount(filled) }
-            val remaining = canvas.save()
-            try {
-                canvas.clipRect(edge, 0f, BODY_WIDTH, HEIGHT)
-                if (inline) canvas.drawPath(frame, track)
-                if (!glyph.isEmpty) canvas.drawPath(glyph, symbol)
-            } finally { canvas.restoreToCount(remaining) }
+            if (inline) canvas.drawPath(remainder, track) else canvas.drawPath(rim, outline)
+            canvas.drawPath(charge, fill)
+            if (!unfilledGlyph.isEmpty) canvas.drawPath(unfilledGlyph, symbol)
         } finally { canvas.restoreToCount(saved) }
         return true
     }
@@ -201,9 +208,11 @@ internal class IosBatteryInk {
         (color and 0xffffff) or ((Color.alpha(color) * opacity).roundToInt() shl 24)
 
     companion object {
-        // Compact UIKitCore profile in 22G100 and 24B156. The ROM view caps the drawn size.
-        private const val BODY_WIDTH = 22f
-        private const val WIDTH = 24.25f
-        private const val HEIGHT = 11.5f
+        // Larger UIKitCore profile. Scale the complete glyph down to the ROM's padded slot.
+        private const val BODY_WIDTH = 28f
+        private const val WIDTH = BODY_WIDTH + 1f + 1.75f
+        private const val HEIGHT = 14f
+        private const val CORNER = 4.25f
+        private const val LINE_WIDTH = 1.25f
     }
 }

@@ -149,6 +149,7 @@
                   "type": "slider",
                   "attributes": {
                     "android:key": "pref_key_system_statusbar_iconsize",
+                    "android:summary": "@string/system_statusbar_iconsize_summ",
                     "android:title": "@string/system_statusbar_iconsize_title",
                     "android:defaultValue": "6",
                     "app:offtext": "@string/array_default",

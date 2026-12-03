@@ -2382,9 +2382,11 @@ object SystemUIStatusBarHooks {
         val resources = speedView.resources
         val original = getNetSpeedOriginalStyleState(speedView, numberText, unitText)
         val fontSize = snapshot.fontSize
-        val compactDefault = MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF) &&
-            !MainModule.mPrefs.getBoolean("system_netspeed_use_clock_style")
-        val compactSize = if (compactDefault) resources.dp2px(8.5f) else Float.MAX_VALUE
+        val defaultSizePx = when {
+            speedStyle == 2 -> resources.dp2px(8.5f)
+            speedStyle == 3 || MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF) -> resources.dp2px(10.5f)
+            else -> Float.MAX_VALUE
+        }
         val fixedWidth = snapshot.fixedWidth
         val singleOrDual = speedStyle == 2 || speedStyle == 3
         var layoutParamsReady = true
@@ -2414,7 +2416,8 @@ object SystemUIStatusBarHooks {
             if (fontSize > 13) {
                 numberText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize * 0.5f)
             } else {
-                numberText.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(original.numberTextSizePx, compactSize))
+                val size = if (singleOrDual) defaultSizePx else minOf(original.numberTextSizePx, defaultSizePx)
+                numberText.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
             }
 
             numberText.textAlignment = if (snapshot.align > 1) {
@@ -2479,7 +2482,7 @@ object SystemUIStatusBarHooks {
                     if (fontSize > 13) {
                         unit.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize * 0.5f)
                     } else {
-                        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(original.unitTextSizePx, compactSize))
+                        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(original.unitTextSizePx, defaultSizePx))
                     }
                     unit.textAlignment = if (snapshot.align > 1) {
                         when (snapshot.align) {

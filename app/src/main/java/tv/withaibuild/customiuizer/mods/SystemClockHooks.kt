@@ -62,11 +62,8 @@ object SystemClockHooks {
         val ccCustomFormatEnable: Boolean,
         val ccDateFormat: String,
         val drawerDateFormat: String,
-        val statusbarShowSeconds: Boolean,
-        val statusbarIs24: Boolean,
-        val statusbarShowAmpm: Boolean,
-        val statusbarHourLeadingZero: Boolean,
         val statusbarDefaultFormat: String,
+        val statusbarSystem24Format: String?,
         val enableWeatherParam: Boolean,
 
         // Status bar style
@@ -169,13 +166,13 @@ object SystemClockHooks {
             || (!statusbarCustomFormatEnable && statusbarShowSeconds)
         val showCCSeconds = ccCustomFormat.contains("ss")
 
-        val statusbarDefaultFormat = buildStatusbarDefaultFormat(
-            res,
-            showAmpm = statusbarShowAmpm,
-            is24 = statusbarIs24,
-            hourLeadingZero = statusbarHourLeadingZero,
-            showSeconds = statusbarShowSeconds,
-        )
+        val formatOptions = statusbarIs24 || statusbarHourLeadingZero || statusbarShowAmpm || statusbarShowSeconds
+        val statusbarDefaultFormat = if (formatOptions && !(statusbarCustomFormatEnable && statusbarCustomFormat.isNotEmpty()))
+            buildStatusbarDefaultFormat(res, statusbarShowAmpm, statusbarIs24, statusbarHourLeadingZero, statusbarShowSeconds)
+        else ""
+        val statusbarSystem24Format = if (!statusbarIs24 && statusbarDefaultFormat.isNotEmpty())
+            buildStatusbarDefaultFormat(res, statusbarShowAmpm, true, statusbarHourLeadingZero, statusbarShowSeconds)
+        else null
 
         val chip = prefs.getBoolean("system_statusbar_clock_chip")
         val chipUseMonet = chip && prefs.getBoolean("system_statusbar_clock_chip_usemonet")
@@ -212,11 +209,8 @@ object SystemClockHooks {
             ccCustomFormatEnable = ccCustomFormatEnable,
             ccDateFormat = ccDateFormat,
             drawerDateFormat = drawerDateFormat,
-            statusbarShowSeconds = statusbarShowSeconds,
-            statusbarIs24 = statusbarIs24,
-            statusbarShowAmpm = statusbarShowAmpm,
-            statusbarHourLeadingZero = statusbarHourLeadingZero,
             statusbarDefaultFormat = statusbarDefaultFormat,
+            statusbarSystem24Format = statusbarSystem24Format,
             enableWeatherParam = enableWeatherParam,
             statusbarFontSize = prefs.getInt("system_statusbar_clock_fontsize", 13),
             statusbarAlign = prefs.getStringAsInt("system_statusbar_clock_align", 1),
@@ -277,8 +271,11 @@ object SystemClockHooks {
             else -> "h"
         }
 
-        val colonIdx = format.indexOf(':')
-        return if (colonIdx > 0) hourStr + format.substring(colonIdx) else format
+        val hour = format.indexOfFirst { it == 'h' || it == 'H' || it == 'K' || it == 'k' }
+        if (hour < 0) return format
+        var end = hour + 1
+        while (end < format.length && format[end] == format[hour]) end++
+        return format.replaceRange(hour, end, hourStr)
     }
 
     /**
@@ -1143,7 +1140,9 @@ object SystemClockHooks {
                                 } else {
                                     val formatSb = clockFormatBuilder.get()!!
                                     formatSb.setLength(0)
-                                    formatSb.append(timeFmt)
+                                    val system24 = snapshot.statusbarSystem24Format
+                                    formatSb.append(if (clockName == "clock" && system24 != null &&
+                                        effect.uses24HourTime(controller)) system24 else timeFmt)
                                     val textSb = clockTextBuilder.get()!!
                                     textSb.setLength(0)
 

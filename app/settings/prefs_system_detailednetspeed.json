@@ -99,6 +99,7 @@
           "type": "toggle",
           "attributes": {
             "android:key": "pref_key_system_netspeed_use_clock_style",
+            "android:summary": "@string/system_netspeed_clock_style_size_summ",
             "android:title": "@string/system_netspeed_use_clock_style_title",
             "android:defaultValue": "false"
           }

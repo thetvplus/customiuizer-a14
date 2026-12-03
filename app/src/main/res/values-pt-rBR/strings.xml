@@ -952,7 +952,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Ajusta todo o grupo de ícones movidos para a esquerda. 100% mantém o tamanho do sistema. Requer reiniciar a interface do sistema.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Deslocamento vertical dos ícones à esquerda</string>
     <string name="system_statusbar_lefticons_offset_summ">Valores negativos movem para cima e positivos para baixo. 0 dp mantém a posição do sistema. Requer reiniciar a interface do sistema.</string>
-    <string name="system_statusbar_duo_title">Duo: ícone três em um</string>
     <string name="system_statusbar_duo_summ">Anel da bateria, Wi-Fi e sinal móvel em um ícone; com dois SIMs, usa o SIM de dados padrão</string>
     <string name="system_statusbar_duo_restart">Reinicie a interface do sistema após alterar os ajustes. A porcentagem e o tamanho do Duo independem da ocultação e do estilo dos ícones originais. Dispositivos incompatíveis mantêm seus ícones.</string>
     <string name="system_statusbar_duo_percent_title">Mostrar porcentagem da bateria</string>
@@ -1310,7 +1309,7 @@
     <string name="settings_category_system">Tela e bloqueio</string>
     <string name="settings_animation_scales">Velocidade das animações do sistema</string>
     <string name="settings_background_capture">Fundo e capturas de tela</string>
-    <string name="settings_battery_customization">Estilo de bateria personalizado</string>
+    <string name="settings_battery_customization">Personalizado</string>
     <string name="settings_battery_device">Bateria e estado do dispositivo</string>
     <string name="settings_bounds">Espaçamento e margens</string>
     <string name="settings_capture">Capturas de tela</string>
