@@ -75,8 +75,8 @@ class SystemUiFeaturesWiringTest {
         val features = SystemUiFeatures.all(fakePackageReadyParam(), PrefMap())
 
         assertEquals(
-            "SystemUI includes the opt-in battery and classic signal presentations",
-            100,
+            "SystemUI includes quick settings feedback and the status bar presentations",
+            101,
             features.size
         )
         val uniqueIds = features.map { it.id }.toSet()
@@ -92,7 +92,7 @@ class SystemUiFeaturesWiringTest {
         val prefs = PrefMap()
         val features = SystemUiFeatures.all(fakePackageReadyParam(), prefs)
         for ((id, key) in listOf(IosStatusBarBatteryFeatureId to "system_statusbar_ios_battery",
-            ClassicSignalFeatureId to "system_statusbar_signal_dots")) {
+            ClassicSignalFeatureId to "system_statusbar_signal_dots", QsToggleToastFeatureId to "system_cc_tile_toggle_toast")) {
             val feature = features.single { it.id == id }
             assertTrue(feature is tv.withaibuild.customiuizer.mods.utils.LazyFeatureSpec)
             assertEquals(key, feature.preferenceKey)

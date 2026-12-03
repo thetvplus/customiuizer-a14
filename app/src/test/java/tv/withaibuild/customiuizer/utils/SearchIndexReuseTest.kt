@@ -20,7 +20,7 @@ class SearchIndexReuseTest {
             "pref_key_system_volume_ios" to ModData.ModCat.pref_key_controls,
             "pref_key_system_toast_follow_theme" to ModData.ModCat.pref_key_system,
             "pref_key_system_recents_ios18_deck" to ModData.ModCat.pref_key_launcher,
-            "pref_key_system_statusbar_duo" to ModData.ModCat.pref_key_system,
+            "pref_key_system_statusbar_battery_presentation" to ModData.ModCat.pref_key_system,
             "pref_key_system_usb_default_function" to ModData.ModCat.pref_key_various,
         )) assertEquals(key, category, Helpers.allModsList.single { it.key == key }.cat)
         val indicator = Helpers.allModsList.single { it.key == "pref_key_controls_ios_home_indicator" }
@@ -64,11 +64,11 @@ class SearchIndexReuseTest {
             this.fontScale = fontScale
         }) }
 
-    @Test fun featureNamesFindTheActualHomeIndicatorDeckAndDuoSwitches() {
+    @Test fun featureNamesFindTheHomeIndicatorDeckAndBatteryStyleControls() {
         for ((language, query) in listOf("en" to "Home Indicator", "zh-CN" to "手势指示条", "zh-TW" to "手勢指示條")) {
             Helpers.getAllMods(context(language), true)
             for ((key, text) in listOf("pref_key_controls_ios_home_indicator" to query,
-                    "pref_key_system_recents_ios18_deck" to "DECK", "pref_key_system_statusbar_duo" to "Duo")) {
+                    "pref_key_system_recents_ios18_deck" to "DECK", "pref_key_system_statusbar_battery_presentation" to "Duo")) {
                 val row = Helpers.allModsList.single { it.key == key }
                 assertTrue("$language: $key must be found by its feature name", row.matchesSearch(searchTerms(text)))
                 assertNotEquals("Enable", row.title)

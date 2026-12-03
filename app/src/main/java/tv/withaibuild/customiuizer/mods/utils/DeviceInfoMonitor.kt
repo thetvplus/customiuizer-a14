@@ -664,31 +664,15 @@ object DeviceInfoMonitor {
         } else null
         val cpuProps: String? = if (needCpuTemp) DeviceInfoFormatter.readCpuTemp(ModuleHelper.getCPUThermalId()) else null
 
-        val batteryFailed = shouldShowBattery && props == null
-        val tempFailed = when {
-            !shouldShowTemp -> false
-            needBatteryTemp && needCpuTemp -> props == null && cpuProps.isNullOrEmpty()
-            needBatteryTemp -> props == null
-            needCpuTemp -> cpuProps.isNullOrEmpty()
-            else -> false
-        }
-        val anyFailed = batteryFailed || tempFailed
-
-        if (anyFailed) {
-            monitorState.bumpFailCount()
-            if (props == null && cpuProps.isNullOrEmpty()) return null
-        } else {
-            monitorState.resetFailCount()
-        }
-
         val fmtCfg = cfg.toFormatterConfig()
         val batteryText = if (shouldShowBattery && props != null) DeviceInfoFormatter.formatBatteryInfo(fmtCfg, props) else ""
         val deviceText = if (shouldShowTemp) DeviceInfoFormatter.formatDeviceInfo(fmtCfg, props, cpuProps) else ""
-
+        if (batteryText.isEmpty() && deviceText.isEmpty()) monitorState.bumpFailCount()
+        else monitorState.resetFailCount()
         return DeviceData(
-            batteryShow = shouldShowBattery && batteryText.isNotEmpty(),
+            batteryShow = batteryText.isNotEmpty(),
             batteryText = batteryText,
-            tempShow = shouldShowTemp && deviceText.isNotEmpty(),
+            tempShow = deviceText.isNotEmpty(),
             tempText = deviceText
         )
     }

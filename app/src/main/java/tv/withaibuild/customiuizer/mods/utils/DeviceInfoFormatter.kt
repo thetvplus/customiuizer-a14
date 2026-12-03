@@ -30,20 +30,6 @@ internal fun formatMonitorTwoDecimals(value: Float): String = monitorTwoDecimalF
 object DeviceInfoFormatter {
 
     /**
-     * Parses a sysfs value, falling back to [fallback].
-     *
-     * `/sys/class/power_supply/battery/uevent` is a vendor surface: keys go missing and values
-     * appear with signs, whitespace or units depending on the kernel. Parsing runs on the monitor
-     * thread every two seconds, so a malformed line must produce a wrong-but-harmless reading
-     * rather than an exception.
-     */
-    @JvmStatic
-    internal fun parseSysfsInt(raw: String?, fallback: Int = 0): Int {
-        if (raw.isNullOrEmpty()) return fallback
-        return raw.trim().toIntOrNull() ?: fallback
-    }
-
-    /**
      * Reads the whole battery uevent file. Returns `null` when the file is missing, empty or
      * cannot be parsed.
      */
@@ -138,8 +124,8 @@ object DeviceInfoFormatter {
         val batteryPart = if (needsBatteryTemperature(cfg.deviceTempContentOpt)) props?.getProperty("POWER_SUPPLY_TEMP")?.trim()?.toIntOrNull()?.let {
             formatMonitorOneDecimal(it / 10f) + tempUnit
         } else null
-        val cpuPart = if (needsCpuTemperature(cfg.deviceTempContentOpt)) cpuProps?.takeUnless { it.isEmpty() }?.let {
-            formatMonitorOneDecimal(parseSysfsInt(it) / 1000f) + tempUnit
+        val cpuPart = if (needsCpuTemperature(cfg.deviceTempContentOpt)) cpuProps?.trim()?.toIntOrNull()?.let {
+            formatMonitorOneDecimal(it / 1000f) + tempUnit
         } else null
         return when (cfg.deviceTempContentOpt) {
             2 -> batteryPart.orEmpty()

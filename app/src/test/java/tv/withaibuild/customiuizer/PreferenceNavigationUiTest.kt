@@ -483,6 +483,7 @@ class PreferenceNavigationUiTest {
     @Test fun previousSearchPathsResolveMovedRowsAndKeepTheirBindings() {
         for ((sub, key) in listOf(
             "pref_key_system_cat_statusbar" to "pref_key_system_statusbarheight",
+            "pref_key_system_statusbaricons_atright_cat" to "pref_key_system_statusbar_netspeed_atsecondrow",
             "pref_key_various_cat_gboard" to "pref_key_various_gboardpadding_port",
             "pref_key_system_cat_other" to "pref_key_system_animationscale_window",
         )) {
@@ -501,12 +502,55 @@ class PreferenceNavigationUiTest {
                 assertTrue(customize.callChangeListener(true))
                 customize.isChecked = true
                 assertTrue(preference.isVisible)
+            } else if (key == "pref_key_system_statusbar_netspeed_atsecondrow") {
+                val mode = requireNotNull(page.findPreference<CheckBoxPreferenceEx>("pref_key_system_statusbar_dualrows"))
+                val group = requireNotNull(preference.parent)
+                assertFalse(group.isVisible)
+                assertFalse(preference.extras.getBoolean("ui.highlight"))
+                assertTrue(mode.callChangeListener(true))
+                mode.isChecked = true
+                assertTrue(group.isVisible)
+                assertTrue(preference.isEnabled)
             } else {
                 assertTrue(preference.isVisible)
             }
             pressToolbarBack()
             assertSame(home, currentPage())
         }
+    }
+
+    @Test fun dualHeightPreviewCancelCommitAndResetUseOneSavedGeometry() {
+        val prefix = "pref_key_system_statusbar_dualrows"
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        prefs.edit().putBoolean(prefix, true).apply()
+        openSettingsPage("pref_key_system", "pref_key_system_cat_statusbar")
+        val status = currentPage() as SubFragment
+        requireNotNull(status.findPreference<Preference>("pref_key_system_statusbar_layout_cat")).performClick()
+        settleNavigation()
+        val page = currentPage() as SubFragment
+        fun slider(suffix: String) = requireNotNull(page.findPreference<SeekBarPreference>(prefix + suffix))
+        val total = slider("_height")
+        val upper = slider("_upper_height")
+        val lower = slider("_lower_height")
+        val gap = slider("_gap")
+        val initial = total.getValue()
+        val stored = prefix + "_dimensions"
+        gap.previewComposeValue(5)
+        assertEquals(initial + 5, total.getValue())
+        assertFalse(prefs.contains(stored))
+        gap.cancelComposeChange()
+        assertEquals(initial, total.getValue())
+        assertTrue(gap.submitComposeInput("3"))
+        assertEquals("0,21,3", prefs.getString(stored, null))
+        assertTrue(total.submitComposeInput((initial + 11).toString()))
+        assertEquals(upper.getValue() + lower.getValue() + 3, total.getValue())
+        assertEquals("${upper.getValue()},${lower.getValue()},3", prefs.getString(stored, null))
+        requireNotNull(page.findPreference<Preference>(prefix + "_reset_height")).performClick()
+        assertEquals(initial, total.getValue())
+        assertEquals("0,21,0", prefs.getString(stored, null))
+        upper.setValueRange(112, 112)
+        assertEquals(112, upper.getValue())
+        assertEquals(0, upper.composeMaximum)
     }
 
     @Test fun backupMenuUsesTheExistingDialogWithoutChangingSettings() {

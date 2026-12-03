@@ -153,9 +153,9 @@ class UiHotPathPreferenceSnapshotTest {
 
     @Test
     fun horizMarginReadsSnapshotInsets() {
-        val body = methodBody(
+        val body = hookBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/SystemUIStatusBarHooks.kt",
-            "fun HorizMarginHook",
+            "val horizHook =",
         )
         assertFalse(body.contains("MainModule.mPrefs"))
         assertTrue(body.contains("horizMarginLeft"))

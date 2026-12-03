@@ -6,6 +6,7 @@
       "type": "choice",
       "attributes": {
         "android:key": "pref_key_system_statusbar_battery_presentation",
+        "app:searchKeywords": "@string/settings_keywords_battery_style",
         "android:title": "@string/system_statusbar_battery_presentation_title",
         "android:summary": "@string/needs_systemui_restart",
         "android:persistent": "false",

@@ -82,7 +82,6 @@
     <string name="system_batteryindicator_lowlevel_title">低电量水平</string>
     <string name="system_batteryindicator_test_title">测试</string>
     <string name="system_batteryindicator_test_summ">未充电时显示电量条</string>
-    <string name="system_statusbarheight_title">状态栏高度</string>
     <string name="system_statusbarheight_summ">修改固定高度后需完整重启生效。</string>
     <string name="system_statusbar_content_vertical_offset_title">垂直偏移</string>
     <string name="system_statusbar_content_vertical_offset_summ">仅移动内容，不改变状态栏高度。</string>
@@ -805,7 +804,6 @@
     <string name="various_batteryoptimization_title">电池优化</string>
     <string name="system_statusbaricons_atright_title">强制系统图标显示在状态栏</string>
     <string name="system_statusbaricons_atleft_title">系统图标移至左侧显示</string>
-    <string name="system_statusbaricons_atsecondrow_title">系统图标移到第2排显示</string>
     <string name="system_statusbar_mobile_signal_cat_title">移动网络标识</string>
     <string name="system_statusbar_clocktweak_title">时钟</string>
     <string name="system_statusbar_enable_weather_param_title">启用日期和时钟天气</string>
@@ -842,7 +840,6 @@
     <string name="system_statusbar_batterytempandcurrent_temp_decimal_title">温度总显示成小数</string>
     <string name="system_statusbar_dualsimin2rows_title">双排信号栏</string>
     <string name="system_statusbar_dualrows_title">双排状态栏</string>
-    <string name="system_statusbar_dualrows_summ">使用上下两个完整栏位，重启系统界面后生效。</string>
     <string name="system_statusbar_dualsimin2rows_style_title">图标样式</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">右侧间距</string>
     <string name="system_statusbar_mobile_digital_signal_title">信号强度数字化显示</string>
@@ -854,8 +851,8 @@
     <string name="system_statusbar_mobiletype_single_verticaloffset">上下偏移量</string>
     <string name="system_statusbar_mobiletype_single_bold_title">加粗</string>
     <string name="system_statusbar_dualrows_firstrow_horizmargin_title">第一排水平边距</string>
-    <string name="system_statusbar_clock_spread2rows_title">时钟跨双排显示</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">全面屏设备下左侧宽度占比</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">下栏左侧宽度占比</string>
+    <string name="system_statusbar_netspeed_lower_title">网速移至下栏</string>
     <string name="system_statusbar_horizmargin_title">状态栏水平边距</string>
     <string name="system_statusbar_topmargin_title">状态栏上边距</string>
     <string name="system_statusbar_topmargin_val_title">上边距大小</string>
@@ -971,8 +968,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">调整移至左侧的整组图标，100% 使用系统尺寸。修改后需重启系统界面。</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">左侧图标垂直偏移</string>
     <string name="system_statusbar_lefticons_offset_summ">负值向上，正值向下，0 保持系统对齐。修改后需重启系统界面。</string>
-    <string name="system_statusbar_duo_summ">电量、Wi-Fi 与蜂窝信号合为一个图标；双卡跟随默认数据卡。</string>
-    <string name="system_statusbar_duo_restart">更改后重启系统界面。Duo 的尺寸与百分比独立设置；不兼容时保留系统图标。</string>
     <string name="system_statusbar_duo_percent_title">显示电量百分比</string>
     <string name="system_statusbar_duo_chargingbolt_title">显示充电闪电</string>
     <string name="system_statusbar_duo_chargingbolt_summ">充电时用闪电替代百分比；关闭后按百分比设置显示，电量环仍为绿色。</string>
@@ -1344,6 +1339,7 @@
     <string name="settings_install_updates">安装与更新</string>
     <string name="settings_keywords_dock">Dock 底栏 程序坞</string>
     <string name="settings_keywords_heads_up">横幅 悬浮通知 弹窗</string>
+    <string name="settings_keywords_battery_style">Duo 三合一 iOS 电池</string>
     <string name="settings_keywords_indicator">Home Indicator 小白条 手势条</string>
     <string name="settings_keywords_keyboard">IME Gboard 键盘 输入法 留白</string>
     <string name="settings_keywords_recents">最近任务 多任务 Deck 卡片</string>

@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.app.Activity
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
@@ -66,6 +67,35 @@ class DualRowsNotificationAndBatteryTest {
         } finally {
             activity.pause().stop().destroy()
         }
+    }
+
+    @Test
+    fun movingAndRemovingTheCutoutRestoresTheNativeSpacerAndBothSideWeights() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val upper = LinearLayout(context)
+        fun side() = View(context).also { upper.addView(it, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)) }
+        val left = side()
+        val spacer = View(context).also { upper.addView(it, LinearLayout.LayoutParams(10, MATCH_PARENT)) }
+        val right = side()
+        val rows = DualStatusBarRows(context, DualStatusBarHeight(0, 0, 0, 0),
+            upper, LinearLayout(context), left, right, spacer, 0f)
+        FrameLayout(context).addView(rows)
+        val width = View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY)
+        val height = View.MeasureSpec.makeMeasureSpec(80, View.MeasureSpec.EXACTLY)
+        fun check(cutout: Rect?, leftWidth: Int, rightWidth: Int) {
+            rows.withUpperCutout(View.MeasureSpec.getSize(width), cutout) { upper.measure(width, height) }
+            assertEquals(leftWidth, left.measuredWidth)
+            assertEquals(rightWidth, right.measuredWidth)
+            assertEquals(10, spacer.layoutParams.width)
+            for (side in listOf(left, right)) {
+                assertEquals(1f, (side.layoutParams as LinearLayout.LayoutParams).weight, 0f)
+            }
+        }
+        check(Rect(80, 0, 100, 30), 80, 200)
+        check(Rect(200, 0, 220, 30), 200, 80)
+        check(null, 145, 145)
+        spacer.visibility = View.GONE
+        check(Rect(80, 0, 100, 30), 150, 150)
     }
 
     @Test

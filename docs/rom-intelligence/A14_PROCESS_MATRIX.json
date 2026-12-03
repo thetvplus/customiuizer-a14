@@ -1270,7 +1270,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemUIStatusBarHooks.NetSpeedStyleHook(lpparam)",
-      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1 || (prefs.getBoolean(\"system_statusbar_dualrows\") && prefs.getBoolean(\"system_statusbar_netspeed_atsecondrow\")) || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
+      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1 || prefs.getBoolean(\"system_statusbar_dualrows\") || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },

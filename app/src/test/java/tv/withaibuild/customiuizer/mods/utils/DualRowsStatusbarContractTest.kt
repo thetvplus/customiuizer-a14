@@ -16,6 +16,8 @@ class DualRowsStatusbarContractTest {
         assertEquals(DualStatusBarHeight.Rows(39, 25, 4), rows.withTotal(68, 35))
         assertEquals(DualStatusBarHeight.Rows(35, 16, 4), rows.withTotal(55, 35))
         assertEquals(DualStatusBarHeight.Rows(100, 80, 4), rows.withTotal(184, 35))
+        val tallCutout = DualStatusBarHeight.Rows(112, 21, 4)
+        assertEquals(DualStatusBarHeight.Rows(112, 34, 4), tallCutout.withTotal(150, 112))
     }
 
     @Test

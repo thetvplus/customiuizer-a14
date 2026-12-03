@@ -67,7 +67,6 @@
     <string name="system_batteryindicator_lowlevel_title">バッテリー残量低下時の色</string>
     <string name="system_batteryindicator_test_title">テスト</string>
     <string name="system_batteryindicator_test_summ" formatted="false">放電状態での100%から0%へのアニメーションバー</string>
-    <string name="system_statusbarheight_title">ステータスバーの高さ</string>
     <string name="system_statusbar_content_vertical_offset_title">垂直オフセット</string>
     <string name="system_statusbar_content_vertical_offset_summ">ステータスバーの高さを変えずに内容を移動します。</string>
     <string name="system_statusbar_iconsize_title">ステータスバーアイコンの大きさ</string>
@@ -782,7 +781,6 @@
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">パーセントマークの垂直方向のオフセット</string>
     <string name="system_statusbar_dualsimin2rows_title">デュアルSIMの信号バーを2段で配置</string>
     <string name="system_statusbar_dualrows_title">ステータスバーを2段で表示する</string>
-    <string name="system_statusbar_dualrows_summ">一部のデバイスでステータスバーの高さを上げる必要があります</string>
     <string name="system_statusbar_dualsimin2rows_style_title">アイコンのスタイル</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">右側の余白</string>
     <string name="system_statusbar_mobiletype_single_title">モバイルネットワークタイプを単独で表示する</string>
@@ -792,14 +790,13 @@
     <string name="system_statusbar_mobiletype_single_bold_title">太字のスタイル</string>
     <string name="system_statusbar_horizmargin_title">ステータスバーの水平パディング</string>
     <string name="system_statusbar_dualrows_firstrow_horizmargin_title">1行目の水平パディング</string>
-    <string name="system_statusbar_clock_spread2rows_title">時計の長さを2段で表示する</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">ノッチのないデバイスの左幅を設定する</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">下段の左側の幅の割合</string>
+    <string name="system_statusbar_netspeed_lower_title">通信速度を下段に移動</string>
     <string name="system_statusbar_topmargin_title">ステータスバー上部のパディング</string>
     <string name="system_statusbar_topmargin_val_title">上部のパディング</string>
     <string name="system_statusbar_topmargin_unset_lockscreen_title">キーガードでステータスバーを非設定にする</string>
     <string name="system_statusbaricons_atright_title">ステータスバーにアイコンを常に表示</string>
     <string name="system_statusbaricons_atleft_title">一部のアイコンを左側に移動</string>
-    <string name="system_statusbaricons_atsecondrow_title">一部のアイコンを2段目に移動する</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">モバイルデータとWi-Fiを左側に移動する</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">モバイルデータとWi-Fiの表示を入れ替える</string>
     <string name="system_statusbaricons_swap_batteryicon_percentage_title">バッテリーアイコンとバッテリーのパーセント表示を入れ替える</string>
@@ -952,8 +949,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">左側に移動したアイコン全体を調整します。100% でシステム標準のサイズになります。システム UI の再起動が必要です。</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">左側アイコンの上下位置</string>
     <string name="system_statusbar_lefticons_offset_summ">負の値で上、正の値で下に移動します。0 dp でシステム標準の位置になります。システム UI の再起動が必要です。</string>
-    <string name="system_statusbar_duo_summ">バッテリーリング、Wi-Fi、携帯電話の電波を1つに表示。デュアルSIMでは既定のデータSIMを使用</string>
-    <string name="system_statusbar_duo_restart">設定変更後はシステムUIを再起動してください。Duoの割合とサイズは標準アイコンの非表示やスタイルから独立しています。非対応端末では標準アイコンを維持します。</string>
     <string name="system_statusbar_duo_percent_title">バッテリー残量の割合を表示</string>
     <string name="system_statusbar_duo_chargingbolt_title">充電中の稲妻を表示</string>
     <string name="system_statusbar_duo_chargingbolt_summ">充電中に稲妻を表示します。無効にすると、割合表示が有効な場合は数値を表示し、バッテリーリングは緑色のままです。</string>
@@ -1365,4 +1360,42 @@
     <string name="system_side_volume_blur_summary" formatted="false">折りたたみ時のシステム音量バーとショートカットの背景を調整します。0% にすると背景が透明になります。変更後はシステム UI を再起動してください。</string>
     <string name="system_toast_follow_theme_title">通常のトーストをシステムテーマに合わせる</string>
     <string name="system_toast_follow_theme_summary">通常のテキストトーストに現在のシステムテーマを適用します。変更後はシステム UI を再起動してください。</string>
+    <string name="array_battery_current_voltage">電流と電圧</string>
+    <string name="array_battery_voltage">電圧</string>
+    <string name="settings_keywords_battery_style">Duo 3機能一体型 iOS バッテリー</string>
+    <string name="statusbar_ios_battery_color_charging">充電中</string>
+    <string name="statusbar_ios_battery_color_full">満充電</string>
+    <string name="statusbar_ios_battery_color_low">残量低下</string>
+    <string name="statusbar_ios_battery_color_normal">通常</string>
+    <string name="statusbar_ios_battery_color_quick">急速充電中</string>
+    <string name="statusbar_ios_battery_color_saver">省電力</string>
+    <string name="system_cc_tile_state_off">%1$s をオフにしました</string>
+    <string name="system_cc_tile_state_on">%1$s をオンにしました</string>
+    <string name="system_cc_tile_toggle_toast_summary">状態が変わったときに短いメッセージを表示します。有効にした後、システム UI を再起動してください。</string>
+    <string name="system_cc_tile_toggle_toast_title">タイルの切り替え後に状態を表示</string>
+    <string name="system_netspeed_clock_style_size_summ">2段表示と詳細な通信速度表示には、それぞれの文字サイズが適用されます。</string>
+    <string name="system_statusbar_battery_presentation_title">スタイル</string>
+    <string name="system_statusbar_battery_reading_end_spacing">後ろの項目との間隔</string>
+    <string name="system_statusbar_battery_reading_start_spacing">前の項目との間隔</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">バッテリー情報の表示段</string>
+    <string name="system_statusbar_dualrows_clock_row_title">時計の表示段</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">2段表示の内容の上下位置</string>
+    <string name="system_statusbar_dualrows_gap_title">段の間隔</string>
+    <string name="system_statusbar_dualrows_height_note">全体の高さは上段、下段、段間の合計です。全体の高さを変えると、段間を保ったまま両段の高さが変わります。</string>
+    <string name="system_statusbar_dualrows_height_title">2段表示の全体の高さ</string>
+    <string name="system_statusbar_dualrows_icons_row_title">システムアイコンの表示段（電波、Wi-Fi、バッテリー）</string>
+    <string name="system_statusbar_dualrows_lower">下段</string>
+    <string name="system_statusbar_dualrows_lower_height_title">下段の高さ</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">通知アイコンの表示段</string>
+    <string name="system_statusbar_dualrows_reset_height">各段の高さをリセット</string>
+    <string name="system_statusbar_dualrows_restart_device">1段表示と2段表示を切り替えた後、端末を再起動してください。</string>
+    <string name="system_statusbar_dualrows_upper">上段</string>
+    <string name="system_statusbar_dualrows_upper_height_title">上段の高さ</string>
+    <string name="system_statusbar_iconsize_summ">標準アイコンと時計のサイズ、通知アイコンの間隔を変更します。</string>
+    <string name="system_statusbar_layout_height_title">高さ</string>
+    <string name="system_statusbar_layout_mode_title">レイアウトモード</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">1段表示の内容の上下位置</string>
+    <string name="system_statusbar_single_height_custom">1段表示の高さを変更</string>
+    <string name="system_statusbar_single_height_title">1段表示の高さ</string>
+    <string name="system_weather_tq_source_summary">通知センターの日付や時計のカスタム書式で tq を使用できるようにします。</string>
 </resources>

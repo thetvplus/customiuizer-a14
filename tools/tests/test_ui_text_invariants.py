@@ -43,6 +43,8 @@ TYPEFACE_ALLOWLIST = {
     # resource owner below is separate from the module settings typography.
     DUO_DIR / "DuoStatusBarView.kt",
     DUO_DIR / "DuoIosFont.kt",
+    # The battery glyph renderer draws numbers into the host icon's Canvas.
+    DUO_DIR.parent / "statusicons" / "IosBatteryInk.kt",
     # Helpers.applyNewMod() uses StyleSpan(Typeface.ITALIC); explicit files
     # will be checked for StyleSpan separately below.
     APP_ROOT / "java" / "tv" / "withaibuild" / "customiuizer" / "utils" / "Helpers.kt",

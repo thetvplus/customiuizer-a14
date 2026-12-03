@@ -41,7 +41,7 @@ internal fun System.configureStatusBarHeights() {
     val display = requireContext().getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
     val safeTop = display?.cutout?.safeInsetTop ?: 0
     val minimum = maxOf(DualStatusBarHeight.MIN_ROW_DP, ceil(safeTop / metrics.density).toInt())
-        .coerceAtMost(DualStatusBarHeight.MAX_UPPER_DP)
+    val maximumUpper = maxOf(minimum, DualStatusBarHeight.MAX_UPPER_DP)
     val native = Resources.getSystem().let { stock ->
         val id = stock.getIdentifier("status_bar_height_default", "dimen", "android")
         if (id == 0) (StatusBarHeightConfig.DEFAULT_DP * metrics.density).roundToInt()
@@ -55,18 +55,18 @@ internal fun System.configureStatusBarHeights() {
     val resolved = config.resolve(native, metrics.density, safeTop)
     var nativeUpper = config.usesNativeUpper()
     var saved = DualStatusBarHeight.Rows(
-        (resolved.upper / metrics.density).roundToInt().coerceIn(minimum, DualStatusBarHeight.MAX_UPPER_DP),
+        (resolved.upper / metrics.density).roundToInt().coerceIn(minimum, maximumUpper),
         (resolved.lower / metrics.density).roundToInt(),
         (resolved.gap / metrics.density).roundToInt(),
     )
-    val nativeDp = (native / metrics.density).roundToInt().coerceIn(minimum, DualStatusBarHeight.MAX_UPPER_DP)
-    upper.setValueRange(minimum, DualStatusBarHeight.MAX_UPPER_DP)
+    val nativeDp = (native / metrics.density).roundToInt().coerceIn(minimum, maximumUpper)
+    upper.setValueRange(minimum, maximumUpper)
     upper.setDefaultValue(nativeDp)
     lower.setDefaultValue(DualStatusBarHeight.LOWER_ROW_DP)
 
     fun show(rows: DualStatusBarHeight.Rows) {
         total.setValueRange(minimum + DualStatusBarHeight.MIN_ROW_DP + rows.gap,
-            DualStatusBarHeight.MAX_UPPER_DP + DualStatusBarHeight.MAX_LOWER_DP + rows.gap)
+            maximumUpper + DualStatusBarHeight.MAX_LOWER_DP + rows.gap)
         total.setDefaultValue(nativeDp + DualStatusBarHeight.LOWER_ROW_DP + rows.gap)
         total.setValue(rows.total)
         total.summary = getString(R.string.system_statusbar_dualrows_equation, rows.upper, rows.lower, rows.gap)
@@ -77,9 +77,9 @@ internal fun System.configureStatusBarHeights() {
 
     fun save(rows: DualStatusBarHeight.Rows, useNative: Boolean) {
         saved = rows
-        nativeUpper = useNative
+        nativeUpper = useNative || rows.upper > DualStatusBarHeight.MAX_UPPER_DP
         preferences.edit().putString("pref_key_" + DualStatusBarHeight.DIMENSIONS_PREF,
-            DualStatusBarHeight.Dimensions(if (useNative) 0 else rows.upper, rows.lower, rows.gap).encode()).apply()
+            DualStatusBarHeight.Dimensions(if (nativeUpper) 0 else rows.upper, rows.lower, rows.gap).encode()).apply()
         show(rows)
     }
 
@@ -136,11 +136,5 @@ internal fun System.configureStatusBarHeights() {
     }
     show(saved)
     showMode(mode.isChecked)
-    val searchKey = arguments?.getString("mod")
-    if (searchKey == single.key && !single.isVisible) {
-        redirectPreferenceHighlight(single.key, if (mode.isChecked) mode.key else customSingle.key)
-    } else if ((!mode.isChecked && searchKey?.startsWith(mode.key + "_") == true) ||
-        (mode.isChecked && searchKey == singleOffset.key)) {
-        redirectPreferenceHighlight(searchKey, mode.key)
-    }
+    redirectHiddenHighlight(if (!mode.isChecked && arguments?.getString("mod") == single.key) customSingle.key else mode.key)
 }

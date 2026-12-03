@@ -213,6 +213,16 @@
           }
         },
         {
+          "type": "toggle",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_netspeed_atsecondrow",
+            "android:title": "@string/system_statusbar_netspeed_lower_title",
+            "android:defaultValue": "false",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart"
+          }
+        },
+        {
           "type": "slider",
           "attributes": {
             "android:key": "pref_key_system_statusbar_dualrows_left_ratio",

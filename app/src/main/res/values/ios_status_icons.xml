@@ -19,5 +19,4 @@
         <item>ios</item>
         <item>classic</item>
     </string-array>
-    <string name="system_statusbar_ios_battery_summ">Use an iOS-style battery with a centered percentage when enabled in system settings. Selecting this style switches off Duo and the custom battery style. Restart SystemUI after changing.</string>
 </resources>

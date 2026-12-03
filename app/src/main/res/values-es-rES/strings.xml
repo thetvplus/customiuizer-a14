@@ -63,7 +63,6 @@
     <string name="system_batteryindicator_lowlevel_title">Nivel de carga baja</string>
     <string name="system_batteryindicator_test_title">Probar</string>
     <string name="system_batteryindicator_test_summ" formatted="false">Anima la barra en estado de descarga desde 100% a 0%</string>
-    <string name="system_statusbarheight_title">Altura de la barra de estado</string>
     <string name="system_statusbar_content_vertical_offset_title">Desplazamiento vertical</string>
     <string name="system_statusbar_content_vertical_offset_summ">Mueve el contenido sin cambiar la altura de la barra.</string>
     <string name="system_statusbar_iconsize_title">Tamaño de iconos en barra de estado</string>
@@ -736,7 +735,6 @@
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">Desplazamiento vertical del porcentaje</string>
     <string name="system_statusbar_dualsimin2rows_title">Barra de señal en dual SIM en filas dobles</string>
     <string name="system_statusbar_dualrows_title">Doble fila en barra de estado</string>
-    <string name="system_statusbar_dualrows_summ">Se requiere aumentar la altura de la barra de estado en algunos dispositivos</string>
     <string name="system_statusbar_dualsimin2rows_style_title">Estilo del icono</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">Margen derecho</string>
     <string name="system_statusbar_mobiletype_single_title">Mostrar el tipo de red móvil independientemente</string>
@@ -746,12 +744,10 @@
     <string name="system_statusbar_mobiletype_single_bold_title">Estilo negrita</string>
     <string name="system_statusbar_horizmargin_title">Desplazamiento horizontal de la barra de estado</string>
     <string name="system_statusbar_dualrows_firstrow_horizmargin_title">Desplazamiento horizontal de la primera fila</string>
-    <string name="system_statusbar_clock_spread2rows_title">Hacer que el intervalo del reloj sea de dos filas</string>
     <string name="system_statusbar_topmargin_title">Margen superior de la barra de estado</string>
     <string name="system_statusbar_topmargin_val_title">Margen superior</string>
     <string name="system_statusbar_topmargin_unset_lockscreen_title">Desactivar barra de estado al bloquear teclado</string>
     <string name="system_statusbaricons_atleft_title">Mover algunos iconos a la izquierda</string>
-    <string name="system_statusbaricons_atsecondrow_title">Mover algunos iconos a la segunda fila</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">Mover señal Wi-Fi y móvil a la izquierda</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">Intercambiar señal móvil y Wi-Fi</string>
     <string name="system_statusbaricons_swap_batteryicon_percentage_title">Intercambiar icono y porcentaje de la batería</string>
@@ -895,7 +891,8 @@
     <string name="system_morenotif_title">Eliminar el límite de notificaciones por app</string>
     <string name="system_notif_disable_fold_title">Deshabilitar el plegado de notificaciones</string>
     <string name="system_qs_disable_fakeclock_anim_title">Desactivar la animación del reloj al desplegar</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">Proporción del ancho izquierdo para dispositivos sin notch</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">Proporción del lado izquierdo de la fila inferior</string>
+    <string name="system_statusbar_netspeed_lower_title">Mover la velocidad de red a la fila inferior</string>
     <string name="system_statusbar_enable_weather_param_title">Usar tq para mostrar el tiempo al formatear</string>
     <string name="system_statusbar_mobile_digital_signal_in2rows_title">Mostrar en filas dobles cuando haya dos tarjetas SIM</string>
     <string name="system_statusbar_mobile_digital_signal_title">Mostrar la intensidad de la señal en formato numérico dBm</string>
@@ -951,8 +948,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Ajusta todo el grupo de iconos movidos a la izquierda. El 100 % conserva el tamaño del sistema. Requiere reiniciar la interfaz del sistema.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Desplazamiento vertical de los iconos de la izquierda</string>
     <string name="system_statusbar_lefticons_offset_summ">Los valores negativos desplazan hacia arriba y los positivos hacia abajo. 0 dp conserva la posición del sistema. Requiere reiniciar la interfaz del sistema.</string>
-    <string name="system_statusbar_duo_summ">Anillo de batería, Wi-Fi y señal móvil en un icono; con dos SIM se usa la SIM de datos predeterminada</string>
-    <string name="system_statusbar_duo_restart">Reinicia la interfaz del sistema tras cambiar los ajustes. El porcentaje y tamaño de Duo son independientes de la ocultación y estilo de los iconos originales. Los dispositivos incompatibles conservan sus iconos.</string>
     <string name="system_statusbar_duo_percent_title">Mostrar porcentaje de batería</string>
     <string name="system_statusbar_duo_chargingbolt_title">Mostrar rayo al cargar</string>
     <string name="system_statusbar_duo_chargingbolt_summ">Muestra un rayo durante la carga. Si lo desactivas, se muestra el porcentaje cuando está habilitado; el anillo de batería sigue verde.</string>
@@ -1364,4 +1359,42 @@
     <string name="system_side_volume_blur_summary" formatted="false">Ajusta el fondo de la barra de volumen del sistema y de sus accesos directos cuando está contraída. Al 0 %, el fondo es transparente. Reinicia la interfaz del sistema después del cambio.</string>
     <string name="system_toast_follow_theme_title">Los avisos Toast estándar siguen el tema del sistema</string>
     <string name="system_toast_follow_theme_summary">Aplica el tema actual del sistema a los avisos Toast de texto estándar. Reinicia la interfaz del sistema después del cambio.</string>
+    <string name="array_battery_current_voltage">Corriente y voltaje</string>
+    <string name="array_battery_voltage">Voltaje</string>
+    <string name="settings_keywords_battery_style">Duo tres en uno batería iOS</string>
+    <string name="statusbar_ios_battery_color_charging">En carga</string>
+    <string name="statusbar_ios_battery_color_full">Carga completa</string>
+    <string name="statusbar_ios_battery_color_low">Batería baja</string>
+    <string name="statusbar_ios_battery_color_normal">Normal</string>
+    <string name="statusbar_ios_battery_color_quick">Carga rápida</string>
+    <string name="statusbar_ios_battery_color_saver">Ahorro de energía</string>
+    <string name="system_cc_tile_state_off">%1$s: desactivado</string>
+    <string name="system_cc_tile_state_on">%1$s: activado</string>
+    <string name="system_cc_tile_toggle_toast_summary">Muestra un mensaje breve cuando cambia el estado. Reinicia la interfaz del sistema después de activar esta opción.</string>
+    <string name="system_cc_tile_toggle_toast_title">Mostrar el estado al pulsar un ajuste rápido</string>
+    <string name="system_netspeed_clock_style_size_summ">La vista de dos filas y la velocidad detallada tienen su propio tamaño de letra.</string>
+    <string name="system_statusbar_battery_presentation_title">Estilo</string>
+    <string name="system_statusbar_battery_reading_end_spacing">Espacio hasta el contenido siguiente</string>
+    <string name="system_statusbar_battery_reading_start_spacing">Espacio desde el contenido anterior</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">Fila de la información de la batería</string>
+    <string name="system_statusbar_dualrows_clock_row_title">Fila del reloj</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">Desplazamiento vertical en dos filas</string>
+    <string name="system_statusbar_dualrows_gap_title">Espacio entre filas</string>
+    <string name="system_statusbar_dualrows_height_note">La altura total es la suma de ambas filas y el espacio entre ellas. Cambiarla ajusta ambas filas y conserva el espacio.</string>
+    <string name="system_statusbar_dualrows_height_title">Altura total de las dos filas</string>
+    <string name="system_statusbar_dualrows_icons_row_title">Fila de los iconos del sistema (señal, Wi-Fi y batería)</string>
+    <string name="system_statusbar_dualrows_lower">Fila inferior</string>
+    <string name="system_statusbar_dualrows_lower_height_title">Altura de la fila inferior</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">Fila de los iconos de notificación</string>
+    <string name="system_statusbar_dualrows_reset_height">Restablecer las alturas de las filas</string>
+    <string name="system_statusbar_dualrows_restart_device">Reinicia el dispositivo al cambiar entre una y dos filas.</string>
+    <string name="system_statusbar_dualrows_upper">Fila superior</string>
+    <string name="system_statusbar_dualrows_upper_height_title">Altura de la fila superior</string>
+    <string name="system_statusbar_iconsize_summ">Cambia el tamaño de los iconos del sistema y del reloj, y el espacio entre los iconos de notificación.</string>
+    <string name="system_statusbar_layout_height_title">Altura</string>
+    <string name="system_statusbar_layout_mode_title">Modo de diseño</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">Desplazamiento vertical en una fila</string>
+    <string name="system_statusbar_single_height_custom">Personalizar la altura de una fila</string>
+    <string name="system_statusbar_single_height_title">Altura de una fila</string>
+    <string name="system_weather_tq_source_summary">Permite usar tq en la fecha del centro de notificaciones y en los formatos de reloj personalizados.</string>
 </resources>

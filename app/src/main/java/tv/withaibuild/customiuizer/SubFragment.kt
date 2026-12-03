@@ -167,9 +167,13 @@ open class SubFragment : PreferenceFragmentBase() {
         highlightKey = null
     }
 
-    internal fun redirectPreferenceHighlight(from: String, to: String) {
-        if (highlightKey != from) return
+    internal fun redirectHiddenHighlight(to: String) {
+        val original = highlightKey?.let { findPreference<Preference>(it) } ?: return
+        var ancestor: Preference? = original
+        while (ancestor != null && ancestor.isVisible) ancestor = ancestor.parent
+        if (ancestor == null) return
         val target = findPreference<Preference>(to) as? PreferenceState ?: return
+        original.extras.remove("ui.highlight")
         highlightKey = to
         target.applyHighlight()
     }

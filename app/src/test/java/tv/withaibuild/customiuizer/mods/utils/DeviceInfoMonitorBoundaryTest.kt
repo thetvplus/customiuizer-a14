@@ -73,12 +73,6 @@ class DeviceInfoMonitorBoundaryTest {
     }
 
     @Test
-    fun parseSysfsIntOverflowFallsBack() {
-        assertEquals(0, DeviceInfoFormatter.parseSysfsInt("999999999999"))
-        assertEquals(-1, DeviceInfoFormatter.parseSysfsInt("999999999999", -1))
-    }
-
-    @Test
     fun formatDeviceInfoSurvivesNullCpuProps() {
         val props = Properties().apply {
             setProperty("POWER_SUPPLY_TEMP", "300")

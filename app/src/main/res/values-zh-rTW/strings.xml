@@ -69,7 +69,6 @@
     <string name="system_batteryindicator_lowlevel_title">低電量水平</string>
     <string name="system_batteryindicator_test_title">測試</string>
     <string name="system_batteryindicator_test_summ" formatted="false">未充電時顯示電量條</string>
-    <string name="system_statusbarheight_title">狀態欄高度</string>
     <string name="system_statusbarheight_summ">修改固定高度後需完整重啟生效。</string>
     <string name="system_statusbar_content_vertical_offset_title">垂直位移</string>
     <string name="system_statusbar_content_vertical_offset_summ">僅移動內容，不改變狀態列高度。</string>
@@ -709,7 +708,6 @@
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">百分比符號上下偏移量</string>
     <string name="system_statusbar_dualsimin2rows_title">雙排訊號欄</string>
     <string name="system_statusbar_dualrows_title">雙排狀態欄</string>
-    <string name="system_statusbar_dualrows_summ">狀態欄高度建議值34–40，上邊距建議值2</string>
     <string name="system_statusbar_dualsimin2rows_style_title">圖示樣式</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">右側間距</string>
     <string name="system_statusbar_mobiletype_single_title">行動網路類型單獨顯示</string>
@@ -722,7 +720,6 @@
     <string name="system_statusbar_topmargin_val_title">上邊距大小</string>
     <string name="system_statusbar_topmargin_unset_lockscreen_title">不修改鎖屏狀態欄</string>
     <string name="system_statusbaricons_atleft_title">系統圖示移至左側顯示</string>
-    <string name="system_statusbaricons_atsecondrow_title">系統圖示移到第2排顯示</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">移動信號和Wi-Fi移至左側顯示</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">交換移動信號和Wi-Fi位置</string>
     <string name="system_statusbaricons_swap_batteryicon_percentage_title">交換電池的圖示和百分比位置</string>
@@ -878,8 +875,8 @@
     <string name="system_statusbar_clock_chip_startcolor_title">開始顏色</string>
     <string name="system_statusbar_clock_chip_title">在時間後方顯示彩色泡泡</string>
     <string name="system_statusbar_clock_chip_verticalpadding_title">垂直邊距</string>
-    <string name="system_statusbar_clock_spread2rows_title">時鐘跨兩排顯示</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">無瀏海裝置的左側寬度</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">下欄左側寬度比例</string>
+    <string name="system_statusbar_netspeed_lower_title">將網速移至下欄</string>
     <string name="system_statusbar_enable_weather_param_title">啟用日期與時鐘天氣</string>
     <string name="system_weather_tq_source_summary">允許在通知中心日期與其他自訂時鐘格式中使用 tq 顯示天氣。</string>
     <string name="system_cc_tile_toggle_toast_title">顯示磁貼開關提示</string>
@@ -961,8 +958,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">調整移至左側的整組圖示。100% 使用系統原生大小，修改後需重新啟動系統介面。</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">左側圖示垂直偏移</string>
     <string name="system_statusbar_lefticons_offset_summ">負數上移、正數下移，0 dp 使用原生位置。修改後需重新啟動系統介面。</string>
-    <string name="system_statusbar_duo_summ">電量、Wi-Fi 與行動訊號合為一個圖示；雙卡跟隨預設數據卡。</string>
-    <string name="system_statusbar_duo_restart">更改後重新啟動系統介面。Duo 的尺寸與百分比獨立設定；不相容時保留系統圖示。</string>
     <string name="system_statusbar_duo_percent_title">顯示電量百分比</string>
     <string name="system_statusbar_duo_chargingbolt_title">顯示充電閃電</string>
     <string name="system_statusbar_duo_chargingbolt_summ">充電時以閃電替代百分比；關閉後依百分比設定顯示，電量環仍為綠色。</string>
@@ -1334,6 +1329,7 @@
     <string name="settings_install_updates">安裝與更新</string>
     <string name="settings_keywords_dock">Dock 底欄 程式塢</string>
     <string name="settings_keywords_heads_up">橫幅 浮動通知 彈出通知</string>
+    <string name="settings_keywords_battery_style">Duo 三合一 iOS 電池</string>
     <string name="settings_keywords_indicator">Home Indicator 手勢條 小白條</string>
     <string name="settings_keywords_keyboard">IME Gboard 鍵盤 輸入法 留白</string>
     <string name="settings_keywords_recents">最近使用 多工 Deck 卡片</string>
@@ -1389,4 +1385,11 @@
     <string name="system_statusbar_dualrows_reset_height">還原雙排預設高度</string>
     <string name="system_statusbar_dualrows_restart_device">切換單排或雙排後須重新啟動手機。</string>
     <string name="system_statusbar_dualrows_icons_row_title">系統圖示所在欄（訊號、Wi-Fi 和電量樣式）</string>
+    <string name="array_battery_current_voltage">電流與電壓</string>
+    <string name="array_battery_voltage">電壓</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">電池資訊所在欄</string>
+    <string name="system_statusbar_dualrows_clock_row_title">時鐘所在欄</string>
+    <string name="system_statusbar_dualrows_lower">下排</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">通知圖示所在欄</string>
+    <string name="system_statusbar_dualrows_upper">上排</string>
 </resources>

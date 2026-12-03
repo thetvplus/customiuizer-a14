@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.content.Context
+import android.graphics.Rect
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -37,7 +38,7 @@ internal data class DualStatusBarHeight(
             val change = total - this.total
             val rowSpace = total - gap
             val lowerBound = maxOf(minimumUpper, rowSpace - MAX_LOWER_DP)
-            val upperBound = minOf(MAX_UPPER_DP, rowSpace - MIN_ROW_DP)
+            val upperBound = minOf(maxOf(MAX_UPPER_DP, minimumUpper), rowSpace - MIN_ROW_DP)
             val newUpper = (upper + change / 2).coerceIn(lowerBound, upperBound)
             return Rows(newUpper, rowSpace - newUpper, gap)
         }
@@ -117,6 +118,8 @@ internal class DualStatusBarRows(
 ) : FrameLayout(context) {
     private var offsetPx = offsetDp * resources.displayMetrics.density
     private var windowHeight = 0
+    private var cutoutLeftWidth = -1
+    private var cutoutRightWidth = -1
     var readingBesideNotifications: BatteryReadingText? = null
 
     init {
@@ -143,7 +146,8 @@ internal class DualStatusBarRows(
         val boundedHeight = if (windowHeight > 0) minOf(measured, windowHeight) else measured
         val available = (boundedHeight - paddingTop - paddingBottom).coerceAtLeast(0)
         val density = resources.displayMetrics.density
-        val safeTop = (rootWindowInsets?.displayCutout?.safeInsetTop ?: 0) - paddingTop
+        val cutout = rootWindowInsets?.displayCutout
+        val safeTop = (cutout?.safeInsetTop ?: 0) - paddingTop
         val rows = height.split(available, density, paddingTop, safeTop)
         (upper.layoutParams as LayoutParams).height = rows.upper
         (lower.layoutParams as LayoutParams).apply {
@@ -157,36 +161,54 @@ internal class DualStatusBarRows(
         val bottom = (-offset).coerceAtLeast(0)
         applyVerticalPadding(upper, top, bottom)
         applyVerticalPadding(lower, top, bottom)
-        alignUpperCutout(MeasureSpec.getSize(widthMeasureSpec))
         readingBesideNotifications?.refreshNotificationWidth()
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val bounds = if (cutoutSpace?.visibility == VISIBLE) cutout?.boundingRectTop else null
+        withUpperCutout(MeasureSpec.getSize(widthMeasureSpec), bounds) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
     }
 
-    private fun alignUpperCutout(width: Int) {
-        val space = cutoutSpace ?: return
-        if (space.parent !== upper || space.visibility != VISIBLE) return
-        val bounds = rootWindowInsets?.displayCutout?.boundingRectTop ?: return
-        val host = parent as? View ?: return
-        val start = host.paddingLeft + (layoutParams as LayoutParams).leftMargin + paddingLeft
-        val leftWidth = bounds.left - start
-        val rightWidth = start + width - paddingLeft - paddingRight - bounds.right
-        if (bounds.isEmpty || leftWidth <= 0 || rightWidth <= 0) return
-
-        val leading = upperStart.layoutParams as LinearLayout.LayoutParams
-        val trailing = upperEnd.layoutParams as LinearLayout.LayoutParams
-        if (leading.width != 0 || trailing.width != 0 || leading.weight <= 0f || trailing.weight <= 0f) return
-        val rtl = upper.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val first = if (rtl) trailing else leading
-        val last = if (rtl) leading else trailing
-        val spacer = space.layoutParams as LinearLayout.LayoutParams
-        val totalWeight = first.weight + last.weight
-        val weight = totalWeight * leftWidth / (leftWidth + rightWidth)
-        if (spacer.width != bounds.width() || first.weight != weight) {
-            spacer.width = bounds.width()
-            first.weight = weight
-            last.weight = totalWeight - weight
-            upper.forceLayout()
+    internal inline fun withUpperCutout(width: Int, cutout: Rect?, measure: () -> Unit) {
+        val space = cutoutSpace
+        if (cutout != null && !cutout.isEmpty && space != null && space.parent === upper && space.visibility == VISIBLE &&
+            upperStart.parent === upper && upperEnd.parent === upper) {
+            val leading = upperStart.layoutParams as LinearLayout.LayoutParams
+            val trailing = upperEnd.layoutParams as LinearLayout.LayoutParams
+            val start = (parent as View).paddingLeft + (layoutParams as LayoutParams).leftMargin + paddingLeft
+            val leftWidth = cutout.left - start
+            val rightWidth = start + width - paddingLeft - paddingRight - cutout.right
+            if (leftWidth > 0 && rightWidth > 0 && leading.width == 0 && trailing.width == 0 &&
+                leading.weight > 0 && trailing.weight > 0) {
+                val rtl = upper.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                val first = if (rtl) trailing else leading
+                val last = if (rtl) leading else trailing
+                val spacer = space.layoutParams as LinearLayout.LayoutParams
+                val originalWidth = spacer.width
+                val firstWeight = first.weight
+                val lastWeight = last.weight
+                val totalWeight = firstWeight + lastWeight
+                if (cutoutLeftWidth != leftWidth || cutoutRightWidth != rightWidth) upper.forceLayout()
+                cutoutLeftWidth = leftWidth
+                cutoutRightWidth = rightWidth
+                try {
+                    spacer.width = cutout.width()
+                    first.weight = totalWeight * leftWidth / (leftWidth + rightWidth)
+                    last.weight = totalWeight - first.weight
+                    measure()
+                } finally {
+                    // The ROM owns these params and can change layout mode without recreating the bar.
+                    first.weight = firstWeight
+                    last.weight = lastWeight
+                    spacer.width = originalWidth
+                }
+                return
+            }
         }
+        if (cutoutLeftWidth >= 0) {
+            upper.forceLayout()
+            cutoutLeftWidth = -1
+        }
+        measure()
     }
 
     private fun applyVerticalPadding(row: LinearLayout, top: Int, bottom: Int) {
@@ -194,5 +216,4 @@ internal class DualStatusBarRows(
             row.setPaddingRelative(row.paddingStart, top, row.paddingEnd, bottom)
         }
     }
-
 }

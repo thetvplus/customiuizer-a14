@@ -401,11 +401,8 @@ object SystemStatusBarInsetsHooks {
 
         var config = StatusBarHeightConfig.currentState()
 
-        if (dualRowsWindow) {
-            isStatusBarWindow(win, effect) // Keep the owner for resource-change traversal.
-            return chain.proceed()
-        }
-        if (!config.enabled) {
+        val dualRows = dualRowsWindow
+        if (!dualRows && !config.enabled) {
             // Disabled path must not perform status-bar discovery on unknown WindowStates.
             // Only a previously identified status bar gets its original height restored.
             if (markLatestIfKnownStatusBar(win)) {
@@ -417,6 +414,7 @@ object SystemStatusBarInsetsHooks {
         // Single-pass recognition: known owners reuse the retained WeakReference and update
         // latest; unknown WindowStates fall through to type/fallback discovery.
         if (!isStatusBarWindow(win, effect)) return chain.proceed()
+        if (dualRows) return chain.proceed() // The dual-row window publishes its own height.
 
         val metrics = effect.readWindowDisplayMetrics(win) ?: return chain.proceed()
         val displayId = effect.readDisplayId(win)

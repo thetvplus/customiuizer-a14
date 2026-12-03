@@ -7,5 +7,4 @@
     <string name="statusbar_ios_battery_color_saver">省電</string>
     <string name="statusbar_ios_battery_color_charging">充電</string>
     <string name="statusbar_ios_battery_color_quick">快充</string>
-    <string name="system_statusbar_ios_battery_summ">採用 iOS 風格，系統開啟內嵌百分比時數字置中。啟用後會切換掉 Duo 和自訂電池樣式。變更後請重新啟動系統介面。</string>
 </resources>

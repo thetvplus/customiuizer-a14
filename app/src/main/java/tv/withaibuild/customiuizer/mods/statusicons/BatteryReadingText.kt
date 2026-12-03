@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods.statusicons
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.util.TypedValue
 import android.view.View
@@ -8,6 +9,7 @@ import android.widget.Space
 import android.widget.TextView
 
 /** Spacing belongs between occupied slots in the same lane. */
+@SuppressLint("AppCompatCustomView") // Inflated programmatically with the native SystemUI theme.
 internal class BatteryReadingText(context: Context) : TextView(context) {
     private var neighborStart = 0
     private var neighborEnd = 0

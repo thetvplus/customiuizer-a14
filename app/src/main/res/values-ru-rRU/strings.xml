@@ -66,7 +66,6 @@
     <string name="system_batteryindicator_lowlevel_title">Уровень низкого заряда</string>
     <string name="system_batteryindicator_test_title">Тест</string>
     <string name="system_batteryindicator_test_summ" formatted="false">Анимировать полоску от 100% до 0% в режиме разрядки</string>
-    <string name="system_statusbarheight_title">Высота строки состояния</string>
     <string name="system_statusbar_content_vertical_offset_title">Смещение по вертикали</string>
     <string name="system_statusbar_content_vertical_offset_summ">Сдвигает содержимое, не меняя высоту строки состояния.</string>
     <string name="system_statusbar_iconsize_title">Размер иконок в строке состояния</string>
@@ -764,7 +763,6 @@
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">Смещение знака в процентах по вертикали</string>
     <string name="system_statusbar_dualsimin2rows_title">Двойной сигнал SIM-карты в двух рядах</string>
     <string name="system_statusbar_dualrows_title">Двойная строка состояния</string>
-    <string name="system_statusbar_dualrows_summ">Нужно увеличить высоту строки состояния на некоторых устройствах</string>
     <string name="system_statusbar_dualsimin2rows_style_title">Стиль значка</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">Отступ справа</string>
     <string name="system_statusbar_mobiletype_single_title">Отображать тип мобильной сети независимо</string>
@@ -774,13 +772,11 @@
     <string name="system_statusbar_mobiletype_single_bold_title">Жирный шрифт</string>
     <string name="system_statusbar_horizmargin_title">Горизонтальное заполнение строки состояния</string>
     <string name="system_statusbar_dualrows_firstrow_horizmargin_title">Горизонтальное заполнение первого ряда</string>
-    <string name="system_statusbar_clock_spread2rows_title">Сделать часы в две строки</string>
     <string name="system_statusbar_topmargin_title">Верхнее заполнение строки состояния</string>
     <string name="system_statusbar_topmargin_val_title">Верхний отступ</string>
     <string name="system_statusbar_topmargin_unset_lockscreen_title">Сбросить строку состояния на экране блокировки</string>
     <string name="system_statusbaricons_atright_title">Всегда показывать значки в строке состояния</string>
     <string name="system_statusbaricons_atleft_title">Переместить некоторые значки влево</string>
-    <string name="system_statusbaricons_atsecondrow_title">Переместить некоторые значки во второй ряд</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">Перемещать мобильный и Wi-Fi влево</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">Поменять местами мобильный сигнал и Wi-Fi</string>
     <string name="system_statusbaricons_swap_batteryicon_percentage_title">Поменять местами значок и процент батареи</string>
@@ -911,7 +907,8 @@
     <string name="system_hidestatusbar_whenscreenshot_title">Скрыть строку состояния при создании скриншота</string>
     <string name="system_lockscreen_disable_edit_title">Отключить редактирование по долгому нажатию</string>
     <string name="system_qs_disable_fakeclock_anim_title">Отключить анимацию часов при раскрытии</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">Левая ширина для устройств без выреза</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">Доля ширины левой части нижнего ряда</string>
+    <string name="system_statusbar_netspeed_lower_title">Переместить скорость сети в нижний ряд</string>
     <string name="system_statusbar_enable_weather_param_title">Использовать tq для отображения погоды при форматировании</string>
     <string name="system_statusbar_mobile_digital_signal_in2rows_title">Отображать в двух рядах при двух SIM-картах</string>
     <string name="system_statusbar_mobile_digital_signal_title">Отображать уровень сигнала в числовом формате dBm</string>
@@ -951,8 +948,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Изменяет всю группу значков, перенесённых влево. 100% сохраняет системный размер. Требуется перезапуск интерфейса системы.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Смещение значков слева по вертикали</string>
     <string name="system_statusbar_lefticons_offset_summ">Отрицательные значения сдвигают вверх, положительные — вниз. 0 dp сохраняет системное положение. Требуется перезапуск интерфейса системы.</string>
-    <string name="system_statusbar_duo_summ">Кольцо заряда, Wi-Fi и мобильный сигнал в одном значке; для двух SIM используется SIM для передачи данных по умолчанию</string>
-    <string name="system_statusbar_duo_restart">После изменения настроек перезапустите интерфейс системы. Процент и размер Duo не зависят от скрытия и оформления системных значков. При несовместимости сохраняются исходные значки.</string>
     <string name="system_statusbar_duo_percent_title">Показывать заряд в процентах</string>
     <string name="system_statusbar_duo_chargingbolt_title">Показывать молнию при зарядке</string>
     <string name="system_statusbar_duo_chargingbolt_summ">Во время зарядки показывается молния. При отключении отображается процент заряда, если его показ включён; кольцо батареи остаётся зелёным.</string>
@@ -1364,4 +1359,42 @@
     <string name="system_side_volume_blur_summary" formatted="false">Настраивает фон системной панели громкости и её кнопок в свёрнутом виде. При 0% фон прозрачный. После изменения перезапустите системный интерфейс.</string>
     <string name="system_toast_follow_theme_title">Обычные уведомления Toast используют системную тему</string>
     <string name="system_toast_follow_theme_summary">Применяет текущую системную тему к обычным текстовым уведомлениям Toast. После изменения перезапустите системный интерфейс.</string>
+    <string name="array_battery_current_voltage">Ток и напряжение</string>
+    <string name="array_battery_voltage">Напряжение</string>
+    <string name="settings_keywords_battery_style">Duo три в одном iOS аккумулятор батарея</string>
+    <string name="statusbar_ios_battery_color_charging">Зарядка</string>
+    <string name="statusbar_ios_battery_color_full">Полный заряд</string>
+    <string name="statusbar_ios_battery_color_low">Низкий заряд</string>
+    <string name="statusbar_ios_battery_color_normal">Обычный режим</string>
+    <string name="statusbar_ios_battery_color_quick">Быстрая зарядка</string>
+    <string name="statusbar_ios_battery_color_saver">Энергосбережение</string>
+    <string name="system_cc_tile_state_off">%1$s: выключено</string>
+    <string name="system_cc_tile_state_on">%1$s: включено</string>
+    <string name="system_cc_tile_toggle_toast_summary">Показывает короткое сообщение при смене состояния. После включения перезапустите системный интерфейс.</string>
+    <string name="system_cc_tile_toggle_toast_title">Показывать состояние при нажатии на плитку</string>
+    <string name="system_netspeed_clock_style_size_summ">Для двух строк и подробной скорости сети задаётся отдельный размер шрифта.</string>
+    <string name="system_statusbar_battery_presentation_title">Стиль</string>
+    <string name="system_statusbar_battery_reading_end_spacing">Расстояние до следующего элемента</string>
+    <string name="system_statusbar_battery_reading_start_spacing">Расстояние от предыдущего элемента</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">Строка сведений об аккумуляторе</string>
+    <string name="system_statusbar_dualrows_clock_row_title">Строка часов</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">Смещение содержимого двух строк по вертикали</string>
+    <string name="system_statusbar_dualrows_gap_title">Расстояние между строками</string>
+    <string name="system_statusbar_dualrows_height_note">Общая высота складывается из высоты обеих строк и промежутка. При её изменении высота обеих строк меняется, а промежуток сохраняется.</string>
+    <string name="system_statusbar_dualrows_height_title">Общая высота двух строк</string>
+    <string name="system_statusbar_dualrows_icons_row_title">Строка системных значков (сеть, Wi-Fi и аккумулятор)</string>
+    <string name="system_statusbar_dualrows_lower">Нижняя строка</string>
+    <string name="system_statusbar_dualrows_lower_height_title">Высота нижней строки</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">Строка значков уведомлений</string>
+    <string name="system_statusbar_dualrows_reset_height">Сбросить высоту строк</string>
+    <string name="system_statusbar_dualrows_restart_device">После переключения между одной и двумя строками перезагрузите устройство.</string>
+    <string name="system_statusbar_dualrows_upper">Верхняя строка</string>
+    <string name="system_statusbar_dualrows_upper_height_title">Высота верхней строки</string>
+    <string name="system_statusbar_iconsize_summ">Изменяет размер системных значков и часов, а также расстояние между значками уведомлений.</string>
+    <string name="system_statusbar_layout_height_title">Высота</string>
+    <string name="system_statusbar_layout_mode_title">Режим компоновки</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">Смещение содержимого одной строки по вертикали</string>
+    <string name="system_statusbar_single_height_custom">Настроить высоту одной строки</string>
+    <string name="system_statusbar_single_height_title">Высота одной строки</string>
+    <string name="system_weather_tq_source_summary">Разрешает использовать tq в дате центра уведомлений и в пользовательских форматах часов.</string>
 </resources>

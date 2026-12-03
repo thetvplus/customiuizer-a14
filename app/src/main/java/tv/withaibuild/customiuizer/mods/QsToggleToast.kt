@@ -17,10 +17,15 @@ import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.util.WeakHashMap
 
-internal object QsToggleToast {
+internal object QsToggleToast : ModuleHelper.PreferenceObserver {
     const val PREF_KEY = "system_cc_tile_toggle_toast"
     private const val MAX_DELAY_MS = 3500L
-    private data class Tap(val wasOn: Boolean, val expires: Long)
+    private class Tap(val wasOn: Boolean, val expires: Long)
+    @Volatile private var enabled = false
+
+    override fun onChange(key: String?) {
+        if (key == null || key == PREF_KEY) enabled = MainModule.mPrefs.getBoolean(PREF_KEY)
+    }
 
     fun install(param: PackageReadyParam): FeatureInstallResult {
         val loader = param.classLoader
@@ -34,19 +39,23 @@ internal object QsToggleToast {
         val main = Handler(Looper.getMainLooper())
         val pending = WeakHashMap<Any, Tap>()
         var toast: Toast? = null
-        return PreparedHookBatch().install(listOf(
+        val installed = PreparedHookBatch().install(listOf(
             tile.getDeclaredMethod("click", View::class.java) to object : MethodHook() {
                 override fun intercept(chain: Chain): Any? {
-                    val instance = chain.thisObject
-                    if (instance != null && MainModule.mPrefs.getBoolean(PREF_KEY)) {
-                        ModuleHelper.guarded {
-                            val before = getState.invoke(instance)
-                            if (booleanState.isInstance(before)) synchronized(pending) {
-                                pending[instance] = Tap(value.getBoolean(before), SystemClock.uptimeMillis() + MAX_DELAY_MS)
-                            }
-                        }
+                    val instance = chain.thisObject ?: return chain.proceed()
+                    if (!enabled) return chain.proceed()
+                    val tap = ModuleHelper.guarded<Tap?>(null) {
+                        val before = getState.invoke(instance)
+                        if (!booleanState.isInstance(before)) null
+                        else Tap(value.getBoolean(before), SystemClock.uptimeMillis() + MAX_DELAY_MS)
+                    } ?: return chain.proceed()
+                    synchronized(pending) { pending[instance] = tap }
+                    try {
+                        return chain.proceed()
+                    } catch (error: Throwable) {
+                        synchronized(pending) { pending.remove(instance, tap) }
+                        throw error
                     }
-                    return chain.proceed()
                 }
             },
             tile.getDeclaredMethod("handleRefreshState", Any::class.java) to object : MethodHook() {
@@ -67,12 +76,13 @@ internal object QsToggleToast {
                         val isOn = value.getBoolean(next)
                         if (tap.wasOn == isOn) return@guarded
                         val consumed = synchronized(pending) { pending.remove(instance, tap) }
-                        if (!consumed || !MainModule.mPrefs.getBoolean(PREF_KEY)) return@guarded
+                        if (!consumed || !enabled) return@guarded
                         val name = label.invoke(instance) as? CharSequence ?: return@guarded
                         if (name.isBlank()) return@guarded
                         val tileContext = context.get(instance) as Context
                         val app = tileContext.applicationContext ?: tileContext
                         main.post {
+                            if (!enabled) return@post
                             ModuleHelper.guarded {
                                 val text = ModuleHelper.getModuleRes(app).getString(
                                     if (isOn) R.string.system_cc_tile_state_on else R.string.system_cc_tile_state_off, name)
@@ -85,5 +95,10 @@ internal object QsToggleToast {
                 }
             },
         ))
+        if (installed.isActive) {
+            ModuleHelper.observePreferenceChange(this)
+            onChange(null)
+        }
+        return installed
     }
 }

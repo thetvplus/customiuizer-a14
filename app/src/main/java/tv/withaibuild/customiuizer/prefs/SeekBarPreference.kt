@@ -122,7 +122,7 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
     /** Atomically replace a linked range so an intermediate bound cannot persist a
      * different value while the other bound still belongs to the previous layout. */
     fun setValueRange(minimum: Int, maximum: Int) {
-        require(minimum >= 0 && maximum > minimum)
+        require(minimum >= 0 && maximum >= minimum)
         if (minValue == minimum && maxValue == maximum) return
         minValue = minimum
         maxValue = maximum
@@ -175,9 +175,10 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
 
     private fun updateAllValues() {
         val oldValue = getValue()
-        if (maxValue <= minValue) maxValue = minValue + 1
+        if (maxValue < minValue) maxValue = minValue + 1
         values = makeValues()
-        setValue(oldValue)
+        currentValue = values.bounded(oldValue)
+        notifyChanged()
     }
 
     private fun saveValue() {

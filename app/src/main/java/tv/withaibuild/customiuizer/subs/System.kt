@@ -129,15 +129,7 @@ class System : SubFragment() {
             show(mode)
             true
         }
-        val requested = arguments?.getString("mod") ?: return
-        var target = findPreference<Preference>(requested)
-        while (target != null) {
-            if (!target.isVisible) {
-                redirectPreferenceHighlight(requested, choice.key)
-                break
-            }
-            target = target.parent
-        }
+        redirectHiddenHighlight(choice.key)
     }
 
     private fun islandEnabled() = StrongToastPresentationMode.fromPreference(
