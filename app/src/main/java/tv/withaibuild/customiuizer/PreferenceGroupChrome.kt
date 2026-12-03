@@ -45,12 +45,12 @@ internal object PreferenceGroupChrome {
             if (isTopLevelCategory(row)) {
                 val bodyStart = index + 1
                 var bodyEnd = bodyStart
-                while (bodyEnd < rows.size && !isTopLevelCategory(rows[bodyEnd])) {
+                while (bodyEnd < rows.size && !rows[bodyEnd].isTopLevel) {
                     bodyEnd++
                 }
                 append(
                     result, previous,
-                    kind = if (row.titleVisible) Kind.SECTION_HEADER else Kind.HIDDEN_HEADER,
+                    kind = if (row.titleVisible && bodyEnd > bodyStart) Kind.SECTION_HEADER else Kind.HIDDEN_HEADER,
                     groupId = groupId,
                     inCard = false,
                     cardStart = false,

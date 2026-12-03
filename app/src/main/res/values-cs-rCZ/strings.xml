@@ -1052,6 +1052,8 @@
     <string name="prefs_group_screen_timeout">Zhasnutí a nabíjení</string>
     <string name="prefs_group_securitycenter">Zabezpečení</string>
     <string name="prefs_group_sharing">Sdílení a otevírání</string>
+    <string name="prefs_group_share_menu">Nabídka sdílení</string>
+    <string name="prefs_group_open_with">Otevřít v aplikaci</string>
     <string name="prefs_group_sidebar">Postranní panel</string>
     <string name="prefs_group_signal_text">Číselná síla signálu</string>
     <string name="prefs_group_spacing">Odstupy a zarovnání</string>

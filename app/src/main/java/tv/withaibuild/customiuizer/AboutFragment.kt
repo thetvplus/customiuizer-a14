@@ -8,11 +8,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import tv.withaibuild.customiuizer.ui.SettingsActionRow
 import tv.withaibuild.customiuizer.ui.SettingsSection
@@ -42,6 +45,7 @@ class AboutFragment : Fragment() {
         val context = LocalContext.current
         val resources = androidx.compose.ui.platform.LocalResources.current
         val configuration = LocalConfiguration.current
+        val groupShape = RoundedCornerShape(dimensionResource(R.dimen.preference_group_radius))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             item {
@@ -49,9 +53,9 @@ class AboutFragment : Fragment() {
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE) {
                         val icon = remember(resources, configuration) { resources.getDrawable(R.mipmap.ic_launcher, context.theme)?.toBitmap(128, 128) }
-                        icon?.let { Image(it.asImageBitmap(), stringResource(R.string.app_name_full), Modifier.size(72.dp)) }
+                        icon?.let { Image(it.asImageBitmap(), contentDescription = null, modifier = Modifier.size(72.dp)) }
                     }
-                    Text(stringResource(R.string.app_name_full), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.app_name_full), style = MaterialTheme.typography.titleLarge, fontSize = 20.sp)
                     Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.about_maintainer), style = MaterialTheme.typography.bodyMedium)
                     Text(stringResource(R.string.about_based_on), style = MaterialTheme.typography.bodySmall,
@@ -60,27 +64,27 @@ class AboutFragment : Fragment() {
             }
             item {
                 SettingsSection(stringResource(R.string.about_links_category))
-                Card(shape = RoundedCornerShape(20.dp)) {
+                Card(shape = groupShape) {
                     SettingsActionRow(stringResource(R.string.about_repository_title), stringResource(R.string.about_repository_summary),
-                        tag = "about_repository") { openLink(REPOSITORY_URL) }
+                        shape = RectangleShape, tag = "about_repository") { openLink(REPOSITORY_URL) }
                     SettingsActionRow(stringResource(R.string.about_community_title), BuildConfig.COMMUNITY_URL.removePrefix("https://"),
-                        tag = "about_community") { openLink(BuildConfig.COMMUNITY_URL) }
+                        shape = RectangleShape, tag = "about_community") { openLink(BuildConfig.COMMUNITY_URL) }
                 }
             }
             item {
                 SettingsSection(stringResource(R.string.about_support_category))
-                Card(shape = RoundedCornerShape(20.dp)) {
+                Card(shape = groupShape) {
                     SettingsActionRow(stringResource(R.string.about_donate_title), stringResource(R.string.about_donate_summary),
-                        tag = "about_donate") { showDonationDialog() }
+                        shape = RectangleShape, tag = "about_donate") { showDonationDialog() }
                     SettingsActionRow(stringResource(R.string.about_paypal_title), stringResource(R.string.about_paypal_summary),
-                        tag = "about_paypal") { openLink(PAYPAL_DONATION_URL) }
+                        shape = RectangleShape, tag = "about_paypal") { openLink(PAYPAL_DONATION_URL) }
                 }
             }
             item {
                 SettingsSection(stringResource(R.string.about_notes_category))
-                Card(shape = RoundedCornerShape(20.dp)) {
-                    SettingsActionRow(stringResource(R.string.about_restart_notes_title), stringResource(R.string.about_dynamic), tag = "about_restart_notes")
-                    SettingsActionRow(stringResource(R.string.about_compatibility_notes_title), stringResource(R.string.about_unsupported), tag = "about_compatibility_notes")
+                Card(shape = groupShape) {
+                    SettingsActionRow(stringResource(R.string.about_restart_notes_title), stringResource(R.string.about_dynamic), shape = RectangleShape, tag = "about_restart_notes")
+                    SettingsActionRow(stringResource(R.string.about_compatibility_notes_title), stringResource(R.string.about_unsupported), shape = RectangleShape, tag = "about_compatibility_notes")
                 }
             }
         }

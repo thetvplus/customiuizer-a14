@@ -1067,6 +1067,8 @@
     <string name="prefs_group_screen_timeout">熄屏與充電</string>
     <string name="prefs_group_securitycenter">安全中心</string>
     <string name="prefs_group_sharing">分享與開啟方式</string>
+    <string name="prefs_group_share_menu">分享選單</string>
+    <string name="prefs_group_open_with">開啟方式</string>
     <string name="prefs_group_sidebar">側邊欄</string>
     <string name="prefs_group_signal_text">訊號數字</string>
     <string name="prefs_group_spacing">間距與對齊</string>

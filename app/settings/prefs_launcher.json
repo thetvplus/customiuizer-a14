@@ -534,7 +534,15 @@
                     "android:entryValues": "@array/onoff_val",
                     "android:defaultValue": "1"
                   }
-                },
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_background"
+              },
+              "children": [
                 {
                   "type": "slider",
                   "attributes": {

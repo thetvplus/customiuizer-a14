@@ -50,15 +50,6 @@
             {
               "type": "toggle",
               "attributes": {
-                "android:key": "pref_key_system_statusbar_batterytempandcurrent_atright",
-                "android:title": "@string/system_statusbar_batterytempandcurrentatright_title",
-                "android:summary": "@string/needs_systemui_restart",
-                "android:defaultValue": "false"
-              }
-            },
-            {
-              "type": "toggle",
-              "attributes": {
                 "android:key": "pref_key_system_statusbar_batterytempandcurrent_temp_decimal",
                 "android:title": "@string/system_statusbar_batterytempandcurrent_temp_decimal_title",
                 "android:defaultValue": "false"
@@ -79,6 +70,14 @@
                 "android:title": "@string/system_statusbar_batterytempandcurrent_fixcurrentratio_title",
                 "android:defaultValue": "false"
               }
+            },
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_system_statusbar_batterytempandcurrent_incharge",
+                "android:title": "@string/system_statusbar_batterytempandcurrent_incharge_title",
+                "android:defaultValue": "false"
+              }
             }
           ]
         },
@@ -88,6 +87,15 @@
             "android:title": "@string/prefs_group_layout"
           },
           "children": [
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_system_statusbar_batterytempandcurrent_atright",
+                "android:title": "@string/system_statusbar_batterytempandcurrentatright_title",
+                "android:summary": "@string/needs_systemui_restart",
+                "android:defaultValue": "false"
+              }
+            },
             {
               "type": "toggle",
               "attributes": {
@@ -101,14 +109,6 @@
               "attributes": {
                 "android:key": "pref_key_system_statusbar_batterytempandcurrent_reverseorder",
                 "android:title": "@string/system_statusbar_batterytempandcurrent_reverseorder_title",
-                "android:defaultValue": "false"
-              }
-            },
-            {
-              "type": "toggle",
-              "attributes": {
-                "android:key": "pref_key_system_statusbar_batterytempandcurrent_incharge",
-                "android:title": "@string/system_statusbar_batterytempandcurrent_incharge_title",
                 "android:defaultValue": "false"
               }
             }
@@ -141,7 +141,15 @@
                 "android:title": "@string/system_statusbar_mobiletype_single_bold_title",
                 "android:defaultValue": "false"
               }
-            },
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "attributes": {
+            "android:title": "@string/prefs_group_spacing"
+          },
+          "children": [
             {
               "type": "choice",
               "attributes": {

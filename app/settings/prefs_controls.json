@@ -496,7 +496,15 @@
                     "android:entryValues": "@array/media_action_val",
                     "android:defaultValue": "0"
                   }
-                },
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/system_mods_vibration"
+              },
+              "children": [
                 {
                   "type": "toggle",
                   "attributes": {

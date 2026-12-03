@@ -1045,6 +1045,8 @@
     <string name="prefs_group_screen_timeout">画面オフと充電</string>
     <string name="prefs_group_securitycenter">セキュリティアプリ</string>
     <string name="prefs_group_sharing">共有と開く方法</string>
+    <string name="prefs_group_share_menu">共有メニュー</string>
+    <string name="prefs_group_open_with">アプリで開く</string>
     <string name="prefs_group_sidebar">サイドバー</string>
     <string name="prefs_group_signal_text">電波強度の数値表示</string>
     <string name="prefs_group_spacing">余白と配置</string>

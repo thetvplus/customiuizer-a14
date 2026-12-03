@@ -1051,6 +1051,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="prefs_group_screen_timeout">Ekran kapatma ve şarj</string>
     <string name="prefs_group_securitycenter">Güvenlik uygulaması</string>
     <string name="prefs_group_sharing">Paylaşma ve açma</string>
+    <string name="prefs_group_share_menu">Paylaşım menüsü</string>
+    <string name="prefs_group_open_with">Birlikte aç</string>
     <string name="prefs_group_sidebar">Kenar çubuğu</string>
     <string name="prefs_group_signal_text">Sayısal sinyal gücü</string>
     <string name="prefs_group_spacing">Boşluk ve hizalama</string>

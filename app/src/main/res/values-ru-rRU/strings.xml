@@ -1044,6 +1044,8 @@
     <string name="prefs_group_screen_timeout">Выключение экрана и зарядка</string>
     <string name="prefs_group_securitycenter">Безопасность</string>
     <string name="prefs_group_sharing">Обмен и открытие</string>
+    <string name="prefs_group_share_menu">Меню отправки</string>
+    <string name="prefs_group_open_with">Открыть с помощью</string>
     <string name="prefs_group_sidebar">Боковая панель</string>
     <string name="prefs_group_signal_text">Уровень сигнала цифрами</string>
     <string name="prefs_group_spacing">Отступы и выравнивание</string>

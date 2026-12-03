@@ -1045,6 +1045,8 @@
     <string name="prefs_group_screen_timeout">Tela desligada e carga</string>
     <string name="prefs_group_securitycenter">Segurança</string>
     <string name="prefs_group_sharing">Compartilhar e abrir</string>
+    <string name="prefs_group_share_menu">Menu de compartilhamento</string>
+    <string name="prefs_group_open_with">Abrir com</string>
     <string name="prefs_group_sidebar">Barra lateral</string>
     <string name="prefs_group_signal_text">Sinal em números</string>
     <string name="prefs_group_spacing">Espaçamento e alinhamento</string>

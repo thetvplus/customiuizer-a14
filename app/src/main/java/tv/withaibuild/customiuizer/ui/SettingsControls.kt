@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -27,10 +28,10 @@ fun SettingsSection(title: String) {
 
 @Composable
 fun SettingsActionRow(title: String, summary: String = "", value: String = "", enabled: Boolean = true,
-    tag: String = title, onClick: (() -> Unit)? = null,
+    tag: String = title, shape: Shape = RoundedCornerShape(dimensionResource(R.dimen.preference_group_radius)),
+    onClick: (() -> Unit)? = null,
 ) {
     val modifier = Modifier.fillMaxWidth().testTag(tag)
-    val shape = RoundedCornerShape(dimensionResource(R.dimen.preference_group_radius))
     val content: @Composable () -> Unit = {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp,
             vertical = dimensionResource(R.dimen.preference_item_padding_top)).alpha(if (enabled) 1f else .45f),

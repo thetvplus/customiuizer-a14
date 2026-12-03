@@ -1107,6 +1107,8 @@
     <string name="prefs_group_screen_timeout">Screen off &amp; charging</string>
     <string name="prefs_group_securitycenter">Security app</string>
     <string name="prefs_group_sharing">Sharing &amp; opening</string>
+    <string name="prefs_group_share_menu">Share menu</string>
+    <string name="prefs_group_open_with">Open with</string>
     <string name="prefs_group_sidebar">Sidebar</string>
     <string name="prefs_group_signal_text">Signal strength text</string>
     <string name="prefs_group_spacing">Spacing &amp; alignment</string>

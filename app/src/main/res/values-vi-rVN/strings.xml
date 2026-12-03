@@ -1045,6 +1045,8 @@
     <string name="prefs_group_screen_timeout">Tắt màn hình và sạc</string>
     <string name="prefs_group_securitycenter">Bảo mật</string>
     <string name="prefs_group_sharing">Chia sẻ và mở</string>
+    <string name="prefs_group_share_menu">Menu chia sẻ</string>
+    <string name="prefs_group_open_with">Mở bằng</string>
     <string name="prefs_group_sidebar">Thanh bên</string>
     <string name="prefs_group_signal_text">Cường độ tín hiệu dạng số</string>
     <string name="prefs_group_spacing">Khoảng cách và căn chỉnh</string>

@@ -1077,6 +1077,8 @@
     <string name="prefs_group_screen_timeout">息屏与充电</string>
     <string name="prefs_group_securitycenter">手机管家</string>
     <string name="prefs_group_sharing">分享与打开方式</string>
+    <string name="prefs_group_share_menu">分享菜单</string>
+    <string name="prefs_group_open_with">打开方式</string>
     <string name="prefs_group_sidebar">侧边栏</string>
     <string name="prefs_group_signal_text">信号数字</string>
     <string name="prefs_group_spacing">间距与对齐</string>

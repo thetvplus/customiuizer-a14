@@ -801,22 +801,6 @@
                     "android:summary": "@string/system_cc_fpstile_summ",
                     "android:defaultValue": "false"
                   }
-                },
-                {
-                  "type": "toggle",
-                  "attributes": {
-                    "android:key": "pref_key_system_cc_hide_edit",
-                    "android:title": "@string/system_cc_hide_edit_title",
-                    "android:defaultValue": "false"
-                  }
-                },
-                {
-                  "type": "toggle",
-                  "attributes": {
-                    "android:key": "pref_key_system_cc_hide_profile_monitoring",
-                    "android:title": "@string/system_cc_hide_profile_monitoring_title",
-                    "android:defaultValue": "false"
-                  }
                 }
               ]
             },
@@ -845,7 +829,15 @@
                     "app:useSimpleSummaryProvider": "true",
                     "android:defaultValue": ""
                   }
-                },
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_visibility"
+              },
+              "children": [
                 {
                   "type": "toggle",
                   "attributes": {
@@ -867,6 +859,22 @@
                   "attributes": {
                     "android:key": "pref_key_system_cc_show_stepcount",
                     "android:title": "@string/system_show_step_count_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_cc_hide_edit",
+                    "android:title": "@string/system_cc_hide_edit_title",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_cc_hide_profile_monitoring",
+                    "android:title": "@string/system_cc_hide_profile_monitoring_title",
                     "android:defaultValue": "false"
                   }
                 }
@@ -1444,13 +1452,6 @@
                 {
                   "type": "toggle",
                   "attributes": {
-                    "android:key": "pref_key_system_lockscreen_disable_edit",
-                    "android:title": "@string/system_lockscreen_disable_edit_title"
-                  }
-                },
-                {
-                  "type": "toggle",
-                  "attributes": {
                     "android:key": "pref_key_system_hidelshint",
                     "android:title": "@string/system_hidelshint_title",
                     "android:defaultValue": "false"
@@ -1461,14 +1462,6 @@
                   "attributes": {
                     "android:key": "pref_key_system_nosos",
                     "android:title": "@string/system_nosos_title",
-                    "android:defaultValue": "false"
-                  }
-                },
-                {
-                  "type": "toggle",
-                  "attributes": {
-                    "android:key": "pref_key_system_lswallpaper",
-                    "android:title": "@string/system_lswallpaper_title",
                     "android:defaultValue": "false"
                   }
                 }
@@ -1497,6 +1490,20 @@
                     "android:title": "@string/system_dttosleep_title",
                     "android:defaultValue": "false"
                   }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_system_lockscreen_disable_edit",
+                    "android:title": "@string/system_lockscreen_disable_edit_title"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
+                    "android:key": "pref_key_system_lockscreenshortcuts_cat",
+                    "android:title": "@string/system_lockscreenshortcuts_title"
+                  }
                 }
               ]
             },
@@ -1523,15 +1530,16 @@
                 {
                   "type": "action",
                   "attributes": {
-                    "android:key": "pref_key_system_lockscreenshortcuts_cat",
-                    "android:title": "@string/system_lockscreenshortcuts_title"
+                    "android:key": "pref_key_system_albumartonlock_cat",
+                    "android:title": "@string/system_albumartonlock_title"
                   }
                 },
                 {
-                  "type": "action",
+                  "type": "toggle",
                   "attributes": {
-                    "android:key": "pref_key_system_albumartonlock_cat",
-                    "android:title": "@string/system_albumartonlock_title"
+                    "android:key": "pref_key_system_lswallpaper",
+                    "android:title": "@string/system_lswallpaper_title",
+                    "android:defaultValue": "false"
                   }
                 }
               ]

@@ -72,9 +72,9 @@ class PreferenceGroupChromeTest {
     }
 
     @Test
-    fun headerOnlyGroupHasNoCard() {
+    fun emptyVisibleGroupDoesNotLeaveAnOrphanHeading() {
         val chrome = PreferenceGroupChrome.layout(listOf(header(), header(), item()))
-        assertEquals(PreferenceGroupChrome.Kind.SECTION_HEADER, chrome[0].kind)
+        assertEquals(PreferenceGroupChrome.Kind.HIDDEN_HEADER, chrome[0].kind)
         assertFalse(chrome[0].inCard)
         assertEquals(PreferenceGroupChrome.Kind.SECTION_HEADER, chrome[1].kind)
         assertTrue(chrome[2].inCard && chrome[2].cardStart && chrome[2].cardEnd)
@@ -94,6 +94,15 @@ class PreferenceGroupChromeTest {
         assertTrue(chrome[1].inCard && chrome[1].cardEnd)
         assertEquals(PreferenceGroupChrome.Kind.SECTION_HEADER, chrome[2].kind)
         assertTrue(chrome[0].groupId != chrome[2].groupId)
+    }
+
+    @Test
+    fun standaloneStatusAfterASectionGetsItsOwnCard() {
+        val standalone = item().copy(isTopLevel = true)
+        val chrome = PreferenceGroupChrome.layout(listOf(header(), item(), standalone, standalone))
+        assertTrue(chrome[1].cardStart && chrome[1].cardEnd)
+        assertTrue(chrome[2].cardStart && chrome[3].cardEnd)
+        assertTrue(chrome[1].groupId != chrome[2].groupId)
     }
 
     @Test
