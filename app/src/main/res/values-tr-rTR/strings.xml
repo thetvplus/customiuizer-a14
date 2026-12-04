@@ -113,6 +113,17 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_netspeed_rowspacing_title">Ağ hızı satır aralığı</string>
     <string name="system_netspeed_rowspacing_summ">Yükleme ve indirme satırları arasındaki boşluğu ayarlar; değişiklikten sonra SystemUI yeniden başlatılmalıdır</string>
     <string name="system_show_network_speed_title">Anlık ağ hızını göster</string>
+    <string name="system_smallest_width_title">En küçük genişlik</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">%1$d–%2$d dp arasında bir değer girin</string>
+    <string name="system_contrast_title">Kontrast</string>
+    <string name="system_contrast_unavailable">Sistem kontrast ayarları kullanılamıyor.</string>
+    <string name="system_display_write_failed">Sistem bu ayarı uygulayamadı.</string>
+    <string-array name="system_contrast_levels">
+        <item>Standart</item>
+        <item>Orta</item>
+        <item>Yüksek</item>
+    </string-array>
     <string name="system_statusbarcontrols_title">Durum çubuğu hareketleri</string>
     <string name="system_statusbarcontrols_summ">Slaytta seçilen eylemleri gerçekleştirin ve çift dokunun</string>
     <string name="system_statusbarcontrols_sens_title">Ayar hassasiyeti</string>

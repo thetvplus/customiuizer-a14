@@ -131,6 +131,17 @@
     <string name="system_netspeed_rowspacing_title">Khoảng cách dòng tốc độ mạng</string>
     <string name="system_netspeed_rowspacing_summ">Điều chỉnh khoảng cách giữa dòng tải lên và tải xuống; cần khởi động lại SystemUI sau khi thay đổi</string>
     <string name="system_show_network_speed_title">Hiển thị tốc độ mạng theo thời gian thực</string>
+    <string name="system_smallest_width_title">Chiều rộng nhỏ nhất</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">Nhập giá trị từ %1$d đến %2$d dp</string>
+    <string name="system_contrast_title">Độ tương phản</string>
+    <string name="system_contrast_unavailable">Không mở được cài đặt độ tương phản của hệ thống.</string>
+    <string name="system_display_write_failed">Hệ thống không thể áp dụng chế độ cài đặt này.</string>
+    <string-array name="system_contrast_levels">
+        <item>Tiêu chuẩn</item>
+        <item>Trung bình</item>
+        <item>Cao</item>
+    </string-array>
     <string name="system_netspeed_use_clock_style_title">Dùng kiểu chữ giống đồng hồ trên thanh trạng thái</string>
     <string name="system_statusbarcontrols_title">Cử chỉ thanh trạng thái</string>
     <string name="system_statusbarcontrols_summ">Thực hiện hành động đã chọn khi vuốt và nhấp đúp</string>

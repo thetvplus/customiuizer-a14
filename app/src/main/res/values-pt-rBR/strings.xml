@@ -131,6 +131,17 @@
     <string name="system_netspeed_rowspacing_title">Espaçamento entre linhas da velocidade de rede</string>
     <string name="system_netspeed_rowspacing_summ">Ajusta o espaço entre as linhas de upload e download; requer reiniciar a SystemUI após a alteração</string>
     <string name="system_show_network_speed_title">Mostrar velocidade da rede em tempo real</string>
+    <string name="system_smallest_width_title">Menor largura</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">Digite um valor entre %1$d e %2$d dp</string>
+    <string name="system_contrast_title">Contraste</string>
+    <string name="system_contrast_unavailable">A configuração de contraste do sistema não está disponível.</string>
+    <string name="system_display_write_failed">O sistema não conseguiu aplicar esta configuração.</string>
+    <string-array name="system_contrast_levels">
+        <item>Padrão</item>
+        <item>Médio</item>
+        <item>Alto</item>
+    </string-array>
     <string name="system_netspeed_use_clock_style_title">Usar o mesmo estilo de texto do relógio da barra de status</string>
     <string name="system_statusbarcontrols_title">Gestos da barra de status</string>
     <string name="system_statusbarcontrols_summ">Execute ações selecionadas no slide e toque duas vezes</string>

@@ -126,6 +126,17 @@
     <string name="system_netspeed_rowspacing_title">Espaciado entre líneas de velocidad de red</string>
     <string name="system_netspeed_rowspacing_summ">Ajusta el espacio entre las líneas de subida y descarga; requiere reiniciar SystemUI después del cambio</string>
     <string name="system_show_network_speed_title">Mostrar velocidad de red en tiempo real</string>
+    <string name="system_smallest_width_title">Ancho mínimo</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">Introduce un valor entre %1$d y %2$d dp</string>
+    <string name="system_contrast_title">Contraste</string>
+    <string name="system_contrast_unavailable">El ajuste de contraste del sistema no está disponible.</string>
+    <string name="system_display_write_failed">El sistema no pudo aplicar este ajuste.</string>
+    <string-array name="system_contrast_levels">
+        <item>Estándar</item>
+        <item>Medio</item>
+        <item>Alto</item>
+    </string-array>
     <string name="system_statusbarcontrols_title">Gestos de la barra de estado</string>
     <string name="system_statusbarcontrols_summ">Realizar acciones seleccionadas al deslizar y doble toque</string>
     <string name="system_statusbarcontrols_sens_title">Ajuste de sensibilidad</string>

@@ -128,6 +128,17 @@
     <string name="system_netspeed_rowspacing_title">Межстрочный интервал скорости сети</string>
     <string name="system_netspeed_rowspacing_summ">Настраивает расстояние между строками исходящей и входящей скорости; после изменения требуется перезапуск SystemUI</string>
     <string name="system_show_network_speed_title">Показывать скорость сети</string>
+    <string name="system_smallest_width_title">Минимальная ширина</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">Введите значение от %1$d до %2$d dp</string>
+    <string name="system_contrast_title">Контрастность</string>
+    <string name="system_contrast_unavailable">Системные настройки контрастности недоступны.</string>
+    <string name="system_display_write_failed">Системе не удалось применить эту настройку.</string>
+    <string-array name="system_contrast_levels">
+        <item>Стандартная</item>
+        <item>Средняя</item>
+        <item>Высокая</item>
+    </string-array>
     <string name="system_netspeed_use_clock_style_title">Использовать стиль текста часов в строке состояния</string>
     <string name="system_statusbarcontrols_title">Жесты строки состояния</string>
     <string name="system_statusbarcontrols_summ">Выполняет выбранные действия на скольжение и двойное нажатие</string>
