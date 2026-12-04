@@ -281,7 +281,7 @@ internal fun SettingsPreferenceEditor(preference: Preference, dismiss: () -> Uni
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsInputDialog(
+internal fun SettingsInputDialog(
     title: String,
     onDismissRequest: () -> Unit,
     confirmButton: @Composable () -> Unit,

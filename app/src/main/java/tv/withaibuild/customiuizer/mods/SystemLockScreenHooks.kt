@@ -2,7 +2,9 @@ package tv.withaibuild.customiuizer.mods
 
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.app.AppOpsManager
 import android.app.KeyguardManager
+import android.app.WallpaperManager
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
@@ -10,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.net.NetworkInfo
 import android.net.wifi.WifiManager
 import android.os.Binder
@@ -31,7 +34,6 @@ import android.widget.TextView
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
-import org.json.JSONObject
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
@@ -47,10 +49,11 @@ import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.HookUtils
 import tv.withaibuild.customiuizer.utils.PrefMap
 import tv.withaibuild.customiuizer.utils.PrefPair
-import java.io.File
 import java.io.FileInputStream
 import java.lang.ref.WeakReference
+import java.lang.reflect.Proxy
 import java.text.SimpleDateFormat
+import java.util.concurrent.atomic.AtomicReference
 import java.util.ArrayList
 import java.util.Calendar
 import java.util.Collections
@@ -1622,101 +1625,58 @@ object SystemLockScreenHooks {
 
     @JvmStatic
     fun SetLockscreenWallpaperHook(lpparam: SystemServerStartingParam) {
-        ModuleHelper.hookAllMethods("com.android.server.wallpaper.WallpaperManagerService", lpparam.classLoader, "setWallpaper", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
-                    val args = chain.args
-
-                    if (throwable != null || result == null || args[5] as Int == 1 || "com.android.thememanager" == args[1]) { return XposedHelpers.throwOrReturn(throwable, result) }
-
-                    val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context?
-                    if (mContext == null) { return XposedHelpers.throwOrReturn(throwable, result) }
-
-                    val handleIncomingUser = resolveWallpaperUserId {
-                        XposedHelpers.callStaticMethod(ActivityManager::class.java, "handleIncomingUser", Binder.getCallingPid(), Binder.getCallingUid(), args[7], false, true, "changing wallpaper", null) as Int
-                    } ?: return XposedHelpers.throwOrReturn(throwable, result)
-                    val wallpaperData = XposedHelpers.callMethod(thisObject, "getWallpaperSafeLocked", handleIncomingUser, args[5])
-                    val wallpaper = XposedHelpers.getObjectField(wallpaperData, "wallpaperFile") as File
-
-                    Handler(mContext.mainLooper).postDelayed({
-                        ModuleHelper.guarded {
-                            if (!wallpaper.exists()) return@guarded
-
-                            val lockWallpaperPath = "/data/system/theme/thirdparty_lock_wallpaper"
-                            HookUtils.copyFile(wallpaper.absolutePath, lockWallpaperPath)
-                            val ThemeUtils = XposedHelpers.findClass("miui.content.res.ThemeNativeUtils", lpparam.classLoader)
-                            XposedHelpers.callStaticMethod(ThemeUtils, "updateFilePermissionWithThemeContext", lockWallpaperPath)
-                            val data = JSONObject()
-                            val ex = JSONObject()
+        val loader = lpparam.classLoader
+        val completion = XposedHelpers.findClass("android.app.IWallpaperManagerCallback", loader)
+        val stub = XposedHelpers.findClass("android.app.WallpaperManagerStub", loader)
+        val notifier = XposedHelpers.callStaticMethod(stub, "getInstance") ?: return
+        ModuleHelper.findAndHookMethod("com.android.server.wallpaper.WallpaperManagerService", loader,
+            "setWallpaper", String::class.java, String::class.java, Rect::class.java,
+            Boolean::class.javaPrimitiveType!!, Bundle::class.java, Int::class.javaPrimitiveType!!,
+            completion, Int::class.javaPrimitiveType!!, object : MethodHook() {
+                override fun before(callback: HookerClassHelper.BeforeHookCallback) {
+                    // WallpaperManager's public clients already notify the ROM after completion.
+                    val which = callback.getArg(5) as Int
+                    if (!needsLockWallpaperCompletion(which, callback.getArg(6))) return
+                    val caller = callback.getArg(1) as? String ?: return
+                    if (caller == "com.android.thememanager" || caller == "com.miui.miwallpaper") return
+                    val context = XposedHelpers.getObjectField(callback.getThisObject(), "mContext") as Context
+                    val uid = Binder.getCallingUid()
+                    context.getSystemService(AppOpsManager::class.java)?.checkPackage(uid, caller) ?: return
+                    val user = resolveWallpaperUserId {
+                        XposedHelpers.callStaticMethod(ActivityManager::class.java, "handleIncomingUser",
+                            Binder.getCallingPid(), uid, callback.getArg(7), false, true, "changing wallpaper", null) as Int
+                    } ?: return
+                    callback.getArgs()[6] = lockWallpaperCompletion(completion) {
+                        // The service may call back under its wallpaper lock.
+                        context.mainExecutor.execute {
                             ModuleHelper.guarded {
-                                val lockWallpaper = File(lockWallpaperPath)
-                                ex
-                                    .put("link_type", "0")
-                                    .put("title_size", "26")
-                                    .put("item_id", "wallpaper1")
-                                    .put("title_color", "#ffffffff")
-                                    .put("index_in_album", "1")
-                                    .put("tag_list", "CustoMIUIzer,mod")
-                                    .put("content_color", "#ffffffff")
-                                    .put("total_of_album", "1")
-                                    .put("img_level", "0")
-                                    .put("album_id", "1")
-                                    .put("title_customized", "0")
-                                    .put("lks_entry_text", "Some wallpaper")
-
-                                data
-                                    .put("authority", "tv.withaibuild.customiuizer.mods.set_lockscreen_wallpaper")
-                                    .put("content", "Wallpaper set by some app")
-                                    .put("contentColorValue", 0)
-                                    .put("cp", "CustoMIUIzer")
-                                    .put("cpColorValue", 0)
-                                    .put("definition", -1)
-                                    .put("ex", ex.toString())
-                                    .put("fromColorValue", 0)
-                                    .put("hasAcc", false)
-                                    .put("indexInAlbum", -1)
-                                    .put("isAd", false)
-                                    .put("isCustom", false)
-                                    .put("isFd", false)
-                                    .put("isFrontCover", false)
-                                    .put("key", "wallpaper1")
-                                    .put("like", false)
-                                    .put("linkType", 0)
-                                    .put("noApply", false)
-                                    .put("noDislike", false)
-                                    .put("noSave", false)
-                                    .put("noShare", false)
-                                    .put("pos", 0)
-                                    .put("supportLike", true)
-                                    .put("title", "Some wallpaper")
-                                    .put("titleColorValue", 0)
-                                    .put("titleTextSize", -1)
-                                    .put("totalOfAlbum", -1)
-                                    .put("wallpaperUri", lockWallpaper.toURI())
+                                XposedHelpers.callMethod(notifier, "notifyWallpaperChanged", context, which, caller, user, false)
                             }
-
-                            val setIntent = Intent("com.miui.miwallpaper.UPDATE_LOCKSCREEN_WALLPAPER")
-                            setIntent.putExtra("wallpaperInfo", data.toString())
-                            setIntent.putExtra("apply", true)
-                            mContext.sendBroadcast(setIntent)
                         }
-                    }, 1800)
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
+                    }
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
+            })
+    }
+
+    internal fun needsLockWallpaperCompletion(which: Int, completion: Any?): Boolean =
+        which and WallpaperManager.FLAG_LOCK != 0 && completion == null
+
+    internal fun lockWallpaperCompletion(type: Class<*>, notify: () -> Unit): Any {
+        val pending = AtomicReference<(() -> Unit)?>(notify)
+        val token = Binder()
+        return Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { proxy, method, args ->
+            when (method.name) {
+                "onWallpaperChanged" -> {
+                    pending.getAndSet(null)?.invoke()
+                    null
+                }
+                "asBinder" -> token
+                "equals" -> proxy === args?.get(0)
+                "hashCode" -> java.lang.System.identityHashCode(proxy)
+                "toString" -> "Lock wallpaper completion"
+                else -> null
             }
-        })
+        }
     }
 
     @JvmStatic

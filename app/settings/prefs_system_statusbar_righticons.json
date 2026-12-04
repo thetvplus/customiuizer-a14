@@ -170,22 +170,6 @@
               }
             }
           ]
-        },
-        {
-          "type": "section",
-          "attributes": {
-            "android:title": "@string/system_statusbaricons_atsecondrow_title"
-          },
-          "children": [
-            {
-              "type": "toggle",
-              "attributes": {
-                "android:key": "pref_key_system_statusbar_netspeed_atsecondrow",
-                "android:title": "@string/system_statusbaricons_netspeed_title",
-                "android:defaultValue": "false"
-              }
-            }
-          ]
         }
       ]
     }

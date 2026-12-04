@@ -12,11 +12,13 @@ import tv.withaibuild.customiuizer.mods.statusbarheight.InsetsTypeEncoding
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightAbi
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightEffect
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightRuntime
+import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResources
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResolver
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.StatusBarHeightConfig
+import tv.withaibuild.customiuizer.mods.utils.StatusBarContentGeometry
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -146,6 +148,7 @@ object SystemStatusBarInsetsHooks {
         }
 
         StatusBarHeightConfig.configure(MainModule.mPrefs, resources)
+        dualRowsWindow = MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
 
         // Publish the frozen ABI and install the H1 callback.  This must not happen unless both
         // ABI resolution and configuration succeeded.
@@ -192,11 +195,13 @@ object SystemStatusBarInsetsHooks {
 
     /** `WindowManager.LayoutParams.TYPE_STATUS_BAR` = 2000. */
     private const val TYPE_STATUS_BAR = 2000
+    @Volatile internal var dualRowsWindow = false
+        private set
 
     /** The display-aware preference observer installed in system_server. */
     private val statusBarHeightObserver = object : ModuleHelper.PreferenceObserver {
         override fun onChange(key: String?) {
-            if (key != null && key != StatusBarHeightConfig.PREF_KEY) return
+            if (dualRowsWindow || (key != null && key != StatusBarHeightConfig.PREF_KEY)) return
             try {
                 val oldGen = StatusBarHeightConfig.generation.get()
                 val change = StatusBarHeightConfig.reconfigure(MainModule.mPrefs)
@@ -396,7 +401,8 @@ object SystemStatusBarInsetsHooks {
 
         var config = StatusBarHeightConfig.currentState()
 
-        if (!config.enabled) {
+        val dualRows = dualRowsWindow
+        if (!dualRows && !config.enabled) {
             // Disabled path must not perform status-bar discovery on unknown WindowStates.
             // Only a previously identified status bar gets its original height restored.
             if (markLatestIfKnownStatusBar(win)) {
@@ -408,6 +414,7 @@ object SystemStatusBarInsetsHooks {
         // Single-pass recognition: known owners reuse the retained WeakReference and update
         // latest; unknown WindowStates fall through to type/fallback discovery.
         if (!isStatusBarWindow(win, effect)) return chain.proceed()
+        if (dualRows) return chain.proceed() // The dual-row window publishes its own height.
 
         val metrics = effect.readWindowDisplayMetrics(win) ?: return chain.proceed()
         val displayId = effect.readDisplayId(win)
@@ -471,7 +478,7 @@ object SystemStatusBarInsetsHooks {
         // One snapshot per callback; all further decisions use this local state.
         val config = StatusBarHeightConfig.currentState()
 
-        if (!config.enabled) return chain.proceed()
+        if (!config.enabled || dualRowsWindow) return chain.proceed()
 
         val win = chain.thisObject ?: return chain.proceed()
         // setFrames is a global WindowState method. Discovery already happened in
@@ -525,7 +532,8 @@ object SystemStatusBarInsetsHooks {
 
         // One snapshot for the entire post-proceed callback.
         val config = StatusBarHeightConfig.currentState()
-        if (!config.enabled) return result
+        val dualRows = dualRowsWindow
+        if (!config.enabled && !dualRows) return result
 
         try {
             val args = chain.args
@@ -539,11 +547,16 @@ object SystemStatusBarInsetsHooks {
             val originalInsetTop = nonDecorInsets.top
             val originalFrameTop = nonDecorFrame.top
 
-            val configuredPx = args[0]?.let { displayContent ->
-                val metrics = effect.readDisplayContentMetrics(displayContent)
-                if (metrics == null) config.configuredPx
-                else StatusBarHeightConfig.configuredPxFor(config.configuredDp, metrics)
-            } ?: config.configuredPx
+            val metrics = args[0]?.let(effect::readDisplayContentMetrics)
+            val configuredPx = if (dualRows) {
+                val width = args[2] as? Int ?: return result
+                val height = args[3] as? Int ?: return result
+                StatusBarHeightResources.dualHeightPx(width > height, metrics?.density ?: config.density)
+                    ?: return result
+            } else {
+                metrics?.let { StatusBarHeightConfig.configuredPxFor(config.configuredDp, it) }
+                    ?: config.configuredPx
+            }
 
             val newInsetTop = computeNonDecorTop(originalInsetTop, configuredPx, true)
             if (newInsetTop == originalInsetTop) return result
@@ -652,7 +665,7 @@ object SystemStatusBarInsetsHooks {
     }
 
     @JvmStatic
-    internal fun requestStatusBarTraversal() {
+    internal fun requestStatusBarTraversal(force: Boolean = false) {
         val effect = statusBarHeightEffect ?: return
         val win = statusBarHeightRuntime.latestKnownStatusBar?.get() ?: return
         try {
@@ -662,7 +675,7 @@ object SystemStatusBarInsetsHooks {
 
             val newGen = StatusBarHeightConfig.generation.get()
             val lastGen = statusBarHeightRuntime.lastRefreshGeneration.getAndSet(newGen)
-            if (lastGen == newGen) {
+            if (!force && lastGen == newGen) {
                 logLive("refresh coalesced gen=$newGen", "refresh")
                 return
             }
@@ -801,7 +814,7 @@ object SystemStatusBarInsetsHooks {
 
         override fun intercept(chain: XposedInterface.Chain): Any? {
             val config = StatusBarHeightConfig.currentState()
-            if (!config.enabled) return chain.proceed()
+            if (!config.enabled || dualRowsWindow) return chain.proceed()
             if (statusBarType == TYPE_UNRESOLVED) return chain.proceed()
             val configuredPx = config.configuredPx
             if (configuredPx <= 0) return chain.proceed()

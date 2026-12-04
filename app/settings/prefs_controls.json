@@ -496,7 +496,15 @@
                     "android:entryValues": "@array/media_action_val",
                     "android:defaultValue": "0"
                   }
-                },
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/system_mods_vibration"
+              },
+              "children": [
                 {
                   "type": "toggle",
                   "attributes": {
@@ -755,7 +763,7 @@
                   "type": "toggle",
                   "attributes": {
                     "android:key": "pref_key_controls_ios_home_indicator",
-                    "android:title": "@string/controls_ios_home_indicator_title",
+                    "android:title": "@string/enable_mod",
                     "android:summary": "@string/controls_ios_home_indicator_summ",
                     "android:defaultValue": "false",
                     "android:dependency": "pref_key_controls_nonavbar",

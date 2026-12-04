@@ -8,9 +8,6 @@ import android.os.PowerManager
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import miui.util.HapticFeedbackUtil
-import java.nio.file.Files
-import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -73,17 +70,6 @@ object HookUtils {
             if (isStrong) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.VIRTUAL_KEY,
             ignoreOff
         )
-    }
-
-    @JvmStatic
-    fun copyFile(from: String, to: String): Boolean {
-        return try {
-            Files.copy(Paths.get(from), Paths.get(to), StandardCopyOption.REPLACE_EXISTING)
-            true
-        } catch (t: Throwable) {
-            t.printStackTrace()
-            false
-        }
     }
 
     @JvmStatic

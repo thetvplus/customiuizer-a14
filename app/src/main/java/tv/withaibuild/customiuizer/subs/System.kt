@@ -64,6 +64,9 @@ class System : SubFragment() {
             showVolumeOptions(style?.value)
         }
         if (sub == "pref_key_system_island_layout_cat") configureIslandOffsetRange()
+        if (sub == "pref_key_system_statusbar_layout_cat") configureStatusBarHeights()
+        if (sub == "pref_key_system_statusbar_batterystyle_cat") configureBatteryPresentation()
+        if (sub == "pref_key_system_cat_statusbar") showBatteryPresentationSummary()
         if (sub == "pref_key_system_cat_toasts") {
             val position = findPreference<ListPreferenceEx>("pref_key_system_toast_position")
             fun showOffset(value: Any?) {
@@ -88,6 +91,45 @@ class System : SubFragment() {
                 findPreference<ListPreferenceEx>("pref_key_system_detailednetspeed_style")?.value
             )
         }
+    }
+
+    private val batteryModes = mapOf(
+        "duo" to "pref_key_system_statusbar_duo",
+        "classic" to "pref_key_system_statusbar_batterystyle",
+        "ios" to "pref_key_system_statusbar_ios_battery",
+    )
+
+    private fun currentBatteryPresentation() = batteryModes.entries.firstOrNull {
+        AppHelper.appPrefs?.getBoolean(it.value, false) == true
+    }?.key ?: "default"
+
+    private fun showBatteryPresentationSummary() {
+        val modes = resources.getStringArray(R.array.statusbar_battery_presentation_values)
+        val label = resources.getStringArray(R.array.statusbar_battery_presentation)
+        findPreference<Preference>("pref_key_system_statusbar_batterystyle_cat")?.summary =
+            label.getOrNull(modes.indexOf(currentBatteryPresentation()))
+    }
+
+    private fun configureBatteryPresentation() {
+        val choice = findPreference<ListPreferenceEx>("pref_key_system_statusbar_battery_presentation") ?: return
+        fun show(mode: String) {
+            for (key in batteryModes.keys) {
+                findPreference<Preference>("pref_key_system_statusbar_battery_options_$key")?.isVisible = key == mode
+            }
+        }
+        choice.value = currentBatteryPresentation()
+        show(choice.value)
+        choice.setOnPreferenceChangeListener { preference, value ->
+            val mode = value?.toString() ?: return@setOnPreferenceChangeListener false
+            if (mode != "default" && mode !in batteryModes) return@setOnPreferenceChangeListener false
+            val edit = AppHelper.appPrefs?.edit() ?: return@setOnPreferenceChangeListener false
+            for ((style, key) in batteryModes) edit.putBoolean(key, style == mode)
+            edit.apply()
+            syncPendingListSelection(preference, mode)
+            show(mode)
+            true
+        }
+        redirectHiddenHighlight(choice.key)
     }
 
     private fun islandEnabled() = StrongToastPresentationMode.fromPreference(
@@ -201,6 +243,7 @@ class System : SubFragment() {
         super.onViewCreated(view, savedInstanceState)
         when (sub) {
             "pref_key_system_cat_screen" -> {
+                bindScreenDisplay()
                 findPreference<Preference>("pref_key_system_orientationlock")?.setOnPreferenceChangeListener { _, newValue ->
                     val act = activity ?: return@setOnPreferenceChangeListener false
                     val pm = act.packageManager
@@ -362,7 +405,6 @@ class System : SubFragment() {
                 findPreference<Preference>("pref_key_system_statusbar_batterytempandcurrent_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_batterytempandcurrent); true }
                 findPreference<Preference>("prefs_system_statusbar_showdevicetemperature_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_showdevicetemperature); true }
                 findPreference<Preference>("pref_key_system_statusbar_batterystyle_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, false, R.id.prefs_system_statusbar_batterystyle); true }
-                findPreference<Preference>("pref_key_system_statusbar_duo_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_duo); true }
                 findPreference<Preference>("pref_key_system_statusbar_mobile_signal_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_mobilesignal); true }
                 findPreference<Preference>("pref_key_system_statusbaricons_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_hideicons); true }
                 findPreference<Preference>("pref_key_system_statusbaricons_atright_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_statusbar_righticons); true }
@@ -510,6 +552,7 @@ class System : SubFragment() {
                 editor?.apply()
             }
             "pref_key_system_detailednetspeed_cat" -> {
+                bindNetworkSpeedSwitch()
                 findPreference<ListPreferenceEx>("pref_key_system_detailednetspeed_style")?.setOnPreferenceChangeListener { preference, newValue ->
                     syncPendingListSelection(preference, newValue)
                     updateDetailedNetSpeedOptions(newValue)
@@ -527,6 +570,8 @@ class System : SubFragment() {
 
     override fun onResume() {
         super.onResume()
+        if (sub == "pref_key_system_cat_screen") refreshScreenDisplay()
+        if (sub == "pref_key_system_cat_statusbar") showBatteryPresentationSummary()
         if (sub != "pref_key_system_island_actions_cat") return
         val values = resources.getIntArray(R.array.global_actions_island_music_val)
         val labels = resources.getStringArray(R.array.global_actions_island_music)

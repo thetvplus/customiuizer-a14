@@ -7,7 +7,7 @@
     {
       "type": "section",
       "attributes": {
-        "android:title": "@string/settings_dualrow_layout"
+        "android:title": "@string/system_statusbar_layout_mode_title"
       },
       "children": [
         {
@@ -15,16 +15,211 @@
           "attributes": {
             "android:key": "pref_key_system_statusbar_dualrows",
             "android:title": "@string/system_statusbar_dualrows_title",
-            "android:summary": "@string/system_statusbar_dualrows_summ"
+            "android:summary": "@string/system_statusbar_dualrows_restart_device"
+          }
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "attributes": {
+        "android:title": "@string/system_statusbar_layout_height_title"
+      },
+      "children": [
+        {
+          "type": "toggle",
+          "attributes": {
+            "android:key": "pref_key_system_statusbarheight_custom",
+            "android:title": "@string/system_statusbar_single_height_custom",
+            "android:persistent": "false"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbarheight",
+            "android:title": "@string/system_statusbar_single_height_title",
+            "android:summary": "@string/system_statusbarheight_summ",
+            "android:defaultValue": "27",
+            "app:minValue": "12",
+            "app:maxValue": "80",
+            "app:stepValue": "1",
+            "app:format": "%d dp"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_content_vertical_offset",
+            "android:title": "@string/system_statusbar_single_content_vertical_offset_title",
+            "android:summary": "@string/system_statusbar_content_vertical_offset_summ",
+            "android:defaultValue": "20",
+            "app:offtext": "@string/array_default",
+            "app:minValue": "0",
+            "app:maxValue": "40",
+            "app:stepValue": "1",
+            "app:negativeShift": "20",
+            "app:showplus": "true",
+            "app:displayDividerValue": "2",
+            "app:format": "%s dp"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_height",
+            "android:title": "@string/system_statusbar_dualrows_height_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:defaultValue": "56",
+            "app:minValue": "32",
+            "app:maxValue": "204",
+            "app:stepValue": "1",
+            "app:format": "%d dp",
+            "android:persistent": "false",
+            "app:note": "@string/system_statusbar_dualrows_height_note"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_upper_height",
+            "android:title": "@string/system_statusbar_dualrows_upper_height_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:defaultValue": "35",
+            "app:minValue": "16",
+            "app:maxValue": "100",
+            "app:stepValue": "1",
+            "app:format": "%d dp",
+            "android:persistent": "false"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_lower_height",
+            "android:title": "@string/system_statusbar_dualrows_lower_height_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:defaultValue": "21",
+            "app:minValue": "16",
+            "app:maxValue": "80",
+            "app:stepValue": "1",
+            "app:format": "%d dp",
+            "android:persistent": "false"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_gap",
+            "android:title": "@string/system_statusbar_dualrows_gap_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:defaultValue": "0",
+            "app:minValue": "0",
+            "app:maxValue": "24",
+            "app:stepValue": "1",
+            "app:format": "%d dp",
+            "android:persistent": "false"
+          }
+        },
+        {
+          "type": "slider",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_vertical_offset",
+            "android:title": "@string/system_statusbar_dualrows_content_vertical_offset_title",
+            "android:summary": "@string/system_statusbar_content_vertical_offset_summ",
+            "android:defaultValue": "20",
+            "app:offtext": "@string/array_default",
+            "app:minValue": "0",
+            "app:maxValue": "40",
+            "app:stepValue": "1",
+            "app:negativeShift": "20",
+            "app:showplus": "true",
+            "app:displayDividerValue": "2",
+            "app:format": "%s dp",
+            "android:dependency": "pref_key_system_statusbar_dualrows"
+          }
+        },
+        {
+          "type": "action",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_reset_height",
+            "android:title": "@string/system_statusbar_dualrows_reset_height",
+            "android:dependency": "pref_key_system_statusbar_dualrows"
+          }
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "attributes": {
+        "android:title": "@string/settings_dualrow_layout",
+        "android:key": "pref_key_system_statusbar_dualrows_layout_options"
+      },
+      "children": [
+        {
+          "type": "choice",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_clock_row",
+            "android:title": "@string/system_statusbar_dualrows_clock_row_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "0",
+            "android:entries": "@array/statusbar_dualrows_entries",
+            "android:entryValues": "@array/statusbar_dualrows_values",
+            "app:valueAsSummary": "true"
+          }
+        },
+        {
+          "type": "choice",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_notifications_row",
+            "android:title": "@string/system_statusbar_dualrows_notifications_row_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "0",
+            "android:entries": "@array/statusbar_dualrows_entries",
+            "android:entryValues": "@array/statusbar_dualrows_values",
+            "app:valueAsSummary": "true"
+          }
+        },
+        {
+          "type": "choice",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_icons_row",
+            "android:title": "@string/system_statusbar_dualrows_icons_row_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "0",
+            "android:entries": "@array/statusbar_dualrows_entries",
+            "android:entryValues": "@array/statusbar_dualrows_values",
+            "app:valueAsSummary": "true"
+          }
+        },
+        {
+          "type": "choice",
+          "attributes": {
+            "android:key": "pref_key_system_statusbar_dualrows_battery_info_row",
+            "android:title": "@string/system_statusbar_dualrows_battery_info_row_title",
+            "android:dependency": "pref_key_system_statusbar_dualrows",
+            "android:summary": "@string/needs_systemui_restart",
+            "app:indentLevel": "1",
+            "android:defaultValue": "0",
+            "android:entries": "@array/statusbar_dualrows_entries",
+            "android:entryValues": "@array/statusbar_dualrows_values",
+            "app:valueAsSummary": "true"
           }
         },
         {
           "type": "toggle",
           "attributes": {
-            "android:key": "pref_key_system_statusbar_dualrows_clock_span2rows",
+            "android:key": "pref_key_system_statusbar_netspeed_atsecondrow",
+            "android:title": "@string/system_statusbar_netspeed_lower_title",
+            "android:defaultValue": "false",
             "android:dependency": "pref_key_system_statusbar_dualrows",
-            "app:indentLevel": "1",
-            "android:title": "@string/system_statusbar_clock_spread2rows_title"
+            "android:summary": "@string/needs_systemui_restart"
           }
         },
         {
@@ -87,37 +282,6 @@
         "android:title": "@string/settings_bounds"
       },
       "children": [
-        {
-          "type": "slider",
-          "attributes": {
-            "android:key": "pref_key_system_statusbarheight",
-            "android:title": "@string/system_statusbarheight_title",
-            "android:summary": "@string/system_statusbarheight_summ",
-            "android:defaultValue": "11",
-            "app:offtext": "@string/array_default",
-            "app:minValue": "11",
-            "app:maxValue": "80",
-            "app:stepValue": "1",
-            "app:format": "%d dp"
-          }
-        },
-        {
-          "type": "slider",
-          "attributes": {
-            "android:key": "pref_key_system_statusbar_content_vertical_offset",
-            "android:title": "@string/system_statusbar_content_vertical_offset_title",
-            "android:summary": "@string/system_statusbar_content_vertical_offset_summ",
-            "android:defaultValue": "20",
-            "app:offtext": "@string/array_default",
-            "app:minValue": "0",
-            "app:maxValue": "40",
-            "app:stepValue": "1",
-            "app:negativeShift": "20",
-            "app:showplus": "true",
-            "app:displayDividerValue": "2",
-            "app:format": "%s dp"
-          }
-        },
         {
           "type": "toggle",
           "attributes": {

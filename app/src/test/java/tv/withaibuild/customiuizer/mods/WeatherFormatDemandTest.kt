@@ -48,6 +48,14 @@ class WeatherFormatDemandTest {
         assertTrue(needs(formats[1].copy(ccCustomFormatEnable = false)))
     }
 
+    @Test fun drawerWeatherLeavesBothNativeClocksAndControlCenterDateAlone() {
+        val prefs = snapshot("system_drawer_dateformat" to "d号 E aa tq")
+        fun format(route: String) = SystemClockHooks.buildClockText(route, prefs, "多云 18°", false, false)
+        assertTrue(needs(prefs, statusbar = false, cc = false))
+        assertEquals("d号 E aa 多云 18°", format("drawerDate"))
+        for (route in listOf("clock", "ccClock", "ccDate")) assertNull(format(route))
+    }
+
     @Test fun eligibilityMatchesActualFormattingAcrossAllRoutes() {
         for (statusbar in listOf(false, true)) for (cc in listOf(false, true))
             for (hideDate in listOf(false, true)) for (hideDrawer in listOf(false, true)) {

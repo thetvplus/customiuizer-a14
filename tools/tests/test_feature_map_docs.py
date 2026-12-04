@@ -74,7 +74,7 @@ class FeatureMapTest(unittest.TestCase):
                 if key and element.tag not in ("PreferenceScreen", prefs.PREFERENCE_CATEGORY) and element.get(prefs.AUTO_VISIBLE) != "false":
                     with self.subTest(path=path.name, key=key):
                         self.assertTrue(f"`{key}`" in rendered, f"map missing {path.name}: {key}")
-        self.assertIn("系统 → 状态栏 → Duo 三合一图标", rendered)
+        self.assertIn("系统 → 状态栏 → 电量图标样式", rendered)
         self.assertIn("系统 → 系统提示与动态岛 → 媒体", rendered)
         self.assertIn("系统 → 系统提示与动态岛 → 位置尺寸", rendered)
         self.assertIn("系统 → 系统提示与动态岛 → 消息通知", rendered)

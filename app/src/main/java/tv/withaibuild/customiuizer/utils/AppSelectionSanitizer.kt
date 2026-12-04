@@ -105,10 +105,16 @@ object AppSelectionSanitizer {
     @JvmStatic
     fun sanitizeStoredSelections(
         prefs: SharedPreferences,
-        installedPackages: Set<String>,
+        queryPackages: () -> Set<String>,
     ): Int {
+        if (prefs.all.none { (key, value) ->
+            value is Set<*> && value.isNotEmpty() && isMultiAppSelectionKey(key) ||
+                value is String && isSingleAppSelectionKey(key)
+        }) return 0
+        val installedPackages = queryPackages()
         if (installedPackages.isEmpty()) return 0
 
+        // PackageManager can block. Clean the selections currently stored after it returns.
         val current = prefs.all
         val editor = prefs.edit()
         var changed = 0

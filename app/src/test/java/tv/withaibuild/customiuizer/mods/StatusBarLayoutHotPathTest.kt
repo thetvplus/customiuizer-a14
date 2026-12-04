@@ -119,7 +119,6 @@ class StatusBarLayoutHotPathTest {
         "system_statusbar_dualrows_firstrow_horizmargin",
         "system_statusbar_dualrows_firstrow_horizmargin_left",
         "system_statusbar_dualrows_firstrow_horizmargin_right",
-        "system_statusbar_dualrows_clock_span2rows",
         "system_statusbar_batterytempandcurrent",
         "system_statusbar_showdevicetemperature",
         "system_statusbar_batterytempandcurrent_atright",

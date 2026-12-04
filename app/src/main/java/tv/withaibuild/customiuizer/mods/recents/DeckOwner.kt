@@ -258,7 +258,8 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
     private val global=Matrix()
     private val local=Matrix()
     private val openingSurface=Matrix()
-    private var openingSurfaceReady=false
+    var openingSurfaceReady=false
+        private set
     val openingTaskId: Int get()=opening?.selectedId ?: -1
     private val pairs=IdentityHashMap<Any,Pair<DeckFrame,DeckFrame>>()
     private var interpolation: Float?=null
@@ -384,7 +385,6 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
         }
     }
     fun hit(x: Float,y: Float): Card? {
-        if(!allowed) return null
         var best: Card?=null
         for(card in cards.values) if(card.view.visibility==View.VISIBLE && card.view.alpha>.01f &&
             card.view.hasOnClickListeners() && !(api.ignored.invoke(stack,card.task) as Boolean) && card.geometry.contains(x,y)) {
@@ -636,33 +636,35 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
         return !forFrame || !legacy || prepareLocalSpace()
     }
     fun openingSurface()=opening?.surface
-    /** Move the neighbors and report whether earlier cards can occlude the opening app. */
+    val openingHasPredecessor get() = openingIndex > 0
+    fun isOpening(card: Card) = opening?.selectedId == card.taskId
+
+    /** Move the neighbors once per window frame, whether or not another card can cover it. */
     fun alignOpening(selected: Card,start: RectF,current: RectF,progress: Float,headerAlpha: Float,
         nativeFaded: Boolean=false): Boolean {
+        openingSurfaceReady=false
         if(!prepareOpening(selected,start,forFrame=true)) return false
         local.mapRect(gestureTarget,current)
         opening?.apply(gestureTarget,progress,headerAlpha,nativeFaded)
-        return openingIndex>0
+        return true
     }
-    fun prepareOpeningSurface(rotation: Int,window: RectF,surface: RectF): Boolean {
-        openingSurfaceReady=false
-        if(window.isEmpty || surface.isEmpty) return false
+    fun prepareOpeningSurface(rotation: Int,window: RectF,surface: RectF) {
+        if(window.isEmpty || surface.isEmpty) return
         // WindowElement sends both rectangles from the same native frame. Its
         // actual quarter turn can differ from the Launcher View's dimensions.
         openingSurface.setRotate(when(rotation) {
             0 -> 0f
             1 -> -90f
             3 -> 90f
-            else -> return false
+            else -> return
         })
         openingSurface.mapRect(occludingBounds,window)
         if(!(kotlin.math.abs(surface.width()-occludingBounds.width())<=.01f &&
-            kotlin.math.abs(surface.height()-occludingBounds.height())<=.01f)) return false
+            kotlin.math.abs(surface.height()-occludingBounds.height())<=.01f)) return
         openingSurface.postTranslate(surface.centerX()-occludingBounds.centerX(),
             surface.centerY()-occludingBounds.centerY())
         openingSurface.preConcat(global)
         openingSurfaceReady=true
-        return true
     }
 
     fun openingBoundary(surface: RectF): Float? {

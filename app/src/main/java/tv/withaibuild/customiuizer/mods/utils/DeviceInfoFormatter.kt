@@ -30,20 +30,6 @@ internal fun formatMonitorTwoDecimals(value: Float): String = monitorTwoDecimalF
 object DeviceInfoFormatter {
 
     /**
-     * Parses a sysfs value, falling back to [fallback].
-     *
-     * `/sys/class/power_supply/battery/uevent` is a vendor surface: keys go missing and values
-     * appear with signs, whitespace or units depending on the kernel. Parsing runs on the monitor
-     * thread every two seconds, so a malformed line must produce a wrong-but-harmless reading
-     * rather than an exception.
-     */
-    @JvmStatic
-    internal fun parseSysfsInt(raw: String?, fallback: Int = 0): Int {
-        if (raw.isNullOrEmpty()) return fallback
-        return raw.trim().toIntOrNull() ?: fallback
-    }
-
-    /**
      * Reads the whole battery uevent file. Returns `null` when the file is missing, empty or
      * cannot be parsed.
      */
@@ -51,7 +37,7 @@ object DeviceInfoFormatter {
     internal fun readBatteryProps(): Properties? {
         return try {
             FileInputStream("/sys/class/power_supply/battery/uevent").use { fis ->
-                Properties().apply { load(fis) }
+                Properties().apply { load(fis) }.takeUnless { it.isEmpty }
             }
         } catch (t: Throwable) {
             FatalErrors.unwrapAndRethrowIfFatal(t)
@@ -79,63 +65,38 @@ object DeviceInfoFormatter {
      */
     @JvmStatic
     internal fun formatBatteryInfo(cfg: DeviceInfoConfig, props: Properties): String {
-        val opt = cfg.batteryContentOpt
-        var simpleTempVal = ""
-        if (opt == 1 || opt == 4) {
-            val tempVal = parseSysfsInt(props.getProperty("POWER_SUPPLY_TEMP"))
-            simpleTempVal = if (cfg.batteryTempDecimal) {
-                (tempVal / 10f).toString()
-            } else {
-                if (tempVal % 10 == 0) (tempVal / 10).toString() else (tempVal / 10f).toString()
-            }
+        val hideTemperature = cfg.batteryHideUnit == 1 || cfg.batteryHideUnit == 2
+        val hideElectrical = cfg.batteryHideUnit == 1 || cfg.batteryHideUnit == 3
+        val temperature = props.getProperty("POWER_SUPPLY_TEMP")?.trim()?.toIntOrNull()
+        val current = props.getProperty("POWER_SUPPLY_CURRENT_NOW")?.trim()?.toIntOrNull()
+            ?.let { -Math.round(it / if (cfg.batteryFixCurrentRatio) 1f else 1000f) }
+        val voltage = props.getProperty("POWER_SUPPLY_VOLTAGE_NOW")?.trim()?.toIntOrNull()
+            ?.takeIf { it > 0 }?.div(1_000_000f)
+
+        fun temperatureText(): String? = temperature?.let {
+            val number = if (cfg.batteryTempDecimal || it % 10 != 0) (it / 10f).toString() else (it / 10).toString()
+            number + if (hideTemperature) "" else "\u2103"
         }
-
-        val currentRatio = if (cfg.batteryFixCurrentRatio) 1f else 1000f
-        val curReadVal = parseSysfsInt(props.getProperty("POWER_SUPPLY_CURRENT_NOW"))
-        var rawCurr = -1 * Math.round(curReadVal / currentRatio)
-
-        var currVal = ""
-        var currUnit = "mA"
-        if (opt == 1 || opt == 3 || opt == 5) {
-            if (cfg.batteryPositive) rawCurr = Math.abs(rawCurr)
-            if (Math.abs(rawCurr) > 999) {
-                currUnit = "A"
-                currVal = formatMonitorTwoDecimals(rawCurr / 1000f)
-            } else {
-                currVal = rawCurr.toString()
-            }
+        fun currentText(): String? = current?.let {
+            val value = if (cfg.batteryPositive) kotlin.math.abs(it) else it
+            if (kotlin.math.abs(value.toLong()) >= 1000) {
+                formatMonitorTwoDecimals(value / 1000f) + if (hideElectrical) "" else "A"
+            } else value.toString() + if (hideElectrical) "" else "mA"
         }
+        fun voltageText(): String? = voltage?.let { formatMonitorTwoDecimals(it) + if (hideElectrical) "" else "V" }
+        fun powerText(): String? = if (voltage != null && current != null) {
+            formatMonitorTwoDecimals(kotlin.math.abs(voltage * current) / 1000) + if (hideElectrical) "" else "W"
+        } else null
 
-        val hideUnit = cfg.batteryHideUnit
-        val tempUnit = if (hideUnit == 1 || hideUnit == 2) "" else "℃"
-        val powerUnit = if (hideUnit == 1 || hideUnit == 3) "" else "W"
-        val finalCurrUnit = if (hideUnit == 1 || hideUnit == 3) "" else currUnit
-
-        var simpleWatt = ""
-        if (opt == 2 || opt == 4 || opt == 5) {
-            val voltVal = parseSysfsInt(props.getProperty("POWER_SUPPLY_VOLTAGE_NOW")) / 1000f / 1000f
-            simpleWatt = formatMonitorTwoDecimals(Math.abs(voltVal * rawCurr) / 1000)
-        }
-
-        val splitChar = if (cfg.batterySingleRow) " " else "\n"
-        return when (opt) {
-            1 -> if (cfg.batteryReverseOrder) {
-                currVal + finalCurrUnit + splitChar + simpleTempVal + tempUnit
-            } else {
-                simpleTempVal + tempUnit + splitChar + currVal + finalCurrUnit
-            }
-            4 -> if (cfg.batteryReverseOrder) {
-                simpleWatt + powerUnit + splitChar + simpleTempVal + tempUnit
-            } else {
-                simpleTempVal + tempUnit + splitChar + simpleWatt + powerUnit
-            }
-            2 -> simpleWatt + powerUnit
-            5 -> if (cfg.batteryReverseOrder) {
-                simpleWatt + powerUnit + splitChar + currVal + finalCurrUnit
-            } else {
-                currVal + finalCurrUnit + splitChar + simpleWatt + powerUnit
-            }
-            else -> currVal + finalCurrUnit
+        val separator = if (cfg.batterySingleRow) " " else "\n"
+        return when (cfg.batteryContentOpt) {
+            1 -> joinReadings(temperatureText(), currentText(), cfg.batteryReverseOrder, separator)
+            2 -> powerText().orEmpty()
+            4 -> joinReadings(temperatureText(), powerText(), cfg.batteryReverseOrder, separator)
+            5 -> joinReadings(currentText(), powerText(), cfg.batteryReverseOrder, separator)
+            6 -> voltageText().orEmpty()
+            7 -> joinReadings(currentText(), voltageText(), cfg.batteryReverseOrder, separator)
+            else -> currentText().orEmpty()
         }
     }
 
@@ -157,31 +118,31 @@ object DeviceInfoFormatter {
      */
     @JvmStatic
     internal fun formatDeviceInfo(cfg: DeviceInfoConfig, props: Properties?, cpuProps: String?): String {
-        val tempUnit = if (cfg.deviceTempHideUnit) "" else "℃"
+        val tempUnit = if (cfg.deviceTempHideUnit) "" else "\u2103"
         val splitChar = if (cfg.deviceTempSingleRow) " " else "\n"
-        val batteryPart = if (needsBatteryTemperature(cfg.deviceTempContentOpt)) props?.let {
-            formatMonitorOneDecimal(parseSysfsInt(it.getProperty("POWER_SUPPLY_TEMP")) / 10f) + tempUnit
+        val batteryPart = if (needsBatteryTemperature(cfg.deviceTempContentOpt)) props?.getProperty("POWER_SUPPLY_TEMP")?.trim()?.toIntOrNull()?.let {
+            formatMonitorOneDecimal(it / 10f) + tempUnit
         } else null
-        val cpuPart = if (needsCpuTemperature(cfg.deviceTempContentOpt)) cpuProps?.takeUnless { it.isEmpty() }?.let {
-            formatMonitorOneDecimal(parseSysfsInt(it) / 1000f) + tempUnit
+        val cpuPart = if (needsCpuTemperature(cfg.deviceTempContentOpt)) cpuProps?.trim()?.toIntOrNull()?.let {
+            formatMonitorOneDecimal(it / 1000f) + tempUnit
         } else null
         return when (cfg.deviceTempContentOpt) {
             2 -> batteryPart.orEmpty()
-            1 -> formatBothDeviceTemps(batteryPart, cpuPart, cfg.deviceTempReverseOrder, splitChar)
+            1 -> joinReadings(batteryPart, cpuPart, cfg.deviceTempReverseOrder, splitChar)
             else -> cpuPart.orEmpty()
         }
     }
 
-    private fun formatBothDeviceTemps(
-        batteryPart: String?,
-        cpuPart: String?,
+    private fun joinReadings(
+        first: String?,
+        second: String?,
         reverse: Boolean,
         splitChar: String
     ): String {
-        if (batteryPart != null && cpuPart != null) {
-            return if (reverse) cpuPart + splitChar + batteryPart else batteryPart + splitChar + cpuPart
+        if (first != null && second != null) {
+            return if (reverse) second + splitChar + first else first + splitChar + second
         }
-        return batteryPart ?: cpuPart.orEmpty()
+        return first ?: second.orEmpty()
     }
 }
 
@@ -203,4 +164,6 @@ internal data class DeviceInfoConfig(
     val deviceTempHideUnit: Boolean,
     val batteryContentOpt: Int,
     val deviceTempContentOpt: Int
-)
+) {
+    val hasDeviceInfoWork: Boolean get() = showBatteryDetail || showDeviceTemp
+}

@@ -16,6 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightArchitectureCH1Test.FakeChain
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
@@ -274,19 +275,15 @@ class StatusBarContentGeometryLifecycleTest {
         assertTrue(contents.bottom + contents.translationY <= 60.5f)
     }
 
-    @Test fun dualRowsFollowParentWithoutAContentOffset() {
+    @Test fun dualRowsKeepTheirOwnHeightWhenTheHostWindowExpands() {
         MainModule.mPrefs.put("system_statusbar_dualrows", true)
+        XposedHelpers.setAdditionalInstanceField(bar, "dualRowsLayoutAdded", true)
         contents.layoutParams = FrameLayout.LayoutParams(-1, -1, Gravity.TOP)
         bindAndSettle()
-        assertEquals(129, bar.layoutParams.height)
-        settle(60)
-        assertEquals(60, bar.layoutParams.height)
-        assertEquals(60, contents.height)
-        MainModule.mPrefs.put("system_statusbar_dualrows", false)
-        apply()
-        settle()
         assertEquals(80, bar.layoutParams.height)
-        assertEquals(-1, contents.layoutParams.height)
+        settle(320)
+        assertEquals(80, bar.layoutParams.height)
+        assertEquals(80, contents.height)
     }
 
     @Test fun defaultLayoutDoesNotClaimContainerGravity() {

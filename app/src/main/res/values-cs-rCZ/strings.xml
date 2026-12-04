@@ -66,7 +66,6 @@
     <string name="system_batteryindicator_lowlevel_title">Barva nízkého stavu nabití</string>
     <string name="system_batteryindicator_test_title">Test</string>
     <string name="system_batteryindicator_test_summ" formatted="false">Animace pruhu ze 100 % na 0 % ve stavu vybíjení</string>
-    <string name="system_statusbarheight_title">Výška stavového řádku</string>
     <string name="system_statusbar_content_vertical_offset_title">Svislý posun</string>
     <string name="system_statusbar_content_vertical_offset_summ">Posune obsah beze změny výšky stavové lišty.</string>
     <string name="system_statusbar_iconsize_title">Velikost ikony ve stavovém řádku</string>
@@ -129,7 +128,18 @@
     <string name="system_netspeed_fontsize_title">Velikost písma rychlosti sítě</string>
     <string name="system_netspeed_rowspacing_title">Řádkování rychlosti sítě</string>
     <string name="system_netspeed_rowspacing_summ">Upraví mezery mezi řádky odesílání a stahování; po změně je nutné restartovat SystemUI</string>
-    <string name="system_netspeed_prerequisite_note">Nejprve v systémovém nastavení zapněte "Zobrazit rychlost sítě v reálném čase"</string>
+    <string name="system_show_network_speed_title">Zobrazovat aktuální rychlost sítě</string>
+    <string name="system_smallest_width_title">Nejmenší šířka</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">Zadejte hodnotu od %1$d do %2$d dp</string>
+    <string name="system_contrast_title">Kontrast</string>
+    <string name="system_contrast_unavailable">Systémové nastavení kontrastu není dostupné.</string>
+    <string name="system_display_write_failed">Systém toto nastavení nemohl použít.</string>
+    <string-array name="system_contrast_levels">
+        <item>Standardní</item>
+        <item>Střední</item>
+        <item>Vysoký</item>
+    </string-array>
     <string name="system_netspeed_use_clock_style_title">Použít styl textu hodin ve stavovém řádku</string>
     <string name="system_statusbarcontrols_title">Gesta stavového řádku</string>
     <string name="system_statusbarcontrols_summ">Provádění vybraných akcí na snímku a dvojité klepnutí</string>
@@ -314,8 +324,7 @@
     <string name="system_hidelsclock_summ">Odstranit horní blok obsahující hodiny, datum a další údaje</string>
     <string name="system_hidelshint_title">Skrýt nápovědu k odemknutí</string>
     <string name="system_nosos_title">Žádná tísňová volání</string>
-    <string name="system_lswallpaper_title">Použít tapetu pomocí libovolné aplikace</string>
-    <string name="system_lswallpaper_summ">Umožnit aplikacím třetích stran nastavit tapetu zamčené obrazovky. Aplikace Motivy musí být nainstalována a musí mít oprávnění k přístupu do úložiště.</string>
+    <string name="system_lswallpaper_title">Povolit aplikacím třetích stran nastavit tapetu zamykací obrazovky</string>
     <string name="system_taptounlock_title">Klepnutím odemknout</string>
     <string name="system_taptounlock_summ">Odemykání zařízení zahájíte klepnutím na spodní část uzamčené obrazovky</string>
     <string name="system_dttosleep_title">Dvojitým klepnutí uspat</string>
@@ -779,7 +788,6 @@
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">Svislé odsazení značky procent</string>
     <string name="system_statusbar_dualsimin2rows_title">Dual SIM signální ikony ve dvou řádcích</string>
     <string name="system_statusbar_dualrows_title">Dvojité řádky ve stavové liště</string>
-    <string name="system_statusbar_dualrows_summ">Na některých zařízeních je třeba zvýšit výšku stavové lišty</string>
     <string name="system_statusbar_dualsimin2rows_style_title">Styl ikony</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">Pravé odsazení</string>
     <string name="system_statusbar_mobiletype_single_title">Zobrazit samostatně typ mobilní sítě</string>
@@ -789,13 +797,11 @@
     <string name="system_statusbar_mobiletype_single_bold_title">Styl tučně</string>
     <string name="system_statusbar_horizmargin_title">Horizontální výplň stavové lišty</string>
     <string name="system_statusbar_dualrows_firstrow_horizmargin_title">Horizontální odsazení prvního řádku</string>
-    <string name="system_statusbar_clock_spread2rows_title">Vytvořit rozpětí hodin na dvou řádcích</string>
     <string name="system_statusbar_topmargin_title">Dodatečné odsazení obsahu stavového řádku</string>
     <string name="system_statusbar_topmargin_val_title">Horní odsazení</string>
     <string name="system_statusbar_topmargin_unset_lockscreen_title">Zrušit nastavení stavové lišty v zamykací obrazovce</string>
     <string name="system_statusbaricons_atright_title">Vždy zobrazovat ikony ve stavové liště</string>
     <string name="system_statusbaricons_atleft_title">Přesunout některé ikony doleva</string>
-    <string name="system_statusbaricons_atsecondrow_title">Přesunout některé ikony do druhého řádku</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">Přesunout mobilní síť a síť Wi-Fi doleva</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">Prohodit mobilní signál a Wi-Fi</string>
     <string name="system_statusbaricons_swap_batteryicon_percentage_title">Prohodit ikonu a procento baterie</string>
@@ -922,7 +928,8 @@
     <string name="system_drawer_remove_emptynotify_title">Skrýt tip Žádná oznámení</string>
     <string name="system_hidestatusbar_whenscreenshot_title">Skrýt stavový řádek při pořizování snímku obrazovky</string>
     <string name="system_qs_disable_fakeclock_anim_title">Vypnout animaci hodin při potáhnutí dolů</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">Nastavit levou šířku pro zařízení bez výřezu</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">Podíl šířky levé části dolní řady</string>
+    <string name="system_statusbar_netspeed_lower_title">Přesunout rychlost sítě do dolní řady</string>
     <string name="system_statusbar_enable_weather_param_title">Použít tq pro zobrazení počasí při formátování</string>
     <string name="system_statusbar_mobile_digital_signal_in2rows_title">Zobrazit ve dvou řádcích při dvou SIM kartách</string>
     <string name="system_statusbar_mobile_digital_signal_title">Zobrazit sílu signálu v číselném formátu dBm</string>
@@ -959,9 +966,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Upravuje celou skupinu ikon přesunutých doleva. 100 % zachovává systémovou velikost. Vyžaduje restart systémového rozhraní.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Vertikální posun ikon vlevo</string>
     <string name="system_statusbar_lefticons_offset_summ">Záporné hodnoty posouvají nahoru, kladné dolů. 0 dp zachovává systémovou polohu. Vyžaduje restart systémového rozhraní.</string>
-    <string name="system_statusbar_duo_title">Duo: ikona tři v jednom</string>
-    <string name="system_statusbar_duo_summ">Kruh baterie, Wi-Fi a mobilní signál v jedné ikoně; u dvou SIM se používá výchozí datová SIM</string>
-    <string name="system_statusbar_duo_restart">Po změně nastavení restartujte systémové rozhraní. Procenta a velikost Duo jsou nezávislé na skrytí a stylu systémových ikon. Nekompatibilní zařízení zachovají původní ikony.</string>
     <string name="system_statusbar_duo_percent_title">Zobrazit procenta baterie</string>
     <string name="system_statusbar_duo_chargingbolt_title">Zobrazit blesk při nabíjení</string>
     <string name="system_statusbar_duo_chargingbolt_summ">Při nabíjení zobrazí blesk. Po vypnutí se zobrazí procenta, pokud jsou povolena; kruh baterie zůstane zelený.</string>
@@ -1059,6 +1063,8 @@
     <string name="prefs_group_screen_timeout">Zhasnutí a nabíjení</string>
     <string name="prefs_group_securitycenter">Zabezpečení</string>
     <string name="prefs_group_sharing">Sdílení a otevírání</string>
+    <string name="prefs_group_share_menu">Nabídka sdílení</string>
+    <string name="prefs_group_open_with">Otevřít v aplikaci</string>
     <string name="prefs_group_sidebar">Postranní panel</string>
     <string name="prefs_group_signal_text">Číselná síla signálu</string>
     <string name="prefs_group_spacing">Odstupy a zarovnání</string>
@@ -1317,7 +1323,7 @@
     <string name="settings_category_system">Displej a zámek obrazovky</string>
     <string name="settings_animation_scales">Rychlost systémových animací</string>
     <string name="settings_background_capture">Pozadí a snímky obrazovky</string>
-    <string name="settings_battery_customization">Vlastní styl baterie</string>
+    <string name="settings_battery_customization">Vlastní</string>
     <string name="settings_battery_device">Baterie a stav zařízení</string>
     <string name="settings_bounds">Mezery a okraje</string>
     <string name="settings_capture">Snímky obrazovky</string>
@@ -1373,4 +1379,42 @@
     <string name="system_side_volume_blur_summary" formatted="false">Upravuje pozadí sbaleného systémového panelu hlasitosti a jeho zkratek. Při 0 % je pozadí průhledné. Po změně restartujte systémové rozhraní.</string>
     <string name="system_toast_follow_theme_title">Běžná oznámení Toast podle systémového motivu</string>
     <string name="system_toast_follow_theme_summary">Použije aktuální systémový motiv pro běžná textová oznámení Toast. Po změně restartujte systémové rozhraní.</string>
+    <string name="array_battery_current_voltage">Proud a napětí</string>
+    <string name="array_battery_voltage">Napětí</string>
+    <string name="settings_keywords_battery_style">Duo tři v jednom iOS baterie</string>
+    <string name="statusbar_ios_battery_color_charging">Nabíjení</string>
+    <string name="statusbar_ios_battery_color_full">Plně nabito</string>
+    <string name="statusbar_ios_battery_color_low">Slabá baterie</string>
+    <string name="statusbar_ios_battery_color_normal">Běžný stav</string>
+    <string name="statusbar_ios_battery_color_quick">Rychlé nabíjení</string>
+    <string name="statusbar_ios_battery_color_saver">Úspora energie</string>
+    <string name="system_cc_tile_state_off">Vypnuto · %1$s</string>
+    <string name="system_cc_tile_state_on">Zapnuto · %1$s</string>
+    <string name="system_cc_tile_toggle_toast_summary">Po změně stavu zobrazí krátkou zprávu. Po zapnutí restartujte systémové rozhraní.</string>
+    <string name="system_cc_tile_toggle_toast_title">Zobrazit stav přepnuté dlaždice</string>
+    <string name="system_netspeed_clock_style_size_summ">Dvouřádkové zobrazení a podrobná rychlost mají vlastní velikost písma.</string>
+    <string name="system_statusbar_battery_presentation_title">Styl</string>
+    <string name="system_statusbar_battery_reading_end_spacing">Mezera za údajem</string>
+    <string name="system_statusbar_battery_reading_start_spacing">Mezera před údajem</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">Řádek s údaji o baterii</string>
+    <string name="system_statusbar_dualrows_clock_row_title">Řádek s hodinami</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">Svislý posun obsahu ve dvou řádcích</string>
+    <string name="system_statusbar_dualrows_gap_title">Mezera mezi řádky</string>
+    <string name="system_statusbar_dualrows_height_note">Celková výška je součtem obou řádků a mezery. Změna celkové výšky upraví oba řádky a zachová mezeru.</string>
+    <string name="system_statusbar_dualrows_height_title">Celková výška obou řádků</string>
+    <string name="system_statusbar_dualrows_icons_row_title">Řádek se systémovými ikonami (signál, Wi-Fi a baterie)</string>
+    <string name="system_statusbar_dualrows_lower">Dolní řádek</string>
+    <string name="system_statusbar_dualrows_lower_height_title">Výška dolního řádku</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">Řádek s ikonami oznámení</string>
+    <string name="system_statusbar_dualrows_reset_height">Obnovit výchozí výšky řádků</string>
+    <string name="system_statusbar_dualrows_restart_device">Po přepnutí mezi jedním a dvěma řádky restartujte zařízení.</string>
+    <string name="system_statusbar_dualrows_upper">Horní řádek</string>
+    <string name="system_statusbar_dualrows_upper_height_title">Výška horního řádku</string>
+    <string name="system_statusbar_iconsize_summ">Mění velikost systémových ikon a hodin a rozestupy mezi ikonami oznámení.</string>
+    <string name="system_statusbar_layout_height_title">Výška</string>
+    <string name="system_statusbar_layout_mode_title">Režim rozložení</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">Svislý posun obsahu v jednom řádku</string>
+    <string name="system_statusbar_single_height_custom">Upravit výšku jednoho řádku</string>
+    <string name="system_statusbar_single_height_title">Výška jednoho řádku</string>
+    <string name="system_weather_tq_source_summary">Povolí značku tq v datu v centru oznámení a ve vlastních formátech hodin.</string>
 </resources>

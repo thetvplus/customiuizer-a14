@@ -1,5 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="system_statusbar_ios_battery_title">iOS battery (experimental)</string>
-    <string name="system_statusbar_ios_battery_summ">Style the native battery icon and keep system status and percentage rules. Duo and existing battery customization take priority. Unsupported themes and modes keep their system icons. Restart SystemUI after changing.</string>
+    <string name="system_statusbar_battery_presentation_title">Style</string>
+    <string name="statusbar_ios_battery_color_normal">Normal</string>
+    <string name="statusbar_ios_battery_color_full">Full</string>
+    <string name="statusbar_ios_battery_color_low">Low battery</string>
+    <string name="statusbar_ios_battery_color_saver">Power saving</string>
+    <string name="statusbar_ios_battery_color_charging">Charging</string>
+    <string name="statusbar_ios_battery_color_quick">Fast charging</string>
+    <string-array name="statusbar_battery_presentation">
+        <item>@string/array_default</item>
+        <item>@string/system_statusbar_duo_title</item>
+        <item>@string/system_statusbar_ios_battery_title</item>
+        <item>@string/settings_battery_customization</item>
+    </string-array>
+    <string-array name="statusbar_battery_presentation_values" translatable="false">
+        <item>default</item>
+        <item>duo</item>
+        <item>ios</item>
+        <item>classic</item>
+    </string-array>
 </resources>

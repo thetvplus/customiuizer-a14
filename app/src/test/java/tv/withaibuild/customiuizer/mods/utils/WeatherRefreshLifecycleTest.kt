@@ -96,6 +96,30 @@ class WeatherRefreshLifecycleTest {
         assertEquals("ordinary failures must allow the next refresh", 2, calls.get())
     }
 
+    @Test fun screenOffDuringStartupDelayRetainsTheInitialRefresh() {
+        val context = QueryContext()
+        initialize(context)
+        screen(false)
+        advanceInitialDelay()
+        assertEquals(0, calls.get())
+        screen(true)
+        awaitSettled(currentJob())
+        assertEquals(1, calls.get())
+        assertEquals(1, clock.updates)
+    }
+
+    @Test fun minuteTickDuringStartupSatisfiesTheInitialRefreshOnce() {
+        val context = QueryContext()
+        initialize(context)
+        context.ticks.single().onReceive(context, Intent(Intent.ACTION_TIME_TICK))
+        scheduler.runCurrent()
+        awaitCondition { clock.updates == 1 }
+        advanceInitialDelay()
+        awaitSettled(currentJob())
+        assertEquals(1, calls.get())
+        assertEquals(1, clock.updates)
+    }
+
     @Test fun inactiveFormatsDoNotRegisterTicksOrQueryTheProvider() {
         val context = QueryContext()
         WeatherDataController.initContext(context, clock, enabled = false)
@@ -108,6 +132,18 @@ class WeatherRefreshLifecycleTest {
         assertEquals(0, calls.get())
         assertTrue(context.ticks.isEmpty())
         assertTrue(context.screenReceivers.isEmpty())
+    }
+
+    @Test fun initiallyDisabledWeatherCanStartWithoutRecreatingTheClock() {
+        val context = QueryContext()
+        WeatherDataController.initContext(context, clock, enabled = false)
+        scopes.add(currentJob())
+        assertTrue(context.ticks.isEmpty())
+        WeatherDataController.setEnabled(true)
+        awaitSettled(currentJob())
+        assertEquals(1, calls.get())
+        assertEquals(1, clock.updates)
+        assertEquals(1, context.ticks.size)
     }
 
     @Test fun disablingDemandReleasesSubscriptionsAndReenablingRefreshesOnce() {
@@ -303,14 +339,16 @@ class WeatherRefreshLifecycleTest {
         assertTrue("provider must start", attempt.entered.await(5, TimeUnit.SECONDS))
     }
 
-    private fun awaitSettled(vararg jobs: Job) {
+    private fun awaitSettled(vararg jobs: Job) = awaitCondition { jobs.all { it.children.none() } }
+
+    private fun awaitCondition(done: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         do {
             scheduler.runCurrent()
-            if (jobs.all { it.children.none() }) return
+            if (done()) return
             Thread.sleep(1)
         } while (System.nanoTime() < deadline)
-        assertTrue("controller work must finish", jobs.all { it.children.none() })
+        assertTrue("controller work must finish", done())
     }
 
     private fun currentJob(): Job =

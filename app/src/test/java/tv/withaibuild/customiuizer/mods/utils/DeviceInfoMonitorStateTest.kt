@@ -123,6 +123,8 @@ class DeviceInfoMonitorStateTest {
 
         assertEquals(Pair(false, ""), state.getLastPublished(91))
         assertTrue(state.shouldPublish(second, 91, true, "10℃ 100mA"))
+        // A still-attached view can retain the last generation's visible reading.
+        assertTrue(state.shouldPublish(second, 91, false, ""))
     }
 
     @Test

@@ -65,6 +65,19 @@ class StatusBarInsetsRoutingTest {
     }
 
     @Test
+    fun dualRows_routeWorkspacePaddingToLauncherAndWindowHeightToSystemServer() {
+        val prefs = PrefMap().apply { put(StatusBarContentGeometry.DUAL_ROWS_PREF, true) }
+        fun isEnabled(packageName: String) = CommonPackageFeatures.all(fakePackageReadyParam(packageName), prefs)
+            .single { it.id == StatusBarHeightFeatureId }.isEnabled(prefs)
+        assertTrue(isEnabled("com.miui.home"))
+        assertTrue(isEnabled("com.mi.android.globallauncher"))
+        assertFalse(isEnabled("android"))
+        assertFalse(isEnabled("com.android.systemui"))
+        assertTrue(SystemServerFeatures.all(fakeSystemServerStartingParam())
+            .single { it.id == StatusBarHeightInsetsFeatureId }.isEnabled(prefs))
+    }
+
+    @Test
     fun insetsFeature_disabledWhenPrefIsDefault() {
         val feature = SystemServerFeatures.all(fakeSystemServerStartingParam())
             .find { it.id == StatusBarHeightInsetsFeatureId }

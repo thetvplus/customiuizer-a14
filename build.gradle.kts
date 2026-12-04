@@ -35,7 +35,7 @@ buildscript {
             add("classpath", "org.apache.commons:commons-lang3:3.22.0") {
                 because("Keep the host classpath aligned with the project's Commons Lang version")
             }
-            add("classpath", "org.bitbucket.b_c:jose4j:0.9.6") {
+            add("classpath", "org.bitbucket.b_c:jose4j:0.9.7") {
                 because("CVE-2024-29371")
             }
             add("classpath", "org.jdom:jdom2:2.0.6.1") {

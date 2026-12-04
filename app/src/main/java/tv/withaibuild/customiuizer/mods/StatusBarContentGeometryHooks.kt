@@ -26,19 +26,42 @@ object StatusBarContentGeometryHooks {
 
     private val mainHandler by lazy(LazyThreadSafetyMode.NONE) { Handler(Looper.getMainLooper()) }
     private val attachedBars = ArrayList<WeakReference<View>>(2)
+    private var dualHeight: DualStatusBarHeight? = null
+    private var dualOffset = StatusBarContentGeometry.RAW_DEFAULT
+    private var keyguardHeader: WeakReference<View>? = null
+    private var refreshKeyguardHeight: (() -> Unit)? = null
     private val preferenceObserver = object : ModuleHelper.PreferenceObserver {
         override fun onChange(key: String?) {
             if (key != null &&
                 key != StatusBarContentGeometry.PREF_KEY &&
+                key != StatusBarContentGeometry.DUAL_OFFSET_PREF &&
                 key != StatusBarHeightConfig.PREF_KEY &&
-                key != StatusBarContentGeometry.DUAL_ROWS_PREF
+                !DualStatusBarHeight.isHeightPreference(key)
             ) return
-            mainHandler.post { applyToAttached() }
+            mainHandler.post {
+                if (dualHeight != null && (key == null || DualStatusBarHeight.isHeightPreference(key))) {
+                    val height = DualStatusBarHeight.read(MainModule.mPrefs)
+                    if (dualHeight != height) {
+                        dualHeight = height
+                        refreshKeyguardHeight?.invoke()
+                    }
+                }
+                if (dualHeight != null && (key == null || key == StatusBarContentGeometry.DUAL_OFFSET_PREF ||
+                        key == StatusBarContentGeometry.PREF_KEY)) {
+                    dualOffset = StatusBarContentGeometry.readDualOffset(MainModule.mPrefs)
+                }
+                applyToAttached()
+            }
         }
     }
 
     @JvmStatic
     fun hook(lpparam: PackageReadyParam) {
+        if (MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)) {
+            dualHeight = DualStatusBarHeight.read(MainModule.mPrefs)
+            dualOffset = StatusBarContentGeometry.readDualOffset(MainModule.mPrefs)
+            hookKeyguardHeader(lpparam.classLoader)
+        }
         ModuleHelper.observePreferenceChange(preferenceObserver, this)
         val afterBind = object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
@@ -57,6 +80,40 @@ object StatusBarContentGeometryHooks {
             "com.android.systemui.statusbar.phone.PhoneStatusBarView",
             lpparam.classLoader, "updateStatusBarHeight", NativeHeightCallback(),
         )
+    }
+
+    private fun hookKeyguardHeader(loader: ClassLoader) = ModuleHelper.guarded {
+        val type = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiKeyguardStatusBarView", loader)
+        val update = type.getDeclaredMethod("updateKeyguardStatusBarHeight").apply { isAccessible = true }
+        val hook = ModuleHelper.hookMethod(update, object : MethodHook() {
+            override fun after(callback: AfterHookCallback) {
+                if (callback.getThrowable() != null) return
+                val view = callback.getThisObject() as? View ?: return
+                val layout = view.layoutParams ?: return
+                val config = dualHeight ?: return
+                val total = layout.height
+                if (total <= 0) return
+                if (keyguardHeader?.get() !== view) keyguardHeader = WeakReference(view)
+                val safeTop = view.display?.cutout?.safeInsetTop ?: 0
+                val upper = config.split(total, view.resources.displayMetrics.density, 0, safeTop).upper
+                if (upper != total) {
+                    layout.height = upper
+                    view.layoutParams = layout
+                }
+            }
+        })
+        if (hook != null) {
+            ModuleHelper.findAndHookMethod(type, "miuiOnAttachedToWindow", object : MethodHook() {
+                override fun after(callback: AfterHookCallback) {
+                    if (callback.getThrowable() == null) {
+                        ModuleHelper.guarded { update.invoke(callback.getThisObject()) }
+                    }
+                }
+            })
+            refreshKeyguardHeight = {
+                ModuleHelper.guarded { keyguardHeader?.get()?.takeIf { it.isAttachedToWindow }?.let(update::invoke) }
+            }
+        }
     }
 
     internal class NativeHeightCallback : MethodHook() {
@@ -164,9 +221,15 @@ object StatusBarContentGeometryHooks {
                 val windowHeight = nextWindow?.height ?: return
                 if (windowHeight <= 0) return
                 val lp = view.layoutParams ?: return
-                val offset = currentOffsetPx(view)
-                val dualRows = MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
-                val customLayout = dualRows || abs(offset) >= .5f
+                val dualRows = XposedHelpers.getAdditionalInstanceField(view, "dualRowsLayoutAdded") == true
+                val offset = currentOffsetPx(view, dualRows)
+                if (dualRows) {
+                    applyContainer(view, nextWindow, true)
+                    val rows = view.findViewById<View>(statusBarContentsId(view)) as? DualStatusBarRows
+                    if (rows != null) dualHeight?.let { rows.updateWindowBounds(windowHeight, offset, it) }
+                    return
+                }
+                val customLayout = abs(offset) >= .5f
                 val customHeight = MainModule.mPrefs.getInt(
                     StatusBarHeightConfig.PREF_KEY, StatusBarHeightConfig.DEFAULT_SENTINEL,
                 ) > StatusBarHeightConfig.DEFAULT_SENTINEL
@@ -212,12 +275,23 @@ object StatusBarContentGeometryHooks {
         private fun applyContents(
             view: View, windowHeight: Int, nativeOwnerHeight: Int, dualRows: Boolean, offset: Float,
         ) {
+            val id = statusBarContentsId(view)
+            val next = if (id != 0) view.findViewById<View>(id)
+                else (view as? ViewGroup)?.getChildAt(0)
+            applyContentsGeometry(next, windowHeight, nativeOwnerHeight, dualRows, offset)
+        }
+
+        private fun statusBarContentsId(view: View): Int {
             if (!contentsIdResolved) {
                 contentsId = view.resources.getIdentifier(CONTENTS_ID, "id", PACKAGE_SYSTEMUI)
                 contentsIdResolved = true
             }
-            val next = if (contentsId != 0) view.findViewById<View>(contentsId)
-                else (view as? ViewGroup)?.getChildAt(0)
+            return contentsId
+        }
+
+        private fun applyContentsGeometry(
+            next: View?, windowHeight: Int, nativeOwnerHeight: Int, dualRows: Boolean, offset: Float,
+        ) {
             if (content?.get() !== next) {
                 releaseContents()
                 content = next?.let { WeakReference(it) }
@@ -366,8 +440,9 @@ object StatusBarContentGeometryHooks {
     private fun verticalGravity(native: Int, vertical: Int): Int =
         (if (native < 0) 0 else native and Gravity.VERTICAL_GRAVITY_MASK.inv()) or vertical
 
-    private fun currentOffsetPx(view: View): Float = StatusBarContentGeometry.resolveOffsetPx(
-        MainModule.mPrefs.getInt(StatusBarContentGeometry.PREF_KEY, StatusBarContentGeometry.RAW_DEFAULT),
+    private fun currentOffsetPx(view: View, dualRows: Boolean): Float = StatusBarContentGeometry.resolveOffsetPx(
+        if (dualRows) dualOffset else MainModule.mPrefs.getInt(
+            StatusBarContentGeometry.PREF_KEY, StatusBarContentGeometry.RAW_DEFAULT),
         view.resources.displayMetrics.density,
     )
 

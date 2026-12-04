@@ -267,7 +267,7 @@
             {
               "type": "section",
               "attributes": {
-                "android:title": "@string/prefs_group_sharing"
+                "android:title": "@string/prefs_group_share_menu"
               },
               "children": [
                 {
@@ -298,7 +298,15 @@
                     "android:dependency": "pref_key_system_cleanshare",
                     "app:indentLevel": "1"
                   }
-                },
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "attributes": {
+                "android:title": "@string/prefs_group_open_with"
+              },
+              "children": [
                 {
                   "type": "toggle",
                   "attributes": {

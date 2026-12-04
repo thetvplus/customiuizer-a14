@@ -13,10 +13,8 @@ import java.lang.ref.WeakReference
  * - `terminal dispose` — remove the listener and any route tracking, regardless of
  *   whether the receiver was ever successfully registered.
  *
- * Callers that have a per-generation owner (for example the right-hand
- * `StatusBarDisplayRegistry`) must use the returned [DarkTintRegistrationHandle] to
- * dispose the registration when the generation is replaced. Callers without such an
- * owner (the left-hand `DeviceInfoMonitor`) can rely on View detach/re-attach alone.
+ * View-bound callers rely on normal detach/re-attach. A caller that permanently retires
+ * a View can use [DarkTintRegistrationHandle] to dispose its registration immediately.
  *
  * Registrations are exact-once per View per generation. A failed `addDarkReceiver`
  * does not leak the View: terminal dispose removes the listener and tracking even when

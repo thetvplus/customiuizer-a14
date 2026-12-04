@@ -13,6 +13,7 @@ import tv.withaibuild.customiuizer.mods.SystemSecurityHooks
 import tv.withaibuild.customiuizer.mods.SystemShareMenuHooks
 import tv.withaibuild.customiuizer.mods.SystemStatusBarInsetsHooks
 import tv.withaibuild.customiuizer.mods.SystemWindowHooks
+import tv.withaibuild.customiuizer.mods.utils.StatusBarContentGeometry
 import tv.withaibuild.customiuizer.mods.utils.StatusBarHeightConfig
 import tv.withaibuild.customiuizer.mods.utils.StrongToastPresentationMode
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResources
@@ -881,7 +882,8 @@ internal class StatusBarHeightInsetsFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = StatusBarHeightConfig.isEnabled(prefs)
+        fun evaluateEnabled(prefs: PrefMap): Boolean =
+            StatusBarHeightConfig.isEnabled(prefs) || prefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)

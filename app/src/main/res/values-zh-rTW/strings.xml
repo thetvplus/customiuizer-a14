@@ -69,7 +69,6 @@
     <string name="system_batteryindicator_lowlevel_title">低電量水平</string>
     <string name="system_batteryindicator_test_title">測試</string>
     <string name="system_batteryindicator_test_summ" formatted="false">未充電時顯示電量條</string>
-    <string name="system_statusbarheight_title">狀態欄高度</string>
     <string name="system_statusbarheight_summ">修改固定高度後需完整重啟生效。</string>
     <string name="system_statusbar_content_vertical_offset_title">垂直位移</string>
     <string name="system_statusbar_content_vertical_offset_summ">僅移動內容，不改變狀態列高度。</string>
@@ -82,7 +81,7 @@
     <string name="system_calendar_app_summ">點擊通知抽屜上方的日期時開啟所選應用</string>
     <string name="system_clockseconds_title">顯示秒</string>
     <string name="system_clock_show_ampm_title">顯示時段</string>
-    <string name="system_clock_time_format_title">24小時制</string>
+    <string name="system_clock_time_format_title">強制使用 24 小時制</string>
     <string name="system_clock_leadingzero_title">小時補0</string>
     <string name="system_clock_customformat_enable_title">開啟自定義格式</string>
     <string name="system_clock_customformat_setting_title">設定格式</string>
@@ -129,9 +128,21 @@
     <string name="system_detailednetspeed_secunit_title">網速隱藏 B/s 單位</string>
     <string name="system_netspeed_fontsize_title">網速字體大小</string>
     <string name="system_netspeed_use_clock_style_title">文字樣式與狀態列時鐘保持一致</string>
+    <string name="system_netspeed_clock_style_size_summ">雙排狀態列和詳細網速的字級可單獨調整。</string>
     <string name="system_netspeed_rowspacing_title">雙排網速行距</string>
     <string name="system_netspeed_rowspacing_summ">調整上傳與下載兩行之間的距離，修改後需重新啟動系統介面</string>
-    <string name="system_netspeed_prerequisite_note">請先在手機系統設定中開啟「顯示即時網路速度」</string>
+    <string name="system_show_network_speed_title">顯示即時網路速度</string>
+    <string name="system_smallest_width_title">最小寬度</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">請輸入 %1$d–%2$d dp</string>
+    <string name="system_contrast_title">對比度</string>
+    <string name="system_contrast_unavailable">目前系統無法開啟對比度設定。</string>
+    <string name="system_display_write_failed">系統無法套用此設定。</string>
+    <string-array name="system_contrast_levels">
+        <item>標準</item>
+        <item>中</item>
+        <item>高</item>
+    </string-array>
     <string name="system_statusbarcontrols_title">狀態列手勢</string>
     <string name="system_statusbarcontrols_summ">滑動雙擊時執行所選動作</string>
     <string name="system_statusbarcontrols_sens_title">調整靈敏度</string>
@@ -294,8 +305,7 @@
     <string name="system_hidelsclock_summ">移除包含時鐘、數據和其他數據的頂部區域</string>
     <string name="system_hidelshint_title">隱藏解鎖提示</string>
     <string name="system_nosos_title">移除緊急呼叫</string>
-    <string name="system_lswallpaper_title">將壁紙應用到任意應用</string>
-    <string name="system_lswallpaper_summ">讓第三方應用能夠設置鎖屏壁紙。必須安裝主題應用並給予其儲存訪問權限。</string>
+    <string name="system_lswallpaper_title">允許第三方應用程式設定鎖定畫面桌布</string>
     <string name="system_taptounlock_title">點擊解鎖</string>
     <string name="system_taptounlock_summ">點擊螢幕底部鎖屏區域解鎖設備</string>
     <string name="system_dttosleep_title">雙擊熄屏</string>
@@ -708,7 +718,6 @@
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">百分比符號上下偏移量</string>
     <string name="system_statusbar_dualsimin2rows_title">雙排訊號欄</string>
     <string name="system_statusbar_dualrows_title">雙排狀態欄</string>
-    <string name="system_statusbar_dualrows_summ">狀態欄高度建議值34–40，上邊距建議值2</string>
     <string name="system_statusbar_dualsimin2rows_style_title">圖示樣式</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">右側間距</string>
     <string name="system_statusbar_mobiletype_single_title">行動網路類型單獨顯示</string>
@@ -721,7 +730,6 @@
     <string name="system_statusbar_topmargin_val_title">上邊距大小</string>
     <string name="system_statusbar_topmargin_unset_lockscreen_title">不修改鎖屏狀態欄</string>
     <string name="system_statusbaricons_atleft_title">系統圖示移至左側顯示</string>
-    <string name="system_statusbaricons_atsecondrow_title">系統圖示移到第2排顯示</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">移動信號和Wi-Fi移至左側顯示</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">交換移動信號和Wi-Fi位置</string>
     <string name="system_statusbaricons_swap_batteryicon_percentage_title">交換電池的圖示和百分比位置</string>
@@ -877,10 +885,16 @@
     <string name="system_statusbar_clock_chip_startcolor_title">開始顏色</string>
     <string name="system_statusbar_clock_chip_title">在時間後方顯示彩色泡泡</string>
     <string name="system_statusbar_clock_chip_verticalpadding_title">垂直邊距</string>
-    <string name="system_statusbar_clock_spread2rows_title">時鐘跨兩排顯示</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">無瀏海裝置的左側寬度</string>
-    <string name="system_statusbar_enable_weather_param_title">格式中使用 tq 顯示天氣</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">下欄左側寬度比例</string>
+    <string name="system_statusbar_netspeed_lower_title">將網速移至下欄</string>
+    <string name="system_statusbar_enable_weather_param_title">啟用日期與時鐘天氣</string>
+    <string name="system_weather_tq_source_summary">在通知中心的日期格式中加入 tq 即可顯示天氣，無須開啟狀態列時鐘自訂。</string>
+    <string name="system_cc_tile_toggle_toast_title">顯示磁貼開關提示</string>
+    <string name="system_cc_tile_toggle_toast_summary">開關狀態實際改變後顯示提示。啟用後需重新啟動系統介面。</string>
+    <string name="system_cc_tile_state_on">%1$s已開啟</string>
+    <string name="system_cc_tile_state_off">%1$s已關閉</string>
     <string name="system_statusbar_iconsize_title">狀態欄圖示大小</string>
+    <string name="system_statusbar_iconsize_summ">同時調整原生圖示、時鐘大小和通知圖示間距。</string>
     <string name="system_statusbar_mobile_digital_signal_in2rows_title">雙 SIM 卡時以雙排顯示</string>
     <string name="system_statusbar_mobile_digital_signal_title">以數字 dBm 格式顯示訊號強度</string>
     <string name="system_statusbar_mobiletype_show_wificonnected_title">Wi-Fi 連線時也顯示</string>
@@ -954,9 +968,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">調整移至左側的整組圖示。100% 使用系統原生大小，修改後需重新啟動系統介面。</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">左側圖示垂直偏移</string>
     <string name="system_statusbar_lefticons_offset_summ">負數上移、正數下移，0 dp 使用原生位置。修改後需重新啟動系統介面。</string>
-    <string name="system_statusbar_duo_title">Duo 三合一圖示</string>
-    <string name="system_statusbar_duo_summ">電量、Wi-Fi 與行動訊號合為一個圖示；雙卡跟隨預設數據卡。</string>
-    <string name="system_statusbar_duo_restart">更改後重新啟動系統介面。Duo 的尺寸與百分比獨立設定；不相容時保留系統圖示。</string>
     <string name="system_statusbar_duo_percent_title">顯示電量百分比</string>
     <string name="system_statusbar_duo_chargingbolt_title">顯示充電閃電</string>
     <string name="system_statusbar_duo_chargingbolt_summ">充電時以閃電替代百分比；關閉後依百分比設定顯示，電量環仍為綠色。</string>
@@ -1056,6 +1067,8 @@
     <string name="prefs_group_screen_timeout">熄屏與充電</string>
     <string name="prefs_group_securitycenter">安全中心</string>
     <string name="prefs_group_sharing">分享與開啟方式</string>
+    <string name="prefs_group_share_menu">分享選單</string>
+    <string name="prefs_group_open_with">開啟方式</string>
     <string name="prefs_group_sidebar">側邊欄</string>
     <string name="prefs_group_signal_text">訊號數字</string>
     <string name="prefs_group_spacing">間距與對齊</string>
@@ -1318,7 +1331,7 @@
     <string name="settings_category_system">螢幕與鎖定畫面</string>
     <string name="settings_animation_scales">系統動畫速度</string>
     <string name="settings_background_capture">背景與截圖</string>
-    <string name="settings_battery_customization">自訂電池樣式</string>
+    <string name="settings_battery_customization">自訂</string>
     <string name="settings_battery_device">電池與裝置狀態</string>
     <string name="settings_bounds">間距與邊距</string>
     <string name="settings_capture">螢幕截圖</string>
@@ -1328,6 +1341,7 @@
     <string name="settings_install_updates">安裝與更新</string>
     <string name="settings_keywords_dock">Dock 底欄 程式塢</string>
     <string name="settings_keywords_heads_up">橫幅 浮動通知 彈出通知</string>
+    <string name="settings_keywords_battery_style">Duo 三合一 iOS 電池</string>
     <string name="settings_keywords_indicator">Home Indicator 手勢條 小白條</string>
     <string name="settings_keywords_keyboard">IME Gboard 鍵盤 輸入法 留白</string>
     <string name="settings_keywords_recents">最近使用 多工 Deck 卡片</string>
@@ -1367,4 +1381,27 @@
     <string name="a14_app_filter_system">系統應用程式</string>
     <string name="a14_app_filter_third_party">第三方應用程式</string>
     <string name="a14_app_filter_empty">找不到符合條件的應用程式。</string>
+    <string name="system_statusbar_layout_mode_title">版面模式</string>
+    <string name="system_statusbar_layout_height_title">高度</string>
+    <string name="system_statusbar_single_height_title">單排狀態列高度</string>
+    <string name="system_statusbar_single_height_custom">自訂單排高度</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">單排內容垂直位移</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">雙排內容垂直位移</string>
+    <string name="system_statusbar_battery_reading_start_spacing">與前一項的間距</string>
+    <string name="system_statusbar_battery_reading_end_spacing">與後一項的間距</string>
+    <string name="system_statusbar_dualrows_height_title">雙排狀態列總高度</string>
+    <string name="system_statusbar_dualrows_upper_height_title">上排高度</string>
+    <string name="system_statusbar_dualrows_lower_height_title">下排高度</string>
+    <string name="system_statusbar_dualrows_gap_title">上下排間距</string>
+    <string name="system_statusbar_dualrows_height_note">上排＋下排＋間距。調整總高度會同步調整上下排，保留間距。</string>
+    <string name="system_statusbar_dualrows_reset_height">還原雙排預設高度</string>
+    <string name="system_statusbar_dualrows_restart_device">切換單排或雙排後須重新啟動手機。</string>
+    <string name="system_statusbar_dualrows_icons_row_title">系統圖示所在欄（訊號、Wi-Fi 和電量樣式）</string>
+    <string name="array_battery_current_voltage">電流與電壓</string>
+    <string name="array_battery_voltage">電壓</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">電池資訊所在欄</string>
+    <string name="system_statusbar_dualrows_clock_row_title">時鐘所在欄</string>
+    <string name="system_statusbar_dualrows_lower">下排</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">通知圖示所在欄</string>
+    <string name="system_statusbar_dualrows_upper">上排</string>
 </resources>

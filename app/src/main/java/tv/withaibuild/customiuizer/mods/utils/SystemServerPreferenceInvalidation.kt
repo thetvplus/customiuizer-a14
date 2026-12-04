@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Binder
 import tv.withaibuild.customiuizer.PrefsProvider
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.DualStatusBarHeight
 import tv.withaibuild.customiuizer.utils.CommittedAutomationPreferences
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResources
@@ -25,7 +26,7 @@ import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResources
  * - Bulk: Intent carries no values, only a bulk marker.
  * - Only trusted sender (module app) is accepted.
  * - system_server reads its RemotePreferences; installed height resources can additionally
- *   read one confirmed scalar from the non-exported, system-only settings provider. This
+ *   read confirmed height settings from the non-exported, system-only settings provider. This
  *   avoids frameworks that acknowledge changes but retain a stale hook-side cache.
  * - system_server never writes back to RemotePreferences (one-way, no feedback loop).
  * - Installed once per process lifetime; no polling and no timers.
@@ -73,7 +74,8 @@ object SystemServerPreferenceInvalidation {
 
                 val key = intent.getStringExtra(EXTRA_KEY)
                 if (key == null || !isValidKey(key)) return@guarded
-                val height = if (key == "pref_key_" + StatusBarHeightConfig.PREF_KEY)
+                val height = if (key == "pref_key_" + StatusBarHeightConfig.PREF_KEY ||
+                    key == "pref_key_" + DualStatusBarHeight.DIMENSIONS_PREF)
                     StatusBarHeightResources.committedPreference(context) else emptyMap()
                 val automation = committedAutomation(context, key) ?: return@guarded
                 bootstrap.refreshRemoteKey(key, height + automation + committedWindowBlur(context, key))

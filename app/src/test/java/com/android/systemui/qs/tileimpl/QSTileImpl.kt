@@ -1,10 +1,11 @@
 package com.android.systemui.qs.tileimpl
 
 import android.view.View
+import com.android.systemui.plugins.qs.QSTile.BooleanState
+import org.robolectric.RuntimeEnvironment
 
 /** Selected A14 tile contract; the real queue/renderer remains a device check. */
 class QSTileImpl(private val spec: String = "night", state: Int = 2) {
-    class State(@JvmField var state: Int)
     class Host {
         var collapses=0
         var failure: RuntimeException?=null
@@ -15,10 +16,13 @@ class QSTileImpl(private val spec: String = "night", state: Int = 2) {
     @JvmField var mPendingShowStateMessage=false
     @JvmField var mClickEventId=0
     var stateFailure: RuntimeException?=null
-    private val current=State(state)
+    @JvmField val mContext = RuntimeEnvironment.getApplication()
+    private val current = BooleanState(state)
     var nativeClicks=0
     var headerMessages=0
-    fun getState(): State { stateFailure?.let { throw it };return current }
+    fun getState(): BooleanState { stateFailure?.let { throw it };return current }
+    fun getTileLabel(): CharSequence = "Night mode"
+    fun handleRefreshState(arg: Any?) { if (arg is Boolean) current.value = arg }
     fun getTileSpec()=spec
     fun click(view: View?) { nativeClicks++;mClickEventId++;mPendingShowStateMessage=true }
     var stateCallbacks=0

@@ -18,9 +18,10 @@ import tv.withaibuild.customiuizer.utils.PrefMap
 @Config(sdk = [34], application = android.app.Application::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class IosBatteryInkTest {
+    private val testPalette = IosBatteryPalette(listOf(Color.WHITE, Color.WHITE, Color.RED, Color.YELLOW, Color.GREEN, Color.GREEN))
     private fun fillColor(ink: IosBatteryInk) = org.robolectric.util.ReflectionHelpers.getField<android.graphics.Paint>(ink, "fill").color
     private fun update(ink: IosBatteryInk, level: Int, saver: Boolean = false, low: Boolean = false, charging: Boolean = false) =
-        ink.update(level, Color.WHITE, Color.RED, Color.YELLOW, Color.GREEN, saver, low, charging)
+        ink.update(level, Color.WHITE, IosBatteryState.resolve(level, saver, low, charging, false), testPalette)
 
     @Test fun saverAndLowStateHavePriorityOverChargingWithoutLosingNativeColors() {
         val ink = IosBatteryInk()
@@ -64,19 +65,38 @@ class IosBatteryInkTest {
             assertEquals(Color.TRANSPARENT, bitmap.getPixel(5, 5))
         } finally { bitmap.recycle() }
     }
-    @Test fun chargingGlyphRemainsOwnedByTheNativeParentOverlay() {
+
+    @Test fun inlineNumberAndChargingMarkPunchThroughTheFill() {
         val view = View(RuntimeEnvironment.getApplication()).apply { layout(0, 0, 88, 44) }
         val ink = IosBatteryInk().apply { active = true }
-        val images = listOf(false, true).map { charging ->
+        val counts = listOf(false to false, true to false, true to true).map { (inline, bolt) ->
             val bitmap = Bitmap.createBitmap(88, 44, Bitmap.Config.ARGB_8888)
             try {
-                ink.update(50, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, false, false, charging)
+                ink.update(100, Color.WHITE, IosBatteryState.NORMAL, testPalette, inline, bolt)
                 assertTrue(ink.draw(Canvas(bitmap), view))
-                IntArray(88 * 44).also { bitmap.getPixels(it, 0, 88, 0, 0, 88, 44) }
+                val pixels = IntArray(88 * 44)
+                bitmap.getPixels(pixels, 0, 88, 0, 0, 88, 44)
+                pixels.count { Color.alpha(it) >= 240 }
             } finally { bitmap.recycle() }
         }
-        assertArrayEquals("The parent supplies the charging glyph; only native colors may change here", images[0], images[1])
+        assertNotEquals(counts[0], counts[1])
+        assertNotEquals(counts[1], counts[2])
     }
+
+    @Test fun configuredColorsAndNativeStatePrecedenceRemainIndependent() {
+        val prefs = PrefMap().apply {
+            put("system_statusbar_ios_battery_color_full", Color.CYAN)
+            put("system_statusbar_ios_battery_color_quick", Color.MAGENTA)
+        }
+        val palette = IosBatteryPalette.read(prefs)
+        fun state(saver: Boolean = false, low: Boolean = false, charging: Boolean = false, quick: Boolean = false) =
+            IosBatteryState.resolve(100, saver, low, charging, quick)
+        assertEquals(Color.CYAN, palette.color(state(), Color.WHITE))
+        assertEquals(Color.MAGENTA, palette.color(state(charging = true, quick = true), Color.WHITE))
+        assertEquals(IosBatteryState.LOW, state(low = true, charging = true, quick = true))
+        assertEquals(IosBatteryState.SAVER, state(saver = true, low = true, charging = true, quick = true))
+    }
+
     @Test fun disabledAndConflictingPresentationOwnersCannotInstallTheBatteryStyle() {
         val prefs = PrefMap()
         assertFalse(IosStatusBarBatteryFeature.evaluateEnabled(prefs))

@@ -32,8 +32,8 @@ internal class DeviceInfoMonitorState {
 
     val consecutiveFailCount = AtomicInteger(0)
 
-    private val lastBattery = AtomicReference(IconState(false, ""))
-    private val lastTemp = AtomicReference(IconState(false, ""))
+    private val lastBattery = AtomicReference<IconState?>()
+    private val lastTemp = AtomicReference<IconState?>()
 
     /**
      * Start a new handler generation. Returns the id that the new background and main handlers
@@ -46,8 +46,8 @@ internal class DeviceInfoMonitorState {
         val next = handlerIdGenerator.incrementAndGet()
         activeBgHandlerId = next
         activeMainHandlerId = next
-        lastBattery.set(IconState(false, ""))
-        lastTemp.set(IconState(false, ""))
+        lastBattery.set(null)
+        lastTemp.set(null)
         return next
     }
 
@@ -76,8 +76,8 @@ internal class DeviceInfoMonitorState {
     fun stop() {
         activeBgHandlerId = -1
         activeMainHandlerId = -1
-        lastBattery.set(IconState(false, ""))
-        lastTemp.set(IconState(false, ""))
+        lastBattery.set(null)
+        lastTemp.set(null)
     }
 
     /**
@@ -111,9 +111,8 @@ internal class DeviceInfoMonitorState {
      */
     fun shouldPublish(handlerId: Long, type: Int, show: Boolean, text: String): Boolean {
         if (!isActiveMain(handlerId)) return false
-        val new = IconState(show, text)
         val current = if (type == 91) lastBattery.get() else lastTemp.get()
-        return current != new
+        return current == null || current.show != show || current.text != text
     }
 
     /**
@@ -137,6 +136,6 @@ internal class DeviceInfoMonitorState {
      */
     fun getLastPublished(type: Int): Pair<Boolean, String> {
         val state = if (type == 91) lastBattery.get() else lastTemp.get()
-        return state.show to state.text
+        return if (state == null) false to "" else state.show to state.text
     }
 }

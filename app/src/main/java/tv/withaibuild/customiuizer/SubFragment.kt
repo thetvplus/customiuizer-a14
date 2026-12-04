@@ -167,6 +167,17 @@ open class SubFragment : PreferenceFragmentBase() {
         highlightKey = null
     }
 
+    internal fun redirectHiddenHighlight(to: String) {
+        val original = highlightKey?.let { findPreference<Preference>(it) } ?: return
+        var ancestor: Preference? = original
+        while (ancestor != null && ancestor.isVisible) ancestor = ancestor.parent
+        if (ancestor == null) return
+        val target = findPreference<Preference>(to) as? PreferenceState ?: return
+        original.extras.remove("ui.highlight")
+        highlightKey = to
+        target.applyHighlight()
+    }
+
     /** Editors explicitly persist their own draft; navigation and ordinary settings need no view traversal. */
     open fun saveSharedPrefs() = Unit
     open fun loadSharedPrefs() = Unit

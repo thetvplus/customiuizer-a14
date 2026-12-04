@@ -82,11 +82,11 @@
     <string name="system_batteryindicator_lowlevel_title">低电量水平</string>
     <string name="system_batteryindicator_test_title">测试</string>
     <string name="system_batteryindicator_test_summ">未充电时显示电量条</string>
-    <string name="system_statusbarheight_title">状态栏高度</string>
     <string name="system_statusbarheight_summ">修改固定高度后需完整重启生效。</string>
     <string name="system_statusbar_content_vertical_offset_title">垂直偏移</string>
     <string name="system_statusbar_content_vertical_offset_summ">仅移动内容，不改变状态栏高度。</string>
     <string name="system_statusbar_iconsize_title">图标大小</string>
+    <string name="system_statusbar_iconsize_summ">同时调整原生图标、时钟大小和通知图标间距。</string>
     <string name="system_statusbarcolor_title">背景色同步</string>
     <string name="system_statusbarcolor_summ">尽量将状态栏和应用操作栏的背景颜色保持一致</string>
     <string name="system_statusbarcolor_apps_title">黑名单</string>
@@ -104,7 +104,7 @@
     <string name="system_statusbar_clock_chip_endcolor_title">结束颜色</string>
     <string name="system_statusbar_clock_chip_customtextcolor_title">自定义文字颜色</string>
     <string name="system_statusbar_clock_chip_orientation_vertical_title">垂直渐变</string>
-    <string name="system_clock_time_format_title">24小时制</string>
+    <string name="system_clock_time_format_title">强制使用 24 小时制</string>
     <string name="system_clock_fixedwidth_summ">建议显示秒时才调整宽度</string>
     <string name="system_statusbar_clock_align_title">水平对齐</string>
     <string name="system_clock_leadingzero_title">小时补0</string>
@@ -152,8 +152,20 @@
     <string name="system_netspeed_fontsize_title">网速字体大小</string>
     <string name="system_netspeed_rowspacing_title">双排网速行间距</string>
     <string name="system_netspeed_rowspacing_summ">调整上传与下载两行之间的距离，修改后需重启系统界面</string>
-    <string name="system_netspeed_prerequisite_note">需先在手机系统设置中开启“显示实时网速”</string>
+    <string name="system_show_network_speed_title">显示实时网速</string>
+    <string name="system_smallest_width_title">最小宽度</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">请输入 %1$d–%2$d dp</string>
+    <string name="system_contrast_title">对比度</string>
+    <string name="system_contrast_unavailable">当前系统无法打开对比度设置。</string>
+    <string name="system_display_write_failed">系统未能应用此设置。</string>
+    <string-array name="system_contrast_levels">
+        <item>标准</item>
+        <item>中</item>
+        <item>高</item>
+    </string-array>
     <string name="system_netspeed_use_clock_style_title">文字样式与状态栏时钟保持一致</string>
+    <string name="system_netspeed_clock_style_size_summ">双排状态栏和详细网速的字号可单独调整。</string>
     <string name="system_statusbarcontrols_title">状态栏手势</string>
     <string name="system_statusbarcontrols_summ">滑动、双击与长按时执行所选动作</string>
     <string name="system_statusbarcontrols_sens_title">调整灵敏度</string>
@@ -788,8 +800,7 @@
     <string name="launcher_closedrawer_title">启动应用后关闭抽屉</string>
     <string name="system_networkindicator_wifi_title">隐藏 Wi-Fi 网络活动指示器</string>
     <string name="system_networkindicator_mobile_title">隐藏移动网络活动指示器</string>
-    <string name="system_lswallpaper_title">将壁纸应用到任意应用</string>
-    <string name="system_lswallpaper_summ">让第三方应用能够设置锁屏壁纸。必须安装主题应用并给予其存储访问权限。</string>
+    <string name="system_lswallpaper_title">允许第三方应用设置锁屏壁纸</string>
     <string name="system_betterpopups_center_title">居中显示</string>
     <string name="launcher_pinch_title">双指捏合</string>
     <string name="launcher_spread_title">双指展开</string>
@@ -803,10 +814,14 @@
     <string name="various_batteryoptimization_title">电池优化</string>
     <string name="system_statusbaricons_atright_title">强制系统图标显示在状态栏</string>
     <string name="system_statusbaricons_atleft_title">系统图标移至左侧显示</string>
-    <string name="system_statusbaricons_atsecondrow_title">系统图标移到第2排显示</string>
     <string name="system_statusbar_mobile_signal_cat_title">移动网络标识</string>
     <string name="system_statusbar_clocktweak_title">时钟</string>
-    <string name="system_statusbar_enable_weather_param_title">格式中使用tq显示天气信息</string>
+    <string name="system_statusbar_enable_weather_param_title">启用日期和时钟天气</string>
+    <string name="system_weather_tq_source_summary">在通知中心的日期格式中加入 tq 即可显示天气，无需开启状态栏时钟自定义。</string>
+    <string name="system_cc_tile_toggle_toast_title">显示磁贴开关提示</string>
+    <string name="system_cc_tile_toggle_toast_summary">开关状态实际改变后显示一条提示。启用后需重启系统界面。</string>
+    <string name="system_cc_tile_state_on">%1$s已开启</string>
+    <string name="system_cc_tile_state_off">%1$s已关闭</string>
     <string name="system_statusbaricons_change_position_title">图标位置</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">移动信号和Wi-Fi移至左侧显示</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">交换移动信号和Wi-Fi位置</string>
@@ -835,7 +850,6 @@
     <string name="system_statusbar_batterytempandcurrent_temp_decimal_title">温度总显示成小数</string>
     <string name="system_statusbar_dualsimin2rows_title">双排信号栏</string>
     <string name="system_statusbar_dualrows_title">双排状态栏</string>
-    <string name="system_statusbar_dualrows_summ">状态栏高度建议值34–40，上边距建议值2</string>
     <string name="system_statusbar_dualsimin2rows_style_title">图标样式</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">右侧间距</string>
     <string name="system_statusbar_mobile_digital_signal_title">信号强度数字化显示</string>
@@ -847,8 +861,8 @@
     <string name="system_statusbar_mobiletype_single_verticaloffset">上下偏移量</string>
     <string name="system_statusbar_mobiletype_single_bold_title">加粗</string>
     <string name="system_statusbar_dualrows_firstrow_horizmargin_title">第一排水平边距</string>
-    <string name="system_statusbar_clock_spread2rows_title">时钟跨双排显示</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">全面屏设备下左侧宽度占比</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">下栏左侧宽度占比</string>
+    <string name="system_statusbar_netspeed_lower_title">网速移至下栏</string>
     <string name="system_statusbar_horizmargin_title">状态栏水平边距</string>
     <string name="system_statusbar_topmargin_title">状态栏上边距</string>
     <string name="system_statusbar_topmargin_val_title">上边距大小</string>
@@ -964,9 +978,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">调整移至左侧的整组图标，100% 使用系统尺寸。修改后需重启系统界面。</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">左侧图标垂直偏移</string>
     <string name="system_statusbar_lefticons_offset_summ">负值向上，正值向下，0 保持系统对齐。修改后需重启系统界面。</string>
-    <string name="system_statusbar_duo_title">Duo 三合一图标</string>
-    <string name="system_statusbar_duo_summ">电量、Wi-Fi 与蜂窝信号合为一个图标；双卡跟随默认数据卡。</string>
-    <string name="system_statusbar_duo_restart">更改后重启系统界面。Duo 的尺寸与百分比独立设置；不兼容时保留系统图标。</string>
     <string name="system_statusbar_duo_percent_title">显示电量百分比</string>
     <string name="system_statusbar_duo_chargingbolt_title">显示充电闪电</string>
     <string name="system_statusbar_duo_chargingbolt_summ">充电时用闪电替代百分比；关闭后按百分比设置显示，电量环仍为绿色。</string>
@@ -1066,6 +1077,8 @@
     <string name="prefs_group_screen_timeout">息屏与充电</string>
     <string name="prefs_group_securitycenter">手机管家</string>
     <string name="prefs_group_sharing">分享与打开方式</string>
+    <string name="prefs_group_share_menu">分享菜单</string>
+    <string name="prefs_group_open_with">打开方式</string>
     <string name="prefs_group_sidebar">侧边栏</string>
     <string name="prefs_group_signal_text">信号数字</string>
     <string name="prefs_group_spacing">间距与对齐</string>
@@ -1328,7 +1341,7 @@
     <string name="settings_category_system">屏幕与锁屏</string>
     <string name="settings_animation_scales">系统动画速度</string>
     <string name="settings_background_capture">背景与截图</string>
-    <string name="settings_battery_customization">自定义电池样式</string>
+    <string name="settings_battery_customization">自定义</string>
     <string name="settings_battery_device">电池与设备状态</string>
     <string name="settings_bounds">间距与边距</string>
     <string name="settings_capture">截图</string>
@@ -1338,6 +1351,7 @@
     <string name="settings_install_updates">安装与更新</string>
     <string name="settings_keywords_dock">Dock 底栏 程序坞</string>
     <string name="settings_keywords_heads_up">横幅 悬浮通知 弹窗</string>
+    <string name="settings_keywords_battery_style">Duo 三合一 iOS 电池</string>
     <string name="settings_keywords_indicator">Home Indicator 小白条 手势条</string>
     <string name="settings_keywords_keyboard">IME Gboard 键盘 输入法 留白</string>
     <string name="settings_keywords_recents">最近任务 多任务 Deck 卡片</string>
@@ -1377,4 +1391,27 @@
     <string name="a14_app_filter_system">系统应用</string>
     <string name="a14_app_filter_third_party">第三方应用</string>
     <string name="a14_app_filter_empty">没有符合条件的应用。</string>
+    <string name="system_statusbar_layout_mode_title">布局模式</string>
+    <string name="system_statusbar_layout_height_title">高度</string>
+    <string name="system_statusbar_single_height_title">单排状态栏高度</string>
+    <string name="system_statusbar_single_height_custom">自定义单排高度</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">单排内容垂直偏移</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">双排内容垂直偏移</string>
+    <string name="system_statusbar_battery_reading_start_spacing">与前一项的间距</string>
+    <string name="system_statusbar_battery_reading_end_spacing">与后一项的间距</string>
+    <string name="system_statusbar_dualrows_height_title">双排状态栏总高</string>
+    <string name="system_statusbar_dualrows_upper_height_title">上栏高度</string>
+    <string name="system_statusbar_dualrows_lower_height_title">下栏高度</string>
+    <string name="system_statusbar_dualrows_gap_title">上下栏间距</string>
+    <string name="system_statusbar_dualrows_height_note">上栏＋下栏＋间距。调整总高会联动上下栏，保留间距。</string>
+    <string name="system_statusbar_dualrows_reset_height">恢复双排默认高度</string>
+    <string name="system_statusbar_dualrows_clock_row_title">时间所在栏</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">通知图标所在栏</string>
+    <string name="system_statusbar_dualrows_icons_row_title">系统图标所在栏（信号、Wi-Fi 和电量样式）</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">电池信息所在栏</string>
+    <string name="system_statusbar_dualrows_upper">上栏</string>
+    <string name="system_statusbar_dualrows_lower">下栏</string>
+    <string name="array_battery_voltage">电压</string>
+    <string name="array_battery_current_voltage">电流和电压</string>
+    <string name="system_statusbar_dualrows_restart_device">切换单排或双排后需重启手机。</string>
 </resources>

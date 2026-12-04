@@ -52,10 +52,10 @@ internal object IosRecentsDeckHooks {
         val headerConfig=DeckHeaderConfig.read(prefs)
         val motion=if(prefs.getBoolean(DeckMotion.KEY,true)) optionalMotion { DeckMotion.create(api) } else null
         val radius=if(profile==DeckLauncherProfile.LEGACY) DeckRadiusHandoff() else null
-        // Only a native WindowElement update can admit a Surface correction.
+        // The active WindowElement frame owns card alignment and any Surface correction.
         // Reuse a bounded stack on its UI thread, including nested native calls;
         // afterAlways drops every owner reference on success and failure.
-        val surfaces=ThreadLocal<ArrayList<DeckOwner?>>()
+        val frames=ThreadLocal<ArrayList<DeckOwner.Card?>>()
         val latest=AtomicReference(WeakReference<DeckOwner>(null))
         val gesture=DeckGestureBoundary()
         fun quickSwitch(value: Boolean) {
@@ -241,9 +241,10 @@ internal object IosRecentsDeckHooks {
             }
         }
         after(api.intercept) {
-            val active=owner(it.getThisObject()) ?: return@after
             val event=it.getArg(0) as MotionEvent
-            if(active.allowed && event.actionMasked==MotionEvent.ACTION_DOWN) {
+            if(event.actionMasked!=MotionEvent.ACTION_DOWN) return@after
+            val active=owner(it.getThisObject()) ?: return@after
+            if(active.allowed) {
                 active.router.begin(event,it.getResult()==true,active.hit(event.x,event.y)?.geometry)
                 it.setResult(true)
             }
@@ -287,14 +288,7 @@ internal object IosRecentsDeckHooks {
             val presentation=(XposedHelpers.getAdditionalInstanceField(frame.getArg(0),OPENING_SURFACE) as? WeakReference<DeckOpenAlignment.Surface>)?.get()
             presentation?.update(frame.getArg(12) as RectF,frame.getArg(13) as Float)
         } }
-        before(api.alignOpen) {
-            val selected=card(it.getArg(0)) ?: return@before
-            if(selected.owner.allowed) {
-                if(surfaces.get()?.lastOrNull()!==selected.owner)
-                    selected.owner.alignOpening(selected,it.getArg(1) as RectF,it.getArg(2) as RectF,it.getArg(3) as Float,it.getArg(4) as Float)
-                it.returnAndSkip(null)
-            }
-        }
+        entries.add(api.alignOpen to openingAlignmentHook(frames))
         before(api.alignClose) {
             val selected=card(it.getArg(0)) ?: return@before
             if(selected.owner.allowed) {
@@ -322,7 +316,7 @@ internal object IosRecentsDeckHooks {
             })
         }
         api.windowElement?.let { window ->
-            entries.add(window.update to windowUpdateHook(window,surfaces))
+            entries.add(window.update to windowUpdateHook(window,frames))
             around(window.closing,always=true,
                 before={ quickSwitch(false); latest.get().get()?.beginTransition(true) },
                 after={
@@ -363,7 +357,7 @@ internal object IosRecentsDeckHooks {
                     }
                 })
         }
-        api.surfaceOcclusion?.let { entries.add(it.calculate to surfaceOcclusionHook(it,surfaces)) }
+        api.surfaceOcclusion?.let { entries.add(it.calculate to surfaceOcclusionHook(it,frames)) }
         entries.add(api.gesturePose to gesturePoseHook(api))
         entries.add(api.rebaseScroll to scrollRebaseHook())
         around(api.navToRecents,always=true,
@@ -403,9 +397,23 @@ internal object IosRecentsDeckHooks {
         return PreparedHookBatch().install(entries)
     }
 
-    internal fun windowUpdateHook(window: DeckWindowApi,surfaces: ThreadLocal<ArrayList<DeckOwner?>>): MethodHook = paired(
+    internal fun openingAlignmentHook(frames: ThreadLocal<ArrayList<DeckOwner.Card?>>): MethodHook = object : MethodHook() {
+        override fun before(callback: BeforeHookCallback) = ModuleHelper.guarded {
+            val selected = card(callback.getArg(0)) ?: return@guarded
+            val owner = selected.owner
+            if (!owner.allowed) return@guarded
+            // WindowElement synchronously asks RecentsView to align this same card again.
+            if (frames.get()?.lastOrNull() !== selected || !owner.isOpening(selected)) {
+                owner.alignOpening(selected, callback.getArg(1) as RectF, callback.getArg(2) as RectF,
+                    callback.getArg(3) as Float, callback.getArg(4) as Float)
+            }
+            callback.returnAndSkip(null)
+        }
+    }
+
+    internal fun windowUpdateHook(window: DeckWindowApi,frames: ThreadLocal<ArrayList<DeckOwner.Card?>>): MethodHook = paired(
         beforeBlock=before@ {
-            val scope=surfaces.get() ?: ArrayList<DeckOwner?>(2).also(surfaces::set)
+            val scope=frames.get() ?: ArrayList<DeckOwner.Card?>(2).also(frames::set)
             scope.add(null)
             val element=it.getThisObject()!!
             // startInMainThread can synchronously draw before animTo stores
@@ -427,22 +435,25 @@ internal object IosRecentsDeckHooks {
             val current=it.getArg(1) as RectF
             if(!active.alignOpening(selected,window.start(element),current,progress,
                 ((.4f-progress)/.4f).coerceIn(0f,1f))) return@before
+            scope[scope.lastIndex]=selected
+            if (!active.openingHasPredecessor) return@before
             // getRotationRect uses currentRectFParams even if the new
             // animation's first synchronous frame uses a pending receipt.
             val nativeParams=if(pending==null) params else window.current(element) ?: params
-            if(active.prepareOpeningSurface(window.rotation(nativeParams),current,it.getArg(6) as RectF))
-                scope[scope.lastIndex]=active
+            active.prepareOpeningSurface(window.rotation(nativeParams),current,it.getArg(6) as RectF)
         },
-        afterBlock={ surfaces.get()?.let { scope -> if(scope.isNotEmpty()) scope.removeAt(scope.lastIndex) } },
+        afterBlock={ frames.get()?.let { scope -> if(scope.isNotEmpty()) scope.removeAt(scope.lastIndex) } },
         always=true)
 
-    internal fun surfaceOcclusionHook(surface: DeckSurfaceOcclusion,surfaces: ThreadLocal<ArrayList<DeckOwner?>>): MethodHook =
+    internal fun surfaceOcclusionHook(surface: DeckSurfaceOcclusion,frames: ThreadLocal<ArrayList<DeckOwner.Card?>>): MethodHook =
         object: MethodHook() {
             override fun after(callback: AfterHookCallback)=ModuleHelper.guarded {
                 if(callback.getThrowable()!=null) return@guarded
                 val result=callback.getResult() ?: return@guarded
-                val active=surfaces.get()?.lastOrNull()
-                val clipped=if(active!=null) {
+                val selected=frames.get()?.lastOrNull()
+                val clipped=if(selected!=null) {
+                    val active=selected.owner
+                    if (!active.openingSurfaceReady || !active.isOpening(selected)) return@guarded
                     surface.apply(active,callback.getThisObject()!!,callback.getArg(0)!!,callback.getArg(4) as Int,result)
                 } else {
                     @Suppress("UNCHECKED_CAST")

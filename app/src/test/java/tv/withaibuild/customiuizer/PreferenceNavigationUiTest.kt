@@ -74,6 +74,7 @@ import org.robolectric.util.ReflectionHelpers
 import tv.withaibuild.customiuizer.mods.GlobalActions
 import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
 import tv.withaibuild.customiuizer.prefs.CheckBoxPreferenceEx
+import tv.withaibuild.customiuizer.prefs.ScreenDisplay
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.prefs.SeekBarPreference
@@ -155,7 +156,7 @@ class PreferenceNavigationUiTest {
             .putBoolean("pref_key_system_island_media", true).apply()
         Helpers.getAllMods(activity, true)
         val standaloneKeys = Helpers.allModsList.filter { it.page != null }.mapNotNull { it.sub }.toSet()
-        assertEquals("All standalone page entries must be indexed", 37, standaloneKeys.size)
+        assertEquals("All standalone page entries must be indexed", 36, standaloneKeys.size)
         val visited = mutableSetOf<String>()
         capturePage("home")
         for (key in arrayOf("pref_key_system", "pref_key_launcher", "pref_key_controls", "pref_key_various")) {
@@ -198,6 +199,31 @@ class PreferenceNavigationUiTest {
             assertPreferencePageVisible(currentPage())
         }
         assertEquals(standaloneKeys, visited)
+    }
+
+    @Test
+    fun batteryStyleKeepsOneActiveOptionGroupAndPreservesOtherStyleParameters() {
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        prefs.edit().putInt("pref_key_system_statusbar_duo_size", 23)
+            .putBoolean("pref_key_system_statusbar_duo", true).apply()
+        openSettingsPage("pref_key_system", "pref_key_system_cat_statusbar")
+        val status = currentPage() as SubFragment
+        requireNotNull(status.findPreference<Preference>("pref_key_system_statusbar_batterystyle_cat")).performClick()
+        settleNavigation()
+        val page = currentPage() as SubFragment
+        val choice = requireNotNull(page.findPreference<ListPreference>("pref_key_system_statusbar_battery_presentation"))
+        fun isVisible(style: String) = requireNotNull(
+            page.findPreference<Preference>("pref_key_system_statusbar_battery_options_$style")).isVisible
+        assertEquals("duo", choice.value)
+        assertTrue(isVisible("duo"))
+        assertFalse(isVisible("ios"))
+        assertTrue(choice.callChangeListener("ios"))
+        assertFalse(isVisible("duo"))
+        assertTrue(isVisible("ios"))
+        assertFalse(isVisible("classic"))
+        assertTrue(prefs.getBoolean("pref_key_system_statusbar_ios_battery", false))
+        assertFalse(prefs.getBoolean("pref_key_system_statusbar_duo", true))
+        assertEquals(23, prefs.getInt("pref_key_system_statusbar_duo_size", 0))
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -442,6 +468,36 @@ class PreferenceNavigationUiTest {
         }
     }
 
+    @Test fun screenOffersSmallestWidthAndNativeContrastWithDeveloperOptionsOff() {
+        val developerMode = Settings.Global.DEVELOPMENT_SETTINGS_ENABLED
+        Settings.Global.putInt(activity.contentResolver, developerMode, 0)
+        openSettingsPage("pref_key_system", "pref_key_system_cat_screen")
+        val transport = MaintenanceTransport(activity.baseContext)
+        ReflectionHelpers.setField(activity, "mBase", transport)
+        val page = currentPage() as SubFragment
+        val width = requireNotNull(page.findPreference<Preference>("pref_key_system_smallest_width"))
+        assertTrue(width.summary.toString().contains("dpi"))
+        width.performClick()
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        val input = dialog.findViewById<android.view.ViewGroup>(androidx.appcompat.R.id.custom)!!
+            .getChildAt(0) as android.widget.EditText
+        input.setText("1")
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertTrue(dialog.isShowing)
+        assertTrue(input.error != null)
+        input.setText("400")
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertFalse(dialog.isShowing)
+        val sent = requireNotNull(transport.lastIntent)
+        assertEquals(ScreenDisplay.SET_WIDTH, sent.action)
+        assertEquals(400, sent.getIntExtra(ScreenDisplay.VALUE, -1))
+        requireNotNull(page.findPreference<Preference>("pref_key_system_contrast")).performClick()
+        val contrast = requireNotNull(shadowOf(activity).nextStartedActivity)
+        assertEquals("com.android.systemui", contrast.`package`)
+        assertEquals("com.android.intent.action.SHOW_CONTRAST_DIALOG", contrast.action)
+        assertEquals(0, Settings.Global.getInt(activity.contentResolver, developerMode))
+    }
+
     @Test fun appearanceReadsAllThreeSystemScalesAndHandlesNonFiniteValues() {
         Settings.Global.putFloat(activity.contentResolver, Settings.Global.WINDOW_ANIMATION_SCALE, 0.5f)
         Settings.Global.putFloat(activity.contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 2f)
@@ -458,6 +514,7 @@ class PreferenceNavigationUiTest {
     @Test fun previousSearchPathsResolveMovedRowsAndKeepTheirBindings() {
         for ((sub, key) in listOf(
             "pref_key_system_cat_statusbar" to "pref_key_system_statusbarheight",
+            "pref_key_system_statusbaricons_atright_cat" to "pref_key_system_statusbar_netspeed_atsecondrow",
             "pref_key_various_cat_gboard" to "pref_key_various_gboardpadding_port",
             "pref_key_system_cat_other" to "pref_key_system_animationscale_window",
         )) {
@@ -467,10 +524,64 @@ class PreferenceNavigationUiTest {
                 ReflectionHelpers.ClassParameter.from(String::class.java, sub),
                 ReflectionHelpers.ClassParameter.from(String::class.java, key)))
             settleNavigation()
-            assertTrue(requireNotNull((currentPage() as SubFragment).findPreference<Preference>(key)).isVisible)
+            val page = currentPage() as SubFragment
+            val preference = requireNotNull(page.findPreference<Preference>(key))
+            if (key == "pref_key_system_statusbarheight") {
+                assertFalse(preference.isVisible)
+                val customize = requireNotNull(page.findPreference<CheckBoxPreferenceEx>("pref_key_system_statusbarheight_custom"))
+                assertTrue(customize.isVisible)
+                assertTrue(customize.callChangeListener(true))
+                customize.isChecked = true
+                assertTrue(preference.isVisible)
+            } else if (key == "pref_key_system_statusbar_netspeed_atsecondrow") {
+                val mode = requireNotNull(page.findPreference<CheckBoxPreferenceEx>("pref_key_system_statusbar_dualrows"))
+                val group = requireNotNull(preference.parent)
+                assertFalse(group.isVisible)
+                assertFalse(preference.extras.getBoolean("ui.highlight"))
+                assertTrue(mode.callChangeListener(true))
+                mode.isChecked = true
+                assertTrue(group.isVisible)
+                assertTrue(preference.isEnabled)
+            } else {
+                assertTrue(preference.isVisible)
+            }
             pressToolbarBack()
             assertSame(home, currentPage())
         }
+    }
+
+    @Test fun dualHeightPreviewCancelCommitAndResetUseOneSavedGeometry() {
+        val prefix = "pref_key_system_statusbar_dualrows"
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        prefs.edit().putBoolean(prefix, true).apply()
+        openSettingsPage("pref_key_system", "pref_key_system_cat_statusbar")
+        val status = currentPage() as SubFragment
+        requireNotNull(status.findPreference<Preference>("pref_key_system_statusbar_layout_cat")).performClick()
+        settleNavigation()
+        val page = currentPage() as SubFragment
+        fun slider(suffix: String) = requireNotNull(page.findPreference<SeekBarPreference>(prefix + suffix))
+        val total = slider("_height")
+        val upper = slider("_upper_height")
+        val lower = slider("_lower_height")
+        val gap = slider("_gap")
+        val initial = total.getValue()
+        val stored = prefix + "_dimensions"
+        gap.previewComposeValue(5)
+        assertEquals(initial + 5, total.getValue())
+        assertFalse(prefs.contains(stored))
+        gap.cancelComposeChange()
+        assertEquals(initial, total.getValue())
+        assertTrue(gap.submitComposeInput("3"))
+        assertEquals("0,21,3", prefs.getString(stored, null))
+        assertTrue(total.submitComposeInput((initial + 11).toString()))
+        assertEquals(upper.getValue() + lower.getValue() + 3, total.getValue())
+        assertEquals("${upper.getValue()},${lower.getValue()},3", prefs.getString(stored, null))
+        requireNotNull(page.findPreference<Preference>(prefix + "_reset_height")).performClick()
+        assertEquals(initial, total.getValue())
+        assertEquals("0,21,0", prefs.getString(stored, null))
+        upper.setValueRange(112, 112)
+        assertEquals(112, upper.getValue())
+        assertEquals(0, upper.composeMaximum)
     }
 
     @Test fun backupMenuUsesTheExistingDialogWithoutChangingSettings() {
@@ -1604,10 +1715,12 @@ class PreferenceNavigationUiTest {
     private class MaintenanceTransport(base: Context) : ContextWrapper(base) {
         var failure: Throwable? = null
         var sends = 0
+        var lastIntent: Intent? = null
         override fun sendOrderedBroadcast(intent: Intent, receiverPermission: String?, options: Bundle?,
             resultReceiver: BroadcastReceiver?, scheduler: Handler?, initialCode: Int, initialData: String?, initialExtras: Bundle?,
         ) {
             sends++
+            lastIntent = intent
             failure?.let { throw it }
             assertEquals("android", intent.`package`)
             // Run the ordered result chain against a local framework fixture, preserving the real callback path.

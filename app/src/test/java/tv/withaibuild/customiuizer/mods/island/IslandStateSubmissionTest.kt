@@ -75,11 +75,12 @@ class IslandStateSubmissionTest {
         val mask = getField<GradientDrawable>(shell, "iconMask")
         val callback = mask.callback
         var invalidations = 0
-        mask.callback = object : Drawable.Callback {
+        val observer = object : Drawable.Callback {
             override fun invalidateDrawable(who: Drawable) { invalidations++; callback?.invalidateDrawable(who) }
             override fun scheduleDrawable(who: Drawable, what: Runnable, at: Long) { callback?.scheduleDrawable(who, what, at) }
             override fun unscheduleDrawable(who: Drawable, what: Runnable) { callback?.unscheduleDrawable(who, what) }
         }
+        mask.callback = observer
         repeat(120) { shell.geometry(280, 40, 40) }
         assertEquals("Settled geometry must not dirty the mask again", 0, invalidations)
         repeat(120) { shell.bind("Track $it", "Artist", null, true, true, false, 0, false) }
@@ -99,6 +100,8 @@ class IslandStateSubmissionTest {
         shell.bind("Saved", null, null, false, false, false, 0, false)
         assertEquals(GradientDrawable.RECTANGLE, mask.shape)
         assertTrue(invalidations > 0)
+        // Drawable keeps its callback weakly; the test owns this observer until the last assertion.
+        java.lang.ref.Reference.reachabilityFence(observer)
     }
 
     @Test fun repeatedBindingReusesAccessibilityPreparationAndRealPlaybackAndPendingTextChangesStillSubmit() {

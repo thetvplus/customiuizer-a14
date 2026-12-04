@@ -115,7 +115,7 @@ class UiHotPathPreferenceSnapshotTest {
         )
         assertFalse("dual-row MethodHooks must not read PrefMap", body.contains("MainModule.mPrefs"))
         assertTrue(body.contains("currentOrBuildStatusBarLayoutSnapshot()"))
-        assertTrue(body.contains("clockSpan2Rows"))
+        assertTrue(body.contains("clockLower"))
         assertTrue(body.contains("netspeedAtSecondRow"))
         assertTrue(body.contains("dualRowsLeftRatio"))
     }
@@ -153,9 +153,9 @@ class UiHotPathPreferenceSnapshotTest {
 
     @Test
     fun horizMarginReadsSnapshotInsets() {
-        val body = methodBody(
+        val body = hookBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/SystemUIStatusBarHooks.kt",
-            "fun HorizMarginHook",
+            "val horizHook =",
         )
         assertFalse(body.contains("MainModule.mPrefs"))
         assertTrue(body.contains("horizMarginLeft"))

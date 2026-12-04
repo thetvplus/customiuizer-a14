@@ -535,7 +535,8 @@ class DeckContinuityTest {
         element.animTo(DeckWindowApiTest.params(type,rotation=rotation))
         XposedHelpers.setAdditionalInstanceField(element,"a14.recents.deck.window.pending",pending)
         XposedHelpers.setAdditionalInstanceField(pending,"a14.recents.deck.window.receipt",IosRecentsDeckHooks.WindowReceipt(owner,owner.transition))
-        val scopes=ThreadLocal<ArrayList<DeckOwner?>>()
+        val scopes=ThreadLocal<ArrayList<DeckOwner.Card?>>()
+        val align=IosRecentsDeckHooks.openingAlignmentHook(scopes)
         val update=IosRecentsDeckHooks.windowUpdateHook(window,scopes)
         val surface=DeckSurfaceOcclusionTest.api()
         val crop=IosRecentsDeckHooks.surfaceOcclusionHook(surface,scopes)
@@ -554,7 +555,15 @@ class DeckContinuityTest {
         }
         fun updateFrame(surfaceRect: RectF,shouldClip: Boolean) {
             val transforms=stack.globalTransformCalls
-            val chain=Chain(window.update,element,listOf(0f,start,0f,0f,false,Rect(),surfaceRect)) { cropFrame(shouldClip);null }
+            val chain=Chain(window.update,element,listOf(0f,start,0f,0f,false,Rect(),surfaceRect)) {
+                val nested=Chain(window.update,element,listOf(selected.view,start,start,0f,1f)) {
+                    error("Deck owns alignment for this card")
+                }
+                align.intercept(nested)
+                assertEquals("The same frame must not read or transform its neighbor geometry twice",0,nested.reads[1])
+                cropFrame(shouldClip)
+                null
+            }
             update.intercept(chain)
             assertEquals("Use the same stack transform throughout a native frame",1,stack.globalTransformCalls-transforms)
             assertEquals("Only a card with a predecessor reads Surface geometry",if(behind) 1 else 0,chain.reads[6])

@@ -1,76 +1,28 @@
 package tv.withaibuild.customiuizer.mods.utils
 
+import android.content.Intent
+import android.os.BatteryManager
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class DeviceInfoChargeVisibilityTest {
-
-    private val notExist = Any()
-
     @Test
-    fun missingBatteryStatusHidesWhenInChargeOnly() {
-        assertFalse(
-            DeviceInfoChargeVisibility.shouldShowWhenInChargeOnly(null, notExist) { true }
-        )
-        assertFalse(
-            DeviceInfoChargeVisibility.shouldShowWhenInChargeOnly(notExist, notExist) { true }
-        )
-    }
-
-    @Test
-    fun missingStatusStaysHiddenOnRepeatedTicks() {
-        repeat(3) {
-            assertFalse(
-                DeviceInfoChargeVisibility.shouldShowWhenInChargeOnly(notExist, notExist) { true }
-            )
+    fun onlyChargingStatusPassesTheChargingGate() {
+        val battery = Intent(Intent.ACTION_BATTERY_CHANGED)
+        assertFalse(charging(null))
+        assertFalse(charging(battery))
+        for (status in listOf(BatteryManager.BATTERY_STATUS_DISCHARGING, BatteryManager.BATTERY_STATUS_FULL,
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING)) {
+            battery.putExtra(BatteryManager.EXTRA_STATUS, status)
+            assertFalse(charging(battery))
         }
-    }
-
-    @Test
-    fun chargingStatusShowsWhenInChargeOnly() {
-        val status = Any()
-        assertTrue(
-            DeviceInfoChargeVisibility.shouldShowWhenInChargeOnly(status, notExist) { true }
-        )
-        assertFalse(
-            DeviceInfoChargeVisibility.shouldShowWhenInChargeOnly(status, notExist) { false }
-        )
-    }
-
-    @Test
-    fun unknownChargingResultHidesWhenInChargeOnly() {
-        val status = Any()
-        assertFalse(
-            DeviceInfoChargeVisibility.shouldShowWhenInChargeOnly(status, notExist) { null }
-        )
-    }
-
-    @Test
-    fun prefersMiuiChargeUtilsThenKeyguardFallback() {
-        val miui = String::class.java
-        val keyguard = Int::class.java
-        val found = DeviceInfoChargeVisibility.resolveChargeUtilsClass(
-            ClassLoader.getSystemClassLoader()
-        ) { name, _ ->
-            when (name) {
-                "com.miui.charge.ChargeUtils" -> miui
-                "com.android.keyguard.charge.ChargeUtils" -> keyguard
-                else -> null
-            }
-        }
-        assertSame(miui, found)
-    }
-
-    @Test
-    fun fallsBackToKeyguardChargeUtils() {
-        val keyguard = Int::class.java
-        val found = DeviceInfoChargeVisibility.resolveChargeUtilsClass(
-            ClassLoader.getSystemClassLoader()
-        ) { name, _ ->
-            if (name == "com.android.keyguard.charge.ChargeUtils") keyguard else null
-        }
-        assertSame(keyguard, found)
+        battery.putExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_CHARGING)
+        assertTrue(charging(battery))
     }
 }

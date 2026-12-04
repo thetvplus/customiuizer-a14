@@ -13,13 +13,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
+import tv.withaibuild.customiuizer.ui.SettingsInputDialog
 import tv.withaibuild.customiuizer.ui.SettingsSection
 import tv.withaibuild.customiuizer.ui.SettingsSlider
 import tv.withaibuild.customiuizer.ui.settingsView
@@ -34,6 +34,8 @@ class ColorSelector : SubFragment() {
     private var saturation by mutableFloatStateOf(0f)
     private var brightness by mutableFloatStateOf(1f)
     private var opacity by mutableIntStateOf(255)
+    private val iosBatteryColor get() = key?.startsWith("pref_key_system_statusbar_ios_battery_color_") == true
+    private val automaticBatteryColor get() = iosBatteryColor || key?.startsWith("pref_key_system_batteryindicator") == true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +44,7 @@ class ColorSelector : SubFragment() {
         if (saved != null && saved.size == 3) {
             hue = saved[0]; saturation = saved[1]; brightness = saved[2]
             opacity = savedInstanceState.getInt("color.alpha", 255)
-        } else setColor(AppHelper.getIntOfAppPrefs(key, Color.WHITE))
+        } else setColor(AppHelper.getIntOfAppPrefs(key, if (iosBatteryColor) Color.TRANSPARENT else Color.WHITE))
     }
 
     private fun setColor(color: Int) {
@@ -74,24 +76,20 @@ class ColorSelector : SubFragment() {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { setColor(Color.WHITE) }) { Text(stringResource(R.string.white_color)) }
                 OutlinedButton(onClick = { setColor(Color.BLACK) }) { Text(stringResource(R.string.black_color)) }
-                if (key?.contains("pref_key_system_batteryindicator") == true)
+                if (automaticBatteryColor)
                     OutlinedButton(onClick = { setColor(Color.TRANSPARENT) }) { Text(stringResource(R.string.auto_color)) }
             }
         }
         if (hexOpen) {
             var input by rememberSaveable { mutableStateOf(formatted) }
             var invalid by remember { mutableStateOf(false) }
-            AlertDialog(onDismissRequest = { hexOpen = false }, modifier = Modifier.imePadding().safeDrawingPadding().padding(vertical = 12.dp),
-                properties = DialogProperties(decorFitsSystemWindows = false),
-                title = { Text(settingTitle) }, text = {
+            SettingsInputDialog(title = settingTitle, onDismissRequest = { hexOpen = false }, text = {
                 OutlinedTextField(input, { input = it; invalid = false }, singleLine = true,
                     isError = invalid, supportingText = { if (invalid) Text(stringResource(R.string.settings_color_invalid)) })
             }, confirmButton = { TextButton(onClick = {
                 try { setColor(Color.parseColor(input.trim())); hexOpen = false }
                 catch (_: IllegalArgumentException) { invalid = true }
-            }) { Text(stringResource(android.R.string.ok)) } }, dismissButton = {
-                TextButton(onClick = { hexOpen = false }) { Text(stringResource(android.R.string.cancel)) }
-            })
+            }) { Text(stringResource(android.R.string.ok)) } })
         }
     }
 

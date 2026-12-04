@@ -91,11 +91,11 @@
     <string name="system_batteryindicator_lowlevel_title">Low charge level</string>
     <string name="system_batteryindicator_test_title">Test</string>
     <string name="system_batteryindicator_test_summ" formatted="false">Animate bar from 100% to 0% in discharging state</string>
-    <string name="system_statusbarheight_title">Status bar height</string>
     <string name="system_statusbarheight_summ">A full reboot is required after changing the fixed height.</string>
     <string name="system_statusbar_content_vertical_offset_title">Vertical offset</string>
     <string name="system_statusbar_content_vertical_offset_summ">Moves content without changing the status bar height.</string>
     <string name="system_statusbar_iconsize_title">Status bar icon size</string>
+    <string name="system_statusbar_iconsize_summ">Changes the native icon and clock sizes and notification icon spacing.</string>
     <string name="system_statusbarcolor_title">Status bar background color</string>
     <string name="system_statusbarcolor_summ">Make status bar and app\'s action bar background colors the same where possible</string>
     <string name="system_statusbarcolor_apps_title">Black list</string>
@@ -113,7 +113,7 @@
     <string name="system_statusbar_clock_chip_customtextcolor_title">Custom text color</string>
     <string name="system_statusbar_clock_chip_orientation_vertical_title">Draw the gradient from the top to the bottom</string>
     <string name="system_statusbar_clock_chip_verticalpadding_title">Vertical padding</string>
-    <string name="system_clock_time_format_title">24-hour time format</string>
+    <string name="system_clock_time_format_title">Force 24-hour time</string>
     <string name="system_clock_leadingzero_title">Show leading zero to hours</string>
     <string name="system_clock_customformat_enable_title">Enable custom format</string>
     <string name="system_clock_customformat_setting_title">Set format</string>
@@ -158,8 +158,20 @@
     <string name="system_netspeed_fontsize_title">Network speed\'s font size</string>
     <string name="system_netspeed_rowspacing_title">Network speed row spacing</string>
     <string name="system_netspeed_rowspacing_summ">Adjusts spacing between upload and download rows; restart SystemUI after changing</string>
-    <string name="system_netspeed_prerequisite_note">Enable "Show real-time network speed" in system settings first</string>
+    <string name="system_show_network_speed_title">Show real-time network speed</string>
+    <string name="system_smallest_width_title">Smallest width</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">Enter %1$d–%2$d dp</string>
+    <string name="system_contrast_title">Contrast</string>
+    <string name="system_contrast_unavailable">The system contrast dialog is unavailable.</string>
+    <string name="system_display_write_failed">The system could not apply this setting.</string>
+    <string-array name="system_contrast_levels">
+        <item>Standard</item>
+        <item>Medium</item>
+        <item>High</item>
+    </string-array>
     <string name="system_netspeed_use_clock_style_title">Match status bar clock text style</string>
+    <string name="system_netspeed_clock_style_size_summ">Dual rows and detailed speeds use their own font size.</string>
     <string name="system_statusbarcontrols_title">Status bar gestures</string>
     <string name="system_statusbarcontrols_summ">Perform selected actions on slide and double tap</string>
     <string name="system_statusbarcontrols_sens_title">Adjustment sensitivity</string>
@@ -359,8 +371,7 @@
     <string name="system_hidelsclock_summ">Remove top block containing clock, date and other data</string>
     <string name="system_hidelshint_title">Hide unlock hint</string>
     <string name="system_nosos_title">No emergency calls</string>
-    <string name="system_lswallpaper_title">Apply wallpaper using any app</string>
-    <string name="system_lswallpaper_summ">Make third-party apps be able to set lock screen wallpaper. Themes app must be installed and given storage access permission.</string>
+    <string name="system_lswallpaper_title">Allow third-party apps to set the lock screen wallpaper</string>
     <string name="system_taptounlock_title">Tap to unlock</string>
     <string name="system_taptounlock_summ">Start device unlocking by tapping on bottom lock screen area</string>
     <string name="system_dttosleep_title">Double tap to sleep</string>
@@ -870,12 +881,12 @@
     <string name="system_statusbar_batterytempandcurrent_reverseorder_title">Reverse order</string>
     <string name="system_statusbar_showdevicetemperature_title">Device temperature</string>
     <string name="system_statusbar_batterystyle_title">Style the battery icon</string>
+    <string name="system_statusbar_ios_battery_title" translatable="false">iOS</string>
     <string name="system_statusbar_batterystyle_digit_title">Battery digit</string>
     <string name="system_statusbar_batterystyle_mark_fontsize_title">Percentage mark\'s font size</string>
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">Percentage mark\'s vertical offset</string>
     <string name="system_statusbar_dualsimin2rows_title">Dual SIM signal bars in dual rows</string>
     <string name="system_statusbar_dualrows_title">Dual rows in status bar</string>
-    <string name="system_statusbar_dualrows_summ">Need increase statusbar height on some devices</string>
     <string name="system_statusbar_dualsimin2rows_style_title">Icon style</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">Right margin</string>
     <string name="system_statusbar_mobiletype_single_title">Display mobile network type independently</string>
@@ -885,21 +896,25 @@
     <string name="system_statusbar_mobiletype_single_bold_title">Bold style</string>
     <string name="system_statusbar_horizmargin_title">Statusbar horizontal padding</string>
     <string name="system_statusbar_dualrows_firstrow_horizmargin_title">First row horizontal padding</string>
-    <string name="system_statusbar_clock_spread2rows_title">Make clock span two rows</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">Set left width for device without notches</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">Lower row left-side width ratio</string>
+    <string name="system_statusbar_netspeed_lower_title">Move network speed to the lower row</string>
     <string name="system_statusbar_topmargin_title">Statusbar top padding</string>
     <string name="system_statusbar_topmargin_val_title">Top padding</string>
     <string name="system_statusbar_topmargin_unset_lockscreen_title">Unset statusbar in Keyguard</string>
     <string name="system_statusbaricons_atright_title">Always show icons in statusbar</string>
     <string name="system_statusbaricons_atleft_title">Move some icons to the left</string>
-    <string name="system_statusbaricons_atsecondrow_title">Move some icons to the second row</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">Move mobile and Wi-Fi to the left</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">Swap Mobile Signal and Wi-Fi</string>
     <string name="system_statusbaricons_swap_batteryicon_percentage_title">Swap icon and percentage of battery</string>
     <string name="system_statusbaricons_change_position_title">Icon position</string>
     <string name="system_statusbar_mobile_signal_cat_title">Mobile network indicators</string>
     <string name="system_statusbar_clocktweak_title">Clock</string>
-    <string name="system_statusbar_enable_weather_param_title">Use tq to display weather when formatting</string>
+    <string name="system_statusbar_enable_weather_param_title">Enable weather in date and clock formats</string>
+    <string name="system_weather_tq_source_summary">Add tq to the notification center date format to show weather there. The status bar clock can stay unchanged.</string>
+    <string name="system_cc_tile_toggle_toast_title">Show tile status after toggling</string>
+    <string name="system_cc_tile_toggle_toast_summary">Show a short message after a switch changes state. Restart SystemUI to enable.</string>
+    <string name="system_cc_tile_state_on">%1$s turned on</string>
+    <string name="system_cc_tile_state_off">%1$s turned off</string>
     <string name="system_statusbaricons_netspeed_title">Network speed indicator</string>
     <string name="system_statusbaricons_clock_title">Clock</string>
     <string name="various_allow_untrusted_touch_title">Allow untrusted touch</string>
@@ -992,9 +1007,7 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Adjust the group of icons moved to the left. 100% uses the system size. Restart System UI after changing.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Left icon vertical offset</string>
     <string name="system_statusbar_lefticons_offset_summ">Negative values move up; positive values move down. 0 keeps system alignment. Restart System UI after changing.</string>
-    <string name="system_statusbar_duo_title">Duo three-in-one icon</string>
-    <string name="system_statusbar_duo_summ">Battery, Wi-Fi and cellular signal in one icon; dual SIM follows the default data SIM.</string>
-    <string name="system_statusbar_duo_restart">Restart System UI after changes. Set Duo size and percentage independently; unsupported devices keep system icons.</string>
+    <string name="system_statusbar_duo_title" translatable="false">Duo</string>
     <string name="system_statusbar_duo_percent_title">Show battery percentage</string>
     <string name="system_statusbar_duo_chargingbolt_title">Show charging bolt</string>
     <string name="system_statusbar_duo_chargingbolt_summ">Replace the percentage with a bolt while charging. Turn off to follow the percentage setting; the ring stays green.</string>
@@ -1094,6 +1107,8 @@
     <string name="prefs_group_screen_timeout">Screen off &amp; charging</string>
     <string name="prefs_group_securitycenter">Security app</string>
     <string name="prefs_group_sharing">Sharing &amp; opening</string>
+    <string name="prefs_group_share_menu">Share menu</string>
+    <string name="prefs_group_open_with">Open with</string>
     <string name="prefs_group_sidebar">Sidebar</string>
     <string name="prefs_group_signal_text">Signal strength text</string>
     <string name="prefs_group_spacing">Spacing &amp; alignment</string>
@@ -1352,7 +1367,7 @@
     <string name="settings_category_system">Display &amp; Lock screen</string>
     <string name="settings_animation_scales">System animation speed</string>
     <string name="settings_background_capture">Background &amp; Screenshots</string>
-    <string name="settings_battery_customization">Custom battery style</string>
+    <string name="settings_battery_customization">Custom</string>
     <string name="settings_battery_device">Battery &amp; Device status</string>
     <string name="settings_bounds">Spacing &amp; Insets</string>
     <string name="settings_capture">Screenshots</string>
@@ -1362,6 +1377,7 @@
     <string name="settings_install_updates">Installation &amp; Updates</string>
     <string name="settings_keywords_dock">Dock bottom bar</string>
     <string name="settings_keywords_heads_up">Heads-up banner popup</string>
+    <string name="settings_keywords_battery_style">Duo three-in-one iOS battery</string>
     <string name="settings_keywords_indicator">Home Indicator gesture bar</string>
     <string name="settings_keywords_keyboard">IME Gboard keyboard padding</string>
     <string name="settings_keywords_recents">Recents recent apps Deck task switcher</string>
@@ -1401,4 +1417,28 @@
     <string name="a14_app_filter_system">System apps</string>
     <string name="a14_app_filter_third_party">Third-party apps</string>
     <string name="a14_app_filter_empty">No matching apps.</string>
+    <string name="system_statusbar_layout_mode_title">Layout mode</string>
+    <string name="system_statusbar_layout_height_title">Height</string>
+    <string name="system_statusbar_single_height_title">Single-row height</string>
+    <string name="system_statusbar_single_height_custom">Customize single-row height</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">Single-row content offset</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">Dual-row content offset</string>
+    <string name="system_statusbar_battery_reading_start_spacing">Gap to preceding content</string>
+    <string name="system_statusbar_battery_reading_end_spacing">Gap to following content</string>
+    <string name="system_statusbar_dualrows_height_title">Total dual-row height</string>
+    <string name="system_statusbar_dualrows_upper_height_title">Upper row height</string>
+    <string name="system_statusbar_dualrows_lower_height_title">Lower row height</string>
+    <string name="system_statusbar_dualrows_gap_title">Gap between rows</string>
+    <string name="system_statusbar_dualrows_equation" translatable="false">%1$d + %2$d + %3$d dp</string>
+    <string name="system_statusbar_dualrows_height_note">Upper row + lower row + gap. Changing the total adjusts both rows and keeps the gap.</string>
+    <string name="system_statusbar_dualrows_reset_height">Reset dual-row heights</string>
+    <string name="system_statusbar_dualrows_clock_row_title">Clock row</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">Notification icons row</string>
+    <string name="system_statusbar_dualrows_icons_row_title">System icon row (signal, Wi-Fi and battery style)</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">Battery info row</string>
+    <string name="system_statusbar_dualrows_upper">Upper row</string>
+    <string name="system_statusbar_dualrows_lower">Lower row</string>
+    <string name="array_battery_voltage">Voltage</string>
+    <string name="array_battery_current_voltage">Current and voltage</string>
+    <string name="system_statusbar_dualrows_restart_device">Restart the device after switching between single and dual rows.</string>
 </resources>

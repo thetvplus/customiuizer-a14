@@ -999,6 +999,25 @@ class SystemUIStatusBarHotPathTest {
         assertEquals(20f, unit.textSize)
     }
 
+    @Test
+    fun dualRowsKeepSpeedCompactWithClockStyleAndHonorTheExplicitSize() {
+        setMainPrefs(mapOf("system_statusbar_dualrows" to true, "system_netspeed_use_clock_style" to true))
+        val number = RecordingTextView()
+        val unit = RecordingTextView()
+        val speedView = speedViewWith(number, unit)
+        SystemUIStatusBarHooks.applyNetSpeedTextStyle(speedView, makeDefaultSnapshot())
+        assertEquals(21f, number.textSize)
+        assertEquals(20f, unit.textSize)
+
+        SystemUIStatusBarHooks.applyNetSpeedTextStyle(speedView, snapshotFrom(mapOf("system_detailednetspeed_style" to 2)))
+        assertEquals(17f, number.textSize)
+        SystemUIStatusBarHooks.applyNetSpeedTextStyle(speedView, snapshotFrom(mapOf("system_detailednetspeed_style" to 3)))
+        assertEquals(21f, number.textSize)
+
+        SystemUIStatusBarHooks.applyNetSpeedTextStyle(speedView, makeCustomSnapshot())
+        assertEquals(20f, number.textSize)
+    }
+
     // C. style transitions 1->2->1, 1->3->1, 2->3, 3->2, 2->1
     @Test
     fun applyNetSpeedTextStyle_styleTransitions_reversible() {

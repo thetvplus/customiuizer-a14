@@ -120,7 +120,7 @@ class PreferenceResourceContractTest(unittest.TestCase):
                 self.assertTrue(required <= strings, required - strings)
 
     def test_duo_charging_bolt_keeps_independent_exact_attributes(self):
-        root = read_element(XML_DIR / "prefs_system_statusbar_duo.xml")
+        root = read_element(XML_DIR / "prefs_system_statusbar_batterystyle.xml")
         key = "pref_key_system_statusbar_duo_chargingbolt"
         matches = [el for el in root.iter() if el.get(ATTR_KEY) == key]
         self.assertEqual(1, len(matches), f"missing or duplicate charging bolt control: {key}")
@@ -129,7 +129,6 @@ class PreferenceResourceContractTest(unittest.TestCase):
             ATTR_KEY: key,
             ATTR_TITLE: "@string/system_statusbar_duo_chargingbolt_title",
             f"{{{ANDROID_NS}}}summary": "@string/system_statusbar_duo_chargingbolt_summ",
-            f"{{{ANDROID_NS}}}dependency": "pref_key_system_statusbar_duo",
             f"{{{ANDROID_NS}}}defaultValue": "true",
         }, dict(matches[0].attrib))
 

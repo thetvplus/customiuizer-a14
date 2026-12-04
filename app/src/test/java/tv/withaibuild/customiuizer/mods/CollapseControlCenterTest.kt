@@ -13,6 +13,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowToast
+import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.R
+import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.reflect.Executable
 import java.lang.reflect.Proxy
@@ -92,9 +96,48 @@ class CollapseControlCenterTest {
         assertEquals(1,tile.headerMessages)
     }
 
+    @Test fun toggleFeedbackRequiresASuccessfulTapAndASettledStateChange() {
+        MainModule.mPrefs.put(QsToggleToast.PREF_KEY, true)
+        try {
+            withHooks(install = { assertTrue(QsToggleToast.install(it).isActive) }) { hooks ->
+                val tile = QSTileImpl(state = 1)
+                fun click(action: () -> Unit) = invoke(hooks, "click", tile, arrayOfNulls<Any>(1), action)
+                fun refresh(on: Boolean) {
+                    invoke(hooks, "handleRefreshState", tile, arrayOf(on)) { tile.handleRefreshState(on) }
+                    shadowOf(Looper.getMainLooper()).idle()
+                }
+                val error = IllegalStateException("click failed")
+                assertSame(error, assertThrows(IllegalStateException::class.java) { click { throw error } })
+                refresh(true)
+                assertNull(ShadowToast.getTextOfLatestToast())
+                click { tile.click(null) }
+                tile.getState().isTransient = true
+                refresh(false)
+                assertNull(ShadowToast.getTextOfLatestToast())
+                tile.getState().isTransient = false
+                refresh(false)
+                assertEquals(tile.mContext.getString(R.string.system_cc_tile_state_off, tile.getTileLabel()),
+                    ShadowToast.getTextOfLatestToast())
+                MainModule.mPrefs.put(QsToggleToast.PREF_KEY, false)
+                ModuleHelper.handlePreferenceChanged(QsToggleToast.PREF_KEY)
+                click { tile.click(null) }
+                refresh(true)
+                assertEquals(1, ShadowToast.shownToastCount())
+            }
+        } finally {
+            MainModule.mPrefs.remove(QsToggleToast.PREF_KEY)
+            QsToggleToast.onChange(null)
+        }
+    }
+
     private fun invoke(hooks: Map<Executable,XposedInterface.Hooker>,name: String,tile: QSTileImpl,
         args: Array<out Any?>,original: ()->Unit) {
-        val method=QSTileImpl::class.java.getDeclaredMethod(name,if(name=="click") View::class.java else CharSequence::class.java)
+        val parameter = when (name) {
+            "click" -> View::class.java
+            "handleRefreshState" -> Any::class.java
+            else -> CharSequence::class.java
+        }
+        val method = QSTileImpl::class.java.getDeclaredMethod(name, parameter)
         val chain=object: XposedInterface.Chain {
             override fun getExecutable()=method
             override fun getThisObject()=tile
@@ -108,7 +151,8 @@ class CollapseControlCenterTest {
         val hook=hooks[method]
         if(hook==null) original() else hook.intercept(chain)
     }
-    private fun withHooks(block: (Map<Executable,XposedInterface.Hooker>)->Unit) {
+    private fun withHooks(install: (PackageReadyParam) -> Unit = SystemUIControlCenterHooks::CollapseCCAfterClickHook,
+        block: (Map<Executable,XposedInterface.Hooker>)->Unit) {
         val previous=XposedHelpers.moduleInst
         val installed=LinkedHashMap<Executable,XposedInterface.Hooker>()
         try {
@@ -128,7 +172,7 @@ class CollapseControlCenterTest {
             val param=Proxy.newProxyInstance(javaClass.classLoader,arrayOf(PackageReadyParam::class.java)) { _,call,_ ->
                 if(call.name=="getClassLoader") javaClass.classLoader else null
             } as PackageReadyParam
-            SystemUIControlCenterHooks.CollapseCCAfterClickHook(param)
+            install(param)
             block(installed)
         } finally { XposedHelpers.moduleInst=previous }
     }

@@ -478,7 +478,10 @@ object Helpers {
                                         !miui.os.Build.IS_INTERNATIONAL_BUILD
                                     if (titleResId > 0 && categoryTitleResId > 0 && currentCategory != null && supportedOnRom && visibleOnRom) {
                                         val modData = ModData()
-                                        modData.title = res.getString(titleResId)
+                                        // The settings row can say "Enable" because its section names the feature.
+                                        val searchTitle = if (titleResId == R.string.enable_mod && breadcrumbSubSubTitleResId > 0)
+                                            breadcrumbSubSubTitleResId else titleResId
+                                        modData.title = res.getString(searchTitle)
                                         val keywordRes = xml.getAttributeResourceValue(null, "keywords", 0)
                                         val keywords = if (keywordRes != 0) res.getString(keywordRes)
                                             else xml.getAttributeValue(null, "keywords").orEmpty()

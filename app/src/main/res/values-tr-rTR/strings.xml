@@ -57,7 +57,6 @@
     <string name="system_batteryindicator_lowlevel_title">Düşük şarj seviyesi</string>
     <string name="system_batteryindicator_test_title">Test Et</string>
     <string name="system_batteryindicator_test_summ" formatted="false">Boşalma durumunda çubuğu 100% den 0% a canlandırın</string>
-    <string name="system_statusbarheight_title">Durum çubuğu yüksekliği</string>
     <string name="system_statusbar_content_vertical_offset_title">Dikey kaydırma</string>
     <string name="system_statusbar_content_vertical_offset_summ">Durum çubuğu yüksekliğini değiştirmeden içeriği kaydırır.</string>
     <string name="system_statusbar_iconsize_title">Durum çubuğu boyutu</string>
@@ -113,7 +112,18 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_netspeed_use_clock_style_title">Durum çubuğu saatiyle aynı metin stilini kullan</string>
     <string name="system_netspeed_rowspacing_title">Ağ hızı satır aralığı</string>
     <string name="system_netspeed_rowspacing_summ">Yükleme ve indirme satırları arasındaki boşluğu ayarlar; değişiklikten sonra SystemUI yeniden başlatılmalıdır</string>
-    <string name="system_netspeed_prerequisite_note">Önce sistem ayarlarından "Gerçek zamanlı ağ hızını göster" seçeneğini açın</string>
+    <string name="system_show_network_speed_title">Anlık ağ hızını göster</string>
+    <string name="system_smallest_width_title">En küçük genişlik</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">%1$d–%2$d dp arasında bir değer girin</string>
+    <string name="system_contrast_title">Kontrast</string>
+    <string name="system_contrast_unavailable">Sistem kontrast ayarları kullanılamıyor.</string>
+    <string name="system_display_write_failed">Sistem bu ayarı uygulayamadı.</string>
+    <string-array name="system_contrast_levels">
+        <item>Standart</item>
+        <item>Orta</item>
+        <item>Yüksek</item>
+    </string-array>
     <string name="system_statusbarcontrols_title">Durum çubuğu hareketleri</string>
     <string name="system_statusbarcontrols_summ">Slaytta seçilen eylemleri gerçekleştirin ve çift dokunun</string>
     <string name="system_statusbarcontrols_sens_title">Ayar hassasiyeti</string>
@@ -275,8 +285,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_hidelsclock_summ">Saat, tarih ve diğer verileri içeren üst bloğu kaldırın</string>
     <string name="system_hidelshint_title">Kilit açma ipucunu gizle</string>
     <string name="system_nosos_title">Acil arama yok</string>
-    <string name="system_lswallpaper_title">Herhangi bir uygulamayı kullanarak duvar kağıdı uygulayın</string>
-    <string name="system_lswallpaper_summ">Üçüncü taraf uygulamalarının kilit ekranı duvar kağıdını ayarlayabilmesini sağlayın. Temalar uygulaması yüklenmeli ve depolama erişim izni verilmelidir.</string>
+    <string name="system_lswallpaper_title">Üçüncü taraf uygulamaların kilit ekranı duvar kâğıdını ayarlamasına izin ver</string>
     <string name="system_taptounlock_title">Kilidi açmak için dokunun</string>
     <string name="system_taptounlock_summ">Alt kilit ekranı alanına dokunarak cihaz kilidini açmayı başlatın</string>
     <string name="system_dttosleep_title">Uyutmak için iki kez dokun</string>
@@ -711,7 +720,6 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">Yüzde işaretinin dikey uzaklığı</string>
     <string name="system_statusbar_dualsimin2rows_title">Çift sıralı çift SIM sinyal çubukları</string>
     <string name="system_statusbar_dualrows_title">Durum çubuğunda çift sıra</string>
-    <string name="system_statusbar_dualrows_summ">Bazı cihazlarda durum çubuğu yüksekliğini artırmanız gerekir</string>
     <string name="system_statusbar_dualsimin2rows_style_title">Simge stili</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">Sağ kenar boşluğu</string>
     <string name="system_statusbar_mobiletype_single_title">Mobil ağ türünü bağımsız olarak görüntüle</string>
@@ -725,7 +733,6 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_statusbar_topmargin_val_title">Üst dolgu</string>
     <string name="system_statusbar_topmargin_unset_lockscreen_title">Keyguardda ayarlanmamış durum çubuğu</string>
     <string name="system_statusbaricons_atleft_title">Bazı simgeleri sola taşı</string>
-    <string name="system_statusbaricons_atsecondrow_title">Bazı simgeleri ikinci satıra taşı</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">Mobil ve WiFiyi sola taşı</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">Mobil Sinyali ve WiFiyi Değiştirin</string>
     <string name="system_statusbaricons_swap_batteryicon_percentage_title">Simge ve Pil yüzdesi Değiştirin</string>
@@ -890,8 +897,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_statusbar_clock_chip_startcolor_title">Başlangıç rengi</string>
     <string name="system_statusbar_clock_chip_title">Saatin arkasında renkli baloncuk göster</string>
     <string name="system_statusbar_clock_chip_verticalpadding_title">Dikey dolgu</string>
-    <string name="system_statusbar_clock_spread2rows_title">Saati iki satıra yay</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">Çentiksiz cihazlar için sol genişliği ayarla</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">Alt satırın sol tarafının genişlik oranı</string>
+    <string name="system_statusbar_netspeed_lower_title">Ağ hızını alt satıra taşı</string>
     <string name="system_statusbar_enable_weather_param_title">Biçimlendirirken hava durumunu göstermek için tq kullan</string>
     <string name="system_statusbar_mobile_digital_signal_in2rows_title">Çift SIM kartlı telefonda çift satır olarak göster</string>
     <string name="system_statusbar_mobile_digital_signal_title">Sinyal gücünü sayısal dBm biçiminde göster</string>
@@ -958,9 +965,6 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Sola taşınan simge grubunun tamamını ayarlar. %100, sistem boyutunu korur. Sistem arayüzünün yeniden başlatılması gerekir.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Soldaki simgelerin dikey kaydırması</string>
     <string name="system_statusbar_lefticons_offset_summ">Negatif değerler yukarı, pozitif değerler aşağı kaydırır. 0 dp, sistem konumunu korur. Sistem arayüzünün yeniden başlatılması gerekir.</string>
-    <string name="system_statusbar_duo_title">Duo üçü bir arada simge</string>
-    <string name="system_statusbar_duo_summ">Pil halkası, Wi-Fi ve mobil sinyal tek simgede; çift SIM için varsayılan veri SIM kartı kullanılır</string>
-    <string name="system_statusbar_duo_restart">Ayar değişikliklerinden sonra sistem arayüzünü yeniden başlatın. Duo yüzdesi ve boyutu, sistem simgelerinin gizlenmesi ve stilinden bağımsızdır. Uyumsuz cihazlarda özgün simgeler korunur.</string>
     <string name="system_statusbar_duo_percent_title">Pil yüzdesini göster</string>
     <string name="system_statusbar_duo_chargingbolt_title">Şarj sırasında şimşek göster</string>
     <string name="system_statusbar_duo_chargingbolt_summ">Şarj sırasında şimşek gösterir. Kapatılırsa, yüzde göstergesi açık olduğunda yüzde görünür; pil halkası yeşil kalır.</string>
@@ -1058,6 +1062,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="prefs_group_screen_timeout">Ekran kapatma ve şarj</string>
     <string name="prefs_group_securitycenter">Güvenlik uygulaması</string>
     <string name="prefs_group_sharing">Paylaşma ve açma</string>
+    <string name="prefs_group_share_menu">Paylaşım menüsü</string>
+    <string name="prefs_group_open_with">Birlikte aç</string>
     <string name="prefs_group_sidebar">Kenar çubuğu</string>
     <string name="prefs_group_signal_text">Sayısal sinyal gücü</string>
     <string name="prefs_group_spacing">Boşluk ve hizalama</string>
@@ -1316,7 +1322,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="settings_category_system">Ekran ve kilit ekranı</string>
     <string name="settings_animation_scales">Sistem animasyon hızı</string>
     <string name="settings_background_capture">Arka plan ve ekran görüntüleri</string>
-    <string name="settings_battery_customization">Özel pil stili</string>
+    <string name="settings_battery_customization">Özel</string>
     <string name="settings_battery_device">Pil ve cihaz durumu</string>
     <string name="settings_bounds">Aralıklar ve kenar boşlukları</string>
     <string name="settings_capture">Ekran görüntüleri</string>
@@ -1372,4 +1378,42 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_side_volume_blur_summary" formatted="false">Sistem ses çubuğu daraltıldığında çubuğun ve kısayol düğmelerinin arka planını ayarlar. %0 düzeyinde arka plan şeffaf olur. Değişiklikten sonra sistem arayüzünü yeniden başlatın.</string>
     <string name="system_toast_follow_theme_title">Standart Toast bildirimleri sistem temasını izlesin</string>
     <string name="system_toast_follow_theme_summary">Standart metin Toast bildirimlerine geçerli sistem temasını uygular. Değişiklikten sonra sistem arayüzünü yeniden başlatın.</string>
+    <string name="array_battery_current_voltage">Akım ve gerilim</string>
+    <string name="array_battery_voltage">Gerilim</string>
+    <string name="settings_keywords_battery_style">Duo üçü bir arada iOS pil</string>
+    <string name="statusbar_ios_battery_color_charging">Şarj oluyor</string>
+    <string name="statusbar_ios_battery_color_full">Tam dolu</string>
+    <string name="statusbar_ios_battery_color_low">Düşük pil</string>
+    <string name="statusbar_ios_battery_color_normal">Normal</string>
+    <string name="statusbar_ios_battery_color_quick">Hızlı şarj</string>
+    <string name="statusbar_ios_battery_color_saver">Güç tasarrufu</string>
+    <string name="system_cc_tile_state_off">%1$s kapatıldı</string>
+    <string name="system_cc_tile_state_on">%1$s açıldı</string>
+    <string name="system_cc_tile_toggle_toast_summary">Durum değiştiğinde kısa bir ileti gösterir. Etkinleştirdikten sonra sistem arayüzünü yeniden başlatın.</string>
+    <string name="system_cc_tile_toggle_toast_title">Hızlı ayara dokunulduğunda durumunu göster</string>
+    <string name="system_netspeed_clock_style_size_summ">Çift satır görünümü ve ayrıntılı ağ hızı kendi yazı boyutlarını kullanır.</string>
+    <string name="system_statusbar_battery_presentation_title">Stil</string>
+    <string name="system_statusbar_battery_reading_end_spacing">Sonraki öğeye olan boşluk</string>
+    <string name="system_statusbar_battery_reading_start_spacing">Önceki öğeye olan boşluk</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">Pil bilgilerinin satırı</string>
+    <string name="system_statusbar_dualrows_clock_row_title">Saatin satırı</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">Çift satır içeriğinin dikey konumu</string>
+    <string name="system_statusbar_dualrows_gap_title">Satırlar arası boşluk</string>
+    <string name="system_statusbar_dualrows_height_note">Toplam yükseklik, iki satırın yüksekliği ile aralarındaki boşluğun toplamıdır. Toplamı değiştirmek her iki satırı da ayarlar ve boşluğu korur.</string>
+    <string name="system_statusbar_dualrows_height_title">İki satırın toplam yüksekliği</string>
+    <string name="system_statusbar_dualrows_icons_row_title">Sistem simgelerinin satırı (sinyal, Wi-Fi ve pil)</string>
+    <string name="system_statusbar_dualrows_lower">Alt satır</string>
+    <string name="system_statusbar_dualrows_lower_height_title">Alt satır yüksekliği</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">Bildirim simgelerinin satırı</string>
+    <string name="system_statusbar_dualrows_reset_height">Satır yüksekliklerini sıfırla</string>
+    <string name="system_statusbar_dualrows_restart_device">Tek ve çift satır arasında geçiş yaptıktan sonra cihazı yeniden başlatın.</string>
+    <string name="system_statusbar_dualrows_upper">Üst satır</string>
+    <string name="system_statusbar_dualrows_upper_height_title">Üst satır yüksekliği</string>
+    <string name="system_statusbar_iconsize_summ">Sistem simgelerinin ve saatin boyutunu, ayrıca bildirim simgeleri arasındaki boşluğu değiştirir.</string>
+    <string name="system_statusbar_layout_height_title">Yükseklik</string>
+    <string name="system_statusbar_layout_mode_title">Düzen modu</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">Tek satır içeriğinin dikey konumu</string>
+    <string name="system_statusbar_single_height_custom">Tek satır yüksekliğini özelleştir</string>
+    <string name="system_statusbar_single_height_title">Tek satır yüksekliği</string>
+    <string name="system_weather_tq_source_summary">Bildirim merkezindeki tarihte ve özel saat biçimlerinde tq kullanımını etkinleştirir.</string>
 </resources>

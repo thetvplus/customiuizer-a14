@@ -8,24 +8,17 @@ import java.util.Properties
 class DeviceInfoFormatterTest {
 
     @Test
-    fun parseSysfsIntHandlesNullAndEmpty() {
-        assertEquals(0, DeviceInfoFormatter.parseSysfsInt(null))
-        assertEquals(0, DeviceInfoFormatter.parseSysfsInt(""))
-        assertEquals(0, DeviceInfoFormatter.parseSysfsInt("   "))
-    }
-
-    @Test
-    fun parseSysfsIntHandlesSignsAndWhitespace() {
-        assertEquals(123, DeviceInfoFormatter.parseSysfsInt("123"))
-        assertEquals(-456, DeviceInfoFormatter.parseSysfsInt(" -456 "))
-        assertEquals(789, DeviceInfoFormatter.parseSysfsInt("+789"))
-    }
-
-    @Test
-    fun parseSysfsIntFallsBackOnMalformed() {
-        assertEquals(0, DeviceInfoFormatter.parseSysfsInt("not a number"))
-        assertEquals(0, DeviceInfoFormatter.parseSysfsInt("12v"))
-        assertEquals(42, DeviceInfoFormatter.parseSysfsInt("overflow-value", 42))
+    fun invalidCpuSamplesDisappearWithoutHidingAValidBatteryTemperature() {
+        val battery = Properties().apply { setProperty("POWER_SUPPLY_TEMP", "315") }
+        val both = baseConfig().copy(deviceTempContentOpt = 1)
+        val cpuOnly = both.copy(deviceTempContentOpt = 3)
+        for (sample in listOf(null, "", "   ", "N/A", "12v", "999999999999")) {
+            assertEquals("", DeviceInfoFormatter.formatDeviceInfo(cpuOnly, battery, sample))
+            assertEquals("31.5℃", DeviceInfoFormatter.formatDeviceInfo(both, battery, sample))
+        }
+        assertEquals("0.0℃", DeviceInfoFormatter.formatDeviceInfo(cpuOnly, battery, "0"))
+        assertEquals("-4.5℃", DeviceInfoFormatter.formatDeviceInfo(cpuOnly, battery, " -4500 "))
+        assertEquals("52.0℃", DeviceInfoFormatter.formatDeviceInfo(cpuOnly, battery, "+52000"))
     }
 
     @Test
@@ -60,7 +53,18 @@ class DeviceInfoFormatterTest {
         }
         val cfg = baseConfig().copy(batteryContentOpt = 2)
         val text = DeviceInfoFormatter.formatBatteryInfo(cfg, props)
-        assertEquals("0.00W", text)
+        assertEquals("", text)
+    }
+
+    @Test
+    fun voltageAndDischargeCurrentKeepTheirUnitsWhenReversed() {
+        val props = Properties().apply {
+            setProperty("POWER_SUPPLY_CURRENT_NOW", "-450000")
+            setProperty("POWER_SUPPLY_VOLTAGE_NOW", "4180000")
+        }
+        val config = baseConfig().copy(batteryContentOpt = 7, batterySingleRow = true, batteryReverseOrder = true)
+        assertEquals("4.18V 450mA", DeviceInfoFormatter.formatBatteryInfo(config, props))
+        assertEquals("4.18V", DeviceInfoFormatter.formatBatteryInfo(config.copy(batteryContentOpt = 6), props))
     }
 
     @Test
@@ -142,16 +146,6 @@ class DeviceInfoFormatterTest {
         val text = DeviceInfoFormatter.formatDeviceInfo(cfg, props, "39000")
         assertFalse(text.contains("℃"))
         assertFalse(text.contains("\n"))
-    }
-
-    @Test
-    fun formatDeviceInfoMalformedCpuFallsBack() {
-        val props = Properties().apply {
-            setProperty("POWER_SUPPLY_TEMP", "300")
-        }
-        val cfg = baseConfig().copy()
-        val text = DeviceInfoFormatter.formatDeviceInfo(cfg, props, "not-a-number")
-        assert(text.contains("0.0"))
     }
 
     @Test

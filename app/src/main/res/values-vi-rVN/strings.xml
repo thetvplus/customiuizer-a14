@@ -67,7 +67,6 @@
     <string name="system_batteryindicator_lowlevel_title">Mức pin yếu</string>
     <string name="system_batteryindicator_test_title">Thử nghiệm</string>
     <string name="system_batteryindicator_test_summ" formatted="false">Hiển thị vạch pin khi không sạc</string>
-    <string name="system_statusbarheight_title">Chiều cao thanh trạng thái</string>
     <string name="system_statusbar_content_vertical_offset_title">Độ lệch dọc</string>
     <string name="system_statusbar_content_vertical_offset_summ">Di chuyển nội dung, không đổi chiều cao thanh trạng thái.</string>
     <string name="system_statusbar_iconsize_title">Kích thước biểu tượng thanh trạng thái</string>
@@ -131,7 +130,18 @@
     <string name="system_netspeed_fontsize_title">Cỡ chữ của tốc độ mạng</string>
     <string name="system_netspeed_rowspacing_title">Khoảng cách dòng tốc độ mạng</string>
     <string name="system_netspeed_rowspacing_summ">Điều chỉnh khoảng cách giữa dòng tải lên và tải xuống; cần khởi động lại SystemUI sau khi thay đổi</string>
-    <string name="system_netspeed_prerequisite_note">Trước tiên hãy bật "Hiển thị tốc độ mạng thời gian thực" trong cài đặt hệ thống</string>
+    <string name="system_show_network_speed_title">Hiển thị tốc độ mạng theo thời gian thực</string>
+    <string name="system_smallest_width_title">Chiều rộng nhỏ nhất</string>
+    <string name="system_smallest_width_value">%1$d dp · %2$d dpi</string>
+    <string name="system_smallest_width_range">Nhập giá trị từ %1$d đến %2$d dp</string>
+    <string name="system_contrast_title">Độ tương phản</string>
+    <string name="system_contrast_unavailable">Không mở được cài đặt độ tương phản của hệ thống.</string>
+    <string name="system_display_write_failed">Hệ thống không thể áp dụng chế độ cài đặt này.</string>
+    <string-array name="system_contrast_levels">
+        <item>Tiêu chuẩn</item>
+        <item>Trung bình</item>
+        <item>Cao</item>
+    </string-array>
     <string name="system_netspeed_use_clock_style_title">Dùng kiểu chữ giống đồng hồ trên thanh trạng thái</string>
     <string name="system_statusbarcontrols_title">Cử chỉ thanh trạng thái</string>
     <string name="system_statusbarcontrols_summ">Thực hiện hành động đã chọn khi vuốt và nhấp đúp</string>
@@ -319,8 +329,7 @@
     <string name="system_hidelsclock_summ">Xóa khu vực trên cùng chứa đồng hồ, ngày và các dữ liệu khác</string>
     <string name="system_hidelshint_title">Ẩn gợi ý mở khóa</string>
     <string name="system_nosos_title">Xóa cuộc gọi khẩn cấp</string>
-    <string name="system_lswallpaper_title">Áp dụng hình nền cho bất kỳ ứng dụng nào</string>
-    <string name="system_lswallpaper_summ">Cho phép các ứng dụng của bên thứ ba đặt hình nền màn hình khóa. Ứng dụng chủ đề phải được cài đặt và cấp quyền truy cập bộ nhớ.</string>
+    <string name="system_lswallpaper_title">Cho phép ứng dụng bên thứ ba đặt hình nền màn hình khóa</string>
     <string name="system_taptounlock_title">Nhấn để mở khóa</string>
     <string name="system_taptounlock_summ">Nhấn vào khu vực màn hình khóa ở cuối màn hình để mở khóa thiết bị</string>
     <string name="system_dttosleep_title">Nhấn đúp để tắt màn hình</string>
@@ -782,7 +791,6 @@
     <string name="system_statusbar_batterystyle_mark_verticaloffset_title">Rìa chiều dọc của dấu phần trăm</string>
     <string name="system_statusbar_dualsimin2rows_title">Thanh tín hiệu SIM kép trong hàng kép</string>
     <string name="system_statusbar_dualrows_title">Hiển thị thanh trạng thái kép</string>
-    <string name="system_statusbar_dualrows_summ">Cần tăng chiều cao của thanh trạng thái trên một số thiết bị</string>
     <string name="system_statusbar_dualsimin2rows_style_title">Kiểu biểu tượng</string>
     <string name="system_statusbar_dualsimin2rows_rightmargin_title">Lề phải</string>
     <string name="system_statusbar_mobiletype_single_title">Loại mạng di động được hiển thị riêng</string>
@@ -792,14 +800,13 @@
     <string name="system_statusbar_mobiletype_single_bold_title">Kiểu đậm</string>
     <string name="system_statusbar_horizmargin_title">Khoảng cách thanh trạng thái ngang</string>
     <string name="system_statusbar_dualrows_firstrow_horizmargin_title">Khoảng cách hàng ngang đầu tiên</string>
-    <string name="system_statusbar_clock_spread2rows_title">Làm cho đồng hồ trải dài hai hàng</string>
-    <string name="system_statusbar_dualrows_left_ratio_title">Đặt chiều rộng bên trái cho các thiết bị không có rãnh</string>
+    <string name="system_statusbar_dualrows_left_ratio_title">Tỷ lệ chiều rộng bên trái của hàng dưới</string>
+    <string name="system_statusbar_netspeed_lower_title">Chuyển tốc độ mạng xuống hàng dưới</string>
     <string name="system_statusbar_topmargin_title">Khoảng cách trên thanh trạng thái</string>
     <string name="system_statusbar_topmargin_val_title">Khoảng cách trên cùng</string>
     <string name="system_statusbar_topmargin_unset_lockscreen_title">Bỏ đặt thanh trạng thái bằng Keyguard</string>
     <string name="system_statusbaricons_atright_title">Luôn hiển thị biểu tượng trên thanh trạng thái</string>
     <string name="system_statusbaricons_atleft_title">Di chuyển một số biểu tượng sang trái</string>
-    <string name="system_statusbaricons_atsecondrow_title">Di chuyển một số biểu tượng sang hàng thứ hai</string>
     <string name="system_statusbaricons_wifi_mobile_atleft_title">Di chuyển biểu tượng di động và Wi-Fi sang bên trái</string>
     <string name="system_statusbaricons_swap_wifi_mobile_title">Hoán đổi biểu tượng di động và Wi-Fi</string>
     <string name="system_statusbaricons_swap_batteryicon_percentage_title">Hoán đổi biểu tượng và phần trăm pin</string>
@@ -952,9 +959,6 @@
     <string name="system_statusbar_lefticons_adjust_summ" formatted="false">Điều chỉnh toàn bộ nhóm biểu tượng đã chuyển sang trái. 100% giữ kích thước hệ thống. Cần khởi động lại giao diện hệ thống.</string>
     <string name="system_statusbar_lefticons_verticaloffset_title">Độ lệch dọc của biểu tượng bên trái</string>
     <string name="system_statusbar_lefticons_offset_summ">Giá trị âm dịch lên, giá trị dương dịch xuống. 0 dp giữ vị trí hệ thống. Cần khởi động lại giao diện hệ thống.</string>
-    <string name="system_statusbar_duo_title">Duo: biểu tượng ba trong một</string>
-    <string name="system_statusbar_duo_summ">Vòng pin, Wi-Fi và tín hiệu di động trong một biểu tượng; hai SIM dùng SIM dữ liệu mặc định</string>
-    <string name="system_statusbar_duo_restart">Khởi động lại giao diện hệ thống sau khi đổi cài đặt. Phần trăm và kích thước Duo độc lập với việc ẩn và kiểu biểu tượng gốc. Thiết bị không tương thích giữ biểu tượng gốc.</string>
     <string name="system_statusbar_duo_percent_title">Hiển thị phần trăm pin</string>
     <string name="system_statusbar_duo_chargingbolt_title">Hiển thị tia sét khi sạc</string>
     <string name="system_statusbar_duo_chargingbolt_summ">Hiển thị tia sét khi sạc. Khi tắt, hiển thị phần trăm nếu tùy chọn đó được bật; vòng pin vẫn màu xanh lá.</string>
@@ -1052,6 +1056,8 @@
     <string name="prefs_group_screen_timeout">Tắt màn hình và sạc</string>
     <string name="prefs_group_securitycenter">Bảo mật</string>
     <string name="prefs_group_sharing">Chia sẻ và mở</string>
+    <string name="prefs_group_share_menu">Menu chia sẻ</string>
+    <string name="prefs_group_open_with">Mở bằng</string>
     <string name="prefs_group_sidebar">Thanh bên</string>
     <string name="prefs_group_signal_text">Cường độ tín hiệu dạng số</string>
     <string name="prefs_group_spacing">Khoảng cách và căn chỉnh</string>
@@ -1310,7 +1316,7 @@
     <string name="settings_category_system">Màn hình và màn hình khóa</string>
     <string name="settings_animation_scales">Tốc độ hoạt ảnh hệ thống</string>
     <string name="settings_background_capture">Nền và ảnh chụp màn hình</string>
-    <string name="settings_battery_customization">Kiểu pin tùy chỉnh</string>
+    <string name="settings_battery_customization">Tùy chỉnh</string>
     <string name="settings_battery_device">Pin và trạng thái thiết bị</string>
     <string name="settings_bounds">Khoảng cách và lề</string>
     <string name="settings_capture">Ảnh chụp màn hình</string>
@@ -1366,4 +1372,42 @@
     <string name="system_side_volume_blur_summary" formatted="false">Điều chỉnh nền của thanh âm lượng hệ thống và các nút truy cập nhanh khi thu gọn. Ở mức 0%, nền trong suốt. Hãy khởi động lại giao diện hệ thống sau khi thay đổi.</string>
     <string name="system_toast_follow_theme_title">Thông báo Toast thông thường theo chủ đề hệ thống</string>
     <string name="system_toast_follow_theme_summary">Áp dụng chủ đề hệ thống hiện tại cho thông báo Toast dạng văn bản thông thường. Hãy khởi động lại giao diện hệ thống sau khi thay đổi.</string>
+    <string name="array_battery_current_voltage">Dòng điện và điện áp</string>
+    <string name="array_battery_voltage">Điện áp</string>
+    <string name="settings_keywords_battery_style">Duo ba trong một pin iOS</string>
+    <string name="statusbar_ios_battery_color_charging">Đang sạc</string>
+    <string name="statusbar_ios_battery_color_full">Đầy pin</string>
+    <string name="statusbar_ios_battery_color_low">Pin yếu</string>
+    <string name="statusbar_ios_battery_color_normal">Bình thường</string>
+    <string name="statusbar_ios_battery_color_quick">Sạc nhanh</string>
+    <string name="statusbar_ios_battery_color_saver">Tiết kiệm pin</string>
+    <string name="system_cc_tile_state_off">Đã tắt %1$s</string>
+    <string name="system_cc_tile_state_on">Đã bật %1$s</string>
+    <string name="system_cc_tile_toggle_toast_summary">Hiển thị thông báo ngắn khi trạng thái thay đổi. Hãy khởi động lại giao diện hệ thống sau khi bật tùy chọn này.</string>
+    <string name="system_cc_tile_toggle_toast_title">Hiển thị trạng thái khi nhấn nút cài đặt nhanh</string>
+    <string name="system_netspeed_clock_style_size_summ">Chế độ hai hàng và tốc độ mạng chi tiết có cỡ chữ riêng.</string>
+    <string name="system_statusbar_battery_presentation_title">Kiểu</string>
+    <string name="system_statusbar_battery_reading_end_spacing">Khoảng cách đến mục sau</string>
+    <string name="system_statusbar_battery_reading_start_spacing">Khoảng cách từ mục trước</string>
+    <string name="system_statusbar_dualrows_battery_info_row_title">Hàng hiển thị thông tin pin</string>
+    <string name="system_statusbar_dualrows_clock_row_title">Hàng hiển thị đồng hồ</string>
+    <string name="system_statusbar_dualrows_content_vertical_offset_title">Độ lệch dọc của nội dung hai hàng</string>
+    <string name="system_statusbar_dualrows_gap_title">Khoảng cách giữa hai hàng</string>
+    <string name="system_statusbar_dualrows_height_note">Tổng chiều cao bằng chiều cao của hai hàng cộng với khoảng cách ở giữa. Khi thay đổi tổng chiều cao, cả hai hàng được điều chỉnh và khoảng cách được giữ nguyên.</string>
+    <string name="system_statusbar_dualrows_height_title">Tổng chiều cao hai hàng</string>
+    <string name="system_statusbar_dualrows_icons_row_title">Hàng biểu tượng hệ thống (sóng, Wi-Fi và pin)</string>
+    <string name="system_statusbar_dualrows_lower">Hàng dưới</string>
+    <string name="system_statusbar_dualrows_lower_height_title">Chiều cao hàng dưới</string>
+    <string name="system_statusbar_dualrows_notifications_row_title">Hàng biểu tượng thông báo</string>
+    <string name="system_statusbar_dualrows_reset_height">Đặt lại chiều cao hai hàng</string>
+    <string name="system_statusbar_dualrows_restart_device">Khởi động lại thiết bị sau khi chuyển giữa một hàng và hai hàng.</string>
+    <string name="system_statusbar_dualrows_upper">Hàng trên</string>
+    <string name="system_statusbar_dualrows_upper_height_title">Chiều cao hàng trên</string>
+    <string name="system_statusbar_iconsize_summ">Thay đổi kích thước biểu tượng hệ thống, đồng hồ và khoảng cách giữa các biểu tượng thông báo.</string>
+    <string name="system_statusbar_layout_height_title">Chiều cao</string>
+    <string name="system_statusbar_layout_mode_title">Chế độ bố cục</string>
+    <string name="system_statusbar_single_content_vertical_offset_title">Độ lệch dọc của nội dung một hàng</string>
+    <string name="system_statusbar_single_height_custom">Tùy chỉnh chiều cao một hàng</string>
+    <string name="system_statusbar_single_height_title">Chiều cao một hàng</string>
+    <string name="system_weather_tq_source_summary">Cho phép dùng tq trong ngày tháng của trung tâm thông báo và định dạng đồng hồ tùy chỉnh.</string>
 </resources>

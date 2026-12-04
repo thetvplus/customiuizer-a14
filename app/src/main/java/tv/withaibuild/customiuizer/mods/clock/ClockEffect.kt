@@ -18,6 +18,8 @@ internal class ClockEffect(
     internal val calendar: CalendarCapability,
 ) {
 
+    fun uses24HourTime(controller: Any): Boolean = readField(abi.controller.is24Field, controller) == true
+
     /** Reads `mCalendar` from a controller instance. */
     fun readCalendar(controller: Any): Any? {
         return readField(abi.controller.calendarField, controller)

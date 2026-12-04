@@ -8,6 +8,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
+import tv.withaibuild.customiuizer.mods.DualStatusBarHeight
 import tv.withaibuild.customiuizer.mods.utils.StatusBarHeightConfig
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.CommittedAutomationPreferences
@@ -20,6 +21,7 @@ class PrefsProvider : ContentProvider() {
         const val AUTHORITY = BuildConfig.APPLICATION_ID + ".provider.sharedprefs"
         const val COMMITTED_HEIGHT = "committed_statusbar_height"
         const val HEIGHT_DP = "height_dp"
+        const val DUAL_HEIGHT_DIMENSIONS = "dual_height_dimensions"
         const val COMMITTED_AUTOMATION = "committed_automation"
         const val COMMITTED_WINDOW_BLUR = "committed_window_blur"
         const val WINDOW_BLUR_DISABLED = "pref_key_system_disable_window_blurs"
@@ -45,8 +47,10 @@ class PrefsProvider : ContentProvider() {
         }
         if (method == COMMITTED_AUTOMATION) return CommittedAutomationPreferences.read(remote, arg)
         val dp = remote.getInt("pref_key_" + StatusBarHeightConfig.PREF_KEY, StatusBarHeightConfig.DEFAULT_SENTINEL)
-        if (dp !in StatusBarHeightConfig.DEFAULT_SENTINEL..80) return null
-        return Bundle().apply { putInt(HEIGHT_DP, dp) }
+        return Bundle().apply {
+            if (dp in StatusBarHeightConfig.DEFAULT_SENTINEL..80) putInt(HEIGHT_DP, dp)
+            putString(DUAL_HEIGHT_DIMENSIONS, remote.getString("pref_key_" + DualStatusBarHeight.DIMENSIONS_PREF, ""))
+        }
     }
 
     override fun query(

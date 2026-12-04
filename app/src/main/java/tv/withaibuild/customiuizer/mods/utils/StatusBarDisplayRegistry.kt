@@ -90,10 +90,6 @@ class StatusBarDisplayRegistry<O : Any, R : Any>(
         }
         val state = pending ?: StatusBarDisplayState<O, R>(WeakReference(owner))
         if (pending != null && state.generation?.get() !== owner) state.generation = WeakReference(owner)
-        if (pending != null && existing != null && pending !== existing) {
-            // The pending state carries the row created at onFinishInflate; prefer it.
-            if (state.secondRow == null) state.secondRow = pending.secondRow ?: existing.secondRow
-        }
         byDisplay[displayId] = state
         return state
     }
