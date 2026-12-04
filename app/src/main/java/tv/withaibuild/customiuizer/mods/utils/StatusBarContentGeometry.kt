@@ -1,5 +1,7 @@
 package tv.withaibuild.customiuizer.mods.utils
 
+import tv.withaibuild.customiuizer.utils.PrefMap
+
 /**
  * View-layer status-bar geometry.
  *
@@ -15,6 +17,9 @@ object StatusBarContentGeometry {
     const val RAW_SHIFT = 20
     const val DP_DIVIDER = 2f
     const val DUAL_ROWS_PREF = "system_statusbar_dualrows"
+
+    internal fun readDualOffset(prefs: PrefMap): Int =
+        prefs.getInt(DUAL_OFFSET_PREF, prefs.getInt(PREF_KEY, RAW_DEFAULT))
 
     /**
      * Preference units are stored unsigned around [RAW_SHIFT]. `20` is 0 dp.

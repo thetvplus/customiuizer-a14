@@ -639,7 +639,6 @@ object SystemUIStatusBarHooks {
      * attachment replays the monitor's last published reading on the SystemUI main thread.
      */
     private val statusbarTextIcons = ArrayList<WeakReference<View>>(4)
-    private val firstType92UpdateLog = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
      * DarkIconDispatcher receivers and StatusBarIconController icon groups registered by this
@@ -868,9 +867,6 @@ object SystemUIStatusBarHooks {
         try {
             XposedHelpers.callMethod(iconView, "setVisibilityByController", show)
             if (show) XposedHelpers.callMethod(iconView, "setNetworkSpeed", text, "")
-            if (iconType == 92 && firstType92UpdateLog.compareAndSet(false, true)) {
-                XposedHelpers.log("DeviceInfoMonitor: ICON_UPDATE_92 show=$show text=$text matchCount=${statusbarTextIcons.size}")
-            }
         } catch (t: Throwable) {
             FatalErrors.unwrapAndRethrowIfFatal(t)
             // If the custom NetworkSpeedView does not have the expected methods, fall back to
@@ -909,9 +905,6 @@ object SystemUIStatusBarHooks {
         parent.addView(iconView, index)
         registerStatusbarTextIcon(iconView)
         val side = if (atRight) "right" else "left"
-        if (iconType == 92) {
-            XposedHelpers.log("DeviceInfoMonitor: TYPE92_VIEW_CREATED fromController=false side=$side")
-        }
         CustomTextIconTintRoute.register(iconView, classLoader, side)
         return iconView.findViewWithTag("network_speed_number") as? BatteryReadingText
     }
@@ -938,10 +931,7 @@ object SystemUIStatusBarHooks {
     @JvmStatic
     fun DualRowsStatusbarHook(lpparam: PackageReadyParam, prefs: PrefMap) {
         val height = DualStatusBarHeight.read(prefs)
-        val offset = StatusBarContentGeometry.resolveOffsetDp(
-            prefs.getInt(StatusBarContentGeometry.DUAL_OFFSET_PREF,
-                prefs.getInt(StatusBarContentGeometry.PREF_KEY, StatusBarContentGeometry.RAW_DEFAULT)),
-        )
+        val offset = StatusBarContentGeometry.resolveOffsetDp(StatusBarContentGeometry.readDualOffset(prefs))
         fun lower(component: String, default: Boolean) =
             when (prefs.getStringAsInt("system_statusbar_dualrows_${component}_row", 0)) {
                 1 -> false

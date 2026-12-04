@@ -265,7 +265,7 @@ object System {
                 override fun after(callback: AfterHookCallback) {
                     val nativeTop = callback.getResult() as? Float ?: return
                     if (nativeTop <= 0f) return
-                    val context = callback.getArgs()[0] as Context
+                    val context = callback.getArg(0) as Context
                     val resources = context.resources
                     val frameworkId = resources.getIdentifier("status_bar_height", "dimen", "android")
                     val workspaceId = resources.getIdentifier("status_bar_height", "dimen", context.packageName)

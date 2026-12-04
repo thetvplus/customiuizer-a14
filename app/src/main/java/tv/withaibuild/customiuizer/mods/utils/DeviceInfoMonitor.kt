@@ -23,7 +23,6 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.util.Properties
 import java.lang.reflect.Field
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Battery / device-temperature status bar text icon monitor.
@@ -52,83 +51,17 @@ object DeviceInfoMonitor {
         "com.miui.systemui.statusbar.views.NetworkSpeedView"
     )
 
-    private data class ConfigSnapshot(
-        val showBatteryDetail: Boolean,
-        val showDeviceTemp: Boolean,
-        val dualRows: Boolean,
-        val batteryAtRight: Boolean,
-        val tempAtRight: Boolean,
-        val batteryAtLeft: Boolean,
-        val tempAtLeft: Boolean,
-        val batteryInCharge: Boolean,
-        val batteryTempDecimal: Boolean,
-        val batteryFixCurrentRatio: Boolean,
-        val batteryPositive: Boolean,
-        val batterySingleRow: Boolean,
-        val batteryReverseOrder: Boolean,
-        val batteryHideUnit: Int,
-        val deviceTempSingleRow: Boolean,
-        val deviceTempReverseOrder: Boolean,
-        val deviceTempHideUnit: Boolean,
-        val batteryContentOpt: Int,
-        val deviceTempContentOpt: Int
-    ) {
-        val hasDeviceInfoWork: Boolean get() = showBatteryDetail || showDeviceTemp
+    private data class DeviceData(val batteryText: String, val tempText: String)
 
-        /**
-         * Icon types injected through StatusBarIconController. Dual-row right-side
-         * views are created by DualRowsStatusbarHook instead, so they are not listed
-         * here. Monitor enablement uses [hasDeviceInfoWork], not this list.
-         */
-        val controllerManagedIconTypes: List<Int> = buildList {
-            if (batteryAtLeft || batteryAtRight) add(91)
-            if (tempAtLeft || tempAtRight) add(92)
-        }
-
-        fun toFormatterConfig(): DeviceInfoConfig = DeviceInfoConfig(
-            showBatteryDetail = showBatteryDetail,
-            showDeviceTemp = showDeviceTemp,
-            batteryInCharge = batteryInCharge,
-            batteryTempDecimal = batteryTempDecimal,
-            batteryFixCurrentRatio = batteryFixCurrentRatio,
-            batteryPositive = batteryPositive,
-            batterySingleRow = dualRows || batterySingleRow,
-            batteryReverseOrder = batteryReverseOrder,
-            batteryHideUnit = batteryHideUnit,
-            deviceTempSingleRow = dualRows || deviceTempSingleRow,
-            deviceTempReverseOrder = deviceTempReverseOrder,
-            deviceTempHideUnit = deviceTempHideUnit,
-            batteryContentOpt = batteryContentOpt,
-            deviceTempContentOpt = deviceTempContentOpt
-        )
-    }
-
-    private data class IconUpdate(
-        val type: Int,
-        val show: Boolean,
-        val text: String,
-        val generation: Long
-    )
-
-    private data class DeviceData(
-        val batteryShow: Boolean,
-        val batteryText: String,
-        val tempShow: Boolean,
-        val tempText: String
-    )
-
-    private val firstLifecycleLog = AtomicBoolean(false)
-    private val firstIconGraphLog = AtomicBoolean(false)
-    private val firstTickLog = AtomicBoolean(false)
-    private val firstType92ViewLog = AtomicBoolean(false)
-    private val firstType92SetIconLog = AtomicBoolean(false)
+    // The main handler consumes the latest complete sample under monitorLock.
+    private var pendingReadings: DeviceData? = null
 
     private val monitorState = DeviceInfoMonitorState()
 
     private val monitorLock = Any()
 
     @Volatile
-    private var config: ConfigSnapshot? = null
+    private var config: DeviceInfoConfig? = null
 
     private var activeContext: Context? = null
     private var activeMainHandler: Handler? = null
@@ -156,33 +89,26 @@ object DeviceInfoMonitor {
 
         val cfg = buildConfig(mPrefs)
         config = cfg
-        lpClassLoader = lpparam.classLoader
-        if (firstLifecycleLog.compareAndSet(false, true)) {
-            XposedHelpers.log(
-                "DeviceInfoMonitor: DEVICE_INFO_FEATURE_INSTALLED work=${cfg.hasDeviceInfoWork} " +
-                    "showTemp=${cfg.showDeviceTemp} showBattery=${cfg.showBatteryDetail} " +
-                    "dualRows=${cfg.dualRows} tempAtRight=${cfg.tempAtRight} tempAtLeft=${cfg.tempAtLeft} " +
-                    "controllerTypes=${cfg.controllerManagedIconTypes}"
-            )
-        }
         if (!cfg.hasDeviceInfoWork) return
+        val placement = resolveDeviceInfoPlacement(
+            cfg.showBatteryDetail, cfg.showDeviceTemp, mPrefs.getBoolean("system_statusbar_dualrows"),
+            mPrefs.getBoolean("system_statusbar_batterytempandcurrent_atright"),
+            mPrefs.getBoolean("system_statusbar_showdevicetemperature_atright"),
+        )
+        lpClassLoader = lpparam.classLoader
 
         val networkSpeedViewClass = resolveNetworkSpeedViewClass(lpparam.classLoader)?.name
         if (networkSpeedViewClass == null) {
             XposedHelpers.log("DeviceInfoMonitor: NetworkSpeedView not available, skipping icon slots")
         } else {
-            if (cfg.controllerManagedIconTypes.isNotEmpty()) {
-                hookIconSlots(lpparam, cfg)
+            if (placement.controllerManagedIconTypes.isNotEmpty()) {
+                hookIconSlots(lpparam, placement)
             }
             hookNetworkSpeedView(lpparam, networkSpeedViewClass)
-            XposedHelpers.log("DeviceInfoMonitor: NETWORK_SPEED_VIEW_CLASS=$networkSpeedViewClass")
         }
 
-        // Icon slot placement is a StatusBarIconController concern and is skipped when DualRows
-        // owns the right-side views. The ticker must still run whenever battery or temperature
-        // work is enabled.
+        // Dual-row layouts create their own views but use the same sampler.
         hookMonitor(lpparam)
-        XposedHelpers.log("DeviceInfoMonitor: MONITOR_HOOK_INSTALLED")
     }
 
     /**
@@ -213,32 +139,19 @@ object DeviceInfoMonitor {
 
     internal fun lastPublishedIcon(type: Int): Pair<Boolean, String> = monitorState.getLastPublished(type)
 
-    private fun buildConfig(mPrefs: PrefMap): ConfigSnapshot {
-        val showBatteryDetail = mPrefs.getBoolean("system_statusbar_batterytempandcurrent")
-        val showDeviceTemp = mPrefs.getBoolean("system_statusbar_showdevicetemperature")
-        val placement = resolveDeviceInfoPlacement(
-            showBatteryDetail = showBatteryDetail,
-            showDeviceTemp = showDeviceTemp,
-            dualRows = mPrefs.getBoolean("system_statusbar_dualrows"),
-            batteryAtRightPref = mPrefs.getBoolean("system_statusbar_batterytempandcurrent_atright"),
-            tempAtRightPref = mPrefs.getBoolean("system_statusbar_showdevicetemperature_atright"),
-        )
-        return ConfigSnapshot(
-            showBatteryDetail = showBatteryDetail,
-            showDeviceTemp = showDeviceTemp,
-            dualRows = placement.dualRows,
-            batteryAtRight = placement.batteryAtRight,
-            tempAtRight = placement.tempAtRight,
-            batteryAtLeft = placement.batteryAtLeft,
-            tempAtLeft = placement.tempAtLeft,
+    private fun buildConfig(mPrefs: PrefMap): DeviceInfoConfig {
+        val dualRows = mPrefs.getBoolean("system_statusbar_dualrows")
+        return DeviceInfoConfig(
+            showBatteryDetail = mPrefs.getBoolean("system_statusbar_batterytempandcurrent"),
+            showDeviceTemp = mPrefs.getBoolean("system_statusbar_showdevicetemperature"),
             batteryInCharge = mPrefs.getBoolean("system_statusbar_batterytempandcurrent_incharge"),
             batteryTempDecimal = mPrefs.getBoolean("system_statusbar_batterytempandcurrent_temp_decimal"),
             batteryFixCurrentRatio = mPrefs.getBoolean("system_statusbar_batterytempandcurrent_fixcurrentratio"),
             batteryPositive = mPrefs.getBoolean("system_statusbar_batterytempandcurrent_positive"),
-            batterySingleRow = mPrefs.getBoolean("system_statusbar_batterytempandcurrent_singlerow"),
+            batterySingleRow = dualRows || mPrefs.getBoolean("system_statusbar_batterytempandcurrent_singlerow"),
             batteryReverseOrder = mPrefs.getBoolean("system_statusbar_batterytempandcurrent_reverseorder"),
             batteryHideUnit = mPrefs.getStringAsInt("system_statusbar_batterytempandcurrent_hideunit", 0),
-            deviceTempSingleRow = mPrefs.getBoolean("system_statusbar_showdevicetemperature_singlerow"),
+            deviceTempSingleRow = dualRows || mPrefs.getBoolean("system_statusbar_showdevicetemperature_singlerow"),
             deviceTempReverseOrder = mPrefs.getBoolean("system_statusbar_showdevicetemperature_reverseorder"),
             deviceTempHideUnit = mPrefs.getBoolean("system_statusbar_showdevicetemperature_hideunit"),
             batteryContentOpt = mPrefs.getStringAsInt("system_statusbar_batterytempandcurrent_content", 1),
@@ -250,8 +163,9 @@ object DeviceInfoMonitor {
         val mPrefs = MainModule.mPrefs ?: return
         val newConfig = buildConfig(mPrefs)
         synchronized(monitorLock) {
+            if (config == newConfig) return
             config = newConfig
-            activeMainHandler?.removeMessages(UPDATE_MESSAGE)
+            clearPendingReadingsLocked()
             if (!newConfig.hasDeviceInfoWork) {
                 stopMonitoring()
                 return
@@ -260,7 +174,7 @@ object DeviceInfoMonitor {
         }
     }
 
-    private fun hookIconSlots(lpparam: PackageReadyParam, cfg: ConfigSnapshot) {
+    private fun hookIconSlots(lpparam: PackageReadyParam, placement: DeviceInfoPlacement) {
         val StatusBarIconHolder = XposedHelpers.findClass(
             "com.android.systemui.statusbar.phone.StatusBarIconHolder",
             lpparam.classLoader
@@ -286,22 +200,13 @@ object DeviceInfoMonitor {
                         "mStatusBarIconController"
                     ) ?: return
                     val iconList = XposedHelpers.getObjectField(iconController, "mStatusBarIconList") ?: return
-                    if (firstIconGraphLog.compareAndSet(false, true)) {
-                        XposedHelpers.log(
-                            "DeviceInfoMonitor: ICON_CONTROLLER_CLASS=${iconController.javaClass.name} " +
-                                "ICON_LIST_CLASS=${iconList.javaClass.name} SET_ICON_OWNER=${iconController.javaClass.name}"
-                        )
-                    }
-                    for (iconType in cfg.controllerManagedIconTypes) {
+                    for (iconType in placement.controllerManagedIconTypes) {
                         val slot = SystemUIStatusBarHooks.getSlotNameByType(iconType)
                         var iconHolder = XposedHelpers.callMethod(iconList, "getIconHolder", 0, slot)
                         if (iconHolder == null) {
                             iconHolder = XposedHelpers.newInstance(StatusBarIconHolder)
                             XposedHelpers.setObjectField(iconHolder, "mType", iconType)
                             XposedHelpers.callMethod(iconController, "setIcon", slot, iconHolder)
-                            if (iconType == 92 && firstType92SetIconLog.compareAndSet(false, true)) {
-                                XposedHelpers.log("DeviceInfoMonitor: TYPE92_SETICON_REACHED slot=$slot")
-                            }
                         }
                     }
                 }
@@ -374,9 +279,6 @@ object DeviceInfoMonitor {
             val safeIndex = StatusbarViewMaths.clampStatusIconInsertIndex(requestedIndex, group.childCount)
             group.addView(iconView, safeIndex)
             SystemUIStatusBarHooks.registerStatusbarTextIcon(iconView)
-            if (type == 92 && firstType92ViewLog.compareAndSet(false, true)) {
-                XposedHelpers.log("DeviceInfoMonitor: TYPE92_VIEW_CREATED fromController=true")
-            }
 
             val classLoader = lpClassLoader
             if (classLoader != null) {
@@ -431,7 +333,7 @@ object DeviceInfoMonitor {
     /**
      * Installs the ticker.
      *
-     * Deliberately takes no [ConfigSnapshot]. It used to capture the one built at hook time
+     * Deliberately takes no [DeviceInfoConfig]. It used to capture the one built at hook time
      * in the constructor hook's closure and hand it to every tick for the life of the
      * process, so [onConfigMayHaveChanged] refreshed a `config` field that the ticker never
      * read: changing the temperature format, the hide-unit option or the in-charge
@@ -465,7 +367,7 @@ object DeviceInfoMonitor {
         synchronized(monitorLock) {
             if (config?.hasDeviceInfoWork != true) return
             activeBgHandler?.removeMessages(MONITOR_MESSAGE)
-            activeMainHandler?.removeMessages(UPDATE_MESSAGE)
+            clearPendingReadingsLocked()
             stopScreenReceiverLocked()
 
             val handlerId = monitorState.startNewGeneration()
@@ -476,10 +378,10 @@ object DeviceInfoMonitor {
                     synchronized(monitorLock) {
                         if (!monitorState.screenOn || !monitorState.isActiveMain(handlerId)) return@guarded
                         if (msg.what != UPDATE_MESSAGE) return@guarded
-                        val update = msg.obj as? IconUpdate ?: return@guarded
-                        if (update.generation != handlerId) return@guarded
-                        monitorState.commitPublished(handlerId, update.type, update.show, update.text)
-                        SystemUIStatusBarHooks.updateStatusbarTextIcons(update.type, update.show, update.text)
+                        val data = pendingReadings ?: return@guarded
+                        pendingReadings = null
+                        applyReading(handlerId, 91, data.batteryText)
+                        applyReading(handlerId, 92, data.tempText)
                     }
                 }
             }
@@ -526,7 +428,7 @@ object DeviceInfoMonitor {
                         Intent.ACTION_BATTERY_CHANGED -> {
                             val wasCharging = charging(batteryBroadcast)
                             batteryBroadcast = intent
-                            if (config?.batteryInCharge == true && wasCharging != charging(intent)) {
+                            if (config?.let { it.showBatteryDetail && it.batteryInCharge } == true && wasCharging != charging(intent)) {
                                 requestImmediateTickLocked()
                             }
                         }
@@ -537,7 +439,7 @@ object DeviceInfoMonitor {
                         Intent.ACTION_SCREEN_OFF -> {
                             monitorState.screenOn = false
                             activeBgHandler?.removeMessages(MONITOR_MESSAGE)
-                            activeMainHandler?.removeMessages(UPDATE_MESSAGE)
+                            clearPendingReadingsLocked()
                         }
                     }
                 }
@@ -573,7 +475,7 @@ object DeviceInfoMonitor {
             monitorState.stop()
             monitorState.resetFailCount()
             activeBgHandler?.removeMessages(MONITOR_MESSAGE)
-            activeMainHandler?.removeMessages(UPDATE_MESSAGE)
+            clearPendingReadingsLocked()
             try { stopScreenReceiverLocked() }
             finally {
                 activeMainHandler = null
@@ -591,54 +493,53 @@ object DeviceInfoMonitor {
      * must degrade to "no reading this round", never to a ticker that stops for the rest of the
      * process lifetime.
      */
-    private fun doMonitorTick(mContext: Context, cfg: ConfigSnapshot, handlerId: Long) {
+    private fun doMonitorTick(mContext: Context, cfg: DeviceInfoConfig, handlerId: Long) {
         if (!monitorState.screenOn || !cfg.hasDeviceInfoWork || cfg !== config) return
         if (!monitorState.isActiveBg(handlerId)) return
 
         try {
             val data = readDeviceData(mContext, cfg, handlerId)
-            if (data != null && monitorState.isActiveBg(handlerId)) {
-                if (firstTickLog.compareAndSet(false, true)) {
-                    XposedHelpers.log(
-                        "DeviceInfoMonitor: MONITOR_TICK_REACHED batteryShow=${data.batteryShow} " +
-                            "tempShow=${data.tempShow} batteryText=${data.batteryText} tempText=${data.tempText}"
-                    )
-                }
-                publishReadings(cfg, data, handlerId)
-            }
+            if (data != null) publishReadings(cfg, data, handlerId)
         } finally {
-            if (monitorState.isActiveBg(handlerId)) {
-                scheduleNextTick(handlerId)
-            }
+            scheduleNextTick(handlerId)
         }
     }
 
-    private fun publishReadings(cfg: ConfigSnapshot, data: DeviceData, handlerId: Long) {
+    private fun publishReadings(cfg: DeviceInfoConfig, data: DeviceData, handlerId: Long) {
         synchronized(monitorLock) {
             if (!monitorState.screenOn || cfg !== config || !monitorState.isActiveBg(handlerId) || !monitorState.isActiveMain(handlerId)) return
 
             val handler = activeMainHandler ?: return
+            if (data.batteryText.isNotEmpty() || data.tempText.isNotEmpty()) monitorState.resetFailCount()
+            else if (cfg.showDeviceTemp || cfg.showsBattery(batteryBroadcast)) monitorState.bumpFailCount()
 
-            if (cfg.showBatteryDetail &&
-                monitorState.shouldPublish(handlerId, 91, data.batteryShow, data.batteryText)
-            ) {
-                handler.sendMessage(
-                    handler.obtainMessage(UPDATE_MESSAGE, IconUpdate(91, data.batteryShow, data.batteryText, handlerId))
-                )
+            if (pendingReadings == null) {
+                if (!monitorState.shouldPublish(handlerId, 91, data.batteryText.isNotEmpty(), data.batteryText) &&
+                    !monitorState.shouldPublish(handlerId, 92, data.tempText.isNotEmpty(), data.tempText)) return
+                if (!handler.sendEmptyMessage(UPDATE_MESSAGE)) return
             }
-            if (cfg.showDeviceTemp &&
-                monitorState.shouldPublish(handlerId, 92, data.tempShow, data.tempText)
-            ) {
-                handler.sendMessage(
-                    handler.obtainMessage(UPDATE_MESSAGE, IconUpdate(92, data.tempShow, data.tempText, handlerId))
-                )
-            }
+            pendingReadings = data
         }
+    }
+
+    private fun applyReading(handlerId: Long, type: Int, text: String) {
+        val show = text.isNotEmpty()
+        if (!monitorState.shouldPublish(handlerId, type, show, text)) return
+        monitorState.commitPublished(handlerId, type, show, text)
+        SystemUIStatusBarHooks.updateStatusbarTextIcons(type, show, text)
+    }
+
+    private fun clearPendingReadingsLocked() {
+        pendingReadings = null
+        activeMainHandler?.removeMessages(UPDATE_MESSAGE)
     }
 
     private fun scheduleNextTick(handlerId: Long) {
         synchronized(monitorLock) {
-            if (!monitorState.screenOn || config?.hasDeviceInfoWork != true || !monitorState.isActiveBg(handlerId)) return
+            val cfg = config ?: return
+            if (!monitorState.screenOn || !monitorState.isActiveBg(handlerId)) return
+            // Charging transitions already request an immediate tick, including the final hide.
+            if (!cfg.showDeviceTemp && !cfg.showsBattery(batteryBroadcast)) return
             val handler = activeBgHandler ?: return
             // A refresh queued during this read wins. Do not delay it or start
             // another recurring chain when the old tick's finally block runs.
@@ -648,39 +549,34 @@ object DeviceInfoMonitor {
         }
     }
 
-    private fun readDeviceData(mContext: Context, cfg: ConfigSnapshot, handlerId: Long): DeviceData? {
+    private fun DeviceInfoConfig.showsBattery(battery: Intent?): Boolean =
+        showBatteryDetail && (!batteryInCharge || charging(battery))
+
+    private fun readDeviceData(mContext: Context, cfg: DeviceInfoConfig, handlerId: Long): DeviceData? {
         if (!monitorState.isActiveBg(handlerId)) return null
 
         val battery = batteryBroadcast
-        val shouldShowBattery = cfg.showBatteryDetail && (!cfg.batteryInCharge || charging(battery))
+        val shouldShowBattery = cfg.showsBattery(battery)
         val shouldShowTemp = cfg.showDeviceTemp
         val needBatteryTemp = shouldShowTemp && DeviceInfoFormatter.needsBatteryTemperature(cfg.deviceTempContentOpt)
         val needCpuTemp = shouldShowTemp && DeviceInfoFormatter.needsCpuTemperature(cfg.deviceTempContentOpt)
 
-        if (!shouldShowBattery && !shouldShowTemp) return DeviceData(false, "", false, "")
+        if (!shouldShowBattery && !shouldShowTemp) return DeviceData("", "")
 
         val props = if (shouldShowBattery || needBatteryTemp) {
             readBatteryProps(mContext, battery, cfg, shouldShowBattery, needBatteryTemp)
         } else null
         val cpuProps: String? = if (needCpuTemp) DeviceInfoFormatter.readCpuTemp(ModuleHelper.getCPUThermalId()) else null
 
-        val fmtCfg = cfg.toFormatterConfig()
-        val batteryText = if (shouldShowBattery && props != null) DeviceInfoFormatter.formatBatteryInfo(fmtCfg, props) else ""
-        val deviceText = if (shouldShowTemp) DeviceInfoFormatter.formatDeviceInfo(fmtCfg, props, cpuProps) else ""
-        if (batteryText.isEmpty() && deviceText.isEmpty()) monitorState.bumpFailCount()
-        else monitorState.resetFailCount()
-        return DeviceData(
-            batteryShow = batteryText.isNotEmpty(),
-            batteryText = batteryText,
-            tempShow = deviceText.isNotEmpty(),
-            tempText = deviceText
-        )
+        val batteryText = if (shouldShowBattery && props != null) DeviceInfoFormatter.formatBatteryInfo(cfg, props) else ""
+        val deviceText = if (shouldShowTemp) DeviceInfoFormatter.formatDeviceInfo(cfg, props, cpuProps) else ""
+        return DeviceData(batteryText, deviceText)
     }
 
     private fun readBatteryProps(
         context: Context,
         battery: Intent?,
-        cfg: ConfigSnapshot,
+        cfg: DeviceInfoConfig,
         showBattery: Boolean,
         needDeviceTemp: Boolean,
     ): Properties? {

@@ -102,13 +102,16 @@ internal object SystemUIToastPresentation {
                     val text = args[2] as? CharSequence ?: return
                     if (text is Spanned && text.getSpans(0, text.length, Any::class.java).isNotEmpty()) return
                     val view = XposedHelpers.callMethod(callback.getThisObject(), "getView") as? View ?: return
-                    XposedHelpers.setAdditionalInstanceField(view, TEXT, text.toString())
+                    // Positioning only needs to identify a plain Toast on this view.
+                    val plainText = if (config.capsule) text.toString() else ""
+                    XposedHelpers.setAdditionalInstanceField(view, TEXT, plainText)
+                    if (!config.capsule) return
                     // SystemUIToast receives the caller package and a user-aware native icon.
                     // ToastPresenter's own context package is not a trustworthy caller identity.
                     val pkg = (args.getOrNull(4) as? String)?.takeIf { it.isNotBlank() }
                     val icon = view.findViewById<ImageView>(android.R.id.icon)?.drawable?.constantState
                         ?.newDrawable(view.resources)?.mutate()
-                    XposedHelpers.setAdditionalInstanceField(view, SOURCE, IslandToastContent(text.toString(), pkg, icon))
+                    XposedHelpers.setAdditionalInstanceField(view, SOURCE, IslandToastContent(plainText, pkg, icon))
                 }
             })
         ModuleHelper.findAndHookMethod(presenter, "addToastView", object : MethodHook() {
@@ -157,13 +160,13 @@ internal object SystemUIToastPresentation {
         ModuleHelper.hookAllMethods(presenter, "hide", object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
                 val owner = callback.getThisObject() ?: return
-                when (val lease = XposedHelpers.removeAdditionalInstanceField(owner, LEASE)) {
+                if (config.capsule) when (val lease = XposedHelpers.removeAdditionalInstanceField(owner, LEASE)) {
                     is ToastCapsuleLease -> bridge?.release(lease)
                     is IslandActivityState.Lease -> DynamicIslandActivities.releaseToast(lease)
                 }
                 (viewField.get(owner) as? View)?.let {
                     XposedHelpers.removeAdditionalInstanceField(it, TEXT)
-                    XposedHelpers.removeAdditionalInstanceField(it, SOURCE)
+                    if (config.capsule) XposedHelpers.removeAdditionalInstanceField(it, SOURCE)
                 }
             }
         })

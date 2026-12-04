@@ -4,8 +4,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tv.withaibuild.customiuizer.utils.PrefMap
 
 class StatusBarContentGeometryTest {
+
+    @Test
+    fun removedDualOffsetFallsBackToTheCurrentLegacyValueThenDefault() {
+        val prefs = PrefMap()
+        prefs.put(StatusBarContentGeometry.PREF_KEY, 12)
+        prefs.put(StatusBarContentGeometry.DUAL_OFFSET_PREF, 28)
+        assertEquals(28, StatusBarContentGeometry.readDualOffset(prefs))
+        prefs.remove(StatusBarContentGeometry.DUAL_OFFSET_PREF)
+        assertEquals(12, StatusBarContentGeometry.readDualOffset(prefs))
+        prefs.clear()
+        assertEquals(20, StatusBarContentGeometry.readDualOffset(prefs))
+    }
 
     @Test
     fun defaultRawValueIsZeroDp() {

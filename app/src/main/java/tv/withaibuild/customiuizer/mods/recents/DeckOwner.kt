@@ -385,7 +385,6 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
         }
     }
     fun hit(x: Float,y: Float): Card? {
-        if(!allowed) return null
         var best: Card?=null
         for(card in cards.values) if(card.view.visibility==View.VISIBLE && card.view.alpha>.01f &&
             card.view.hasOnClickListeners() && !(api.ignored.invoke(stack,card.task) as Boolean) && card.geometry.contains(x,y)) {

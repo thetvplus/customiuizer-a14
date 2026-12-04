@@ -88,17 +88,16 @@ object DeviceInfoFormatter {
             formatMonitorTwoDecimals(kotlin.math.abs(voltage * current) / 1000) + if (hideElectrical) "" else "W"
         } else null
 
-        val readings = when (cfg.batteryContentOpt) {
-            1 -> listOfNotNull(temperatureText(), currentText())
-            2 -> listOfNotNull(powerText())
-            4 -> listOfNotNull(temperatureText(), powerText())
-            5 -> listOfNotNull(currentText(), powerText())
-            6 -> listOfNotNull(voltageText())
-            7 -> listOfNotNull(currentText(), voltageText())
-            else -> listOfNotNull(currentText())
-        }
         val separator = if (cfg.batterySingleRow) " " else "\n"
-        return (if (cfg.batteryReverseOrder) readings.asReversed() else readings).joinToString(separator)
+        return when (cfg.batteryContentOpt) {
+            1 -> joinReadings(temperatureText(), currentText(), cfg.batteryReverseOrder, separator)
+            2 -> powerText().orEmpty()
+            4 -> joinReadings(temperatureText(), powerText(), cfg.batteryReverseOrder, separator)
+            5 -> joinReadings(currentText(), powerText(), cfg.batteryReverseOrder, separator)
+            6 -> voltageText().orEmpty()
+            7 -> joinReadings(currentText(), voltageText(), cfg.batteryReverseOrder, separator)
+            else -> currentText().orEmpty()
+        }
     }
 
     /**
@@ -129,21 +128,21 @@ object DeviceInfoFormatter {
         } else null
         return when (cfg.deviceTempContentOpt) {
             2 -> batteryPart.orEmpty()
-            1 -> formatBothDeviceTemps(batteryPart, cpuPart, cfg.deviceTempReverseOrder, splitChar)
+            1 -> joinReadings(batteryPart, cpuPart, cfg.deviceTempReverseOrder, splitChar)
             else -> cpuPart.orEmpty()
         }
     }
 
-    private fun formatBothDeviceTemps(
-        batteryPart: String?,
-        cpuPart: String?,
+    private fun joinReadings(
+        first: String?,
+        second: String?,
         reverse: Boolean,
         splitChar: String
     ): String {
-        if (batteryPart != null && cpuPart != null) {
-            return if (reverse) cpuPart + splitChar + batteryPart else batteryPart + splitChar + cpuPart
+        if (first != null && second != null) {
+            return if (reverse) second + splitChar + first else first + splitChar + second
         }
-        return batteryPart ?: cpuPart.orEmpty()
+        return first ?: second.orEmpty()
     }
 }
 
@@ -165,4 +164,6 @@ internal data class DeviceInfoConfig(
     val deviceTempHideUnit: Boolean,
     val batteryContentOpt: Int,
     val deviceTempContentOpt: Int
-)
+) {
+    val hasDeviceInfoWork: Boolean get() = showBatteryDetail || showDeviceTemp
+}

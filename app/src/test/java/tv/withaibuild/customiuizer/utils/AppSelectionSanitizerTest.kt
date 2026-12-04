@@ -8,6 +8,26 @@ import org.junit.Test
 class AppSelectionSanitizerTest {
 
     @Test
+    fun startupQueriesPackagesOnlyForStoredSelectionsAndCleansTheLatestValue() {
+        val prefs = FakeSharedPreferences()
+        prefs.put("example_apps", emptySet<String>())
+        prefs.put("unrelated", "value")
+        assertEquals(0, AppSelectionSanitizer.sanitizeStoredSelections(prefs) { error("unexpected query") })
+
+        prefs.put("example_apps", setOf("missing"))
+        prefs.put("example_activity", "missing|activity")
+        var queries = 0
+        assertEquals(1, AppSelectionSanitizer.sanitizeStoredSelections(prefs) {
+            queries++
+            prefs.put("example_apps", setOf("installed|999"))
+            setOf("installed")
+        })
+        assertEquals(1, queries)
+        assertEquals(setOf("installed|999"), prefs.getStringSet("example_apps", null))
+        assertFalse(prefs.contains("example_activity"))
+    }
+
+    @Test
     fun sanitizeSelectionDropsMissingPackagesAndKeepsUserIdentifiers() {
         val selected = linkedSetOf(
             "com.example.present",

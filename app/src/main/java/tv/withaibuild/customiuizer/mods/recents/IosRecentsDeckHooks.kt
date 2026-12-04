@@ -241,9 +241,10 @@ internal object IosRecentsDeckHooks {
             }
         }
         after(api.intercept) {
-            val active=owner(it.getThisObject()) ?: return@after
             val event=it.getArg(0) as MotionEvent
-            if(active.allowed && event.actionMasked==MotionEvent.ACTION_DOWN) {
+            if(event.actionMasked!=MotionEvent.ACTION_DOWN) return@after
+            val active=owner(it.getThisObject()) ?: return@after
+            if(active.allowed) {
                 active.router.begin(event,it.getResult()==true,active.hit(event.x,event.y)?.geometry)
                 it.setResult(true)
             }

@@ -40,11 +40,15 @@ object StatusBarContentGeometryHooks {
             ) return
             mainHandler.post {
                 if (dualHeight != null && (key == null || DualStatusBarHeight.isHeightPreference(key))) {
-                    dualHeight = DualStatusBarHeight.read(MainModule.mPrefs)
-                    refreshKeyguardHeight?.invoke()
+                    val height = DualStatusBarHeight.read(MainModule.mPrefs)
+                    if (dualHeight != height) {
+                        dualHeight = height
+                        refreshKeyguardHeight?.invoke()
+                    }
                 }
-                if (dualHeight != null && (key == null || key == StatusBarContentGeometry.DUAL_OFFSET_PREF)) {
-                    dualOffset = MainModule.mPrefs.getInt(StatusBarContentGeometry.DUAL_OFFSET_PREF, dualOffset)
+                if (dualHeight != null && (key == null || key == StatusBarContentGeometry.DUAL_OFFSET_PREF ||
+                        key == StatusBarContentGeometry.PREF_KEY)) {
+                    dualOffset = StatusBarContentGeometry.readDualOffset(MainModule.mPrefs)
                 }
                 applyToAttached()
             }
@@ -55,8 +59,7 @@ object StatusBarContentGeometryHooks {
     fun hook(lpparam: PackageReadyParam) {
         if (MainModule.mPrefs.getBoolean(StatusBarContentGeometry.DUAL_ROWS_PREF)) {
             dualHeight = DualStatusBarHeight.read(MainModule.mPrefs)
-            dualOffset = MainModule.mPrefs.getInt(StatusBarContentGeometry.DUAL_OFFSET_PREF,
-                MainModule.mPrefs.getInt(StatusBarContentGeometry.PREF_KEY, StatusBarContentGeometry.RAW_DEFAULT))
+            dualOffset = StatusBarContentGeometry.readDualOffset(MainModule.mPrefs)
             hookKeyguardHeader(lpparam.classLoader)
         }
         ModuleHelper.observePreferenceChange(preferenceObserver, this)

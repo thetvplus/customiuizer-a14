@@ -162,15 +162,13 @@ object WeatherDataController : ScreenStateController.ScreenStateListener {
         timeTickReceiver = null
         if (!enabled) return
         ensureScreenState(appContext)
+        pendingForceRefresh = true
         if (ScreenStateController.isScreenOn()) {
             ensureTickRegistered(appContext)
             controllerScope.launch {
                 delay(1800)
-                if (ScreenStateController.isScreenOn()) refreshWeatherData(true)
+                if (pendingForceRefresh && ScreenStateController.isScreenOn()) refreshWeatherData(true)
             }
-        } else {
-            // No need to query while the screen is off.
-            pendingForceRefresh = true
         }
     }
 
@@ -214,7 +212,7 @@ object WeatherDataController : ScreenStateController.ScreenStateListener {
         if (timeTickRegistered) return
         val receiver = timeTickReceiver ?: object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = ModuleHelper.guarded {
-                if (!ScreenStateController.isScreenOn()) return@guarded
+                if (this !== timeTickReceiver || !ScreenStateController.isScreenOn()) return@guarded
                 refreshWeatherData(false)
             }
         }.also { timeTickReceiver = it }
@@ -235,6 +233,7 @@ object WeatherDataController : ScreenStateController.ScreenStateListener {
         if (!timeTickRegistered) return
         timeTickRegistered = false
         val receiver = timeTickReceiver ?: return
+        timeTickReceiver = null
         try {
             ctx.unregisterReceiver(receiver)
         } catch (t: Throwable) {

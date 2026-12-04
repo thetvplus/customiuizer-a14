@@ -75,8 +75,9 @@ class MainFragment : PreferenceFragmentBase() {
             val prefs = AppHelper.appPrefs
             if (prefs != null) {
                 try {
-                    val installedPackages = AppSelectionSanitizer.queryInstalledPackageNames(act.packageManager)
-                    AppSelectionSanitizer.sanitizeStoredSelections(prefs, installedPackages)
+                    AppSelectionSanitizer.sanitizeStoredSelections(prefs) {
+                        AppSelectionSanitizer.queryInstalledPackageNames(act.packageManager)
+                    }
                 } catch (t: Throwable) {
                     FatalErrors.rethrowIfFatal(t)
                     AppHelper.log("AppSelection", t)

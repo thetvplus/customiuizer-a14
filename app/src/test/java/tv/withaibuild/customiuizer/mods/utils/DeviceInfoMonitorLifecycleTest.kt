@@ -62,7 +62,7 @@ class DeviceInfoMonitorLifecycleTest {
         assertFalse(main.hasMessages(update))
         assertFalse(bg.hasMessages(monitor))
         val data=Class.forName(DeviceInfoMonitor::class.java.name+"\$DeviceData").declaredConstructors.single()
-            .apply { isAccessible=true }.newInstance(false,"",true,"reading")
+            .apply { isAccessible=true }.newInstance("","reading")
         call("publishReadings",field("config").get(null),data,state.activeBgHandlerId)
         assertFalse("a read finishing after screen-off cannot enqueue UI work",main.hasMessages(update))
         main.sendEmptyMessage(update)
@@ -79,6 +79,51 @@ class DeviceInfoMonitorLifecycleTest {
         assertNull(field("activeMainHandler").get(null))
         assertNull(field("screenReceiver").get(null))
     }
+    @Test fun chargingOnlySleepsUntilAChargeTransitionButTemperatureKeepsSampling() {
+        val prefs = PrefMap().apply {
+            put("system_statusbar_batterytempandcurrent", true)
+            put("system_statusbar_batterytempandcurrent_incharge", true)
+        }
+        field("config").set(null, call("buildConfig", prefs))
+        start()
+        val bg = field("activeBgHandler").get(null) as Handler
+        val looper = shadowOf(Looper.getMainLooper())
+        fun battery(status: Int) {
+            receiver().onReceive(context, Intent(Intent.ACTION_BATTERY_CHANGED)
+                .putExtra(android.os.BatteryManager.EXTRA_STATUS, status))
+            looper.idle()
+        }
+        battery(android.os.BatteryManager.BATTERY_STATUS_DISCHARGING)
+        assertFalse(bg.hasMessages(monitor))
+        battery(android.os.BatteryManager.BATTERY_STATUS_CHARGING)
+        assertTrue(bg.hasMessages(monitor))
+        battery(android.os.BatteryManager.BATTERY_STATUS_FULL)
+        assertFalse(bg.hasMessages(monitor))
+        prefs.put("system_statusbar_showdevicetemperature", true)
+        field("config").set(null, call("buildConfig", prefs))
+        receiver().onReceive(context, Intent(Intent.ACTION_SCREEN_ON))
+        looper.idle()
+        assertTrue(bg.hasMessages(monitor))
+    }
+
+    @Test fun latestSampleWinsWhenTheMainHandlerIsBehind() {
+        start()
+        val bg = field("activeBgHandler").get(null) as Handler
+        bg.removeMessages(monitor)
+        val cfg = field("config").get(null)
+        val id = state.activeBgHandlerId
+        val sample = Class.forName(DeviceInfoMonitor::class.java.name+"\$DeviceData").declaredConstructors.single()
+            .apply { isAccessible = true }
+        val main = shadowOf(Looper.getMainLooper())
+        call("publishReadings", cfg, sample.newInstance("", "first"), id)
+        main.idle()
+        assertEquals(true to "first", state.getLastPublished(92))
+        call("publishReadings", cfg, sample.newInstance("", "second"), id)
+        call("publishReadings", cfg, sample.newInstance("", "first"), id)
+        main.idle()
+        assertEquals(true to "first", state.getLastPublished(92))
+    }
+
     @Test fun initiallySleepingHostDoesNotScheduleASysfsRead() {
         shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(false)
         start()
