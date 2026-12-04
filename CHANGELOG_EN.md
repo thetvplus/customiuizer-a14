@@ -4,6 +4,35 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.2 — 2026-12-04
+
+versionCode 701. Changes since r2612.1:
+
+### Release summary
+
+- Reworked the dual-row status bar. Set the row heights and gap separately, and choose a row for the clock, notifications, battery readings and network speed. Restart System UI after switching between single and dual rows.
+- Choose System, Duo, iOS or Custom under System → Status bar → Battery icon style. Battery readings shrink to fit narrow lanes while leaving room for a notification icon in the same lane.
+- System → Screen adds Smallest width and a system contrast entry. The network speed page can toggle the native indicator and keeps your detailed formatting settings when it is off.
+- Enable weather in the notification shade independently. Control Center can show the actual state after toggling a tile. Fixed a theme-font reset after changing the lock screen wallpaper from some third-party apps.
+- Install over your existing version to keep your settings. If Dynamic Island fails to appear or return, check its mode, app lists and return settings, then restart the affected processes.
+
+### User changes
+
+- Single and dual rows save their heights and vertical offsets separately. Single-row mode defaults to the ROM height. Dual-row size controls preview changes to the total height, rows and gap together. Apps and the launcher use the same top boundary.
+- The upper row retains the native cutout space, and the lower row has an independent left/right width split. Battery and temperature readings use one line in dual-row mode and return to their regular text size when the reading gets shorter.
+- The iOS battery style aligns the actual digit shapes and follows the native light and dark tint and battery display mode. The five-dot signal style supports scaling and vertical adjustment.
+- Battery and CPU temperatures can display independently when one source is unavailable. With charging-only battery readings and no other temperature display, polling stops when charging ends and resumes when charging starts.
+- Clock appearance changes keep the system time format. Seconds and leading-zero options follow the current system hour format. Weather can refresh when enabled only in the notification shade.
+- Detailed network speed uses separate default text sizes for single-line and stacked layouts. Turning off the system indicator preserves its formatting for the next time you enable it.
+- Adjust or reset Smallest width from the Display settings. The same page can open the native contrast panel on ROMs that provide it.
+- Regrouped settings cards and search entries for the screen, status bar, share menu, Open with, location automation and Dynamic Island feedback. Existing settings still apply.
+- DECK aligns surrounding cards to the opening window and reuses that alignment within the same frame.
+
+### Engineering notes
+
+- Battery and temperature share a sample and one main-thread update. The first weather refresh can use the minute tick and waits for the screen to turn back on after sleep. The settings home page enumerates installed packages only when there are saved app selections to check.
+- DECK checks the gesture event type first. Position-only Toasts skip copying the icon. Updated the Compose BOM and the jose4j constraint for Host tests.
+
 ## r2612.1 — 2026-12-02
 
 versionCode 700.
