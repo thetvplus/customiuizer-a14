@@ -2000,8 +2000,8 @@ object SystemUIControlCenterHooks {
         val controller = XposedHelpers.findClass("com.android.systemui.controlcenter.policy.MiuiBrightnessController", loader)
         val slider = XposedHelpers.findClass("com.android.systemui.plugins.miui.controlcenter.ToggleSliderBase", loader)
         val brightnessUtils = XposedHelpers.findClass("com.android.systemui.controlcenter.policy.BrightnessUtils", loader)
-        val gammaMax = XposedHelpers.getStaticIntField(brightnessUtils, "GAMMA_SPACE_MAX")
-        check(gammaMax > 0)
+        val gammaMaxField = XposedHelpers.findField(brightnessUtils, "GAMMA_SPACE_MAX")
+        var gammaMax = 0
         val context = XposedHelpers.findField(controller, "mContext")
         val managerName = "com.android.systemui.controlcenter.phone.ControlPanelWindowManager"
         val windowView = XposedHelpers.findField(XposedHelpers.findClass(managerName, loader), "windowView")
@@ -2025,6 +2025,12 @@ object SystemUIControlCenterHooks {
                 val manager = ModuleHelper.getDepInstance(loader, managerName) ?: return
                 val window = windowView.get(manager) ?: return
                 val container = XposedHelpers.callMethod(window, "getView") as? ViewGroup ?: return
+                // Reading the static field initializes BrightnessUtils, which can require the host Application.
+                if (gammaMax == 0) {
+                    val max = gammaMaxField.getInt(null)
+                    if (max <= 0) return
+                    gammaMax = max
+                }
                 val pct = initPct(container, PCT_SOURCE_BRIGHTNESS, context.get(owner) as Context, owner)
                 updateBrightness(pct, callback.getArg(0) as Int)
                 pct.visibility = View.VISIBLE

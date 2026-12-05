@@ -7,6 +7,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import com.android.systemui.Dependency
 import com.android.systemui.controlcenter.phone.ControlPanelWindowManager
+import com.android.systemui.controlcenter.policy.BrightnessHost
 import com.android.systemui.controlcenter.policy.MiuiBrightnessController
 import com.android.systemui.miui.volume.MiuiVolumeDialogImpl
 import com.android.systemui.plugins.miui.controlcenter.ToggleSliderBase
@@ -53,6 +54,7 @@ class VolumePercentageNativeBindingTest {
     }
 
     @After fun restore() {
+        BrightnessHost.gammaSpaceMax = null
         Dependency.controlPanelWindowManager = null
         XposedHelpers.moduleInst = previous
         MainModule.mPrefs.replaceSnapshot(savedPrefs)
@@ -87,7 +89,7 @@ class VolumePercentageNativeBindingTest {
         })
     }
 
-    @Test fun brightnessUsesTheNativeStartValueAndOnlyWritesNewPercentages() {
+    @Test fun brightnessInstallsBeforeResourcesAndUsesTheNativeRangeDuringGestures() {
         val loader = javaClass.classLoader
         val container = FrameLayout(context)
         Dependency.controlPanelWindowManager = ControlPanelWindowManager().apply { windowView!!.root = container }
@@ -97,20 +99,21 @@ class VolumePercentageNativeBindingTest {
         } as PackageReadyParam
         SystemUIControlCenterHooks.BrightnessPctHook(ready)
 
+        BrightnessHost.gammaSpaceMax = 1000
         val controller = MiuiBrightnessController(context)
         val slider = object : ToggleSliderBase {}
-        call(controller, "onStart", 512)
+        call(controller, "onStart", 500)
         val pct = container.getChildAt(0) as TextView
         assertEquals("50%", pct.text.toString())
         var textChanges = 0
         pct.onTextChange { textChanges++ }
-        for (level in 513..521) call(controller, "onChanged", slider, true, false, level, false)
+        for (level in 501..509) call(controller, "onChanged", slider, true, false, level, false)
         assertEquals(0, textChanges)
-        call(controller, "onChanged", slider, true, false, 522, false)
+        call(controller, "onChanged", slider, true, false, 510, false)
         assertEquals("51%", pct.text.toString())
         assertEquals(1, textChanges)
 
-        call(controller, "onStop", 522)
+        call(controller, "onStop", 510)
         assertEquals(0, container.childCount)
     }
 
