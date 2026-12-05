@@ -4,6 +4,22 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.3 — 2026-12-05
+
+versionCode 702. Changes since r2612.2:
+
+### Release summary
+
+- Fixed a System UI startup crash loop on affected HyperOS devices when Show brightness percentage is enabled.
+
+### User changes
+
+- Control Center reads the brightness range on the first slider drag and continues to show the percentage as you drag.
+
+### Engineering notes
+
+- Added regression coverage for hook installation before System UI resources are ready and aligned the security policy and issue links.
+
 ## r2612.2 — 2026-12-04
 
 versionCode 701. Changes since r2612.1:
