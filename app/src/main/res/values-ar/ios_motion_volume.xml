@@ -1,0 +1,8 @@
+<resources>
+    <string name="system_island_mode_dnd">لا تزعج نفسك</string>
+    <string name="system_island_mode_dnd_short">DND</string>
+    <string name="system_volume_ios_title">لوحة صوت بنمط iOS (تجريبية)</string>
+    <string name="system_volume_ios_summ">سلّم شريط الصوت المنهار في الصورة والمناظر الطبيعية. حافظ على سحب السكان الأصليين، والطرق وتوسع في التحكم. أعد تشغيل النظام بعد تغييره.</string>
+    <string name="system_volume_ios_compact_title">ابدأ مع شريط رقيق</string>
+    <string name="system_volume_ios_compact_summ">أظهر الشريط الرقيق فوراً، ووسعه أثناء السحب. يطبق في الصورة والمناظر الطبيعية. أعد تشغيل النظام بعد تغييره.</string>
+</resources>

@@ -100,6 +100,7 @@ val supportedLocales = setOf(
     "pt-rBR",
     "tr-rTR",
     "es-rES",
+    "ar",
 )
 
 val preferenceSourceDir = layout.projectDirectory.dir("settings")
