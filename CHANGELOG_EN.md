@@ -4,6 +4,24 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.4 — 2026-12-09
+
+versionCode 703. Changes since r2612.3:
+
+### Release summary
+
+- Added Arabic with a right-to-left layout. Choose العربية under Settings → Interface language, save, and reopen the app to apply it.
+- The left-side status bar group now checks icons added by System UI later and displays only the icons configured to move left.
+
+### User changes
+
+- The language picker displays Arabic in its native script. Regional Arabic system locales also match the Arabic resources.
+- If the left-side icon group fails to register, the module removes its view to avoid leaving an empty container.
+
+### Engineering notes
+
+- Updated the Kotlin Gradle plugin, standard library and Compose compiler to 2.5.0. Added regression coverage for Arabic resources and dynamically added status bar slots.
+
 ## r2612.3 — 2026-12-05
 
 versionCode 702. Changes since r2612.2:
