@@ -510,25 +510,26 @@ open class PreferenceFragmentBase : Fragment() {
         val view = view ?: return null
         val screenWidth = resources.displayMetrics.widthPixels.toFloat()
         if (screenWidth <= 0) return null
+        val endOffset = if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) -screenWidth else screenWidth
 
         val startTrans: Float
         val endTrans: Float
         when (nextAnim) {
             R.animator.a14_settings_open_enter -> {
-                startTrans = screenWidth
+                startTrans = endOffset
                 endTrans = 0.0f
             }
             R.animator.a14_settings_open_exit -> {
                 startTrans = 0.0f
-                endTrans = -screenWidth
+                endTrans = -endOffset
             }
             R.animator.a14_settings_close_enter -> {
-                startTrans = -screenWidth
+                startTrans = -endOffset
                 endTrans = 0.0f
             }
             R.animator.a14_settings_close_exit -> {
                 startTrans = 0.0f
-                endTrans = screenWidth
+                endTrans = endOffset
             }
             else -> return null
         }

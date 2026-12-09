@@ -2,6 +2,7 @@ package tv.withaibuild.customiuizer
 
 import android.app.Application
 import android.animation.AnimatorSet
+import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -147,6 +148,28 @@ class PreferenceNavigationUiTest {
         assertTrue("The entry animation must be available", animator != null)
         assertEquals("FragmentManager uses alpha to detect the pending entry", 0f, view.alpha, 0f)
         assertEquals("An animator that is only collected must not move the page", 0f, view.translationX, 0f)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-ldrtl-w411dp-h891dp")
+    fun arabicPageTransitionsEnterFromAndReturnToTheLeftEdge() {
+        val page = currentPage()
+        val view = page.requireView()
+        val width = page.resources.displayMetrics.widthPixels.toFloat()
+        assertEquals(View.LAYOUT_DIRECTION_RTL, page.resources.configuration.layoutDirection)
+
+        for ((resource, start, end) in listOf(
+            Triple(R.animator.a14_settings_open_enter, -width, 0f),
+            Triple(R.animator.a14_settings_open_exit, 0f, width),
+            Triple(R.animator.a14_settings_close_enter, width, 0f),
+            Triple(R.animator.a14_settings_close_exit, 0f, -width),
+        )) {
+            val animator = page.onCreateAnimator(0, true, resource) as ValueAnimator
+            animator.setCurrentFraction(0f)
+            assertEquals(start, view.translationX, 0f)
+            animator.setCurrentFraction(1f)
+            assertEquals(end, view.translationX, 0f)
+        }
     }
 
     @Test

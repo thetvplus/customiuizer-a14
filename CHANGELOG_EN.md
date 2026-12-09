@@ -16,6 +16,7 @@ versionCode 703. Changes since r2612.3:
 ### User changes
 
 - The language picker displays Arabic in its native script. Regional Arabic system locales also match the Arabic resources.
+- Arabic page transitions follow the right-to-left layout. Exact-value settings accept Arabic-Indic digits and the Arabic decimal separator.
 - If the left-side icon group fails to register, the module removes its view to avoid leaving an empty container.
 
 ### Engineering notes
