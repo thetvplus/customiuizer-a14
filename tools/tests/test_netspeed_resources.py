@@ -19,6 +19,7 @@ LOCALES = [
     "values-pt-rBR",
     "values-tr-rTR",
     "values-es-rES",
+    "values-ar",
 ]
 STRING_KEYS = [
     "system_netspeed_use_clock_style_title",

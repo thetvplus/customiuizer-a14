@@ -344,6 +344,7 @@ class P5LocalizationContractTest(unittest.TestCase):
 
     def test_formal_locales_are_discovered(self):
         locales = discover_formal_locales()
+        self.assertIn("values-ar", locales)
         self.assertIn("values-zh-rCN", locales)
         self.assertIn("values-zh-rTW", locales)
         self.assertIn("values-cs-rCZ", locales)

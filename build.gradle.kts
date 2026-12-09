@@ -26,7 +26,7 @@ buildscript {
     }
     dependencies {
         // AGP's built-in Kotlin otherwise resolves KGP 2.2.10 (CVE-2026-53914).
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")
         // Host build tools only: these constraints do not enter the APK.
         constraints {
             add("classpath", "com.google.guava:guava:33.8.0-jre") {

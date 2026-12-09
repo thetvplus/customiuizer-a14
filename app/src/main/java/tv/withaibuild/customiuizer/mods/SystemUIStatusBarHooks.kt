@@ -1541,7 +1541,6 @@ object SystemUIStatusBarHooks {
             leftIcons.addAll(signalRelatedIcons)
         }
 
-        val leftBlockList = ArrayList<String>()
         val keyguardRightBlockList = ArrayList<String>()
 
         ModuleHelper.findAndHookConstructor("com.android.systemui.statusbar.phone.StatusBarIconList", lpparam.classLoader, Array<String>::class.java, object : MethodHook() {
@@ -1581,11 +1580,9 @@ object SystemUIStatusBarHooks {
                 }
                 if (moveLeft) {
                     keyguardRightBlockList.addAll(rightBlockList)
-                    for (slotName in allStatusIcons) {
-                        if (leftIcons.contains(slotName)) {
+                    for (slotName in leftIcons) {
+                        if (slotName !in rightBlockList) {
                             rightBlockList.add(slotName)
-                        } else {
-                            leftBlockList.add(slotName)
                         }
                     }
                 }
@@ -1684,12 +1681,6 @@ object SystemUIStatusBarHooks {
                     } else {
                         leftNotifyContainer!!.parent as LinearLayout
                     }
-                    if (dualRows) {
-                        leftContainer.addView(iconContainer)
-                    } else {
-                        leftContainer.addView(iconContainer, leftContainer.indexOfChild(leftNotifyContainer))
-                    }
-
                     val miuiIconManagerFactory = ModuleHelper.getDepInstance(lpparam.classLoader, "com.android.systemui.statusbar.phone.MiuiIconManagerFactory") ?: return
 
                     val DarkIconManager = XposedHelpers.findClass("com.android.systemui.statusbar.phone.StatusBarIconController\$DarkIconManager", lpparam.classLoader)
@@ -1709,19 +1700,18 @@ object SystemUIStatusBarHooks {
                     val nativeHeight = XposedHelpers.getIntField(nativeManager, "mIconSize")
                     XposedHelpers.setIntField(mDarkIconManager, "mIconSize", leftIconHeight(nativeHeight, leftIconScale))
 
-                    val added = try {
-                        XposedHelpers.callMethod(iconController, "addIconGroup", mDarkIconManager)
-                        true
-                    } catch (t: Throwable) {
-                        FatalErrors.unwrapAndRethrowIfFatal(t)
-                        false
-                    }
-                    if (!added) return
-
+                    @Suppress("UNCHECKED_CAST")
+                    val ignoredSlots = XposedHelpers.getObjectField(iconContainer, "mIgnoredSlots") as ArrayList<String>
+                    filterLeftStatusBarIcons(iconContainer, leftIcons, ignoredSlots)
+                    val insertionIndex = if (dualRows) -1 else leftContainer.indexOfChild(leftNotifyContainer)
+                    leftContainer.addView(iconContainer, insertionIndex)
                     try {
-                        XposedHelpers.callMethod(iconContainer, "setIgnoredSlots", leftBlockList)
+                        XposedHelpers.callMethod(iconController, "addIconGroup", mDarkIconManager)
                     } catch (t: Throwable) {
                         FatalErrors.unwrapAndRethrowIfFatal(t)
+                        releaseRegistrationSilently(iconController, "removeIconGroup", mDarkIconManager, "left-icon-group")
+                        leftContainer.removeView(iconContainer)
+                        return
                     }
 
                     XposedHelpers.setAdditionalInstanceField(mStatusBar, "leftIconContainer", iconContainer)
@@ -1765,6 +1755,25 @@ object SystemUIStatusBarHooks {
 
             installStatusBarViewLifecycleHook(lpparam)
         }
+    }
+
+    internal fun filterLeftStatusBarIcons(
+        container: ViewGroup,
+        leftIcons: Set<String>,
+        ignoredSlots: MutableList<String>,
+    ) {
+        // SystemUI can add slots after StatusBarIconList is constructed. Apply the same
+        // selection to the initial children and to later additions before native layout.
+        container.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+            override fun onChildViewAdded(parent: View, child: View) {
+                ModuleHelper.guarded {
+                    val slot = XposedHelpers.callMethod(child, "getSlot") as? String ?: return@guarded
+                    if (slot !in leftIcons && slot !in ignoredSlots) ignoredSlots.add(slot)
+                }
+            }
+
+            override fun onChildViewRemoved(parent: View, child: View) = Unit
+        })
     }
 
     internal fun leftIconHeight(nativeHeight: Int, scalePercent: Int): Int =

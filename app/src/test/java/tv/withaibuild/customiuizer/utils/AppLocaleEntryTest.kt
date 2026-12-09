@@ -46,6 +46,16 @@ class AppLocaleEntryTest {
     }
 
     @Test
+    fun arabicUsesItsNativeLabel() {
+        val (entries, values) = AppLocaleController.buildLocaleDisplayData("System")
+
+        val index = values.indexOf("ar")
+        assertTrue("ar must be present", index >= 0)
+        assertEquals("العربية", entries[index].toString())
+        assertEquals("ar", AppLocaleController.normalizeLocaleTag(values[index]))
+    }
+
+    @Test
     fun allSupportedTagsArePresent() {
         val (_, values) = AppLocaleController.buildLocaleDisplayData("System")
 

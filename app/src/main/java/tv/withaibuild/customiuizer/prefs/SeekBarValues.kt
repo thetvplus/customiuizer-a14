@@ -28,7 +28,7 @@ internal class SeekBarValues(min: Int, max: Int, val step: Int, val shift: Int, 
         .stripTrailingZeros().toPlainString()
 
     fun parse(input: String): Int? {
-        val text = input.trim().replace(',', '.')
+        val text = input.trim().replace(',', '.').replace('\u066B', '.')
         // Bound work as well as values. Exponents, suffixes and nonfinite numbers are not input.
         if (text.length !in 1..64 || !DECIMAL.matches(text)) return null
         return try {
@@ -43,6 +43,6 @@ internal class SeekBarValues(min: Int, max: Int, val step: Int, val shift: Int, 
     }
 
     companion object {
-        private val DECIMAL = Regex("[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)")
+        private val DECIMAL = Regex("[+-]?(?:\\p{Nd}+(?:\\.\\p{Nd}*)?|\\.\\p{Nd}+)")
     }
 }

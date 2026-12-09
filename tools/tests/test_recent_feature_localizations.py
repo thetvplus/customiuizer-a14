@@ -19,6 +19,7 @@ LOCALES = (
     "values-pt-rBR",
     "values-tr-rTR",
     "values-es-rES",
+    "values-ar",
 )
 RECENT_FEATURE_KEYS = """
 about_compatibility_notes_title

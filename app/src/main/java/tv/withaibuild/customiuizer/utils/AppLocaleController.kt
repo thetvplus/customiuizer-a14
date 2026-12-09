@@ -55,7 +55,7 @@ object AppLocaleController {
 
     // Display order: auto, then the supported explicit locales.
     private val SUPPORTED_LOCALE_TAGS = listOf(
-        "auto", "en", "zh-CN", "zh-TW", "ru-RU", "ja-JP", "vi-VN", "cs-CZ", "pt-BR", "tr-TR", "es-ES"
+        "auto", "en", "zh-CN", "zh-TW", "ru-RU", "ja-JP", "vi-VN", "cs-CZ", "pt-BR", "tr-TR", "es-ES", "ar"
     )
 
     /**

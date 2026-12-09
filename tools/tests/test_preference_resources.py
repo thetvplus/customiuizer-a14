@@ -21,6 +21,7 @@ LOCALES = (
     "values-pt-rBR",
     "values-tr-rTR",
     "values-es-rES",
+    "values-ar",
 )
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"

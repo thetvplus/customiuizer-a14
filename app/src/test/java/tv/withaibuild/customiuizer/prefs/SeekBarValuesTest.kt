@@ -44,6 +44,16 @@ class SeekBarValuesTest {
         assertEquals(Int.MAX_VALUE, shifted.parse("0"))
     }
 
+    @Test fun arabicDigitsAndDecimalSeparatorFollowTheSameLimitsAndSteps() {
+        val values = SeekBarValues(0, 40, 1, 20, 2)
+        assertEquals(23, values.parse("١٫٥"))
+        assertEquals(17, values.parse("-۱٫۵"))
+        assertEquals(40, values.parse("١٠"))
+        assertNull(values.parse("١٫٢٥"))
+        assertNull(values.parse("١١"))
+        assertNull(values.parse("١٬٠٠٠"))
+    }
+
     @Test fun changedBoundsStayOnTheOriginalStepLattice() {
         val values = SeekBarValues(11, 29, 5, 0, 1)
         assertEquals(15, values.minimum)
