@@ -1611,26 +1611,18 @@ class PreferenceNavigationUiTest {
     @Test
     fun openSystemUpdateUsesOnlyTheNativeUpdaterWithoutSendingMaintenanceRequests() {
         val target = "com.android.updater"
-        val check = Intent("miui.intent.action.CHECK_UPDATE").setPackage(target)
-        val resolver = android.content.pm.ResolveInfo().apply {
-            isDefault = true
-            activityInfo = ActivityInfo().apply {
-                name = "$target.MainActivity"
-                packageName = target
-                exported = true
-                applicationInfo = ApplicationInfo().apply {
-                    packageName = target
-                    flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_INSTALLED
-                }
-            }
-        }
-        shadowOf(activity.packageManager).addResolveInfoForIntent(check, resolver)
+        val check = "miui.intent.action.CHECK_UPDATE"
+        installSystemPackage(target)
+        val component = ComponentName(target, "$target.MainActivity")
+        val packages = shadowOf(activity.packageManager)
+        packages.addActivityIfNotPresent(component).exported = true
+        packages.addIntentFilterForActivity(component, IntentFilter(check).apply { addCategory(Intent.CATEGORY_DEFAULT) })
         val transport = installMaintenanceBridge()
         val action = requireNotNull(openExclusivePage().findPreference<Preference>("pref_key_various_open_system_update"))
         action.performClick()
         val launched = requireNotNull(shadowOf(activity).nextStartedActivity)
         assertEquals(target, launched.`package`)
-        assertEquals(check.action, launched.action)
+        assertEquals(check, launched.action)
         assertEquals(0, transport.sends)
     }
 

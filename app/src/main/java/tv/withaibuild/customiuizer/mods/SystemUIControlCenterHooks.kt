@@ -1742,8 +1742,6 @@ object SystemUIControlCenterHooks {
     @Volatile
     private var secureQsSnapshot = secureQsOff
 
-    private var secureQsObserverRegistered = false
-
     private val SECURE_QS_KEYS = setOf(
         "system_secureqs",
         "system_secureqs_wifi",
@@ -1758,6 +1756,7 @@ object SystemUIControlCenterHooks {
         "system_secureqs_keepopened",
     )
 
+    @Synchronized
     internal fun refreshSecureQsSnapshot() {
         val prefs = MainModule.mPrefs.getAll()
         if (prefs["system_secureqs"] != true) {
@@ -1794,20 +1793,16 @@ object SystemUIControlCenterHooks {
             else -> false
         }
 
-    internal fun installSecureQsSnapshot() {
-        refreshSecureQsSnapshot()
-        if (secureQsObserverRegistered) return
-        secureQsObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null || key in SECURE_QS_KEYS) refreshSecureQsSnapshot()
-            }
-        })
+    private object SecureQsObserver : ModuleHelper.PreferenceObserver {
+        override fun onChange(key: String?) {
+            if (key == null || key in SECURE_QS_KEYS) refreshSecureQsSnapshot()
+        }
     }
 
     @JvmStatic
     fun SecureQSTilesHook(lpparam: PackageReadyParam) {
-        installSecureQsSnapshot()
+        ModuleHelper.observePreferenceChange(SecureQsObserver)
+        refreshSecureQsSnapshot()
         val clickHook = object : MethodHook(XposedInterface.PRIORITY_HIGHEST) {
             override fun before(callback: BeforeHookCallback) {
                 val snapshot = secureQsSnapshot

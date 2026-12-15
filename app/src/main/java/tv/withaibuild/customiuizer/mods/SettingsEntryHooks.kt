@@ -23,6 +23,7 @@ internal object SettingsEntryHooks : ModuleHelper.PreferenceObserver {
         onChange(null)
     }
 
+    @Synchronized
     override fun onChange(key: String?) {
         if (key != null && key != "various_disable_system_app_updater" &&
             key != "various_hide_enterprise_mode" && key != "system_wifipassword") return

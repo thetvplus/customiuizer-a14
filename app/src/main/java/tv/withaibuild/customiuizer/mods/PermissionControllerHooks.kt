@@ -18,6 +18,7 @@ object PermissionControllerHooks : ModuleHelper.PreferenceObserver {
     private data class Policy(val notifications: Boolean, val location: Boolean)
     @Volatile private var policy: Policy? = null
 
+    @Synchronized
     override fun onChange(key: String?) {
         if (key != null && key != BLOCK_NOTIFICATIONS && key != BLOCK_LOCATION) return
         val values = MainModule.mPrefs.getAll()
