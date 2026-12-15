@@ -4,6 +4,27 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.5 — 2026-12-15
+
+versionCode 704. Changes since r2612.4:
+
+### Release summary
+
+- Clearing the HyperOS update reminder now keeps Updater data. Reboot after upgrading the module. To check for updates again, turn off “Disable Xiaomi updater services” and tap “Open system update”.
+- Fixed switches that could keep affecting lock screen tiles, permission prompts and Settings after being turned off.
+
+### User changes
+
+- “Clear HyperOS update reminder” now clears only the version shown in Settings by default. “Reset Updater” requires separate confirmation. Previously erased data cannot be recovered.
+- Turning off “Disable Xiaomi updater services” restores each service to its original state. Tap “Open system update” to check for updates in the system app.
+- Component recovery records stay on the device through settings imports and resets. You can retry a failed restore.
+- Once the host receives the change, disabling lock screen tile protection stops interception and cancels pending panel reopens. Permission prompt suppression, Settings entry hiding and Wi-Fi password display also stop handling new requests when disabled.
+
+### Engineering notes
+
+- Apply component changes in one system batch and verify the results. Register the lock screen tile listener before reading preferences to catch changes during startup.
+- Validate both sides of DexSQL comparisons and cache origins. Verify dependency checksums for DexKit, cxx and FlatBuffers.
+
 ## r2612.4 — 2026-12-09
 
 versionCode 703. Changes since r2612.3:

@@ -71,22 +71,21 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
     }
 
     inner class Attempt(private val key: String, private val json: JSONObject, private val targets: List<Target>,
-        private val originals: IntArray, private val requested: IntArray, private val enable: Boolean) {
+        val originals: IntArray, private val requested: IntArray, private val enable: Boolean) {
         private fun current() = record(key)?.getString("operation") == json.getString("operation")
-        fun verify(): Boolean = current() && targets.indices.all {
-            backend.identity(targets[it].packageName) == json.getJSONObject("identity").getString(targets[it].packageName) &&
-                backend.state(targets[it]) == requested[it]
+        private fun matches(expected: IntArray): Boolean {
+            if (!current()) return false
+            val identities = json.getJSONObject("identity")
+            // Signing certificates and package versions are shared by all components of a package.
+            for (name in identities.keys()) if (backend.identity(name) != identities.getString(name)) return false
+            return targets.indices.all { backend.state(targets[it]) == expected[it] }
         }
+        fun verify(): Boolean = matches(requested)
         fun finish() {
             check(current()) { "A newer maintenance operation owns recovery" }
-            val editor = storage.edit()
-            if (enable) editor.putString(key, json.toString()) else editor.remove(key)
-            check(editor.commit()) { "Recovery completion was not saved" }
+            if (!enable) check(storage.edit().remove(key).commit()) { "Recovery completion was not saved" }
         }
-        fun restored(): Boolean = current() && targets.indices.all {
-            backend.identity(targets[it].packageName) == json.getJSONObject("identity").getString(targets[it].packageName) &&
-                backend.state(targets[it]) == originals[it]
-        }
+        fun restored(): Boolean = matches(originals)
         fun rollbackIntent(request: Intent): Intent? {
             if (!enable || !current() || restored()) return null
             return Intent(request).apply {
@@ -109,6 +108,17 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
             "pref_key_various_trim_miui_daemon_network", "pref_key_various_disable_xiaomi_analytics",
             "pref_key_various_trim_security_center_marketing", "pref_key_various_remove_security_center_antivirus",
             "pref_key_various_disable_system_app_updater")
+
+        // The old snapshots live in the main preferences. Only this installation owns them.
+        val localKeys = buildSet {
+            addAll(PROFILES)
+            for (profile in PROFILES) {
+                if (profile == "pref_key_various_disable_update_services" || profile == "pref_key_various_disable_miui_daemon") continue
+                add(profile + "_packages")
+                add(profile + "_components")
+                add(profile + "_states")
+            }
+        }
 
         fun open(context: Context) = MaintenanceJournal(context.getSharedPreferences("maintenance_recovery", Context.MODE_PRIVATE),
             NativeBackend(context))

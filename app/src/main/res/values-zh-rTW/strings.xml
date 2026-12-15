@@ -759,9 +759,15 @@
     <string name="system_strong_toast_island_offset_title">動態島垂直位置</string>
     <string name="system_strong_toast_island_offset_summ">微調動態島與相機挖孔的對齊。0 表示使用系統回報的挖孔位置。</string>
     <string name="various_clear_update_state_title">清除澎湃 OS 更新提醒</string>
-    <string name="various_clear_update_state_summ">一次性操作：清除更新程式資料與「設定」中快取的系統更新版本</string>
-    <string name="various_clear_update_state_confirm">清除澎湃 OS 更新程式資料與快取的更新提醒？不會安裝、下載或重新啟用更新服務。</string>
-    <string name="various_clear_update_state_success">已清除澎湃 OS 更新狀態。</string>
+    <string name="various_clear_update_state_summ">僅清除「設定」中顯示的更新版本。重設更新程式需另行確認</string>
+    <string name="various_clear_update_state_confirm">清除「設定」中的版本提示？將保留更新程式資料，下次檢查更新時可能再次提醒。</string>
+    <string name="various_clear_update_state_success">已清除更新提醒。</string>
+    <string name="various_open_system_update">開啟系統更新</string>
+    <string name="various_open_system_update_summ">請先關閉「停用小米系統更新服務」。清除提醒後，可在更新程式中重新檢查更新</string>
+    <string name="various_reset_updater">重設更新程式</string>
+    <string name="various_reset_updater_confirm">永久清除更新程式資料與提醒？此操作無法復原，也不會啟用已停用的服務。下載或安裝期間請勿重設。</string>
+    <string name="various_reset_updater_requested">已要求重設，完成後請重新開啟系統更新。</string>
+    <string name="various_maintenance_missing">找不到原始狀態記錄，未變更元件。</string>
     <string name="various_clear_update_state_failed">無法清除澎湃 OS 更新狀態。</string>
     <string name="various_disable_miui_daemon_title">強制停用系統品質服務</string>
     <string name="various_disable_miui_daemon_summ">停用常駐的 com.miui.daemon；可能失去診斷、效能調校、故障救援與品質回報功能</string>
@@ -783,7 +789,7 @@
     <string name="various_remove_security_center_antivirus_confirm">停用手機管家內 %1$d 個已核實的病毒掃描元件？病毒掃描、病毒警告和長期未掃描提醒都將不可用；關閉選項會還原啟用前的各元件狀態。</string>
     <string name="various_xiaomi_trim_confirm_title">套用可逆的小米元件精簡方案？</string>
     <string name="various_xiaomi_trim_success">小米元件精簡方案已更新。</string>
-    <string name="various_xiaomi_trim_failed">無法更新全部元件，已回復本次完成的修改。</string>
+    <string name="various_xiaomi_trim_failed">無法確認所有元件是否已變更。</string>
     <string name="various_xiaomi_trim_unavailable">目前使用者未安裝此裝置方案中已核實的元件。</string>
     <string name="various_block_notification_permission_prompts_title">關閉通知權限授權彈窗</string>
     <string name="various_block_notification_permission_prompts_summ">不授予通知權限並直接關閉 Android 系統授權頁；修改後需重新啟動 PermissionController 或裝置</string>
@@ -798,7 +804,7 @@
     <string name="system_recents_card_style_hide_title">隱藏應用程式名稱</string>
     <string name="various_disable_update_services_bridge_unavailable">系統服務橋無法使用，請確認模組已啟用並完整重新啟動裝置。</string>
     <string name="various_disable_update_services_confirm">停用 %1$d 個小米系統更新背景服務？目前元件狀態會儲存，以便精確還原。</string>
-    <string name="various_disable_update_services_failed">更新服務狀態修改失敗，已回復。</string>
+    <string name="various_disable_update_services_failed">無法確認更新服務是否已變更。</string>
     <string name="various_disable_update_services_summ">僅提取 com.android.updater 宣告的服務；關閉時逐項還原原元件狀態</string>
     <string name="various_disable_update_services_title">停用小米系統更新服務</string>
     <string name="various_disable_update_services_unavailable">找不到小米系統更新或其宣告的服務。</string>

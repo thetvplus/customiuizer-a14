@@ -34,6 +34,7 @@ class PermissionPromptPolicyTest {
     @Test
     fun emptyDisabledAndMixedRequestsArePreserved() {
         assertFalse(PermissionPromptPolicy.shouldSuppress(emptyList(), true, true))
+        assertFalse(PermissionPromptPolicy.shouldSuppress(listOf("android.permission.POST_NOTIFICATIONS", null), true, true))
         assertFalse(
             PermissionPromptPolicy.shouldSuppress(
                 listOf("android.permission.POST_NOTIFICATIONS"),

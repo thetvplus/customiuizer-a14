@@ -6,15 +6,40 @@
         <verify-metadata>true</verify-metadata>
         <verify-signatures>false</verify-signatures>
         <trusted-artifacts>
-            <!-- This first verification scope covers libxposed's runtime/API artifacts
-                 and metadata. Other dependency groups retain their existing policy. -->
-            <trust group="^(?!io[.]github[.]libxposed($|[.])).*" regex="true"
-                reason="Verification is currently scoped to libxposed after its repository provenance audit"/>
+            <trust group="^(?!(io[.]github[.]libxposed|org[.]luckypray|dev[.]rikka[.]ndk[.]thirdparty|com[.]google[.]flatbuffers)($|[.])).*" regex="true"
+                reason="Verify libxposed and the DexKit native and serialization dependencies"/>
             <trust file=".*-(sources|javadoc)[.]jar" regex="true"
                 reason="IDE documentation artifacts are outside the compiled dependency verification scope"/>
         </trusted-artifacts>
     </configuration>
     <components>
+        <component group="com.google.flatbuffers" name="flatbuffers-java" version="1.12.0">
+            <artifact name="flatbuffers-java-1.12.0.jar">
+                <sha256 value="3f8c088b4dd04a9858721f2e162508c94db0dd86f961e306ee63ef2eda871bf7" origin="Maven Central"/>
+            </artifact>
+            <artifact name="flatbuffers-java-1.12.0.pom">
+                <sha256 value="cb226baf546260770f21e8152a6aa88ba15230d739f750df480f2a668d43e0eb" origin="Maven Central"/>
+            </artifact>
+        </component>
+        <component group="com.google.flatbuffers" name="flatbuffers-java" version="23.5.26">
+            <artifact name="flatbuffers-java-23.5.26.jar">
+                <sha256 value="8d10cac2ea9878896077ba437d76fdb1b9a07f55a863c560bb8a024b04103f8b" origin="Maven Central"/>
+            </artifact>
+            <artifact name="flatbuffers-java-23.5.26.pom">
+                <sha256 value="dae429c069c5ac591714349f6196747199b790ae6a92e2e2cf30eed26c7e0139" origin="Maven Central"/>
+            </artifact>
+        </component>
+        <component group="dev.rikka.ndk.thirdparty" name="cxx" version="1.2.0">
+            <artifact name="cxx-1.2.0.aar">
+                <sha256 value="e5e4fdab7530f1ae5601c1458265e525f05bd43f885b691ee200d800fdd731f6" origin="Maven Central"/>
+            </artifact>
+            <artifact name="cxx-1.2.0.module">
+                <sha256 value="293464a44c13ad7e47e102e5a286a8df201e251f2b439891264d851be62110a0" origin="Maven Central"/>
+            </artifact>
+            <artifact name="cxx-1.2.0.pom">
+                <sha256 value="749db645aede43bbfb1a11159202d50980a77291076c10ef90b21a8944040cff" origin="Maven Central"/>
+            </artifact>
+        </component>
         <component group="io.github.libxposed" name="api" version="102.0.0">
             <artifact name="api-102.0.0.aar">
                 <sha256 value="423484a6e1807e7a423c4b88fcd8176d104318259d91791877fed88fe91479d0" origin="Maven Central"/>
@@ -46,6 +71,17 @@
             </artifact>
             <artifact name="service-102.0.0.pom">
                 <sha256 value="bcfdc894d55d431cd79dedf51b836785776cd741cd1724e92a31a673ec09fa3c" origin="Maven Central"/>
+            </artifact>
+        </component>
+        <component group="org.luckypray" name="dexkit" version="2.3.1">
+            <artifact name="dexkit-2.3.1.aar">
+                <sha256 value="da4448017a2a66dd299da2a300db05987e253aa6e865ad7a7879a7a48906b373" origin="Maven Central"/>
+            </artifact>
+            <artifact name="dexkit-2.3.1.module">
+                <sha256 value="c0160f04eacc9491a76992cdc5250715818615e4fdc89154118d71cddd43a0a6" origin="Maven Central"/>
+            </artifact>
+            <artifact name="dexkit-2.3.1.pom">
+                <sha256 value="d255a4a81aa82c2308acda65a731f20d3b20c53e812fda1966eb89efa325e480" origin="Maven Central"/>
             </artifact>
         </component>
     </components>

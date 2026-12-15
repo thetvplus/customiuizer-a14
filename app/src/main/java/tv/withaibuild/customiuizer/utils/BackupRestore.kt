@@ -167,8 +167,7 @@ object BackupRestore {
         val keys = filtered.keys.iterator()
         while (keys.hasNext()) {
             when (CurrentPreferenceContract.classify(keys.next())) {
-                CurrentPreferenceContract.Kind.CURRENT,
-                CurrentPreferenceContract.Kind.INTERNAL -> Unit
+                CurrentPreferenceContract.Kind.CURRENT -> Unit
                 else -> keys.remove()
             }
         }
@@ -229,6 +228,13 @@ object BackupRestore {
             }
         }
         return snapshot
+    }
+
+    /** Background restore must not overwrite a maintenance result arriving on the UI thread. */
+    private fun clearSettings(prefs: SharedPreferences, keys: Set<String>): SharedPreferences.Editor {
+        val editor = prefs.edit()
+        for (key in keys) if (!CurrentPreferenceContract.isMaintenanceKey(key)) editor.remove(key)
+        return editor
     }
 
     /**
@@ -394,6 +400,7 @@ object BackupRestore {
             }
 
             when (CurrentPreferenceContract.classify(rawKey)) {
+                CurrentPreferenceContract.Kind.INTERNAL,
                 CurrentPreferenceContract.Kind.NON_EXPORTABLE,
                 CurrentPreferenceContract.Kind.DROPPED -> {
                     deprecatedIgnored++
@@ -402,7 +409,6 @@ object BackupRestore {
                     unknownIgnored++
                 }
                 CurrentPreferenceContract.Kind.CURRENT,
-                CurrentPreferenceContract.Kind.INTERNAL,
                 CurrentPreferenceContract.Kind.LEGACY_MIGRATABLE -> {
                     normalized[rawKey] = value
                 }
@@ -413,8 +419,8 @@ object BackupRestore {
         val kept = LinkedHashMap<String, Any?>(normalized.size)
         for ((key, value) in normalized) {
             when (CurrentPreferenceContract.classify(key)) {
-                CurrentPreferenceContract.Kind.CURRENT,
-                CurrentPreferenceContract.Kind.INTERNAL -> kept[key] = value
+                CurrentPreferenceContract.Kind.CURRENT -> kept[key] = value
+                CurrentPreferenceContract.Kind.INTERNAL,
                 CurrentPreferenceContract.Kind.DROPPED,
                 CurrentPreferenceContract.Kind.NON_EXPORTABLE -> deprecatedIgnored++
                 CurrentPreferenceContract.Kind.UNKNOWN -> unknownIgnored++
@@ -599,9 +605,7 @@ object BackupRestore {
         restored = sanitizedEntries.size
 
         val snapshot = capturePreRestoreSnapshot(prefs)
-
-        val primaryEditor = prefs.edit()
-        primaryEditor.clear()
+        val primaryEditor = clearSettings(prefs, snapshot.keys)
         putSupportedPreferenceEntries(primaryEditor, migratedEntries)
         AppLocaleController.stageReconcileMarker(primaryEditor)
         primaryEditor.putInt(
@@ -613,9 +617,8 @@ object BackupRestore {
         if (!primaryCommit) {
             // Best-effort rollback from snapshot. The in-memory map may already have
             // changed, so we try to restore the previous durable state.
-            val rollbackEditor = prefs.edit()
-            rollbackEditor.clear()
-            putSupportedPreferenceEntries(rollbackEditor, snapshot)
+            val rollbackEditor = clearSettings(prefs, prefs.all.keys)
+            putSupportedPreferenceEntries(rollbackEditor, snapshot.filterKeys { !CurrentPreferenceContract.isMaintenanceKey(it) })
             val rollbackCommit = rollbackEditor.commit()
 
             return@use RestoreResult(

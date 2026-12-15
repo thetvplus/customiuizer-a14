@@ -3,14 +3,36 @@ package tv.withaibuild.customiuizer.mods
 import android.content.Intent
 import android.os.Bundle
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
+import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 
-/** Native Settings models only; no views, subscriptions or package mutations. */
-internal object SettingsEntryHooks {
+/** Process-scoped flags only. The host owns the current screen and its views. */
+internal object SettingsEntryHooks : ModuleHelper.PreferenceObserver {
+    @Volatile var hideUpdater = false
+        private set
+    @Volatile private var hideEnterprise = false
+    @Volatile var showWifiPassword = false
+        private set
+
+    fun observe() {
+        ModuleHelper.observePreferenceChange(this)
+        onChange(null)
+    }
+
+    @Synchronized
+    override fun onChange(key: String?) {
+        if (key != null && key != "various_disable_system_app_updater" &&
+            key != "various_hide_enterprise_mode" && key != "system_wifipassword") return
+        val prefs = MainModule.mPrefs.getAll()
+        hideUpdater = prefs["various_disable_system_app_updater"] == true
+        hideEnterprise = prefs["various_hide_enterprise_mode"] == true
+        showWifiPassword = prefs["system_wifipassword"] == true
+    }
+
     fun removeSystemAppUpdaterHeaders(headers: MutableList<*>) {
         val iterator = headers.iterator()
         while (iterator.hasNext()) {
@@ -25,17 +47,21 @@ internal object SettingsEntryHooks {
         ModuleHelper.findAndHookMethod("com.android.settings.personal.OtherPersonalSettings",
             param.classLoader, "onCreate", Bundle::class.java, object : MethodHook() {
                 override fun after(callback: AfterHookCallback): Unit = ModuleHelper.guarded {
-                    if (callback.getThrowable() == null) removeEnterprisePreference(callback.getThisObject()!!)
+                    if (hideEnterprise && callback.getThrowable() == null) {
+                        removeEnterprisePreference(callback.getThisObject() ?: return@guarded)
+                    }
                 }
             })
     }
 
-    fun hideSearchEntries(param: PackageReadyParam, hideUpdater: Boolean, hideEnterprise: Boolean) {
+    fun hideSearchEntries(param: PackageReadyParam) {
+        observe()
         val tree = XposedHelpers.findClassIfExists("com.android.settingslib.search.SettingsTree", param.classLoader) ?: return
         val cursor = XposedHelpers.findClassIfExists("com.android.settingslib.search.RankedCursor", param.classLoader) ?: return
         ModuleHelper.findAndHookMethod(tree, "getColumnValues", cursor,
             Double::class.javaPrimitiveType, Boolean::class.javaPrimitiveType, object : MethodHook() {
                 override fun before(callback: BeforeHookCallback): Unit = ModuleHelper.guarded {
+                    if (!hideUpdater && !hideEnterprise) return@guarded
                     val node = callback.getThisObject() ?: return@guarded
                     val resource = XposedHelpers.getObjectField(node, "mResource") as? String
                     if (resource != "enterprise_mode" && resource != "system_apps_updater") return@guarded

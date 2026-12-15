@@ -876,10 +876,16 @@
     <string name="various_block_location_permission_prompts_title">Đóng lời nhắc quyền vị trí</string>
     <string name="various_block_notification_permission_prompts_summ">Đóng lời nhắc hệ thống Android mà không cấp quyền thông báo; khởi động lại PermissionController hoặc thiết bị sau khi thay đổi</string>
     <string name="various_block_notification_permission_prompts_title">Đóng lời nhắc quyền thông báo</string>
-    <string name="various_clear_update_state_confirm">Xóa dữ liệu Trình cập nhật HyperOS và lời nhắc cập nhật đã lưu đệm? Thao tác này không cài đặt, tải xuống hoặc bật lại dịch vụ cập nhật.</string>
+    <string name="various_clear_update_state_confirm">Xóa phiên bản trong Cài đặt? Dữ liệu được giữ lại. Lời nhắc có thể xuất hiện khi kiểm tra lại.</string>
+    <string name="various_open_system_update">Mở cập nhật hệ thống</string>
+    <string name="various_open_system_update_summ">Trước tiên hãy tắt tùy chọn vô hiệu hóa dịch vụ cập nhật Xiaomi, sau đó kiểm tra lại trong trình cập nhật.</string>
+    <string name="various_reset_updater">Đặt lại trình cập nhật</string>
+    <string name="various_reset_updater_confirm">Xóa vĩnh viễn dữ liệu trình cập nhật và lời nhắc? Thao tác này không bật lại dịch vụ. Không đặt lại khi đang tải hoặc cài đặt.</string>
+    <string name="various_reset_updater_requested">Đã yêu cầu đặt lại. Mở lại trình cập nhật khi hoàn tất.</string>
+    <string name="various_maintenance_missing">Không tìm thấy trạng thái gốc. Không thay đổi thành phần nào.</string>
     <string name="various_clear_update_state_failed">Không thể xóa trạng thái cập nhật HyperOS.</string>
-    <string name="various_clear_update_state_success">Đã xóa trạng thái cập nhật HyperOS.</string>
-    <string name="various_clear_update_state_summ">Thao tác một lần: xóa dữ liệu Trình cập nhật và phiên bản cập nhật hệ thống đã lưu đệm hiển thị trong Cài đặt</string>
+    <string name="various_clear_update_state_success">Đã xóa lời nhắc cập nhật.</string>
+    <string name="various_clear_update_state_summ">Chỉ xóa phiên bản trong Cài đặt. Đặt lại trình cập nhật cần xác nhận riêng.</string>
     <string name="various_clear_update_state_title">Xóa lời nhắc cập nhật HyperOS</string>
     <string name="various_disable_miui_daemon_confirm">Buộc tắt Dịch vụ Chất lượng Hệ thống thường trú (com.miui.daemon)? Trạng thái hiện có của từng thành phần không bị thay đổi và trạng thái ứng dụng trước đó được lưu để khôi phục.</string>
     <string name="various_disable_miui_daemon_failed">Không thể cập nhật trạng thái Dịch vụ Chất lượng Hệ thống.</string>
@@ -889,7 +895,7 @@
     <string name="various_disable_miui_daemon_unavailable">Không tìm thấy gói hệ thống com.miui.daemon.</string>
     <string name="various_disable_update_services_bridge_unavailable">Cầu nối dịch vụ hệ thống không khả dụng. Hãy xác nhận mô-đun đã được bật rồi khởi động lại hoàn toàn thiết bị.</string>
     <string name="various_disable_update_services_confirm">Tắt %1$d dịch vụ nền của trình cập nhật Xiaomi? Trạng thái hiện tại của các thành phần sẽ được lưu để khôi phục chính xác.</string>
-    <string name="various_disable_update_services_failed">Không thể thay đổi trạng thái dịch vụ cập nhật và các thay đổi đã được hoàn tác.</string>
+    <string name="various_disable_update_services_failed">Không xác minh được thay đổi dịch vụ cập nhật.</string>
     <string name="various_disable_update_services_summ">Chỉ trích xuất các dịch vụ được khai báo trong com.android.updater và khôi phục từng dịch vụ về trạng thái trước đó khi tắt tùy chọn</string>
     <string name="various_disable_update_services_title">Tắt dịch vụ cập nhật Xiaomi</string>
     <string name="various_disable_update_services_unavailable">Không tìm thấy trình cập nhật Xiaomi hoặc các dịch vụ đã khai báo của nó.</string>
@@ -911,7 +917,7 @@
     <string name="various_trim_security_center_marketing_summ">Tắt các thành phần thống kê từ xa Xiaomi và khởi động tiếp thị bản quốc tế đã xác minh; giữ quyền, chống virus, tường lửa, chống thư rác và tiết kiệm pin</string>
     <string name="various_trim_security_center_marketing_title">Giảm tiếp thị và thống kê Trung tâm bảo mật</string>
     <string name="various_xiaomi_trim_confirm_title">Áp dụng hồ sơ thành phần Xiaomi có thể hoàn tác?</string>
-    <string name="various_xiaomi_trim_failed">Không thể cập nhật mọi thành phần; các thay đổi đã hoàn tất đã được hoàn tác.</string>
+    <string name="various_xiaomi_trim_failed">Không xác minh được mọi thay đổi thành phần.</string>
     <string name="various_xiaomi_trim_success">Đã cập nhật hồ sơ thành phần Xiaomi.</string>
     <string name="various_xiaomi_trim_unavailable">Không tìm thấy thành phần đã xác minh nào từ hồ sơ thiết bị này được cài đặt cho người dùng hiện tại.</string>
     <string name="system_usb_default_function_title">USB default purpose</string>

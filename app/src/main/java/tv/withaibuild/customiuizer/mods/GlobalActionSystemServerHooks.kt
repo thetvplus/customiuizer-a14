@@ -212,8 +212,13 @@ object GlobalActionSystemServerHooks {
                                         )
                                     ) return@guarded
                                     val scoped = maintenanceContext(context, getSentFromUid()) ?: return@guarded
-                                    if (intent.action != GlobalActions.CLEAR_UPDATER_STATE_ACTION &&
-                                        !MaintenanceJournal.matches(scoped, intent)) return@guarded
+                                    val action = intent.action
+                                    if (action == GlobalActions.CLEAR_UPDATER_REMINDER_ACTION ||
+                                        action == GlobalActions.CLEAR_UPDATER_STATE_ACTION) {
+                                        handled = clearUpdaterState(scoped, action == GlobalActions.CLEAR_UPDATER_STATE_ACTION)
+                                        return@guarded
+                                    }
+                                    if (!MaintenanceJournal.matches(scoped, intent)) return@guarded
                                     handled = when (intent.action) {
                                         GlobalActions.SET_UPDATER_SERVICES_ACTION -> {
                                             val names = intent.getStringArrayExtra(
@@ -224,8 +229,6 @@ object GlobalActionSystemServerHooks {
                                             ) ?: return@guarded
                                             applyUpdaterServiceStates(scoped, names, states)
                                         }
-                                        GlobalActions.CLEAR_UPDATER_STATE_ACTION ->
-                                            clearUpdaterState(scoped)
                                         GlobalActions.SET_MIUI_DAEMON_STATE_ACTION ->
                                             applyMiuiDaemonState(
                                                 scoped,
@@ -270,6 +273,7 @@ object GlobalActionSystemServerHooks {
                             }
                         },
                         IntentFilter(GlobalActions.SET_UPDATER_SERVICES_ACTION).apply {
+                            addAction(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION)
                             addAction(GlobalActions.CLEAR_UPDATER_STATE_ACTION)
                             addAction(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
                             addAction(GlobalActions.SET_XIAOMI_COMPONENTS_ACTION)
@@ -323,8 +327,15 @@ object GlobalActionSystemServerHooks {
         )
     }
 
-    private fun clearUpdaterState(context: Context): Boolean {
+    internal fun clearUpdaterState(context: Context, resetData: Boolean): Boolean {
         if (!isSystemApplication(context.packageManager, XIAOMI_UPDATER_PACKAGE)) return false
+        val resolver = context.contentResolver
+        // Settings reads this badge independently of the updater's download and install state.
+        if (!resetData) {
+            if (Settings.Global.getString(resolver, "miui_new_version").isNullOrEmpty()) return true
+            return Settings.Global.putString(resolver, "miui_new_version", null) &&
+                Settings.Global.getString(resolver, "miui_new_version").isNullOrEmpty()
+        }
         return try {
             val activityManager = XposedHelpers.callStaticMethod(ActivityManager::class.java, "getService")
                 ?: return false
@@ -339,7 +350,6 @@ object GlobalActionSystemServerHooks {
                 userId
             ) as? Boolean ?: false
             if (!accepted) return false
-            val resolver = context.contentResolver
             Settings.Global.putString(resolver, "miui_new_version", null) &&
                 Settings.Global.putInt(resolver, "miui_update_ready", 0)
         } catch (t: Throwable) {
@@ -546,7 +556,7 @@ object GlobalActionSystemServerHooks {
             XposedHelpers.log(t)
             return false
         }
-        if (names.any { it !in declared }) return false
+        if (names.any { !it.startsWith("$XIAOMI_UPDATER_PACKAGE.") || it !in declared }) return false
 
         val components = names.map { ComponentName(XIAOMI_UPDATER_PACKAGE, it) }
         return applyComponentStates(packageManager, components, states)
@@ -560,15 +570,18 @@ object GlobalActionSystemServerHooks {
         val original = IntArray(components.size) { index ->
             packageManager.getComponentEnabledSetting(components[index])
         }
-        var changed = 0
+        val changes = ArrayList<PackageManager.ComponentEnabledSetting>(components.size)
+        for (index in components.indices) {
+            if (original[index] != states[index]) {
+                changes.add(PackageManager.ComponentEnabledSetting(
+                    components[index], states[index], PackageManager.DONT_KILL_APP
+                ))
+            }
+        }
+        if (changes.isEmpty()) return true
         return try {
+            packageManager.setComponentEnabledSettings(changes)
             for (index in components.indices) {
-                changed++ // A setter may mutate state before reporting a Binder failure.
-                packageManager.setComponentEnabledSetting(
-                    components[index],
-                    states[index],
-                    PackageManager.DONT_KILL_APP
-                )
                 if (packageManager.getComponentEnabledSetting(components[index]) != states[index]) {
                     error("Component state was not applied")
                 }
@@ -577,8 +590,11 @@ object GlobalActionSystemServerHooks {
         } catch (t: Throwable) {
             tv.withaibuild.customiuizer.mods.utils.FatalErrors.unwrapAndRethrowIfFatal(t)
             XposedHelpers.log(t)
-            for (index in changed - 1 downTo 0) {
+            // A Binder failure can arrive after the batch was applied.
+            for (index in components.indices.reversed()) {
+                if (original[index] == states[index]) continue
                 try {
+                    if (packageManager.getComponentEnabledSetting(components[index]) != states[index]) continue
                     packageManager.setComponentEnabledSetting(
                         components[index],
                         original[index],

@@ -52,7 +52,7 @@ GitHub CLI / API 仅作为已有 Git 网络故障证据下的备用路径。先�
 
 日常构建复用 Gradle daemon、配置缓存和任务输出缓存。Gradle 堆上限为 2 GiB，Kotlin daemon 继承堆上限。签名作业按[发行规范](RELEASE.md)关闭配置缓存。
 
-默认使用官方仓库。`-PuseChinaMirrors=true` 选择已有镜像；libxposed 始终独占 Maven Central。保留 [verification-metadata.xml](../gradle/verification-metadata.xml) 中的产物校验，其范围不覆盖所有依赖。Gradle 宿主 Kotlin 与 APK 的 BOM / stdlib 属于不同 classpath，按实际解析图审查，不强行统一。
+默认使用官方仓库。`-PuseChinaMirrors=true` 选择已有镜像，libxposed 始终独占 Maven Central。[依赖校验](../gradle/verification-metadata.xml)覆盖 libxposed、DexKit、cxx 和 FlatBuffers 的构建产物与元数据。升级时按 Maven Central 原件核对 SHA-256。构建工具与 APK 的 FlatBuffers、Kotlin 可能来自不同 classpath，按实际解析图审查。
 
 ## 日常验证
 

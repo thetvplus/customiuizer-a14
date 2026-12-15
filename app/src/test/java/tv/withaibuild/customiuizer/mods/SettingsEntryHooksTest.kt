@@ -10,6 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.utils.PrefMap
 import tv.withaibuild.customiuizer.mods.utils.feature.SettingsMiuizerIconFeature
 
@@ -19,6 +20,27 @@ class SettingsEntryHooksTest {
     class Header(@JvmField val intent: Intent?)
     class Page(private val target: Preference?) {
         fun findPreference(key: CharSequence): Preference? = target?.takeIf { it.key == key }
+    }
+
+    @Test fun settingsVisibilityRespondsToIndividualAndBulkDisable() {
+        val prefs = MainModule.mPrefs
+        val old = prefs.getAll()
+        try {
+            prefs.replaceSnapshot(mapOf("system_wifipassword" to true, "various_disable_system_app_updater" to true))
+            SettingsEntryHooks.onChange(null)
+            assertTrue(SettingsEntryHooks.showWifiPassword)
+            assertTrue(SettingsEntryHooks.hideUpdater)
+            prefs.put("system_wifipassword", false)
+            SettingsEntryHooks.onChange("system_wifipassword")
+            assertFalse(SettingsEntryHooks.showWifiPassword)
+            assertTrue(SettingsEntryHooks.hideUpdater)
+            prefs.clear()
+            SettingsEntryHooks.onChange(null)
+            assertFalse(SettingsEntryHooks.hideUpdater)
+        } finally {
+            prefs.replaceSnapshot(old)
+            SettingsEntryHooks.onChange(null)
+        }
     }
 
     @Test fun removesOnlyTheExactUpdaterComponentAndPreservesOrderAndIdentity() {

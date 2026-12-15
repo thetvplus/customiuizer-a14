@@ -162,6 +162,25 @@ class Various : SubFragment() {
         setupUpdaterServiceControl()
         setupSystemAppUpdaterControl()
         setupUpdaterStateCleaner()
+        findPreference<Preference>("pref_key_various_open_system_update")?.setOnPreferenceClickListener {
+            val activity = activity ?: return@setOnPreferenceClickListener false
+            if (maintenanceJournal.contains(UPDATE_SERVICES_PREF) ||
+                AppHelper.appPrefs?.getBoolean(UPDATE_SERVICES_PREF, false) == true) {
+                Toast.makeText(activity, R.string.various_open_system_update_summ, Toast.LENGTH_LONG).show()
+                return@setOnPreferenceClickListener true
+            }
+            val opened = ModuleHelper.guarded(false) {
+                val intent = Intent("miui.intent.action.CHECK_UPDATE").setPackage(UPDATER_PACKAGE)
+                val target = activity.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+                if (target == null || !target.exported || target.packageName != UPDATER_PACKAGE ||
+                    target.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
+                ) return@guarded false
+                activity.startActivity(intent)
+                true
+            }
+            if (!opened) Toast.makeText(activity, R.string.various_disable_update_services_unavailable, Toast.LENGTH_LONG).show()
+            true
+        }
         setupMiuiDaemonControl()
         setupComponentTrimProfile(
             DAEMON_NETWORK_TRIM_PREF,
@@ -271,16 +290,25 @@ class Various : SubFragment() {
         val preference = findPreference<PreferenceEx>(CLEAR_UPDATE_PREF) ?: return
         preference.setOnPreferenceClickListener {
             val activity = activity ?: return@setOnPreferenceClickListener false
+            fun clear(action: String, success: Int) = requestMaintenanceAction(
+                preference, Intent(action).setPackage("android"), success, R.string.various_clear_update_state_failed
+            )
             AlertDialog.Builder(activity)
                 .setTitle(R.string.various_clear_update_state_title)
                 .setMessage(R.string.various_clear_update_state_confirm)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    requestMaintenanceAction(
-                        preference,
-                        Intent(GlobalActions.CLEAR_UPDATER_STATE_ACTION).setPackage("android"),
-                        R.string.various_clear_update_state_success,
-                        R.string.various_clear_update_state_failed
-                    )
+                    // An older system_server must never interpret a reminder-only request as a reset.
+                    clear(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION, R.string.various_clear_update_state_success)
+                }
+                .setNeutralButton(R.string.various_reset_updater) { _, _ ->
+                    AlertDialog.Builder(activity)
+                        .setTitle(R.string.various_reset_updater)
+                        .setMessage(R.string.various_reset_updater_confirm)
+                        .setPositiveButton(R.string.various_reset_updater) { _, _ ->
+                            clear(GlobalActions.CLEAR_UPDATER_STATE_ACTION, R.string.various_reset_updater_requested)
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
@@ -301,7 +329,6 @@ class Various : SubFragment() {
                 throw PackageManager.NameNotFoundException()
             }
         } catch (_: PackageManager.NameNotFoundException) {
-            preference.isChecked = false
             preference.setUnsupported(true)
             preference.setSummary(R.string.various_disable_miui_daemon_unavailable)
             return
@@ -309,15 +336,13 @@ class Various : SubFragment() {
         preference.setOnPreferenceChangeListener { _, value ->
             val disable = value == true
             if (disable == preference.isChecked) return@setOnPreferenceChangeListener false
-            // Capture each operation, not the state from when this page was opened.
-            val originalState = context.packageManager.getApplicationEnabledSetting(MIUI_DAEMON_PACKAGE)
             val targetState = if (disable) {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
             } else {
                 recoverySnapshot(MIUI_DAEMON_PREF)?.original?.singleOrNull()
                     ?: AppHelper.appPrefs?.getInt(MIUI_DAEMON_STATE_SNAPSHOT, Int.MIN_VALUE)
                     ?.takeIf { it != Int.MIN_VALUE }
-                    ?: return@setOnPreferenceChangeListener false
+                    ?: return@setOnPreferenceChangeListener missingSnapshot(preference)
             }
             val runAction = {
                 val intent = Intent(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION).apply {
@@ -330,16 +355,15 @@ class Various : SubFragment() {
                     R.string.various_disable_miui_daemon_success,
                     R.string.various_disable_miui_daemon_failed,
                     profileEnabled = disable
-                ) {
-                    AppHelper.appPrefs?.edit()?.apply {
+                ) { originals ->
+                    checkNotNull(AppHelper.appPrefs).edit().apply {
                         putBoolean(MIUI_DAEMON_PREF, disable)
                         if (disable) {
-                            putInt(MIUI_DAEMON_STATE_SNAPSHOT, recoverySnapshot(MIUI_DAEMON_PREF)?.original?.singleOrNull() ?: originalState)
+                            putInt(MIUI_DAEMON_STATE_SNAPSHOT, originals.single())
                         } else {
                             remove(MIUI_DAEMON_STATE_SNAPSHOT)
                         }
-                    }?.let { check(it.commit()) }
-                    preference.isChecked = disable
+                    }.let { check(it.commit()) }
                 }
             }
             if (disable) {
@@ -386,7 +410,6 @@ class Various : SubFragment() {
             "${it.packageName}/${it.className}" in declared
         }
         if (available.isEmpty()) {
-            preference.isChecked = false
             preference.setUnsupported(true)
             preference.setSummary(R.string.various_xiaomi_trim_unavailable)
             return
@@ -394,29 +417,21 @@ class Various : SubFragment() {
         preference.setOnPreferenceChangeListener { _, value ->
             val enable = value == true
             if (enable == preference.isChecked) return@setOnPreferenceChangeListener false
-            val snapshot = if (enable) {
-                available to IntArray(available.size) { index ->
-                    packageManager.getComponentEnabledSetting(available[index])
-                }
-            } else {
-                readComponentProfileSnapshot(preferenceKey)
-                    ?: return@setOnPreferenceChangeListener false
-            }
-            val requestedStates = if (enable) {
-                IntArray(snapshot.first.size) { PackageManager.COMPONENT_ENABLED_STATE_DISABLED }
-            } else {
-                snapshot.second
-            }
+            val snapshot = if (enable) null else readComponentProfileSnapshot(preferenceKey)
+                ?: return@setOnPreferenceChangeListener missingSnapshot(preference)
+            val targets = snapshot?.first ?: available
+            if (!enable && targets.any { it !in knownComponents }) return@setOnPreferenceChangeListener missingSnapshot(preference)
+            val requestedStates = snapshot?.second ?: IntArray(targets.size) { PackageManager.COMPONENT_ENABLED_STATE_DISABLED }
             val runAction = {
                 val intent = Intent(GlobalActions.SET_XIAOMI_COMPONENTS_ACTION).apply {
                     setPackage("android")
                     putExtra(
                         GlobalActions.EXTRA_PACKAGE_NAMES,
-                        snapshot.first.map { it.packageName }.toTypedArray()
+                        targets.map { it.packageName }.toTypedArray()
                     )
                     putExtra(
                         GlobalActions.EXTRA_COMPONENT_NAMES,
-                        snapshot.first.map { it.className }.toTypedArray()
+                        targets.map { it.className }.toTypedArray()
                     )
                     putExtra(GlobalActions.EXTRA_COMPONENT_STATES, requestedStates)
                 }
@@ -426,17 +441,11 @@ class Various : SubFragment() {
                     R.string.various_xiaomi_trim_success,
                     R.string.various_xiaomi_trim_failed,
                     profileEnabled = enable
-                ) {
-                    persistComponentProfileSnapshot(
-                        preferenceKey,
-                        enable,
-                        snapshot.first,
-                        snapshot.second
-                    )
-                    preference.isChecked = enable
+                ) { originals ->
+                    persistComponentProfileSnapshot(preferenceKey, enable, targets, originals)
                 }
             }
-            if (enable) showTrimConfirmation(confirmation, snapshot.first.size, runAction)
+            if (enable) showTrimConfirmation(confirmation, targets.size, runAction)
             else runAction()
             false
         }
@@ -463,7 +472,6 @@ class Various : SubFragment() {
             }
         }
         if (installed.isEmpty()) {
-            preference.isChecked = false
             preference.setUnsupported(true)
             preference.setSummary(R.string.various_xiaomi_trim_unavailable)
             return
@@ -471,25 +479,15 @@ class Various : SubFragment() {
         preference.setOnPreferenceChangeListener { _, value ->
             val enable = value == true
             if (enable == preference.isChecked) return@setOnPreferenceChangeListener false
-            val snapshot = if (enable) {
-                installed to IntArray(installed.size) { index ->
-                    packageManager.getApplicationEnabledSetting(installed[index])
-                }
-            } else {
-                readPackageProfileSnapshot(preferenceKey)
-                    ?: return@setOnPreferenceChangeListener false
-            }
-            val requestedStates = if (enable) {
-                IntArray(snapshot.first.size) {
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
-                }
-            } else {
-                snapshot.second
-            }
+            val snapshot = if (enable) null else readPackageProfileSnapshot(preferenceKey)
+                ?: return@setOnPreferenceChangeListener missingSnapshot(preference)
+            val targets = snapshot?.first ?: installed
+            if (!enable && targets.any { it !in knownPackages }) return@setOnPreferenceChangeListener missingSnapshot(preference)
+            val requestedStates = snapshot?.second ?: IntArray(targets.size) { PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER }
             val runAction = {
                 val intent = Intent(GlobalActions.SET_XIAOMI_PACKAGES_ACTION).apply {
                     setPackage("android")
-                    putExtra(GlobalActions.EXTRA_PACKAGE_NAMES, snapshot.first.toTypedArray())
+                    putExtra(GlobalActions.EXTRA_PACKAGE_NAMES, targets.toTypedArray())
                     putExtra(GlobalActions.EXTRA_COMPONENT_STATES, requestedStates)
                 }
                 requestMaintenanceAction(
@@ -498,17 +496,11 @@ class Various : SubFragment() {
                     R.string.various_xiaomi_trim_success,
                     R.string.various_xiaomi_trim_failed,
                     profileEnabled = enable
-                ) {
-                    persistPackageProfileSnapshot(
-                        preferenceKey,
-                        enable,
-                        snapshot.first,
-                        snapshot.second
-                    )
-                    preference.isChecked = enable
+                ) { originals ->
+                    persistPackageProfileSnapshot(preferenceKey, enable, targets, originals)
                 }
             }
-            if (enable) showTrimConfirmation(confirmation, snapshot.first.size, runAction)
+            if (enable) showTrimConfirmation(confirmation, targets.size, runAction)
             else runAction()
             false
         }
@@ -530,7 +522,7 @@ class Various : SubFragment() {
         components: List<ComponentName>,
         states: IntArray
     ) {
-        AppHelper.appPrefs?.edit()?.apply {
+        checkNotNull(AppHelper.appPrefs).edit().apply {
             putBoolean(key, enabled)
             if (enabled) {
                 putString(
@@ -541,13 +533,13 @@ class Various : SubFragment() {
                     key + PROFILE_COMPONENTS_SUFFIX,
                     components.joinToString("\n") { it.className }
                 )
-                putString(key + PROFILE_STATES_SUFFIX, (recoverySnapshot(key)?.original ?: states).joinToString(","))
+                putString(key + PROFILE_STATES_SUFFIX, states.joinToString(","))
             } else {
                 remove(key + PROFILE_PACKAGES_SUFFIX)
                 remove(key + PROFILE_COMPONENTS_SUFFIX)
                 remove(key + PROFILE_STATES_SUFFIX)
             }
-        }?.let { check(it.commit()) }
+        }.let { check(it.commit()) }
     }
 
     private fun readComponentProfileSnapshot(
@@ -573,16 +565,16 @@ class Various : SubFragment() {
         packages: List<String>,
         states: IntArray
     ) {
-        AppHelper.appPrefs?.edit()?.apply {
+        checkNotNull(AppHelper.appPrefs).edit().apply {
             putBoolean(key, enabled)
             if (enabled) {
                 putString(key + PROFILE_PACKAGES_SUFFIX, packages.joinToString("\n"))
-                putString(key + PROFILE_STATES_SUFFIX, (recoverySnapshot(key)?.original ?: states).joinToString(","))
+                putString(key + PROFILE_STATES_SUFFIX, states.joinToString(","))
             } else {
                 remove(key + PROFILE_PACKAGES_SUFFIX)
                 remove(key + PROFILE_STATES_SUFFIX)
             }
-        }?.let { check(it.commit()) }
+        }.let { check(it.commit()) }
     }
 
     private fun readPackageProfileSnapshot(key: String): Pair<List<String>, IntArray>? {
@@ -597,13 +589,18 @@ class Various : SubFragment() {
     private fun readProfileStates(key: String): IntArray? =
         parseMaintenanceStates(AppHelper.appPrefs?.getString(key + PROFILE_STATES_SUFFIX, null))
 
+    private fun missingSnapshot(preference: Preference): Boolean {
+        Toast.makeText(preference.context, R.string.various_maintenance_missing, Toast.LENGTH_LONG).show()
+        return false
+    }
+
     private fun requestMaintenanceAction(
         preference: Preference,
         intent: Intent,
         successMessage: Int,
         failedMessage: Int,
         profileEnabled: Boolean? = null,
-        onSuccess: (() -> Unit)? = null
+        onSuccess: ((IntArray) -> Unit)? = null
     ) {
         val context = context ?: return
         val journal = maintenanceJournal
@@ -611,7 +608,8 @@ class Various : SubFragment() {
             journal.prepare(preference.key, intent, profileEnabled)
         }
         if (profileEnabled != null && attempt == null) {
-            Toast.makeText(context, failedMessage, Toast.LENGTH_LONG).show()
+            if (!profileEnabled) missingSnapshot(preference)
+            else Toast.makeText(context, failedMessage, Toast.LENGTH_LONG).show()
             return
         }
         val request = intent
@@ -622,7 +620,7 @@ class Various : SubFragment() {
                 preference.isEnabled = true
                 val verified = ModuleHelper.guarded(false) {
                     if (resultCode != GlobalActions.ACTION_HANDLED || attempt?.verify() == false) return@guarded false
-                    onSuccess?.invoke()
+                    onSuccess?.invoke(checkNotNull(attempt).originals)
                     attempt?.finish()
                     true
                 }
@@ -684,25 +682,23 @@ class Various : SubFragment() {
         }
     }
 
-    private fun declaredUpdaterServices(): Pair<Array<String>, IntArray>? {
+    private fun declaredUpdaterServices(): Array<String>? {
         val context = context ?: return null
         return try {
-            val services = context.packageManager.getPackageInfo(
+            val info = context.packageManager.getPackageInfo(
                 UPDATER_PACKAGE,
                 PackageManager.GET_SERVICES or PackageManager.MATCH_DISABLED_COMPONENTS
-            ).services
+            )
+            val app = info.applicationInfo ?: return null
+            if (app.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0) return null
+            val services = info.services
                 ?.map { it.name }
                 ?.filter { it.startsWith("$UPDATER_PACKAGE.") }
                 ?.distinct()
                 ?.sorted()
                 .orEmpty()
             if (services.isEmpty() || services.size > 32) return null
-            val states = IntArray(services.size) { index ->
-                context.packageManager.getComponentEnabledSetting(
-                    ComponentName(UPDATER_PACKAGE, services[index])
-                )
-            }
-            services.toTypedArray() to states
+            services.toTypedArray()
         } catch (_: PackageManager.NameNotFoundException) {
             null
         }
@@ -713,7 +709,6 @@ class Various : SubFragment() {
         configureMaintenancePreference(preference)
         val current = declaredUpdaterServices()
         if (current == null) {
-            preference.isChecked = false
             preference.setUnsupported(true)
             preference.setSummary(R.string.various_disable_update_services_unavailable)
             return
@@ -724,42 +719,28 @@ class Various : SubFragment() {
                 val activity = activity ?: return@setOnPreferenceChangeListener false
                 AlertDialog.Builder(activity)
                     .setTitle(R.string.various_disable_update_services_title)
-                    .setMessage(getString(R.string.various_disable_update_services_confirm, current.first.size))
+                    .setMessage(getString(R.string.various_disable_update_services_confirm, current.size))
                     .setPositiveButton(android.R.string.ok) { _, _ ->
                         val latest = declaredUpdaterServices()
-                        if (latest == null) {
+                        if (latest == null || !latest.contentEquals(current)) {
                             Toast.makeText(context, R.string.various_disable_update_services_failed, Toast.LENGTH_LONG).show()
                             return@setPositiveButton
                         }
                         requestUpdaterServiceState(
                             preference,
                             true,
-                            latest.first,
-                            IntArray(latest.first.size) {
+                            latest,
+                            IntArray(latest.size) {
                                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                            },
-                            latest.second
+                            }
                         )
                     }
                     .setNegativeButton(android.R.string.cancel, null)
                     .show()
             } else {
                 val snapshot = readUpdaterServiceSnapshot()
-                if (snapshot == null) {
-                    Toast.makeText(
-                        context,
-                        R.string.various_disable_update_services_failed,
-                        Toast.LENGTH_LONG
-                    ).show()
-                } else {
-                    requestUpdaterServiceState(
-                        preference,
-                        false,
-                        snapshot.first,
-                        snapshot.second,
-                        null
-                    )
-                }
+                    ?: return@setOnPreferenceChangeListener missingSnapshot(preference)
+                requestUpdaterServiceState(preference, false, snapshot.first, snapshot.second)
             }
             false
         }
@@ -784,26 +765,24 @@ class Various : SubFragment() {
         preference: CheckBoxPreferenceEx,
         enabled: Boolean,
         names: Array<String>,
-        requestedStates: IntArray,
-        snapshotStates: IntArray?
+        requestedStates: IntArray
     ) {
         val intent = Intent(GlobalActions.SET_UPDATER_SERVICES_ACTION).apply {
             setPackage("android")
             putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES, names)
             putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES, requestedStates)
         }
-        requestMaintenanceAction(preference, intent, 0, R.string.various_disable_update_services_failed, profileEnabled = enabled) {
-            AppHelper.appPrefs?.edit()?.apply {
+        requestMaintenanceAction(preference, intent, 0, R.string.various_disable_update_services_failed, profileEnabled = enabled) { originals ->
+            checkNotNull(AppHelper.appPrefs).edit().apply {
                 putBoolean(UPDATE_SERVICES_PREF, enabled)
-                if (enabled && snapshotStates != null) {
+                if (enabled) {
                     putString(UPDATE_SERVICE_NAMES_SNAPSHOT, names.joinToString("\n"))
-                    putString(UPDATE_SERVICE_STATES_SNAPSHOT, (recoverySnapshot(UPDATE_SERVICES_PREF)?.original ?: snapshotStates).joinToString(","))
-                } else if (!enabled) {
+                    putString(UPDATE_SERVICE_STATES_SNAPSHOT, originals.joinToString(","))
+                } else {
                     remove(UPDATE_SERVICE_NAMES_SNAPSHOT)
                     remove(UPDATE_SERVICE_STATES_SNAPSHOT)
                 }
-            }?.let { check(it.commit()) }
-            preference.isChecked = enabled
+            }.let { check(it.commit()) }
         }
     }
 }

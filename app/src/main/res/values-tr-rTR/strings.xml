@@ -786,10 +786,16 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_block_location_permission_prompts_title">Konum izni istemlerini kapat</string>
     <string name="various_block_notification_permission_prompts_summ">Bildirim izni vermeden Android sistem istemini kapatır; değişiklikten sonra PermissionController bileşenini ya da cihazı yeniden başlatın</string>
     <string name="various_block_notification_permission_prompts_title">Bildirim izni istemlerini kapat</string>
-    <string name="various_clear_update_state_confirm">HyperOS Güncelleyici verileri ve önbelleğe alınmış güncelleme hatırlatıcısı temizlensin mi? Bu işlem güncelleme hizmetlerini kurmaz, indirmez veya yeniden etkinleştirmez.</string>
+    <string name="various_clear_update_state_confirm">Ayarlar’daki sürüm bilgisi silinsin mi? Veriler korunur. Sonraki denetimde hatırlatma geri gelebilir.</string>
+    <string name="various_open_system_update">Sistem güncellemesini aç</string>
+    <string name="various_open_system_update_summ">Önce Xiaomi güncelleme hizmetlerini engelleme seçeneğini kapatın, ardından güncelleyicide tekrar denetleyin.</string>
+    <string name="various_reset_updater">Güncelleyiciyi sıfırla</string>
+    <string name="various_reset_updater_confirm">Güncelleyici verileri ve hatırlatma kalıcı olarak silinsin mi? Devre dışı hizmetler açılmaz. İndirme veya kurulum sırasında sıfırlamayın.</string>
+    <string name="various_reset_updater_requested">Sıfırlama istendi. Bitince güncelleyiciyi yeniden açın.</string>
+    <string name="various_maintenance_missing">Önceki durumlar bulunamadı. Bileşenler değiştirilmedi.</string>
     <string name="various_clear_update_state_failed">HyperOS güncelleme durumu temizlenemedi.</string>
-    <string name="various_clear_update_state_success">HyperOS güncelleme durumu temizlendi.</string>
-    <string name="various_clear_update_state_summ">Tek seferlik işlem: Güncelleyici verilerini ve Ayarlarda gösterilen önbelleğe alınmış sistem güncelleme sürümünü temizler</string>
+    <string name="various_clear_update_state_success">Güncelleme hatırlatması silindi.</string>
+    <string name="various_clear_update_state_summ">Yalnızca Ayarlar’daki sürüm bilgisini siler. Güncelleyiciyi sıfırlamak için ayrıca onay gerekir.</string>
     <string name="various_clear_update_state_title">HyperOS güncelleme hatırlatıcısını temizle</string>
     <string name="various_disable_miui_daemon_confirm">Kalıcı Sistem Kalitesi Hizmeti (com.miui.daemon) zorla devre dışı bırakılsın mı? Mevcut bileşen durumları değiştirilmez ve önceki uygulama durumu geri yükleme için kaydedilir.</string>
     <string name="various_disable_miui_daemon_failed">Sistem Kalitesi Hizmeti durumu güncellenemedi.</string>
@@ -799,7 +805,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_disable_miui_daemon_unavailable">Sistem com.miui.daemon paketi bulunamadı.</string>
     <string name="various_disable_update_services_bridge_unavailable">Sistem hizmeti köprüsü kullanılamıyor. Modülün etkin olduğunu doğrulayıp cihazı tamamen yeniden başlatın.</string>
     <string name="various_disable_update_services_confirm">%1$d Xiaomi güncelleyici arka plan hizmeti devre dışı bırakılsın mı? Mevcut bileşen durumları eksiksiz geri yükleme için korunacak.</string>
-    <string name="various_disable_update_services_failed">Güncelleyici hizmeti durumu değiştirilemedi ve değişiklikler geri alındı.</string>
+    <string name="various_disable_update_services_failed">Güncelleme hizmetlerindeki değişiklik doğrulanamadı.</string>
     <string name="various_disable_update_services_summ">Yalnızca com.android.updater içinde bildirilen hizmetleri çıkarır ve seçenek kapatıldığında her hizmeti önceki durumuna geri yükler</string>
     <string name="various_disable_update_services_title">Xiaomi güncelleyici hizmetlerini devre dışı bırak</string>
     <string name="various_disable_update_services_unavailable">Xiaomi güncelleyici veya bildirdiği hizmetler bulunamadı.</string>
@@ -821,7 +827,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_trim_security_center_marketing_summ">Doğrulanmış Xiaomi uzaktan analiz ve uluslararası sürüm pazarlama başlangıç bileşenlerini kapatır; izinleri, antivirüsü, güvenlik duvarını, istenmeyen ileti engellemeyi ve güç tasarrufunu korur</string>
     <string name="various_trim_security_center_marketing_title">Güvenlik Merkezi pazarlama ve analizini azalt</string>
     <string name="various_xiaomi_trim_confirm_title">Geri alınabilir Xiaomi bileşen profili uygulansın mı?</string>
-    <string name="various_xiaomi_trim_failed">Her bileşen güncellenemedi; tamamlanan değişiklikler geri alındı.</string>
+    <string name="various_xiaomi_trim_failed">Tüm bileşen değişiklikleri doğrulanamadı.</string>
     <string name="various_xiaomi_trim_success">Xiaomi bileşen profili güncellendi.</string>
     <string name="various_xiaomi_trim_unavailable">Bu cihaz profilindeki doğrulanmış bileşenlerden hiçbiri mevcut kullanıcı için yüklü bulunamadı.</string>
     <string name="system_usb_default_function_title">USB default purpose</string>

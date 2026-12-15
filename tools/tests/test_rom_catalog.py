@@ -52,8 +52,9 @@ class DexsqlDiscoveryTest(unittest.TestCase):
                     (folder / binary).write_bytes(b"synthetic executable; never executed")
             override = base / "chosen-tool"
             override.write_bytes(b"explicit fixture")
-            with patch.dict(os.environ, {"LOCALAPPDATA": str(base), "CODEX_HOME": str(base / "config"),
-                                        "DEXSQL_EXE": ""}), \
+            # Restoring os.environ in place can drop inherited empty variables on Windows.
+            with patch.object(os, "environ", dict(os.environ, LOCALAPPDATA=str(base),
+                                                   CODEX_HOME=str(base / "config"), DEXSQL_EXE="")), \
                     patch.object(c.Path, "home", return_value=base), \
                     patch.object(c.shutil, "which", return_value=None), \
                     patch.object(c.sysconfig, "get_config_var", return_value=suffix):
@@ -171,6 +172,24 @@ class CatalogTest(unittest.TestCase):
         result = c.search(self.db, self.rows(), engine, "class", "Type")
         self.assertEqual((result["dexsql_calls"], result["answer_hits"]), (0, 1))
 
+    def test_pair_comparison_requires_two_unambiguous_sources_before_querying(self):
+        duplicate = self.rom("fuxi-tw") / "system_ext/MiuiSystemUI.apk"
+        duplicate.parent.mkdir(parents=True)
+        duplicate.write_bytes(self.file.read_bytes())
+        c.update(self.db, self.root)
+        args = ["--index-dir", str(self.index), "compare", "class", "Type", "--component", "systemui"]
+        for left, right in (("missing", "tw"), ("cn", "missing"), ("cn", "fuxi-cn"), ("fuxi", "tw")):
+            with self.subTest(left=left, right=right), contextlib.redirect_stderr(io.StringIO()) as error:
+                self.assertEqual(c.main([*args, "--rom", left, "--against-rom", right]), 2)
+                self.assertIn("two distinct ROMs", error.getvalue())
+        engine = FakeEngine()
+        c.prepare(self.db, self.index, self.rows(), engine)
+        with patch.object(c, "Engine", return_value=engine), contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(c.main([*args, "--rom", "cn", "--against-rom", "tw"]), 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["dexsql_calls"], 1)
+        self.assertEqual(len(result["comparison"][0]["sources"]), 2)
+
     def test_cache_damage_engine_change_and_interrupted_rebuild(self):
         c.update(self.db, self.root)
         engine = FakeEngine()
@@ -186,9 +205,16 @@ class CatalogTest(unittest.TestCase):
         with self.assertRaisesRegex(c.CatalogError, "Cache missing"):
             c.cache_for(self.db, rows[0], engine)
         engine.key = "engine-one"
+        c.search(self.db, rows, engine, "class", "Type")
         cached.write_bytes(b"damaged")
         with self.assertRaisesRegex(c.CatalogError, "modified"):
             c.cache_for(self.db, rows[0], engine)
+        with self.assertRaisesRegex(c.CatalogError, "modified"):
+            c.search(self.db, rows, engine, "class", "Type")
+        self.assertEqual(c.location(self.db, rows[0])["cache_files"], [])
+        archive(self.file, payload=b"another image")
+        with self.assertRaisesRegex(c.CatalogError, "stale"):
+            c.location(self.db, rows[0])
 
     def test_concurrent_source_mutation_cannot_publish_an_answer(self):
         c.update(self.db, self.root)
@@ -330,6 +356,7 @@ class CatalogTest(unittest.TestCase):
         with self.assertRaises(c.CatalogError):
             c.prepare(self.db, self.index, rows, engine)
         c.prepare(self.db, self.index, rows, engine, reference_purpose="animation")
+        self.assertEqual(c.location(self.db, self.rows()[0])["cache_files"], [])
         with self.assertRaises(c.CatalogError):
             c.search(self.db, rows, engine, "class", "Type")
         result = c.search(self.db, rows, engine, "class", "Type", reference_purpose="animation")
@@ -337,6 +364,9 @@ class CatalogTest(unittest.TestCase):
         c.prepare(self.db, self.index, self.rows(), engine)
         production = c.search(self.db, self.rows(), engine, "class", "Type")
         self.assertEqual(production["answer_hits"], 0)
+        combined = c.search(self.db, self.rows() + rows, engine, "class", "Other", reference_purpose="animation")
+        self.assertEqual(combined["dexsql_calls"], 2)
+        self.assertEqual([g["scope"] for g in combined["results"]], ["A14_PRODUCTION", "REFERENCE_ONLY"])
         self.assertEqual(len(c.select_files(self.db, component="systemui")), 1)
 
     def test_changed_identity_rejects_warm_answer_and_unclassified_fails_closed(self):

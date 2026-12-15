@@ -1,0 +1,22 @@
+-- A14 Updater, Settings, MiuiSettingsSearchLib, SystemUI and framework owners.
+-- Inspect the matching manifest for exported actions and enabled defaults.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor = 'Lcom/android/updater/MainActivity;' AND method_name IN ('onCreate','onNewIntent'))
+   OR (class_descriptor = 'Lcom/android/updater/UpdateService;' AND method_name = 'onStartCommand')
+   OR (class_descriptor IN ('Lcom/android/updater/DailyCheckJobService;',
+       'Lcom/android/updater/server/UploadInfoJobService;') AND method_name = 'onStartJob')
+   OR (class_descriptor = 'Lcom/android/settings/MiuiSettings;' AND method_name = 'updateHeaderList')
+   OR (class_descriptor = 'Lcom/android/settings/personal/OtherPersonalSettings;' AND method_name = 'onCreate')
+   OR (class_descriptor = 'Lcom/android/settingslib/search/SettingsTree;' AND method_name = 'getColumnValues')
+   OR (class_descriptor = 'Lcom/android/settings/wifi/MiuiSavedAccessPointsWifiSettings;' AND method_name = 'showDeleteDialog')
+   OR (class_descriptor = 'Lcom/android/systemui/qs/tileimpl/QSTileImpl;' AND method_name IN ('click','longClick','secondaryClick'))
+   OR (class_descriptor = 'Lcom/android/systemui/plugins/ActivityStarter;' AND method_name = 'postQSRunnableDismissingKeyguard')
+   OR (class_descriptor = 'Lcom/android/server/policy/BaseMiuiPhoneWindowManager;' AND method_name = 'initInternal')
+   OR (class_descriptor = 'Landroid/app/ApplicationPackageManager;' AND method_name = 'setComponentEnabledSettings')
+   OR (class_descriptor = 'Lcom/android/server/am/ActivityManagerService;' AND method_name IN ('addAppLocked','clearApplicationUserData'))
+ORDER BY file_id, method_descriptor;
+
+-- Decode the callers before distinguishing badge refresh from installation readiness.
+SELECT DISTINCT file_id, method, value FROM method_strings
+WHERE value IN ('miui_new_version','miui_update_ready','miui.intent.action.CHECK_UPDATE')
+ORDER BY file_id, method, value;

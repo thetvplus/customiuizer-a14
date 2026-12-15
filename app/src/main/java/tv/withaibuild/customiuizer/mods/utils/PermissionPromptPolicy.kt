@@ -10,12 +10,13 @@ internal object PermissionPromptPolicy {
     )
 
     fun shouldSuppress(
-        permissions: Collection<String>,
+        permissions: Collection<Any?>,
         blockNotifications: Boolean,
         blockLocation: Boolean,
     ): Boolean {
         if (permissions.isEmpty()) return false
         for (permission in permissions) {
+            if (permission !is String) return false
             val allowed = when {
                 permission == NOTIFICATIONS -> blockNotifications
                 permission in locationPermissions -> blockLocation

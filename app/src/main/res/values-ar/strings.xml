@@ -576,7 +576,7 @@
     <string name="various_disable_update_services_confirm">هل تريد تعطيل %1$d من خدمات أداة تحديث Xiaomi التي تعمل في الخلفية؟ ستُحفظ حالاتها الحالية لاستعادتها كما كانت.</string>
     <string name="various_disable_update_services_unavailable">لم يتم العثور على أداة تحديث Xiaomi أو خدماتها المعلنة.</string>
     <string name="various_disable_update_services_bridge_unavailable">جسر خدمة النظام غير متاح. تأكّد من تفعيل الوحدة، ثم أعد تشغيل الجهاز بالكامل.</string>
-    <string name="various_disable_update_services_failed">فشل تغيير حالة خدمة التحديث وتم التراجع عنه.</string>
+    <string name="various_disable_update_services_failed">تعذر التحقق من تغيير خدمات التحديث.</string>
     <string name="various_securitycenter_unlock_title">تطبيق أمني</string>
     <string name="various_package_installer_cat_title">مثبّت الحزم</string>
     <string name="various_apps_title">أظهر تفاصيل التطبيق الإضافية</string>
@@ -910,9 +910,15 @@
     <string name="dialog_change_locale_confirm">حفظ وخروج</string>
     <string name="dialog_change_locale_save_failed">تعذّر حفظ إعداد اللغة. حاول مرة أخرى.</string>
     <string name="various_clear_update_state_title">مسح تذكير تحديث HyperOS</string>
-    <string name="various_clear_update_state_summ">الإجراء المتخذ لمرة واحدة: يزيل بيانات التحديث والنسخة المخبأة المستكملة للنظام المعروضة في إعدادات</string>
-    <string name="various_clear_update_state_confirm">هل تريد مسح حالة تحديث HyperOS وتذكيره المخزّن مؤقتًا؟ لا يؤدي هذا الإجراء إلى تنزيل تحديث أو تثبيته أو إعادة تفعيل خدمات التحديث.</string>
-    <string name="various_clear_update_state_success">تم مسح حالة تحديث HyperOS</string>
+    <string name="various_clear_update_state_summ">يحذف الإصدار المعروض في الإعدادات فقط. تتطلب إعادة ضبط تطبيق التحديث تأكيدًا منفصلًا.</string>
+    <string name="various_clear_update_state_confirm">هل تريد حذف الإصدار المعروض في الإعدادات؟ ستبقى البيانات وقد يعود التذكير عند البحث مجددًا.</string>
+    <string name="various_clear_update_state_success">تم حذف تذكير التحديث.</string>
+    <string name="various_open_system_update">فتح تحديث النظام</string>
+    <string name="various_open_system_update_summ">أوقف تعطيل خدمات تحديث شاومي أولًا ثم ابحث عن التحديثات مجددًا في تطبيق التحديث.</string>
+    <string name="various_reset_updater">إعادة ضبط المحدّث</string>
+    <string name="various_reset_updater_confirm">هل تريد حذف بيانات المحدّث والتذكير نهائيًا؟ لن يتم تفعيل الخدمات المعطلة. تجنب إعادة الضبط أثناء التنزيل أو التثبيت.</string>
+    <string name="various_reset_updater_requested">تم طلب إعادة الضبط. افتح المحدّث مجددًا بعد الانتهاء.</string>
+    <string name="various_maintenance_missing">الحالات الأصلية غير متوفرة. لم تتغير المكونات.</string>
     <string name="various_clear_update_state_failed">تعذّر مسح حالة تحديث HyperOS</string>
     <string name="various_disable_miui_daemon_title">دائرة جودة النظم المعاقة للقوة</string>
     <string name="various_disable_miui_daemon_summ">يعطّل تطبيق النظام الدائم com.miui.daemon. قد يؤدي ذلك إلى إيقاف وظائف التشخيص وضبط الأداء والاسترداد وإعداد تقارير الجودة.</string>
@@ -934,7 +940,7 @@
     <string name="various_remove_security_center_antivirus_confirm">هل تريد تعطيل %1$d من مكوّنات مكافحة الفيروسات التي تم التحقق منها في مركز الأمان؟ سيتوقف الفحص والتنبيه بالفيروسات والتذكير بتأخر الفحص. يعيد إيقاف هذا الخيار كل مكوّن إلى حالته السابقة.</string>
     <string name="various_xiaomi_trim_confirm_title">تطبيق تغييرات المكوّنات؟</string>
     <string name="various_xiaomi_trim_success">تم تحديث ملف \"زياومي\" للمكون</string>
-    <string name="various_xiaomi_trim_failed">غير قادر على تحديث كل عنصر؛ أُعيدت التغييرات المنجزة.</string>
+    <string name="various_xiaomi_trim_failed">تعذر التحقق من جميع تغييرات المكونات.</string>
     <string name="various_xiaomi_trim_unavailable">لم يتم العثور لدى المستخدم الحالي على أي مكوّن مثبّت ضمن ملف تعريف هذا الجهاز.</string>
     <string name="various_block_notification_permission_prompts_title">إغلاق مطالبات إذن الإشعارات</string>
     <string name="various_block_notification_permission_prompts_summ">يغلق مطالبة Android دون منح إذن الإشعارات. أعد تشغيل خدمة إدارة الأذونات أو أعد تشغيل الجهاز بعد التغيير.</string>

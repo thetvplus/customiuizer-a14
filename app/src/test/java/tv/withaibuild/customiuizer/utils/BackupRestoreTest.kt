@@ -1243,7 +1243,7 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun restoreKeepsDynamicFamilyAndInternalKeys() {
+    fun restoreKeepsDynamicFamilyAndOnlyLocalMaintenanceState() {
         val uuid = "0123456789abcdef0123456789abcdef"
         val entries = linkedMapOf<String, Any?>(
             "pref_key_launcher_renameapps_list:com.foo|com.foo.Bar|0" to "Renamed",
@@ -1252,10 +1252,19 @@ class BackupRestoreTest {
             "pref_key_system_clock_app_user" to 10,
             "pref_key_system_betterpopups_allowfloat_apps_black" to HashSet(setOf("com.present")),
             "pref_key_system_vibration_amp_period_startstart_hour" to 22,
-            "internal_updater_service_names" to "svc.one",
+            "internal_updater_service_names" to "foreign",
+            "internal_updater_service_states" to "2",
+            "pref_key_various_disable_update_services" to false,
+            "various_disable_miui_daemon" to true,
+            "pref_key_various_disable_xiaomi_analytics_states" to "3",
             "pref_key_qs_autorotate_state" to 1,
         )
-        val prefs = FakeSharedPreferences()
+        val prefs = FakeSharedPreferences().apply {
+            put("internal_updater_service_names", "svc.one")
+            put("internal_updater_service_states", "0")
+            put("pref_key_various_disable_update_services", true)
+        }
+        assertTrue(BackupRestore.filterBackupEntries(prefs).isEmpty())
         val result = BackupRestore.performRestore(
             ByteArrayInputStream(BackupFormatV2.encode(entries)),
             prefs,
@@ -1275,6 +1284,10 @@ class BackupRestoreTest {
         )
         assertEquals(22, prefs.getInt("pref_key_system_vibration_amp_period_startstart_hour", 0))
         assertEquals("svc.one", prefs.getString("internal_updater_service_names", null))
+        assertEquals("0", prefs.getString("internal_updater_service_states", null))
+        assertTrue(prefs.getBoolean("pref_key_various_disable_update_services", false))
+        assertFalse(prefs.contains("various_disable_miui_daemon"))
+        assertFalse(prefs.contains("pref_key_various_disable_xiaomi_analytics_states"))
         assertEquals(1, prefs.getInt("pref_key_qs_autorotate_state", 0))
     }
 

@@ -87,6 +87,9 @@ internal object CurrentPreferenceContract {
         "end_minute",
     )
 
+    fun isMaintenanceKey(key: String): Boolean =
+        storagePreferenceKey(key) in MaintenanceJournal.localKeys || canonicalPreferenceKey(key) in INTERNAL_KEYS
+
     fun classify(key: String): Kind {
         val storage = storagePreferenceKey(key) ?: return Kind.UNKNOWN
         if (storage == CONTRACT_REVISION_KEY || key == CONTRACT_REVISION_KEY) {
@@ -101,7 +104,7 @@ internal object CurrentPreferenceContract {
         if (key in BackupRestore.DROPPED_KEYS || storage in BackupRestore.DROPPED_KEYS) {
             return Kind.DROPPED
         }
-        if (key in INTERNAL_KEYS || canonicalPreferenceKey(key) in INTERNAL_KEYS) {
+        if (isMaintenanceKey(key)) {
             return Kind.INTERNAL
         }
         if (key in EXTRA_CURRENT_KEYS || storage in EXTRA_CURRENT_KEYS) {
@@ -114,8 +117,8 @@ internal object CurrentPreferenceContract {
     }
 
     fun isExportable(key: String): Boolean = when (classify(key)) {
-        Kind.CURRENT, Kind.INTERNAL, Kind.LEGACY_MIGRATABLE -> true
-        Kind.DROPPED, Kind.NON_EXPORTABLE, Kind.UNKNOWN -> false
+        Kind.CURRENT, Kind.LEGACY_MIGRATABLE -> true
+        Kind.INTERNAL, Kind.DROPPED, Kind.NON_EXPORTABLE, Kind.UNKNOWN -> false
     }
 
     fun applyMigrations(entries: MutableMap<String, Any?>): Int {

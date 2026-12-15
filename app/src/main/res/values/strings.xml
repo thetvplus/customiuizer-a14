@@ -607,7 +607,7 @@
     <string name="various_disable_update_services_confirm">Disable %1$d Xiaomi updater background services? Their current component states will be preserved for exact restoration.</string>
     <string name="various_disable_update_services_unavailable">Xiaomi updater or its declared services were not found.</string>
     <string name="various_disable_update_services_bridge_unavailable">The system service bridge is unavailable. Confirm that the module is enabled, then fully reboot the device.</string>
-    <string name="various_disable_update_services_failed">The updater service state change failed and was rolled back.</string>
+    <string name="various_disable_update_services_failed">Could not verify the updater service change.</string>
     <string name="various_securitycenter_unlock_title">Security app</string>
     <string name="various_package_installer_cat_title">Package installer</string>
     <string name="various_apps_title">Show additional app details</string>
@@ -962,9 +962,15 @@
     <string name="dialog_change_locale_confirm">确认并退出</string>
     <string name="dialog_change_locale_save_failed">保存语言设置失败，请重试</string>
     <string name="various_clear_update_state_title">Clear HyperOS update reminder</string>
-    <string name="various_clear_update_state_summ">One-time action: clears Updater data and the cached system-update version shown in Settings</string>
-    <string name="various_clear_update_state_confirm">Clear the HyperOS Updater data and the cached update reminder? This does not install, download, or re-enable update services.</string>
-    <string name="various_clear_update_state_success">HyperOS update state cleared.</string>
+    <string name="various_clear_update_state_summ">Clears the version shown in Settings. Updater data is kept unless you choose Reset Updater.</string>
+    <string name="various_clear_update_state_confirm">Clear the version shown in Settings? It may return the next time you check for updates.</string>
+    <string name="various_clear_update_state_success">Update reminder cleared.</string>
+    <string name="various_open_system_update">Open system update</string>
+    <string name="various_open_system_update_summ">Turn off Disable Xiaomi updater services first. Open Updater to check again after clearing a reminder.</string>
+    <string name="various_reset_updater">Reset Updater</string>
+    <string name="various_reset_updater_confirm">Permanently clear Updater data and the reminder? This will not enable disabled services. Avoid resetting during a download or installation.</string>
+    <string name="various_reset_updater_requested">Reset requested. Open Updater again when it finishes.</string>
+    <string name="various_maintenance_missing">Original states unavailable. No components were changed.</string>
     <string name="various_clear_update_state_failed">Unable to clear the HyperOS update state.</string>
     <string name="various_disable_miui_daemon_title">Force-disable System Quality Service</string>
     <string name="various_disable_miui_daemon_summ">Disables the persistent com.miui.daemon application; may remove diagnostics, performance tuning, rescue, and quality-reporting functions</string>
@@ -986,7 +992,7 @@
     <string name="various_remove_security_center_antivirus_confirm">Disable %1$d verified Security Center antivirus components? Antivirus scans, virus warnings, and stale-scan reminders will be unavailable. Turning this off restores every component to its previous state.</string>
     <string name="various_xiaomi_trim_confirm_title">Apply reversible Xiaomi component profile?</string>
     <string name="various_xiaomi_trim_success">Xiaomi component profile updated.</string>
-    <string name="various_xiaomi_trim_failed">Unable to update every component; completed changes were rolled back.</string>
+    <string name="various_xiaomi_trim_failed">Could not verify all component changes.</string>
     <string name="various_xiaomi_trim_unavailable">No installed verified components from this device profile were found for the current user.</string>
     <string name="various_block_notification_permission_prompts_title">Dismiss notification permission prompts</string>
     <string name="various_block_notification_permission_prompts_summ">Closes the Android system prompt without granting notification permission; restart PermissionController or reboot after changing</string>
