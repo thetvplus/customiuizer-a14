@@ -487,6 +487,10 @@ def cache_for(db, row, engine):
     result = db.execute("SELECT * FROM caches WHERE sha256=? AND engine=?", (row["sha256"], engine.key)).fetchone()
     if not result:
         raise CatalogError(f"Cache missing for {row['rom']}:{row['path']}; run prepare with the same selectors")
+    return checked_cache(db, row, result)
+
+
+def checked_cache(db, row, result):
     path = Path(result["path"])
     if not path.is_file() or stamp(path) != (result["size"], result["mtime"], result["ctime"]):
         raise CatalogError("Cache missing or modified; run prepare --rebuild")
@@ -498,6 +502,18 @@ def cache_for(db, row, engine):
     if not source_scopes or (row["scope"] == "A14_PRODUCTION" and "A14_PRODUCTION" not in source_scopes):
         raise CatalogError("Cache provenance is outside the selected scope; prepare to bind a source within scope")
     return path
+
+
+def location(db, row):
+    path = source(row)
+    caches = []
+    for cached in db.execute("SELECT * FROM caches WHERE sha256=? ORDER BY built DESC", (row["sha256"],)):
+        try:
+            caches.append(str(checked_cache(db, row, cached)))
+        except CatalogError:
+            continue  # The original is still usable for decode or prepare.
+    return {k: row[k] for k in ("rom", "path", "scope", "component", "package", "version", "sha256", "size", "has_dex", "error")} | {
+        "dex_count": len(json.loads(row["dex_entries"])), "absolute_path": str(path), "cache_files": caches}
 
 
 def prepare(db, index, rows, engine, rebuild=False, reference_purpose=None):
@@ -598,7 +614,7 @@ def parse_rows(output):
 
 def search(db, rows, engine, kind, needle, limit=20, offset=0, exact=False, fresh=False, reference_purpose=None):
     sql = search_sql(kind, needle, limit + 1, offset, exact)
-    groups, no_dex, queried, calls, hits = {}, [], {}, 0, 0
+    groups, no_dex, calls, hits = {}, [], 0, 0
     for row in rows:
         authorize(row, reference_purpose)
         source(row)
@@ -606,26 +622,26 @@ def search(db, rows, engine, kind, needle, limit=20, offset=0, exact=False, fres
         if not row["has_dex"]:
             no_dex.append({**origin, "status": "metadata_error" if row["error"] else "no_dex"})
             continue
-        if row["sha256"] not in queried:
+        group_key = row["scope"], row["sha256"]
+        if group_key not in groups:
+            cache = cache_for(db, row, engine)
             key = hashlib.sha256(dump([row["scope"], reference_purpose, row["sha256"], engine.key, sql]).encode()).hexdigest()
             answer = None if fresh else db.execute("SELECT data FROM answers WHERE key=?", (key,)).fetchone()
             if answer:
-                queried[row["sha256"]] = json.loads(answer[0])
+                matches = json.loads(answer[0])
                 hits += 1
             else:
-                output = engine.query(cache_for(db, row, engine), sql)
-                queried[row["sha256"]] = parse_rows(output)
+                matches = parse_rows(engine.query(cache, sql))
                 source(row)  # Refuse concurrent input changes before publishing results.
                 calls += 1
-                data = dump(queried[row["sha256"]])
+                data = dump(matches)
                 if len(data.encode()) <= 65536:
                     with db:
                         db.execute("INSERT OR REPLACE INTO answers VALUES(?,?,?)", (key, data, time.time()))
                         db.execute("DELETE FROM answers WHERE key NOT IN (SELECT key FROM answers ORDER BY touched DESC,key LIMIT 128)")
-        matches = queried[row["sha256"]]
-        group = groups.setdefault((row["scope"], row["sha256"]), dict(sha256=row["sha256"], scope=row["scope"], evidence="DEX_STATIC", sources=[],
-            rows=matches[:limit], next_offset=offset + limit if len(matches) > limit else None))
-        group["sources"].append({k: origin[k] for k in ("rom", "path")})
+            groups[group_key] = dict(sha256=row["sha256"], scope=row["scope"], evidence="DEX_STATIC", sources=[],
+                rows=matches[:limit], next_offset=offset + limit if len(matches) > limit else None)
+        groups[group_key]["sources"].append({k: origin[k] for k in ("rom", "path")})
         source(row)
     columns = ["dex", "descriptor"] if kind in ("class", "method") else (
         ["dex", "method", "value_prefix", "value_length"] if kind == "string" else ["dex", "caller", "callee"])
@@ -776,22 +792,22 @@ def main(argv=None):
                     purpose = getattr(args, "reference_purpose", None)
                     against = getattr(args, "reference_rom", None)
                     rows = select_files(db, args.rom, args.component, getattr(args, "priority", False), None if against else purpose)
-                    if against:
-                        allow_reference(against, purpose)
-                        rows += select_files(db, against, args.component, reference_purpose=purpose)
-                    if getattr(args, "against_rom", None):
-                        if purpose or not args.rom:
-                            raise CatalogError("--against-rom requires explicit production --rom and no reference purpose")
-                        rows += select_files(db, args.against_rom, args.component)
+                    if against is not None or getattr(args, "against_rom", None) is not None:
+                        if against is not None:
+                            allow_reference(against, purpose)
+                        elif purpose or not args.against_rom:
+                            raise CatalogError("--against-rom requires an A14 selector and no reference purpose")
+                        other = select_files(db, against or args.against_rom, args.component, reference_purpose=purpose)
+                        left, right = {r["rom"] for r in rows}, {r["rom"] for r in other}
+                        if not args.rom or len(left) != 1 or len(right) != 1 or left == right:
+                            raise CatalogError("Pair comparison requires two distinct ROMs; each selector must match one ROM with the component")
+                        rows += other
                     if not rows:
                         raise CatalogError("No catalog files match the selectors; use status / locate")
                     if args.command == "locate":
                         selected = rows[args.offset:args.offset + args.limit]
                         result = dict(total=len(rows), next_offset=args.offset + args.limit if len(rows) > args.offset + args.limit else None,
-                                      files=[{k: r[k] for k in ("rom", "path", "scope", "component", "package", "version", "sha256", "size", "has_dex", "error")} | {
-                                          "dex_count": len(json.loads(r["dex_entries"])),
-                                          "absolute_path": str(Path(r["rom_path"]) / r["path"]),
-                                          "cache_files": [c[0] for c in db.execute("SELECT path FROM caches WHERE sha256=? ORDER BY built DESC", (r["sha256"],))]} for r in selected])
+                                      files=[location(db, row) for row in selected])
                     elif args.command == "prepare":
                         if not args.priority and not args.component:
                             raise CatalogError("prepare requires --priority or --component to prevent indiscriminate expansion")

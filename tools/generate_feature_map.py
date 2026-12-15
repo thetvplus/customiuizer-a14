@@ -23,7 +23,7 @@ AUTO = f"{{{prefs.AUTO_NS}}}"
 # Click-only controller actions; these are not independent Feature registrations.
 SETTINGS_ACTION_KEYS = {
     "pref_key_system_cleanshare_test", "pref_key_system_cleanopenwith_test",
-    "pref_key_system_batteryindicator_test", "pref_key_various_clear_update_state",
+    "pref_key_system_batteryindicator_test", "pref_key_various_clear_update_state", "pref_key_various_open_system_update",
     "pref_key_various_runningservices", "pref_key_various_batteryoptimization",
     "pref_key_various_aospnotif",
 }
@@ -51,7 +51,7 @@ PAGE_NOTES = {
     "pref_key_controls_cat_fsg": "禁止振动需已配置侧滑停顿动作。",
     "pref_key_various_cat_general": "国际版隐藏远程检测拦截入口；旧备份不能绕过安装门禁。",
     "pref_key_various_cat_package_installer": "小米安装器缺失或停用时，“允许其更新系统应用”标为不支持。",
-    "pref_key_various_cat_exclusive": "维护动作只在设置端发出请求，由既有特权桥执行；目标包 / 组件缺失时不可用。恢复原状态记录不随普通备份传输。",
+    "pref_key_various_cat_exclusive": "组件维护由系统桥执行。清除提醒只清设置中的版本提示，重置更新程序需单独确认。打开系统更新交给原生更新程序。维护开关及原状态记录留在本机。",
 }
 
 

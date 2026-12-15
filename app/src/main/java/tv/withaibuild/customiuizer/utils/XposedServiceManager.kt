@@ -237,13 +237,17 @@ object XposedServiceManager {
         }
     }
 
-    private val IGNORE_KEYS = setOf(
-        "pref_key_miuizer_locale",
-        "pref_key_miuizer_locale_applied",
-        "pref_key_miuizer_launchericon",
-        "pref_key_miuizer_synced_from_lsposed",
-        CurrentPreferenceContract.CONTRACT_REVISION_KEY,
-    )
+    private val IGNORE_KEYS = buildSet {
+        add("pref_key_miuizer_locale")
+        add("pref_key_miuizer_locale_applied")
+        add("pref_key_miuizer_launchericon")
+        add("pref_key_miuizer_synced_from_lsposed")
+        add(CurrentPreferenceContract.CONTRACT_REVISION_KEY)
+        // PackageManager owns maintenance state. Only Settings needs the entry visibility switch.
+        addAll(CurrentPreferenceContract.INTERNAL_KEYS)
+        addAll(MaintenanceJournal.localKeys)
+        remove("pref_key_various_disable_system_app_updater")
+    }
 
     private val prefsChanged = SharedPreferences.OnSharedPreferenceChangeListener { sharedPreferences, key ->
         if (key != null && IGNORE_KEYS.contains(key)) return@OnSharedPreferenceChangeListener

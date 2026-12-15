@@ -27,6 +27,8 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.PredictiveBackControl
 import tv.withaibuild.customiuizer.utils.AppHelper
+import tv.withaibuild.customiuizer.utils.BackupRestore
+import tv.withaibuild.customiuizer.utils.CurrentPreferenceContract
 import tv.withaibuild.customiuizer.utils.Helpers
 
 class MainActivity : AppCompatActivity() {
@@ -160,7 +162,12 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle(R.string.reset_settings)
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                AppHelper.appPrefs!!.edit().clear().apply()
+                val prefs = requireNotNull(AppHelper.appPrefs)
+                // The UI owns maintenance writes. Keep one bulk invalidation for the remote mirror.
+                val retained = prefs.all.filterKeys(CurrentPreferenceContract::isMaintenanceKey)
+                val editor = prefs.edit().clear()
+                BackupRestore.putSupportedPreferenceEntries(editor, retained)
+                editor.apply()
                 AlertDialog.Builder(this)
                     .setTitle(R.string.reset_settings_done)
                     .setCancelable(true)

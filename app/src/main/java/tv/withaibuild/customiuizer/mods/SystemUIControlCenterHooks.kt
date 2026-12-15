@@ -1738,12 +1738,14 @@ object SystemUIControlCenterHooks {
         val keepOpened: Boolean = false,
     )
 
+    private val secureQsOff = SecureQsSnapshot()
     @Volatile
-    private var secureQsSnapshot = SecureQsSnapshot()
+    private var secureQsSnapshot = secureQsOff
 
     private var secureQsObserverRegistered = false
 
     private val SECURE_QS_KEYS = setOf(
+        "system_secureqs",
         "system_secureqs_wifi",
         "system_secureqs_bt",
         "system_secureqs_mobiledata",
@@ -1757,19 +1759,25 @@ object SystemUIControlCenterHooks {
     )
 
     internal fun refreshSecureQsSnapshot() {
-        val prefs = MainModule.mPrefs
-        secureQsSnapshot = SecureQsSnapshot(
-            wifi = prefs.getBoolean("system_secureqs_wifi"),
-            bt = prefs.getBoolean("system_secureqs_bt"),
-            cell = prefs.getBoolean("system_secureqs_mobiledata"),
-            airplane = prefs.getBoolean("system_secureqs_airplane"),
-            gps = prefs.getBoolean("system_secureqs_location"),
-            hotspot = prefs.getBoolean("system_secureqs_hotspot"),
-            nfc = prefs.getBoolean("system_secureqs_nfc"),
-            sync = prefs.getBoolean("system_secureqs_sync"),
-            custom = prefs.getBoolean("system_secureqs_custom"),
-            keepOpened = prefs.getBoolean("system_secureqs_keepopened"),
+        val prefs = MainModule.mPrefs.getAll()
+        if (prefs["system_secureqs"] != true) {
+            secureQsSnapshot = secureQsOff
+            return
+        }
+        // The tile switches default to checked even before their settings page is opened.
+        val next = SecureQsSnapshot(
+            wifi = prefs["system_secureqs_wifi"] != false,
+            bt = prefs["system_secureqs_bt"] != false,
+            cell = prefs["system_secureqs_mobiledata"] != false,
+            airplane = prefs["system_secureqs_airplane"] != false,
+            gps = prefs["system_secureqs_location"] != false,
+            hotspot = prefs["system_secureqs_hotspot"] != false,
+            nfc = prefs["system_secureqs_nfc"] != false,
+            sync = prefs["system_secureqs_sync"] != false,
+            custom = prefs["system_secureqs_custom"] != false,
+            keepOpened = prefs["system_secureqs_keepopened"] == true,
         )
+        if (next != secureQsSnapshot) secureQsSnapshot = next
     }
 
     internal fun isSecureQsTile(name: String, snapshot: SecureQsSnapshot = secureQsSnapshot): Boolean =
@@ -1802,11 +1810,12 @@ object SystemUIControlCenterHooks {
         installSecureQsSnapshot()
         val clickHook = object : MethodHook(XposedInterface.PRIORITY_HIGHEST) {
             override fun before(callback: BeforeHookCallback) {
-                val tileName = XposedHelpers.getObjectField(callback.getThisObject(), "mTileSpec") as String
+                val snapshot = secureQsSnapshot
+                if (snapshot === secureQsOff) return
+                val tileName = XposedHelpers.getObjectField(callback.getThisObject(), "mTileSpec") as? String ?: return
                 var name = tileName
                 if (name.startsWith("intent(")) name = "intent"
                 else if (name.startsWith("custom(")) name = "custom"
-                val snapshot = secureQsSnapshot
                 if (isSecureQsTile(name, snapshot)) {
                     val mContext = XposedHelpers.getObjectField(callback.getThisObject(), "mContext") as Context
                     val kgMgr = mContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
@@ -1815,7 +1824,7 @@ object SystemUIControlCenterHooks {
                     val selectedName = name
                     val reopen = secureQsReopener(mContext).begin {
                         val current = secureQsSnapshot
-                        current.keepOpened && isSecureQsTile(selectedName, current)
+                        current === snapshot && current.keepOpened && isSecureQsTile(selectedName, current)
                     }
                     XposedHelpers.callMethod(activityStater, "postQSRunnableDismissingKeyguard", true, reopen)
                     val mStatusBar = ModuleHelper.getDepInstance(lpparam.classLoader, "com.android.systemui.statusbar.CommandQueue")

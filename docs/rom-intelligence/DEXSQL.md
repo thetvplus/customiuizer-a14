@@ -32,7 +32,7 @@ python tools/rom_catalog.py prepare --rom dada --component systemui --reference-
 python tools/rom_catalog.py compare class 'Lcom/android/systemui/SystemUIApplication;' --exact --component systemui --rom fuxi-cn --reference-rom dada --reference-purpose animation
 ```
 
-目的值限 `animation / visual / interaction`。普通地区 / 硬件对比用 `compare --rom fuxi-cn --against-rom munch`，只选两个生产来源。
+目的值限 `animation / visual / interaction`。普通地区 / 硬件对比用 `compare --rom fuxi-cn --against-rom munch`，只选两个生产来源。指定对比双方时，每侧须命中一份包含目标组件的 ROM，缺失、重叠或歧义会报错。省略双方选择器仍可对照全部适用样本。
 跨版本结果分别带 `scope` 与 `DEX_STATIC`，不能合并为兼容结论；新系统 API、签名、字段和资源 ID 不得进入 A14 合同。
 参考算法必须重新定位 A14 的原生 owner、方法和生命周期，再独立做 A14 静态及实机验证；静态样本不自动成为实机通过。
 
@@ -149,7 +149,7 @@ codex mcp get dexsql --json
 2. 通过 MCP `resources/list` / `resources/read` 阅读已安装版本的内嵌文档；
    `list_tables` / `describe_table` 核实 schema，再 `open_dataset`，复用返回的 ID。
    检查 `has_dex`、`archive_inputs` 和 diagnostics；无 DEX 的 JAR 不能证明目标不存在。
-3. 选择 [查询集](../../tools/dexsql/README.md)，把文件内容作为 `query.sql` 数组中的一项。
+3. 选择 [查询集](../../tools/dexsql/README.md)，每条语句作为 `query.sql` 数组中的一项。
    输入宿主、插件或 split 时分别保留来源，用 `dex_files` 将 `file_id` 映射到源路径和 DEX。
    搜索先收敛字符串与签名，再查调用 / 字段交叉引用，最后 `decode`。
    相关 SQL 合并为一次批量请求；重复使用的筛选可定义 `named_temp_queries`，其生命周期仅限该 Dataset，

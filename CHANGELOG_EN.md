@@ -4,6 +4,16 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+### User changes
+
+- Clearing the HyperOS update reminder now clears only the version shown in Settings. Resetting Updater requires separate confirmation. After restoring update services, use Open system update to check again. Previously erased data cannot be recovered.
+- Settings backups, imports and resets keep component maintenance state on the device. A failed restore retains the original states for another attempt.
+- Turning off lock screen tile protection stops interception and cancels pending panel reopens. Permission prompt suppression, Settings entry hiding and Wi-Fi password display stop handling new requests once the host receives the change.
+
+### Engineering notes
+
+- Apply component changes in one system batch and verify the results. Validate both sides of DexSQL comparisons and cache origins. Verify dependency checksums for DexKit, cxx and FlatBuffers.
+
 ## r2612.4 — 2026-12-09
 
 versionCode 703. Changes since r2612.3:

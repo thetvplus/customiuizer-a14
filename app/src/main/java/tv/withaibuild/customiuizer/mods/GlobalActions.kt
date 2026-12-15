@@ -86,6 +86,7 @@ object GlobalActions {
     const val EXTRA_ANIMATION_SCALE_TYPE = "animation_scale_type"
     const val EXTRA_ANIMATION_SCALE_VALUE = "animation_scale_value"
     const val SET_UPDATER_SERVICES_ACTION = ACTION_PREFIX + "SetUpdaterServices"
+    const val CLEAR_UPDATER_REMINDER_ACTION = ACTION_PREFIX + "ClearUpdaterReminder"
     const val CLEAR_UPDATER_STATE_ACTION = ACTION_PREFIX + "ClearUpdaterState"
     const val SET_MIUI_DAEMON_STATE_ACTION = ACTION_PREFIX + "SetMiuiDaemonState"
     const val SET_XIAOMI_COMPONENTS_ACTION = ACTION_PREFIX + "SetXiaomiComponents"
@@ -523,7 +524,7 @@ object GlobalActions {
     fun miuizerSettingsHook(lpparam: PackageReadyParam, hideUpdater: Boolean, hideEnterprise: Boolean) {
         refreshGlobalActionsSnapshot()
         if (settingsIconPos > 0) installGlobalActionsSnapshot()
-        if (hideUpdater || hideEnterprise) SettingsEntryHooks.hideSearchEntries(lpparam, hideUpdater, hideEnterprise)
+        if (hideUpdater || hideEnterprise) SettingsEntryHooks.hideSearchEntries(lpparam)
         if (hideEnterprise) SettingsEntryHooks.hideEnterpriseMode(lpparam)
         if (settingsIconPos <= 0 && !hideUpdater) return
         val settingsIconResId = if (settingsIconPos > 0) MainModule.getResourceHooks().addFakeResource("ic_miuizer_settings", R.drawable.ic_miuizer_settings, "drawable") else 0
@@ -540,7 +541,9 @@ object GlobalActions {
                 try {
                     if (throwable != null) return XposedHelpers.throwOrReturn(throwable, result)
                     val headers = chain.getArg(0) as? MutableList<*> ?: return result
-                    if (hideUpdater) SettingsEntryHooks.removeSystemAppUpdaterHeaders(headers)
+                    if (hideUpdater && SettingsEntryHooks.hideUpdater) {
+                        SettingsEntryHooks.removeSystemAppUpdaterHeaders(headers)
+                    }
 
                     val mContext = (chain.getThisObject() as Activity).baseContext
                     val opt = settingsIconPos

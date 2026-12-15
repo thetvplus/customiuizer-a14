@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment
 import android.os.Handler
+import android.os.Looper
 import android.os.Message
 import android.provider.MediaStore
 import android.text.TextUtils
@@ -97,143 +98,81 @@ object System {
 
     @JvmStatic
     fun ViewWifiPasswordHook(lpparam: PackageReadyParam) {
+        SettingsEntryHooks.observe()
         val titleId = MainModule.getResourceHooks().addFakeResource("system_wifipassword_btn_title", R.string.system_wifipassword_btn_title, "string")
         val dlgTitleId = MainModule.getResourceHooks().addFakeResource("system_wifi_password_dlgtitle", R.string.system_wifi_password_dlgtitle, "string")
         ModuleHelper.hookAllMethods("com.android.settings.wifi.SavedAccessPointPreference", lpparam.classLoader, "onBindViewHolder", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
-
-                    val view = XposedHelpers.getObjectField(thisObject, "mView") as View
+            override fun after(callback: AfterHookCallback) {
+                if (!SettingsEntryHooks.showWifiPassword || callback.getThrowable() != null) return
+                ModuleHelper.guarded {
+                    val owner = callback.getThisObject() ?: return@guarded
+                    val view = XposedHelpers.getObjectField(owner, "mView") as? View ?: return@guarded
                     val btnId = HookUtils.getResId(view.resources, "btn_delete", "id", "com.android.settings")
-                    val button = view.findViewById<Button>(btnId)
-                    button.setText(titleId)
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
+                    view.findViewById<Button>(btnId)?.setText(titleId)
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
             }
         })
-        val wifiSharedKey = arrayOfNulls<String?>(1)
-        val passwordTitle = arrayOfNulls<String?>(1)
+        // Settings builds and shows this dialog synchronously on the main thread.
+        var wifiSharedKey: String? = null
+        var passwordTitle: String? = null
+        var builder: Any? = null
+        fun active() = SettingsEntryHooks.showWifiPassword && Looper.myLooper() === Looper.getMainLooper() &&
+            wifiSharedKey != null
         ModuleHelper.findAndHookMethod("miuix.appcompat.app.AlertDialog\$Builder", lpparam.classLoader, "setTitle", Int::class.javaPrimitiveType!!, object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
+                if (!active() || builder != null) return chain.proceed()
+                builder = chain.thisObject
                 val args = XposedHelpers.getArgsArray(chain)
-                try {
-
-                    if (wifiSharedKey[0] != null) {
-                        args[0] = dlgTitleId
-                    }
-
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                args[0] = dlgTitleId
+                return chain.proceed(args)
             }
         })
 
         ModuleHelper.findAndHookMethod("miuix.appcompat.app.AlertDialog\$Builder", lpparam.classLoader, "setMessage", CharSequence::class.java, object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
+                if (!active() || builder !== chain.thisObject) return chain.proceed()
+                val message = chain.getArg(0) as? CharSequence ?: return chain.proceed()
                 val args = XposedHelpers.getArgsArray(chain)
-                try {
-
-                    if (wifiSharedKey[0] != null) {
-                        var str = args[0] as CharSequence
-                        str = "$str\n${passwordTitle[0]}: ${wifiSharedKey[0]}"
-                        args[0] = str
-                    }
-
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                args[0] = "$message\n$passwordTitle: $wifiSharedKey"
+                return chain.proceed(args)
             }
         })
         ModuleHelper.hookAllMethods("miuix.appcompat.app.AlertDialog", lpparam.classLoader, "onCreate", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
+            override fun after(callback: AfterHookCallback) {
+                if (!active() || builder == null || callback.getThrowable() != null) return
+                ModuleHelper.guarded {
+                    val dialog = callback.getThisObject() ?: return@guarded
+                    (XposedHelpers.callMethod(dialog, "getMessageView") as? TextView)?.setTextIsSelectable(true)
                 }
-                try {
-                    val thisObject = chain.thisObject
-
-                    if (wifiSharedKey[0] != null) {
-                        val messageView = XposedHelpers.callMethod(thisObject, "getMessageView") as TextView
-                        messageView.setTextIsSelectable(true)
-                    }
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
             }
         })
         ModuleHelper.hookAllMethods("com.android.settings.wifi.MiuiSavedAccessPointsWifiSettings", lpparam.classLoader, "showDeleteDialog", object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
+                if (!SettingsEntryHooks.showWifiPassword || Looper.myLooper() !== Looper.getMainLooper() ||
+                    wifiSharedKey != null) return chain.proceed()
                 val thisObject = chain.thisObject
-                try {
-
+                ModuleHelper.guarded {
                     val wifiEntry = chain.getArg(0)
                     val canShare = XposedHelpers.callMethod(wifiEntry, "canShare") as Boolean
                     if (canShare) {
-                        if (passwordTitle[0] == null) {
+                        if (passwordTitle == null) {
                             val modRes = ModuleHelper.getModuleRes(XposedHelpers.callMethod(thisObject, "getContext") as Context)
-                            passwordTitle[0] = modRes.getString(R.string.system_wifi_password_label)
+                            passwordTitle = modRes.getString(R.string.system_wifi_password_label)
                         }
                         val mWifiManager = XposedHelpers.getObjectField(thisObject, "mWifiManager")
                         val wifiConfiguration = XposedHelpers.callMethod(wifiEntry, "getWifiConfiguration")
                         val WifiDppUtilsClass = XposedHelpers.findClass("com.android.settings.wifi.dpp.WifiDppUtils", lpparam.classLoader)
                         var sharedKey = XposedHelpers.callStaticMethod(WifiDppUtilsClass, "getPresharedKey", mWifiManager, wifiConfiguration) as String
                         sharedKey = XposedHelpers.callStaticMethod(WifiDppUtilsClass, "removeFirstAndLastDoubleQuotes", sharedKey) as String
-                        wifiSharedKey[0] = sharedKey
+                        wifiSharedKey = sharedKey
                     }
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
                 }
-
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
+                return try {
+                    chain.proceed()
+                } finally {
+                    builder = null
+                    wifiSharedKey = null
                 }
-                try {
-
-                    val wifiEntry = chain.getArg(0)
-                    val canShare = XposedHelpers.callMethod(wifiEntry, "canShare") as Boolean
-                    if (canShare) {
-                        wifiSharedKey[0] = null
-                    }
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
             }
         })
     }

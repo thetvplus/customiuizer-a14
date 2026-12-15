@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import org.junit.Assert.*
 import org.junit.Test
@@ -39,6 +40,11 @@ class MaintenanceRollbackTest {
 
     @Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
     class ThrowAfterMutation : ShadowApplicationPackageManager() {
+        @Implementation
+        override fun setComponentEnabledSettings(settings: List<PackageManager.ComponentEnabledSetting>) {
+            for (item in settings) setComponentEnabledSetting(requireNotNull(item.componentName), item.enabledState, item.enabledFlags)
+        }
+
         @Implementation
         override fun setComponentEnabledSetting(componentName: ComponentName, newState: Int, flags: Int) {
             super.setComponentEnabledSetting(componentName, newState, flags)

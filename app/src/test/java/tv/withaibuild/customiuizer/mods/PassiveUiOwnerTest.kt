@@ -74,6 +74,28 @@ class PassiveUiOwnerTest {
         SystemUILockScreenHooks.lockScreenConfig = SystemUILockScreenHooks.lockScreenConfig.copy(leftTapAction = false)
         observer.onChange(false); assertEquals(1, owner.updates)
     }
+    @Test fun secureQsMasterDisablesAllTilesWithoutLosingOverrides() {
+        val prefs = MainModule.mPrefs
+        val tiles = listOf("wifi", "bt", "cell", "airplane", "gps", "hotspot", "nfc", "sync", "custom", "intent")
+        try {
+            prefs.put("system_secureqs", true)
+            SystemUIControlCenterHooks.refreshSecureQsSnapshot()
+            for (tile in tiles) assertTrue(tile, SystemUIControlCenterHooks.isSecureQsTile(tile))
+            prefs.put("system_secureqs_mobiledata", false)
+            prefs.put("system_secureqs_wifi", true)
+            prefs.put("system_secureqs", false)
+            SystemUIControlCenterHooks.refreshSecureQsSnapshot()
+            for (tile in tiles) assertFalse(tile, SystemUIControlCenterHooks.isSecureQsTile(tile))
+            prefs.put("system_secureqs", true)
+            SystemUIControlCenterHooks.refreshSecureQsSnapshot()
+            assertFalse(SystemUIControlCenterHooks.isSecureQsTile("cell"))
+            assertTrue(SystemUIControlCenterHooks.isSecureQsTile("wifi"))
+        } finally {
+            prefs.replaceSnapshot(this.prefs)
+            SystemUIControlCenterHooks.refreshSecureQsSnapshot()
+        }
+    }
+
     @Test fun secureQsReopenKeepsOnlyTheLatestCompletedAttemptAndDoesNotRepeat() {
         var opens = 0
         val controller = SecureQsReopener(Handler(Looper.getMainLooper()), { true }, { opens++ })

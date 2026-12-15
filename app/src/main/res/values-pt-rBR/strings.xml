@@ -876,10 +876,16 @@
     <string name="various_block_location_permission_prompts_title">Fechar solicitações de permissão de localização</string>
     <string name="various_block_notification_permission_prompts_summ">Fecha a solicitação do sistema Android sem conceder permissão de notificações; reinicie o PermissionController ou o dispositivo após alterar</string>
     <string name="various_block_notification_permission_prompts_title">Fechar solicitações de permissão de notificações</string>
-    <string name="various_clear_update_state_confirm">Limpar os dados do Atualizador do HyperOS e o lembrete de atualização em cache? Isso não instala, baixa nem reativa os serviços de atualização.</string>
+    <string name="various_clear_update_state_confirm">Remover a versão em Configurações? Os dados serão mantidos e o aviso poderá voltar na próxima verificação.</string>
+    <string name="various_open_system_update">Abrir atualização do sistema</string>
+    <string name="various_open_system_update_summ">Primeiro desative o bloqueio dos serviços de atualização da Xiaomi. Depois, verifique novamente no atualizador.</string>
+    <string name="various_reset_updater">Redefinir atualizador</string>
+    <string name="various_reset_updater_confirm">Apagar permanentemente os dados do atualizador e o aviso? Os serviços desativados continuarão assim. Não redefina durante um download ou instalação.</string>
+    <string name="various_reset_updater_requested">Redefinição solicitada. Abra o atualizador novamente ao terminar.</string>
+    <string name="various_maintenance_missing">Estados originais indisponíveis. Nenhum componente foi alterado.</string>
     <string name="various_clear_update_state_failed">Não foi possível limpar o estado de atualização do HyperOS.</string>
-    <string name="various_clear_update_state_success">Estado de atualização do HyperOS limpo.</string>
-    <string name="various_clear_update_state_summ">Ação única: limpa os dados do Atualizador e a versão da atualização do sistema em cache exibida nas Configurações</string>
+    <string name="various_clear_update_state_success">Aviso de atualização removido.</string>
+    <string name="various_clear_update_state_summ">Remove apenas a versão exibida em Configurações. Redefinir o atualizador exige outra confirmação.</string>
     <string name="various_clear_update_state_title">Limpar lembrete de atualização do HyperOS</string>
     <string name="various_disable_miui_daemon_confirm">Forçar a desativação do Serviço de Qualidade do Sistema persistente (com.miui.daemon)? Os estados atuais de cada componente permanecem inalterados e o estado anterior do aplicativo é salvo para restauração.</string>
     <string name="various_disable_miui_daemon_failed">Não foi possível atualizar o estado do Serviço de Qualidade do Sistema.</string>
@@ -889,7 +895,7 @@
     <string name="various_disable_miui_daemon_unavailable">O pacote de sistema com.miui.daemon não foi encontrado.</string>
     <string name="various_disable_update_services_bridge_unavailable">A ponte de serviço do sistema não está disponível. Confirme se o módulo está ativado e reinicie completamente o dispositivo.</string>
     <string name="various_disable_update_services_confirm">Desativar %1$d serviços em segundo plano do atualizador Xiaomi? Os estados atuais dos componentes serão preservados para restauração exata.</string>
-    <string name="various_disable_update_services_failed">A alteração do estado dos serviços do atualizador falhou e foi revertida.</string>
+    <string name="various_disable_update_services_failed">Não foi possível confirmar a alteração dos serviços de atualização.</string>
     <string name="various_disable_update_services_summ">Extrai somente os serviços declarados em com.android.updater e restaura cada serviço ao estado anterior quando a opção é desativada</string>
     <string name="various_disable_update_services_title">Desativar serviços do atualizador Xiaomi</string>
     <string name="various_disable_update_services_unavailable">O atualizador Xiaomi ou seus serviços declarados não foram encontrados.</string>
@@ -911,7 +917,7 @@
     <string name="various_trim_security_center_marketing_summ">Desativa componentes verificados de análise remota Xiaomi e inicialização de marketing da versão internacional; mantém permissões, antivírus, firewall, antispam e economia de energia</string>
     <string name="various_trim_security_center_marketing_title">Reduzir marketing e análise da Central de Segurança</string>
     <string name="various_xiaomi_trim_confirm_title">Aplicar perfil reversível de componentes Xiaomi?</string>
-    <string name="various_xiaomi_trim_failed">Não foi possível atualizar todos os componentes; as alterações concluídas foram revertidas.</string>
+    <string name="various_xiaomi_trim_failed">Não foi possível confirmar todas as alterações dos componentes.</string>
     <string name="various_xiaomi_trim_success">Perfil de componentes Xiaomi atualizado.</string>
     <string name="various_xiaomi_trim_unavailable">Nenhum componente verificado deste perfil de dispositivo foi encontrado instalado para o usuário atual.</string>
     <string name="system_usb_default_function_title">USB default purpose</string>

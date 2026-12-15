@@ -574,7 +574,7 @@
     <string name="various_disable_update_services_confirm">停用 %1$d 个小米系统更新后台服务？当前组件状态会保存，以便精确恢复。</string>
     <string name="various_disable_update_services_unavailable">未找到小米系统更新或其声明的服务。</string>
     <string name="various_disable_update_services_bridge_unavailable">系统服务桥未运行，请确认模块已启用并完整重启设备。</string>
-    <string name="various_disable_update_services_failed">更新服务状态修改失败，已回滚。</string>
+    <string name="various_disable_update_services_failed">未能确认更新服务已按要求更改。</string>
     <string name="various_securitycenter_unlock_title">手机管家</string>
     <string name="various_package_installer_cat_title">应用安装器</string>
     <string name="various_apps_title">显示附加应用详情</string>
@@ -919,9 +919,15 @@
     <string name="system_strong_toast_island_offset_title">动态岛垂直位置</string>
     <string name="system_strong_toast_island_offset_summ">微调动态岛与摄像头挖孔的对齐。0 表示使用系统上报的挖孔位置。</string>
     <string name="various_clear_update_state_title">清除澎湃 OS 更新提醒</string>
-    <string name="various_clear_update_state_summ">一次性操作：清除更新程序数据与“设置”中缓存的系统更新版本</string>
-    <string name="various_clear_update_state_confirm">清除澎湃 OS 更新程序数据与缓存的更新提醒？不会安装、下载或重新启用更新服务。</string>
-    <string name="various_clear_update_state_success">已清除澎湃 OS 更新状态。</string>
+    <string name="various_clear_update_state_summ">仅清除“设置”中显示的更新版本。重置更新程序需另行确认</string>
+    <string name="various_clear_update_state_confirm">清除“设置”中的版本提示？更新程序数据会保留，下次检查更新时可能再次提醒。</string>
+    <string name="various_clear_update_state_success">已清除更新提醒。</string>
+    <string name="various_open_system_update">打开系统更新</string>
+    <string name="various_open_system_update_summ">请先关闭“停用小米系统更新服务”。清除提醒后，可在更新程序中重新检查更新</string>
+    <string name="various_reset_updater">重置更新程序</string>
+    <string name="various_reset_updater_confirm">永久清除更新程序数据和更新提醒？此操作无法撤销，也不会启用已停用的服务。下载或安装期间请勿重置。</string>
+    <string name="various_reset_updater_requested">已请求重置，完成后请重新打开系统更新。</string>
+    <string name="various_maintenance_missing">找不到可用的原状态记录，未更改组件。</string>
     <string name="various_clear_update_state_failed">无法清除澎湃 OS 更新状态。</string>
     <string name="various_disable_miui_daemon_title">强制停用系统质量服务</string>
     <string name="various_disable_miui_daemon_summ">停用常驻的 com.miui.daemon；可能失去诊断、性能调优、故障救援与质量上报功能</string>
@@ -943,7 +949,7 @@
     <string name="various_remove_security_center_antivirus_confirm">停用手机管家内 %1$d 个已核实的病毒扫描组件？病毒扫描、病毒警告和长期未扫描提醒都将不可用；关闭选项会恢复启用前的各组件状态。</string>
     <string name="various_xiaomi_trim_confirm_title">应用可逆的小米组件精简方案？</string>
     <string name="various_xiaomi_trim_success">小米组件精简方案已更新。</string>
-    <string name="various_xiaomi_trim_failed">无法更新全部组件，已回滚本次完成的修改。</string>
+    <string name="various_xiaomi_trim_failed">未能确认所有组件都已按要求更改。</string>
     <string name="various_xiaomi_trim_unavailable">当前用户未安装此设备方案中已核实的组件。</string>
     <string name="various_block_notification_permission_prompts_title">关闭通知权限授权弹窗</string>
     <string name="various_block_notification_permission_prompts_summ">不授予通知权限并直接关闭 Android 系统授权页；修改后需重启 PermissionController 或重启设备</string>

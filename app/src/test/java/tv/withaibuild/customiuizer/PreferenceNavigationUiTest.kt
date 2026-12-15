@@ -607,6 +607,23 @@ class PreferenceNavigationUiTest {
         assertEquals(0, upper.composeMaximum)
     }
 
+    @Test fun resetSettingsKeepsLocalUpdaterRecoveryAndClearsOrdinarySwitches() {
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        prefs.edit()
+            .putBoolean("pref_key_system_secureqs", true)
+            .putBoolean("pref_key_various_disable_update_services", true)
+            .putString("internal_updater_service_names", "com.android.updater.UpdateService")
+            .putString("internal_updater_service_states", "1").commit()
+        val item = PopupMenu(activity, activity.window.decorView).menu.add(0, R.id.resetsettings, 0, "Reset")
+        assertTrue(activity.onOptionsItemSelected(item))
+        confirmLatestDialog()
+        assertFalse(prefs.contains("pref_key_system_secureqs"))
+        assertTrue(prefs.getBoolean("pref_key_various_disable_update_services", false))
+        assertEquals("com.android.updater.UpdateService", prefs.getString("internal_updater_service_names", null))
+        assertEquals("1", prefs.getString("internal_updater_service_states", null))
+        requireNotNull(ShadowDialog.getLatestDialog()).dismiss()
+    }
+
     @Test fun backupMenuUsesTheExistingDialogWithoutChangingSettings() {
         val home = currentPage() as MainFragment
         val before = requireNotNull(AppHelper.appPrefs).all
@@ -1553,6 +1570,86 @@ class PreferenceNavigationUiTest {
     }
 
     @Test
+    fun aFailedUpdaterRestoreKeepsRecoveryAndRetryRestoresTheExplicitOriginal() {
+        val service = ComponentName("com.android.updater", "com.android.updater.UpdateService")
+        installSystemPackage(service.packageName, service.className)
+        activity.packageManager.setComponentEnabledSetting(service, 1, 0)
+        val transport = installMaintenanceBridge()
+        val toggle = requireNotNull(openExclusivePage().findPreference<CheckBoxPreferenceEx>(
+            "pref_key_various_disable_update_services"))
+        toggle.callChangeListener(true)
+        confirmLatestDialog()
+        val journal = tv.withaibuild.customiuizer.utils.MaintenanceJournal.open(activity)
+        transport.failure = SecurityException("bridge unavailable")
+        toggle.callChangeListener(false)
+        settleNavigation()
+        assertTrue(toggle.isEnabled && toggle.isChecked)
+        assertEquals(2, activity.packageManager.getComponentEnabledSetting(service))
+        assertEquals(1, journal.snapshot(toggle.key)!!.original.single())
+        transport.failure = null
+        toggle.callChangeListener(false)
+        settleNavigation()
+        assertFalse(toggle.isChecked)
+        assertFalse(journal.contains(toggle.key))
+        assertEquals(1, activity.packageManager.getComponentEnabledSetting(service))
+    }
+
+    @Test
+    fun clearingOnlyTheReminderLeavesAnAlreadyDownloadedUpdateAndServicesAlone() {
+        val service = ComponentName("com.android.updater", "com.android.updater.UpdateService")
+        installSystemPackage(service.packageName, service.className)
+        val resolver = activity.contentResolver
+        Settings.Global.putString(resolver, "miui_new_version", "next")
+        Settings.Global.putInt(resolver, "miui_update_ready", 1)
+        assertTrue(GlobalActionSystemServerHooks.clearUpdaterState(activity, false))
+        assertNull(Settings.Global.getString(resolver, "miui_new_version"))
+        assertTrue(GlobalActionSystemServerHooks.clearUpdaterState(activity, false))
+        assertEquals(1, Settings.Global.getInt(resolver, "miui_update_ready"))
+        assertEquals(0, activity.packageManager.getComponentEnabledSetting(service))
+    }
+
+    @Test
+    fun openSystemUpdateUsesOnlyTheNativeUpdaterWithoutSendingMaintenanceRequests() {
+        val target = "com.android.updater"
+        val check = Intent("miui.intent.action.CHECK_UPDATE").setPackage(target)
+        val resolver = android.content.pm.ResolveInfo().apply {
+            isDefault = true
+            activityInfo = ActivityInfo().apply {
+                name = "$target.MainActivity"
+                packageName = target
+                exported = true
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = target
+                    flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_INSTALLED
+                }
+            }
+        }
+        shadowOf(activity.packageManager).addResolveInfoForIntent(check, resolver)
+        val transport = installMaintenanceBridge()
+        val action = requireNotNull(openExclusivePage().findPreference<Preference>("pref_key_various_open_system_update"))
+        action.performClick()
+        val launched = requireNotNull(shadowOf(activity).nextStartedActivity)
+        assertEquals(target, launched.`package`)
+        assertEquals(check.action, launched.action)
+        assertEquals(0, transport.sends)
+    }
+
+    @Test
+    fun resetRequiresAnotherConfirmationAndNeverSharesTheReminderAction() {
+        val transport = installMaintenanceBridge()
+        val action = requireNotNull(openExclusivePage().findPreference<Preference>("pref_key_various_clear_update_state"))
+        action.performClick()
+        confirmLatestDialog()
+        assertEquals(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION, transport.lastIntent?.action)
+        action.performClick()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        settleNavigation()
+        assertEquals(1, transport.sends)
+        confirmLatestDialog()
+        assertEquals(GlobalActions.CLEAR_UPDATER_STATE_ACTION, transport.lastIntent?.action)
+    }
+
+    @Test
     fun failedMaintenanceSendLeavesTheActionEnabledForRetry() {
         val transport = installMaintenanceBridge()
         transport.failure = SecurityException("bridge unavailable")
@@ -1681,7 +1778,8 @@ class PreferenceNavigationUiTest {
         ReflectionHelpers.setField(activity, "mBase", transport)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action != GlobalActions.CLEAR_UPDATER_STATE_ACTION &&
+                if (intent.action != GlobalActions.CLEAR_UPDATER_REMINDER_ACTION &&
+                    intent.action != GlobalActions.CLEAR_UPDATER_STATE_ACTION &&
                     !tv.withaibuild.customiuizer.utils.MaintenanceJournal.matches(context, intent)) {
                     resultCode = GlobalActions.ACTION_FAILED
                     return
@@ -1693,9 +1791,13 @@ class PreferenceNavigationUiTest {
                     GlobalActions.SET_UPDATER_SERVICES_ACTION -> {
                         val names = requireNotNull(intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES))
                         val states = requireNotNull(intent.getIntArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES))
-                        for (i in names.indices) context.packageManager.setComponentEnabledSetting(
-                            ComponentName("com.android.updater", names[i]), states[i], 0,
-                        )
+                        val apply = GlobalActionSystemServerHooks::class.java.getDeclaredMethod(
+                            "applyUpdaterServiceStates", Context::class.java, Array<String>::class.java, IntArray::class.java,
+                        ).apply { isAccessible = true }
+                        if (apply.invoke(GlobalActionSystemServerHooks, context, names, states) != true) {
+                            resultCode = GlobalActions.ACTION_FAILED
+                            return
+                        }
                     }
                     GlobalActions.SET_XIAOMI_COMPONENTS_ACTION -> {
                         // Exercise the production allowlist, declaration checks and rollback-capable writer.
@@ -1726,6 +1828,7 @@ class PreferenceNavigationUiTest {
             }
         }
         activity.registerReceiver(receiver, IntentFilter(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION).apply {
+            addAction(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION)
             addAction(GlobalActions.SET_UPDATER_SERVICES_ACTION)
             addAction(GlobalActions.CLEAR_UPDATER_STATE_ACTION)
             addAction(GlobalActions.SET_XIAOMI_COMPONENTS_ACTION)

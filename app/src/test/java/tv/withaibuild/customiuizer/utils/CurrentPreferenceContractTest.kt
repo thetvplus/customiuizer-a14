@@ -155,7 +155,11 @@ class CurrentPreferenceContractTest {
             CurrentPreferenceContract.Kind.CURRENT,
             CurrentPreferenceContract.classify("pref_key_qs_autorotate_state"),
         )
-        assertTrue(CurrentPreferenceContract.isExportable("internal_miui_daemon_application_state"))
+        assertFalse(CurrentPreferenceContract.isExportable("internal_miui_daemon_application_state"))
+        for (key in MaintenanceJournal.localKeys + CurrentPreferenceContract.INTERNAL_KEYS) {
+            assertFalse(key, CurrentPreferenceContract.isExportable(key))
+            assertFalse(key, CurrentPreferenceContract.isExportable(key.removePrefix("pref_key_")))
+        }
     }
 
     @Test

@@ -5,14 +5,10 @@ import tv.withaibuild.customiuizer.mods.PermissionControllerHooks
 import tv.withaibuild.customiuizer.utils.PrefMap
 
 object PermissionControllerInstaller {
-    private const val BLOCK_NOTIFICATIONS = "various_block_notification_permission_prompts"
-    private const val BLOCK_LOCATION = "various_block_location_permission_prompts"
-
     @JvmStatic
     fun install(lpparam: PackageReadyParam, prefs: PrefMap) {
-        val blockNotifications = prefs.getBoolean(BLOCK_NOTIFICATIONS)
-        val blockLocation = prefs.getBoolean(BLOCK_LOCATION)
-        if (!blockNotifications && !blockLocation) return
-        PermissionControllerHooks.install(lpparam, blockNotifications, blockLocation)
+        if (prefs.getBoolean(PermissionControllerHooks.BLOCK_NOTIFICATIONS) ||
+            prefs.getBoolean(PermissionControllerHooks.BLOCK_LOCATION)
+        ) PermissionControllerHooks.install(lpparam)
     }
 }

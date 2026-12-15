@@ -4,11 +4,12 @@
 安装、MCP 操作、证据边界及实测结果见 [DexSQL 指引](../../docs/rom-intelligence/DEXSQL.md)。
 已提取的 ROM 先用[离线知识库](../../docs/rom-intelligence/DEXSQL.md#离线-rom-知识库)定位组件、复用缓存；本目录继续维护复杂查询，避免在统一入口重写匹配条件。
 
-每个 `.sql` 文件是一组可直接传给官方 CLI 或 MCP `query.sql` 的只读语句：
+每个 `.sql` 文件包含一条或多条只读语句。多条语句按语句边界分别传给 CLI 的多个 `--sql` 参数或 MCP 的 `query.sql` 数组。DEX 描述符内部也含分号。
 
 | 文件 | 输入 | 用途 |
 | --- | --- | --- |
 | `definition_sources.sql` | 宿主、插件 / split、必要 boot framework | 统一记录 DEX 定义来源；跨目标比较使用完整描述符和样本哈希，不比较局部索引。 |
+| `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 更新提醒与安装就绪状态、服务批量切换、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对系统更新入口、服务声明与默认状态。 |
 | `apk_hook_api_definitions.sql` | 最终 R8 模块 APK | 应为零行：检查 compileOnly Hook API 未被打包，Service SDK 不在禁止范围。 |
 | `apk_settings_api_refs.sql` | 最终 R8 模块 APK | 检查 Manifest 入口的直接 Hook API 指令引用；结合 mapping、类加载回归及设备启动复核间接路径。 |
 | `screenshot_candidates.sql` | MIUIScreenshot APK | 当前 DexKit 子串、排除包和第 5 个参数约束；生产入口要求唯一候选。 |
