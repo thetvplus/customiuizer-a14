@@ -13,12 +13,13 @@ internal class WifiVpnLease {
     private var overridden = false
 
     fun reconcile(action: Int?, target: Target, busy: Boolean, backend: Backend) {
-        if (!tracked && action == null) return
+        if (overridden || (!tracked && action == null)) return
         if (busy) { abandon(true); return } // Application automation has priority; do not stop its session.
         val state = backend.snapshot()
+        // Only retry an initial connect on a later signal. Never defer a stop or guess ownership.
+        if (!state.known && !tracked && action == 1) return
         if (!state.known || state.protected) { abandon(true); return }
         if (tracked && !same(last, state.session)) { abandon(true); return }
-        if (overridden) return
         if (action == null) {
             if (owned && !same(original, state.session)) {
                 if (original == null) state.session?.let(backend::stop)

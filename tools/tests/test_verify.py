@@ -9,6 +9,8 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from tools.tests import temporary_env
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "tools"))
 _VERIFY_PATH = _REPO_ROOT / "tools" / "verify.py"
@@ -23,7 +25,7 @@ class ManagedGradleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             runner = Path(tmp) / "runner.py"
             runner.touch()
-            with patch.dict(os.environ, A14_GRADLE_RUNNER=str(runner), A14_GRADLE_WORKFLOW="owned"), \
+            with temporary_env(A14_GRADLE_RUNNER=str(runner), A14_GRADLE_WORKFLOW="owned"), \
                     patch.object(_verify, "resolve_build_revision", return_value="fixture"), \
                     patch.object(_verify, "run", return_value=1) as run:
                 self.assertEqual(1, _verify.gradle("testDebugUnitTest", "--tests", "example.RealTest"))
@@ -32,7 +34,7 @@ class ManagedGradleTests(unittest.TestCase):
                 self.assertEqual(["testDebugUnitTest", "--tests", "example.RealTest"], command[-3:])
 
     def test_incomplete_context_cannot_fall_back_to_unmanaged_gradle(self):
-        with patch.dict(os.environ, {"A14_GRADLE_RUNNER": "", "A14_GRADLE_WORKFLOW": "owned"}), \
+        with temporary_env(A14_GRADLE_RUNNER="", A14_GRADLE_WORKFLOW="owned"), \
                 patch.object(_verify, "resolve_build_revision", return_value="fixture"), \
                 patch.object(_verify, "run") as run, redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):
@@ -61,7 +63,7 @@ class DiagnosticSummaryTests(unittest.TestCase):
                     '<location file="View.kt" line="12"/></issue><issue id="Low" severity="Warning"/></issues>')
                 return 7
             summary = root / "summary"
-            with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)), patch.object(_verify, "REPO_ROOT", root), \
+            with temporary_env(GITHUB_STEP_SUMMARY=str(summary)), patch.object(_verify, "REPO_ROOT", root), \
                     patch.object(_verify, "check_source", return_value=0), patch.object(_verify, "gradle", side_effect=fail_build):
                 self.assertEqual(7, _verify.full())
             output = summary.read_text(encoding="utf-8")
@@ -71,7 +73,7 @@ class DiagnosticSummaryTests(unittest.TestCase):
                 self.assertNotIn(irrelevant, output)
 
     def test_build_failure_without_reports_points_to_gradle(self):
-        with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, GITHUB_STEP_SUMMARY=""), \
+        with tempfile.TemporaryDirectory() as td, temporary_env(GITHUB_STEP_SUMMARY=""), \
                 redirect_stdout(io.StringIO()) as output:
             _verify.report_gradle_failure(Path(td), {})
             self.assertIn("failed Gradle task", output.getvalue())
@@ -103,7 +105,7 @@ class DiagnosticSummaryTests(unittest.TestCase):
             (build / "reports").mkdir()
             (build / "reports/lint-results-debug.xml").write_text('<issues><issue severity="Warning"/></issues>')
             job_summary = build / "summary"
-            with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(job_summary)), redirect_stderr(io.StringIO()):
+            with temporary_env(GITHUB_STEP_SUMMARY=str(job_summary)), redirect_stderr(io.StringIO()):
                 self.assertEqual(1, _verify.report_full_results(build))
                 for name in ("One", "Two"):
                     (results / f"TEST-{name}.xml").write_text('<testsuite tests="3" failures="0" errors="0" skipped="1"/>')

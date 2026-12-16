@@ -16,7 +16,7 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
         private set
     var status = policy.status
         private set
-    val active: Boolean get() = policy.options.configured || retiring != null
+    val active: Boolean get() = policy.active || retiring != null
 
     fun configure(updated: Settings.Options, now: Long) {
         if (updated.configured && policy.options.configured && updated.target == policy.options.target) {
@@ -35,6 +35,10 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
 
     /** Returns one next wake-up delay, never a polling interval. */
     fun reconcile(now: Long): Long? {
+        if (!active) {
+            status = VpnAutoSwitchPolicy.Status.READY
+            return null
+        }
         var snapshot = backend.snapshot()
         retiring?.takeIf { now <= it.until && policy.options.target == it.target && policy.hasTasks }?.let {
             // A quick off/on followed by a real trigger can reuse its still-pending request.
@@ -73,7 +77,7 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
             VpnAutoSwitchPolicy.Action.NONE -> Unit
         }
         status = policy.status
-        return policy.nextDelay(snapshot, now)
+        return policy.nextDelay(now)
     }
 
     fun abandon() {

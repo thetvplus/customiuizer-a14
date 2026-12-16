@@ -170,10 +170,10 @@ class MultiAction : SubFragment() {
     }
 
     override fun onDestroy() {
-        if (activity?.isChangingConfigurations != true) context?.let { context ->
-            val pending = shortcutIcon?.let(::File)
+        val icon = shortcutIcon
+        if (icon != null && activity?.isChangingConfigurations != true) context?.let { context ->
             val owned = File(context.filesDir, "shortcuts/tmp.png")
-            if (pending?.absoluteFile == owned.absoluteFile) pending.delete()
+            if (File(icon).absoluteFile == owned.absoluteFile) owned.delete()
         }
         super.onDestroy()
     }

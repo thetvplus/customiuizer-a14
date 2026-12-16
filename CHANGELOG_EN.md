@@ -4,6 +4,17 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+### User changes
+
+- If Auto VPN cannot read the connection state, the client rejects a start, or the request times out, switching back to the same trigger app retries the connection. A manual disconnect still pauses automation until you remove all trigger apps from Recents and reopen one.
+- A temporary failure to read VPN state preserves the existing connection and disconnection deadlines. Client mode keeps working if the system VPN profile store is unavailable.
+- If a Wi-Fi rule cannot read VPN state before its first connection, it can retry on the next valid state change. A manual disconnect stops further attempts for that scene.
+
+### Engineering notes
+
+- Added a DexSQL query for foreground transitions, task removal, VPN sessions and system profiles. Auto VPN releases its runtime listener once there are no tasks or sessions to manage.
+- Aligned the Kotlin language and API levels with 2.5. Updated Gradle to 9.9.4, Python to 3.15.3 and PyYAML to 6.0.5. Fixed Windows tests dropping empty Git environment variables during cleanup.
+
 ## r2612.5 — 2026-12-15
 
 versionCode 704. Changes since r2612.4:

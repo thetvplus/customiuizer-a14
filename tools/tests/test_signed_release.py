@@ -5,7 +5,6 @@ import hashlib
 import json
 import io
 from types import SimpleNamespace
-import os
 import re
 import tempfile
 import unittest
@@ -15,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools import ci_contract_scan, signed_release as release
+from tools.tests import temporary_env
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 COMMIT = "12345678" + "a" * 32
@@ -68,7 +68,7 @@ class AutomaticReleaseTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             env = self.environment(Path(temp) / "event.json", dict(ci_run(), name="A14 CI / main"))
             self.assertEqual((REF, COMMIT), release.event_source(env))
-            with patch.dict(os.environ, env):
+            with temporary_env(**env):
                 self.assertEqual(("both", False), release.dispatch_options())
                 with patch.object(release, "api", side_effect=[{"id": 8}, ci_run()]):
                     self.assertEqual(100, release.automatic_ci()["id"])
@@ -85,7 +85,7 @@ class AutomaticReleaseTest(unittest.TestCase):
     def test_upstream_ci_rerun_after_trigger_requires_a_fresh_source_check(self):
         with tempfile.TemporaryDirectory() as temp:
             env = self.environment(Path(temp) / "event.json")
-            with patch.dict(os.environ, env), patch.object(release, "api", side_effect=[{"id": 8}, dict(ci_run(), run_attempt=2)]):
+            with temporary_env(**env), patch.object(release, "api", side_effect=[{"id": 8}, dict(ci_run(), run_attempt=2)]):
                 with self.assertRaisesRegex(ValueError, "attempt/source changed"):
                     release.automatic_ci()
 
@@ -107,7 +107,7 @@ class AutomaticReleaseTest(unittest.TestCase):
 
     def test_integration_without_a_designated_release_skips_signing_and_publication(self):
         with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
-            stack.enter_context(patch.dict(os.environ, self.environment(Path(temp) / "event.json")))
+            stack.enter_context(temporary_env(**self.environment(Path(temp) / "event.json")))
             stack.enter_context(patch.dict(release.POLICY))
             release.POLICY.pop("release_target")
             stack.enter_context(patch.object(release, "automatic_ci", return_value=ci_run()))
@@ -119,7 +119,7 @@ class AutomaticReleaseTest(unittest.TestCase):
     def test_already_published_main_only_skips_without_signing_or_requesting_approval(self):
         with tempfile.TemporaryDirectory() as temp:
             env = self.environment(Path(temp) / "event.json")
-            with patch.dict(os.environ, env), patch.object(release, "automatic_ci"), patch.object(release, "require_current_main"):
+            with temporary_env(**env), patch.object(release, "automatic_ci"), patch.object(release, "require_current_main"):
                 with patch.object(release, "optional_api", return_value={"draft": False}), patch.object(release, "output") as output:
                     with patch.object(release, "environment_policy") as approval, patch.object(release, "check_new_release") as version:
                         release.release_plan()
@@ -132,7 +132,7 @@ class AutomaticReleaseTest(unittest.TestCase):
             env = self.environment(Path(temp) / "event.json")
             env["GITHUB_STEP_SUMMARY"] = str(Path(temp) / "summary.md")
             with ExitStack() as stack:
-                stack.enter_context(patch.dict(os.environ, env))
+                stack.enter_context(temporary_env(**env))
                 for name in ("automatic_ci", "require_current_main", "check_new_release"):
                     stack.enter_context(patch.object(release, name))
                 review = stack.enter_context(patch.object(release, "release_review", return_value="Published baseline and complete source comparison\n\n"))
@@ -162,7 +162,7 @@ class AutomaticReleaseTest(unittest.TestCase):
                 release.require_main_ci(COMMIT, current=False)
 
     def test_manual_publication_also_requires_exact_branch_environment_policy(self):
-        with patch.dict(os.environ, ENV), ExitStack() as stack:
+        with temporary_env(**ENV), ExitStack() as stack:
             stack.enter_context(patch.object(release, "dispatch_options", return_value=("both", False)))
             stack.enter_context(patch.object(release, "require_main_ci"))
             stack.enter_context(patch.object(release, "check_new_release"))
@@ -179,7 +179,7 @@ class AutomaticReleaseTest(unittest.TestCase):
             self.assertEqual(2, approval.call_count)
 
     def test_manual_already_published_version_skips_before_ci_or_approval(self):
-        with patch.dict(os.environ, ENV), ExitStack() as stack:
+        with temporary_env(**ENV), ExitStack() as stack:
             stack.enter_context(patch.object(release, "dispatch_options", return_value=("both", False)))
             stack.enter_context(patch.object(release, "optional_api", return_value={"draft": False}))
             ci = stack.enter_context(patch.object(release, "require_main_ci"))
@@ -191,7 +191,7 @@ class AutomaticReleaseTest(unittest.TestCase):
             approval.assert_not_called()
 
     def test_candidate_only_cannot_use_an_unprotected_environment(self):
-        with patch.dict(os.environ, ENV), patch.object(release, "dispatch_options", return_value=("actions-only", False)):
+        with temporary_env(**ENV), patch.object(release, "dispatch_options", return_value=("actions-only", False)):
             with patch.object(release, "environment_policy", side_effect=ValueError("Invalid environment restrictions")):
                 with self.assertRaisesRegex(ValueError, "Invalid environment restrictions"):
                     release.release_plan()
@@ -267,12 +267,12 @@ class SourceTrustTest(unittest.TestCase):
             for destination in ("both", "source", "actions-only"):
                 path.write_text(json.dumps({"inputs":{"destination":destination,"prerelease":"true"}}))
                 env=dict(ENV,GITHUB_EVENT_PATH=str(path),GITHUB_WORKFLOW_REF=f"{release.REPO}/{release.WORKFLOW}@{REF}",GITHUB_WORKFLOW_SHA=COMMIT)
-                with patch.dict(os.environ,env):
+                with temporary_env(**env):
                     self.assertEqual((REF,COMMIT),release.event_source())
                     self.assertEqual((destination,True),release.dispatch_options())
 
     def test_signing_rechecks_the_original_main_ci_without_a_second_dispatch(self):
-        with patch.dict(os.environ,dict(ENV,GITHUB_EVENT_NAME="workflow_run")), ExitStack() as stack:
+        with temporary_env(**dict(ENV,GITHUB_EVENT_NAME="workflow_run")), ExitStack() as stack:
             stack.enter_context(patch.object(release,"dispatch_options",return_value=("both",False)))
             stack.enter_context(patch.object(release,"event_source",return_value=(REF,COMMIT)))
             stack.enter_context(patch.object(release,"environment_policy"))
@@ -296,7 +296,7 @@ class SourceTrustTest(unittest.TestCase):
             release.prepare_signing(dict(ENV, GITHUB_REF="refs/heads/untrusted"))
 
     def test_missing_secrets_fail_before_writing_files(self):
-        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, RUNNER_TEMP=temp):
+        with tempfile.TemporaryDirectory() as temp, temporary_env(RUNNER_TEMP=temp):
             with self.assertRaisesRegex(ValueError, "Missing release-signing secrets"):
                 release.prepare_signing(ENV)
             self.assertFalse((Path(temp) / "a14-signing").exists())
@@ -304,7 +304,7 @@ class SourceTrustTest(unittest.TestCase):
     def test_wrong_certificate_fails_without_properties(self):
         env = dict(ENV, A14_KEYSTORE_BASE64=base64.b64encode(b"fixture").decode(), A14_KEY_ALIAS="fixture",
                    A14_STORE_PASSWORD="fixture", A14_KEY_PASSWORD="fixture")
-        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, RUNNER_TEMP=temp):
+        with tempfile.TemporaryDirectory() as temp, temporary_env(RUNNER_TEMP=temp):
             with patch.object(release.subprocess, "run") as command:
                 command.return_value.returncode = 0
                 command.return_value.stdout = b"wrong certificate"
@@ -315,7 +315,7 @@ class SourceTrustTest(unittest.TestCase):
     def test_signing_properties_are_escaped_and_password_is_not_an_argument(self):
         env = dict(ENV, A14_KEYSTORE_BASE64=base64.b64encode(b"fixture").decode(), A14_KEY_ALIAS="fixture",
                    A14_STORE_PASSWORD=" secret:=\\\n中", A14_KEY_PASSWORD="fixture")
-        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, RUNNER_TEMP=temp):
+        with tempfile.TemporaryDirectory() as temp, temporary_env(RUNNER_TEMP=temp):
             with patch.object(release.subprocess, "run") as command, patch.object(release, "CERT", hashlib.sha256(b"certificate").hexdigest()):
                 command.return_value.returncode = 0
                 command.return_value.stdout = b"certificate"
@@ -334,7 +334,7 @@ class SourceTrustTest(unittest.TestCase):
 
 class ApkTrustTest(unittest.TestCase):
     def test_candidate_uses_final_version_filename_without_online_proof_or_altering_binary(self):
-        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, ENV):
+        with tempfile.TemporaryDirectory() as temp, temporary_env(**ENV):
             root = Path(temp)
             output = root / "app/build/outputs"
             apk = output / "apk/release/original.apk"
@@ -396,7 +396,7 @@ class ApkTrustTest(unittest.TestCase):
                 release.check_signature(invalid)
 
     def test_embedded_provenance_cannot_claim_another_commit(self):
-        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, ANDROID_HOME=temp):
+        with tempfile.TemporaryDirectory() as temp, temporary_env(ANDROID_HOME=temp):
             apk = Path(temp) / "candidate.apk"
             with zipfile.ZipFile(apk, "w") as archive:
                 archive.writestr("assets/build-provenance.properties", "revision=bbbbbbbb\nversionName=r14.24.1\nversionCode=245\nbuildType=release\n")
@@ -404,7 +404,7 @@ class ApkTrustTest(unittest.TestCase):
                 release.verify_apk(apk, COMMIT, "r14.24.1", 245)
 
     def test_short_revision_alone_is_insufficient_for_a_signed_candidate(self):
-        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, ANDROID_HOME=temp):
+        with tempfile.TemporaryDirectory() as temp, temporary_env(ANDROID_HOME=temp):
             apk = Path(temp) / "candidate.apk"
             props = f"revision={COMMIT[:8]}\nversionName=r14.24.1\nversionCode=245\nbuildType=release\n"
             with zipfile.ZipFile(apk, "w") as archive:
@@ -564,7 +564,7 @@ class PromotionTrustTest(unittest.TestCase):
 
     def test_current_run_is_allowed_only_with_exact_native_run_attempt_and_source(self):
         record = dict(build_run(), status="in_progress", conclusion=None)
-        with patch.dict(os.environ, ENV):
+        with temporary_env(**ENV):
             release.check_run(record, 7, current_run=True)
             with self.assertRaisesRegex(ValueError, "did not finish"):
                 release.check_run(record, 7)
@@ -577,9 +577,9 @@ class PromotionTrustTest(unittest.TestCase):
             event = Path(temp) / "event.json"
             event.write_text(json.dumps({"inputs": {"destination": "source", "prerelease": "false"}}))
             env = dict(ENV, GITHUB_EVENT_PATH=str(event), GITHUB_WORKFLOW_REF=f"{release.REPO}/{release.WORKFLOW}@{REF}", GITHUB_WORKFLOW_SHA=COMMIT)
-            with patch.dict(os.environ, env):
+            with temporary_env(**env):
                 self.assertEqual(("source", False), release.dispatch_options())
-                with patch.dict(os.environ, GITHUB_WORKFLOW_SHA="b" * 40), self.assertRaisesRegex(ValueError, "native signed-build"):
+                with temporary_env(GITHUB_WORKFLOW_SHA="b" * 40), self.assertRaisesRegex(ValueError, "native signed-build"):
                     release.dispatch_options()
                 event.write_text(json.dumps({"inputs": {"destination": "source", "prerelease": "invalid"}}))
                 with self.assertRaisesRegex(ValueError, "pre-release"):
@@ -597,13 +597,13 @@ class PromotionTrustTest(unittest.TestCase):
         metadata = {"version_name": "r14.25.5", "version_code": 254, "source_sha": COMMIT, "apk_sha256": "c" * 64, "run_attempt": 1, "artifact_id": 123}
         env = dict(ENV, GITHUB_JOB="publish", **{"VERIFIED_" + key.upper(): str(value) for key, value in metadata.items()})
         for prerelease in (False, True):
-            with patch.dict(os.environ, env), patch.object(release, "dispatch_options", return_value=("source", prerelease)):
+            with temporary_env(**env), patch.object(release, "dispatch_options", return_value=("source", prerelease)):
                 with patch.object(release, "fetch_candidate", return_value=metadata) as fetch, patch.object(release, "publish_verified") as publish:
                     release.publish_current(Path("candidate"))
                     fetch.assert_called_once_with("42", Path("candidate"), current_run=True)
                     publish.assert_called_once_with(Path("candidate"), "42", "source", metadata, prerelease=prerelease)
                     publish.reset_mock()
-                    with patch.dict(os.environ, VERIFIED_ARTIFACT_ID="124"), self.assertRaisesRegex(ValueError, "artifact changed"):
+                    with temporary_env(VERIFIED_ARTIFACT_ID="124"), self.assertRaisesRegex(ValueError, "artifact changed"):
                         release.publish_current(Path("candidate"))
                     publish.assert_not_called()
 
@@ -672,7 +672,7 @@ class PromotionTrustTest(unittest.TestCase):
             original={"build_run_id":"42","destination":"source","prerelease":"false"}
             for changed in (original,dict(original,build_run_id="43"),dict(original,destination="both"),dict(original,prerelease="true")):
                 path.write_text(json.dumps({"inputs":changed}))
-                with patch.dict(os.environ,env),patch.object(release,"fetch_candidate",return_value=metadata),patch.object(release,"publish_verified") as publish:
+                with temporary_env(**env),patch.object(release,"fetch_candidate",return_value=metadata),patch.object(release,"publish_verified") as publish:
                     if changed==original:
                         release.publish(Path("candidate"),"42","source");publish.assert_called_once()
                     else:
@@ -943,7 +943,7 @@ class DualPublicationTest(unittest.TestCase):
 
     def context(self, server):
         stack = ExitStack()
-        stack.enter_context(patch.dict(os.environ, A14_XPOSED_RELEASE_TOKEN="test-xposed-token"))
+        stack.enter_context(temporary_env(A14_XPOSED_RELEASE_TOKEN="test-xposed-token"))
         stack.enter_context(patch.object(release, "api", side_effect=server.api))
         stack.enter_context(patch.object(release, "run", side_effect=server.command))
         for name in ("check_tag", "check_new_release", "require_main_ci", "require_current_main", "release_review", "sync_release_documents"):
@@ -1277,7 +1277,7 @@ class DualPublicationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             metadata = self.fixture(root)
-            with patch.dict(os.environ, A14_XPOSED_RELEASE_TOKEN="test-token"), patch.object(release, "run", return_value='{"permissions":{"push":false}}'):
+            with temporary_env(A14_XPOSED_RELEASE_TOKEN="test-token"), patch.object(release, "run", return_value='{"permissions":{"push":false}}'):
                 with patch.object(release, "api") as api, self.assertRaisesRegex(ValueError, "contents:write"):
                     release.publish_verified(root, "42", "both", metadata)
                 api.assert_not_called()
@@ -1431,7 +1431,7 @@ class FormalTargetAndNotesTest(unittest.TestCase):
                 release.public_release_notes_section(text.replace("### Engineering notes","- Core change 0.\n\n### Engineering notes"),"r14.25.5",254,"CHANGELOG_EN.md")
 
     def test_signed_candidate_also_requires_exact_current_main_ci(self):
-        with patch.dict(os.environ,ENV), patch.object(release,"dispatch_options",return_value=("actions-only",False)), \
+        with temporary_env(**ENV), patch.object(release,"dispatch_options",return_value=("actions-only",False)), \
              patch.object(release,"environment_policy"), patch.object(release,"require_main_ci",side_effect=ValueError("missing exact CI")) as ci:
             for operation in (release.release_plan,release.signing_preflight):
                 with self.subTest(operation=operation.__name__),self.assertRaisesRegex(ValueError,"missing exact CI"):

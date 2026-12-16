@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
+import android.os.Handler
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.utils.Helpers
@@ -17,17 +18,23 @@ internal object VpnAutoSwitchBridge {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action != VpnAutoSwitchSettings.OPTIONS || getSentFromUid() / 100000 != 0 ||
                     !ModuleHelper.isTrustedBroadcast(this, Helpers.modulePkg)) return
+                val handler = ModuleHelper.guarded<Handler?>(null) { VpnAutoSwitchHooks.backgroundHandler(loader) } ?: return
                 val pending = goAsync()
-                VpnAutoSwitchHooks.backgroundHandler(loader).post {
+                val queued = handler.post {
                     try {
                         ModuleHelper.guarded {
-                            val profiles = VpnAutoSwitchAccess(context, loader).profiles()
+                            val profiles = ModuleHelper.guarded<List<Pair<String, String>>?>(null) {
+                                VpnAutoSwitchAccess(context, loader).profiles()
+                            }
                             val rules = VpnAutoSwitchSettings.Options.read(MainModule.mPrefs)
                             pending.setResultExtras(Bundle().apply {
-                                putStringArrayList("keys", ArrayList(profiles.map { it.first }))
-                                putStringArrayList("names", ArrayList(profiles.map { it.second }))
+                                if (profiles != null) {
+                                    putStringArrayList("keys", profiles.mapTo(ArrayList()) { it.first })
+                                    putStringArrayList("names", profiles.mapTo(ArrayList()) { it.second })
+                                }
                                 putString("status", when {
                                     !rules.enabled -> "DISABLED"
+                                    profiles == null && rules.target.kind == "system" -> "UNAVAILABLE"
                                     !rules.configured -> "CONFIGURE"
                                     else -> VpnAutoSwitchHooks.status
                                 })
@@ -36,6 +43,7 @@ internal object VpnAutoSwitchBridge {
                         }
                     } finally { pending.finish() }
                 }
+                if (!queued) pending.finish()
             }
         }, IntentFilter(VpnAutoSwitchSettings.OPTIONS), Context.RECEIVER_EXPORTED, "${Helpers.modulePkg}.permission.BROADCAST")
     }

@@ -157,6 +157,46 @@ class WifiAutomationCoordinatorTest {
         c.network(null, true)
         assertEquals(2, b.values[Property.RINGER]); assertEquals(1, b.values[Property.DND])
     }
+    @Test fun unavailableFirstVpnReadWaitsForARealStateChangeBeforeConnecting() {
+        val b = Backend().apply { state = Snapshot(false) }
+        val c = WifiAutomationCoordinator(b)
+        val scene = home.copy(vpn = 1)
+        c.network(scene, true)
+        b.state = Snapshot(true)
+        c.network(scene, true)
+        c.statesChanged(false)
+        assertEquals(0, b.starts)
+        c.statesChanged(true)
+        assertEquals(1, b.starts)
+        c.network(null, true)
+        assertEquals(1, b.stops)
+    }
+    @Test fun unavailableReadNeverDefersAStopAgainstALaterManualSession() {
+        val b = Backend().apply { state = Snapshot(false) }
+        val c = WifiAutomationCoordinator(b)
+        c.network(home.copy(vpn = 0), true)
+        val manual = Session(b.target, Any())
+        b.state = Snapshot(true, session = manual)
+        c.statesChanged(true)
+        c.network(null, true)
+        assertSame(manual, b.state.session)
+        assertEquals(0, b.stops)
+    }
+    @Test fun manualVpnDisconnectEndsReadsAndCommandsUntilTheSceneEnds() {
+        val b = Backend()
+        val c = WifiAutomationCoordinator(b)
+        c.network(home.copy(vpn = 1), true)
+        b.state = Snapshot(true)
+        c.statesChanged(true)
+        val reads = b.vpnReads
+        c.statesChanged(true)
+        c.network(null, true)
+        assertEquals(reads, b.vpnReads)
+        assertEquals(1, b.starts)
+        assertEquals(0, b.stops)
+        c.network(home.copy(vpn = 1), true)
+        assertEquals(2, b.starts)
+    }
     @Test fun vpnAlreadyOnIsNotStartedOrStoppedWhenLeaving() {
         val b = Backend().apply { state = Snapshot(true, session = Session(target, Any())) }; val c = WifiAutomationCoordinator(b)
         c.network(home.copy(vpn = 1), true); c.sync(); c.network(null, true)

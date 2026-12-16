@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools import brutal_test_runner, ci_contract_scan, ci_scope
+from tools.tests import temporary_env
 
 
 class CIScopeTest(unittest.TestCase):
@@ -48,8 +49,8 @@ class CIScopeTest(unittest.TestCase):
             event = root / "event.json"
             output = root / "output"
             event.write_text("{}", encoding="utf-8")
-            with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "workflow_dispatch",
-                    "GITHUB_REF": "refs/heads/main", "GITHUB_EVENT_PATH": str(event), "GITHUB_OUTPUT": str(output)}), \
+            with temporary_env(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REF="refs/heads/main",
+                               GITHUB_EVENT_PATH=str(event), GITHUB_OUTPUT=str(output)), \
                     patch.object(ci_scope, "changed_paths", return_value=[]):
                 self.assertEqual(0, ci_scope.main())
             self.assertEqual("tools=true\n", output.read_text(encoding="utf-8"))

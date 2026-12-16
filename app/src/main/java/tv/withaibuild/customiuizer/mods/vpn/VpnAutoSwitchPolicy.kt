@@ -15,7 +15,8 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
     private data class TaskKey(val id: Int, val pkg: String)
     private val tasks = HashMap<TaskKey, Any>()
     private var overflow = false
-    private var suppressed = false
+    // A failed command waits for another foreground transition. Manual changes wait for all tasks to exit.
+    private var blocked: Status? = null
     private var pendingUntil = 0L
     private var idleSince: Long? = null
     val pendingStartDeadline: Long get() = pendingUntil
@@ -24,6 +25,7 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
     var status = Status.READY
         private set
     val hasTasks: Boolean get() = tasks.isNotEmpty()
+    val active: Boolean get() = hasTasks || overflow || owned != null || pendingUntil > 0
 
     fun forOptions(updated: Settings.Options): VpnAutoSwitchPolicy = VpnAutoSwitchPolicy(updated).also { next ->
         if (options.configured && updated.configured) {
@@ -43,7 +45,7 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         options = updated
         tasks.entries.removeIf { it.key.pkg !in updated.apps }
         if (tasks.isEmpty()) {
-            suppressed = false
+            blocked = null
             if (idleSince == null || rearmed) idleSince = now
         }
     }
@@ -54,12 +56,14 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         else -> 0
     }
 
-    fun nextDelay(snapshot: Snapshot, now: Long): Long? = deadline.takeIf { snapshot.known && it > now }?.minus(now)
+    fun nextDelay(now: Long): Long? = deadline.takeIf { it > now }?.minus(now)
 
     fun resumed(pkg: String, user: Int, taskId: Int, taskOwner: Any): Boolean {
         if (!options.configured || user != 0 || taskId < 0 || pkg !in options.apps) return false
         val key = TaskKey(taskId, pkg)
-        if (tasks[key] === taskOwner) return false
+        val retry = blocked == Status.FAILED
+        if (retry) blocked = null
+        if (tasks[key] === taskOwner) return retry || status == Status.UNAVAILABLE
         tasks.entries.removeIf { it.key.id == taskId && it.value !== taskOwner }
         if (tasks.size >= Settings.MAX_TASKS && key !in tasks) {
             // Unknown live tasks must never cause a premature automatic disconnect.
@@ -78,33 +82,35 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
 
     private fun afterRemoval(now: Long): Boolean {
         if (tasks.isEmpty()) {
-            suppressed = false
+            blocked = null
             idleSince = now
         }
         return true
     }
 
     fun evaluate(snapshot: Snapshot, now: Long): Action {
-        if (!snapshot.known) { status = Status.UNAVAILABLE; return Action.NONE }
+        if (!snapshot.known) {
+            if (pendingUntil > 0 && now >= pendingUntil) startFailed()
+            else status = Status.UNAVAILABLE
+            return Action.NONE
+        }
         if (snapshot.protected) {
             owned = null; pendingUntil = 0
-            if (tasks.isNotEmpty()) suppressed = true
+            if (hasTasks) blocked = Status.PAUSED
             status = Status.PROTECTED
             return Action.NONE
         }
         if (owned != null && !owned!!.same(snapshot.session)) {
             owned = null
-            if (tasks.isNotEmpty()) suppressed = true
+            if (hasTasks) blocked = Status.PAUSED
         }
         if (pendingUntil > 0) {
             if (snapshot.session != null) {
                 if (now <= pendingUntil && snapshot.session.target == options.target) owned = snapshot.session
-                else if (tasks.isNotEmpty()) suppressed = true
+                else if (hasTasks) blocked = Status.PAUSED
                 pendingUntil = 0
             } else if (now >= pendingUntil) {
-                pendingUntil = 0
-                suppressed = tasks.isNotEmpty()
-                status = Status.FAILED
+                startFailed()
                 return Action.NONE
             }
         }
@@ -122,11 +128,12 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         }
         if (owned != null) { status = if (snapshot.connected) Status.OWNED else Status.CONNECTING; return Action.NONE }
         if (snapshot.session != null) {
-            suppressed = true
+            blocked = Status.PAUSED
             status = Status.EXISTING
             return Action.NONE
         }
-        if (suppressed || overflow) { status = Status.PAUSED; return Action.NONE }
+        blocked?.let { status = it; return Action.NONE }
+        if (overflow) { status = Status.PAUSED; return Action.NONE }
         if (pendingUntil > 0) { status = Status.CONNECTING; return Action.NONE }
         if (!options.configured) { status = Status.UNAVAILABLE; return Action.NONE }
         pendingUntil = now + Settings.START_TIMEOUT
@@ -134,7 +141,11 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         return Action.START
     }
 
-    fun startFailed() { pendingUntil = 0; suppressed = true; status = Status.FAILED }
+    fun startFailed() {
+        pendingUntil = 0
+        if (hasTasks) blocked = Status.FAILED
+        status = Status.FAILED
+    }
     fun relinquish() { owned = null; pendingUntil = 0 }
 
 }

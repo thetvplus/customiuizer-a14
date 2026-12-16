@@ -230,9 +230,12 @@ class VpnAutoSwitchPolicyTest {
     @Test fun unavailableOrExpiredBackendNeverSchedulesRapidRetries() {
         val p = policy(); opened(p)
         assertEquals(START, p.evaluate(down, 100))
-        assertNull(p.nextDelay(Snapshot(false), 20_101))
-        assertNull(p.nextDelay(down, 20_101))
-        assertEquals(20_000L, p.nextDelay(down, 100))
+        assertEquals(20_000L, p.nextDelay(100))
+        assertEquals(NONE, p.evaluate(Snapshot(false), 20_101))
+        assertNull(p.nextDelay(20_101))
+        assertEquals(NONE, p.evaluate(down, 20_102))
+        assertNull(p.nextDelay(20_102))
+        assertEquals(VpnAutoSwitchPolicy.Status.FAILED, p.status)
     }
 
     @Test fun ruleUpdateRetainsUnchangedSessionAndOnlyRemovesUnselectedTasks() {
