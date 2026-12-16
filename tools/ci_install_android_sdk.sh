@@ -22,7 +22,7 @@ PLATFORM_DIR="${ANDROID_SDK_ROOT}/platforms/${PLATFORM_DIR_NAME}"
 BUILD_TOOLS_DIR="${ANDROID_SDK_ROOT}/build-tools/${BUILD_TOOLS_DIR_NAME}"
 
 echo "Installing ${PLATFORM_PACKAGE} ${BUILD_TOOLS_PACKAGE}"
-sdkmanager --channel=0 "${PLATFORM_PACKAGE}" "${BUILD_TOOLS_PACKAGE}"
+android --no-metrics --sdk="${ANDROID_SDK_ROOT}" sdk install "${PLATFORM_PACKAGE}" "${BUILD_TOOLS_PACKAGE}"
 
 if [ ! -f "${PLATFORM_DIR}/android.jar" ]; then
   echo "::error::Pinned platform package ${PLATFORM_PACKAGE} did not install ${PLATFORM_DIR}/android.jar"

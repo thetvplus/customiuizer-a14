@@ -134,14 +134,15 @@ def scan_workflow(path: Path, expected_branch: str, default_branch: str) -> list
 
     # Portability and forbidden signing/publication are text checks, independent
     # of YAML formatting. SDK installation is checked against Gradle below.
+    sdk_install = r"\b(?:sdkmanager|android\b[^\n]*?\bsdk[ \t]+install)\b"
     rules = [
         ("CI_GRADLEW_MODE", r"chmod\s+\+x\s+\./gradlew\b", "git tracks the executable wrapper"),
         ("CI_LINUX_SHELL", r"\bpwsh\b|\bpowershell\b", "Ubuntu workflow invokes PowerShell"),
         ("CI_LINUX_GRADLE", r"\bgradlew[.]bat\b", "Ubuntu workflow invokes the Windows wrapper"),
         ("CI_SDK_LICENSE", r"yes\s*\|\s*sdkmanager\s+--licenses", "setup action already accepts licenses"),
-        ("CI_SDK_MASKED_FAILURE", r"sdkmanager[^\n]*(?:\|\|\s*true|;\s*true)", "sdkmanager failure must not be masked"),
+        ("CI_SDK_MASKED_FAILURE", sdk_install + r"[^\n]*(?:\|\|\s*true|;\s*true)", "SDK installation failure must not be masked"),
         ("CI_SDK_LEGACY_TOOLS", r"packages\s*:\s*[\"']?tools[\"']?\s*$", "do not install legacy SDK tools"),
-        ("CI_API37_RESOLUTION", r"sdkmanager[^\n]*[\"']platforms;android-37[\"']", "use the pinned SDK install script"),
+        ("CI_API37_RESOLUTION", sdk_install + r"""[^\n]*\bplatforms[;/]android-37(?=["'\s]|$)""", "use the pinned SDK install script"),
         ("CI_SDK_NONDETERMINISTIC", r"android-37\*|android-CinnamonBun|sort\s+-V", "do not glob or sort SDK packages"),
     ]
     for rule, pattern, message in rules:
@@ -182,12 +183,10 @@ def scan_android_sdk_script(repo_root: Path) -> list[str]:
         return [f"{rel}:1: CI_SDK_PIN: missing Android SDK install script"]
     text = path.read_text(encoding="utf-8")
     errors: list[str] = []
-    if re.search(r'PLATFORM_PACKAGE="[^"]*(?:beta|preview|rc[0-9])[^"]*"', text, re.I) or re.search(
-        r'BUILD_TOOLS_PACKAGE="[^"]*(?:beta|preview|rc[0-9])[^"]*"',
-        text,
-        re.I,
+    if re.search(r"--(?:canary|beta)\b", text) or re.search(
+        r'(?:PLATFORM|BUILD_TOOLS)_PACKAGE="[^"]*(?:beta|preview|rc[0-9])[^"]*"', text, re.I
     ):
-        errors.append(f"{rel}:1: CI_SDK_STABLE: pinned SDK packages must not include beta/rc/preview")
+        errors.append(f"{rel}:1: CI_SDK_STABLE: use stable SDK packages and channels only")
     if not re.search(r'PLATFORM_PACKAGE="platforms;android-37\.\d+"', text):
         errors.append(f"{rel}:1: CI_SDK_PIN: PLATFORM_PACKAGE must be a stable platforms;android-37.N pin")
     if not re.search(r'BUILD_TOOLS_PACKAGE="build-tools;\d+\.\d+\.\d+"', text):

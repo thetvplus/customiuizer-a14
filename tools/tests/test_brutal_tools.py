@@ -396,6 +396,25 @@ jobs:
             self.assertIn("CI_API37_RESOLUTION", text)
             self.assertIn("CI_EXACT_BRANCH", text)
 
+    def test_android_cli_preserves_sdk_checks(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            path = root / "bad.yml"
+            path.write_text("""jobs:
+  build:
+    steps:
+      - run: android --no-metrics sdk install platforms/android-37 || true
+""", encoding="utf-8")
+            errors = "\n".join(ci_contract_scan.scan_workflow(path, "main", "main"))
+            self.assertIn("CI_API37_RESOLUTION", errors)
+            self.assertIn("CI_SDK_MASKED_FAILURE", errors)
+
+            installer = Path("tools/ci_install_android_sdk.sh")
+            (root / "tools").mkdir()
+            script = (Path(__file__).resolve().parents[2] / installer).read_text(encoding="utf-8")
+            (root / installer).write_text(script.replace("sdk install", "sdk install --canary"), encoding="utf-8")
+            self.assertIn("CI_SDK_STABLE", "\n".join(ci_contract_scan.scan_android_sdk_script(root)))
+
     def test_pinned_sdk_script_satisfies_api37_contract(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "good.yml"
