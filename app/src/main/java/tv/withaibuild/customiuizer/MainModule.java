@@ -157,8 +157,12 @@ public class MainModule extends XposedModule {
             HookDiagnostics.recordPreferencesMissed(pkg, preferenceBootstrap.getState().name());
         }
 
-        if (scope == ProcessScope.SYSTEM_SERVER) {
+        if (scope == ProcessScope.SYSTEM_SERVER || scope == ProcessScope.SECURITY_CORE) {
             AndroidPackageInstaller.install(lpparam, mPrefs);
+            if (scope == ProcessScope.SECURITY_CORE) {
+                HookDiagnostics.printSummaryForStage("onPackageReady");
+                return;
+            }
         }
 
         if (scope == ProcessScope.INPUT_METHOD) {

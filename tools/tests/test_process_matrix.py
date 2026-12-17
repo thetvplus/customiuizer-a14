@@ -98,6 +98,17 @@ class ProcessMatrixEligibilityTest(unittest.TestCase):
         self.assertEqual("com.miui.home", self.rows["launcher_disable_log"]["allowedProcess"])
         self.assertEqual("com.miui.home", self.rows["launcher_folder_icon_blur"]["allowedProcess"])
 
+    def test_security_core_only_receives_the_two_xspace_menu_rules(self):
+        host = "com.miui.securitycore"
+        self.assertIn(host, self.matrix["scope"])
+        self.assertEqual("AndroidPackageInstaller", self.matrix["routing"][host])
+        rows = [row for row in self.rows.values() if host in row["allowedProcess"].split("; ")]
+        self.assertEqual({"android_clean_share_menu", "android_clean_open_with_menu"},
+                         {row["featureIdName"] for row in rows})
+        for row in rows:
+            self.assertIn("android", row["allowedProcess"].split("; "))
+            self.assertIn("secondary processes", row["deniedProcess"])
+
     def test_status_bar_height_matches_its_resource_package_allowlist(self):
         source = (FEATURE_DIR / "CommonPackageFeatures.kt").read_text(encoding="utf-8")
         package_set = re.search(r"RESOURCE_PACKAGES\s*=\s*setOf\((.*?)\)", source, re.S).group(1)

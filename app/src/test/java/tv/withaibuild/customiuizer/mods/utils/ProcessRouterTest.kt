@@ -6,6 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProcessRouterTest {
+    @Test fun xSpaceResolverIsConfinedToTheSecurityCoreMainProcess() {
+        val host = "com.miui.securitycore"
+        assertFalse(ProcessRouter.resolve(host, "$host:remote").isInstallable)
+        assertEquals(ProcessScope.SECURITY_CORE, ProcessRouter.resolve(host, host))
+    }
 
     @Test
     fun resolvesPrimaryProcesses() {

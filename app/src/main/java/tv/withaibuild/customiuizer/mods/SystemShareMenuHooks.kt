@@ -1,267 +1,115 @@
 package tv.withaibuild.customiuizer.mods
 
-import android.content.Context
+import android.app.Activity
+import android.app.Dialog
 import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.os.BadParcelableException
-import android.util.Pair
+import android.os.Bundle
+import android.os.Process
 import android.view.View
+import android.widget.CheckBox
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
-import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import tv.withaibuild.customiuizer.mods.utils.ProcessRouter
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.Helpers.MimeType
 import tv.withaibuild.customiuizer.utils.HookUtils
-import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 
-/**
- * Share sheet and open-with chooser hooks.
- * Filters entries out of the system share sheet and the open-with dialog, in both
- * the activity and the resolver-service variants.
- */
-object SystemShareMenuHooks {
+/** The two menus share one query and one chooser callback per host. */
+internal object SystemShareMenuHooks {
+    private const val INSTALLED = "a14.menu.filter"
+    private const val SHARE = "system_cleanshare"
+    private const val OPEN_WITH = "system_cleanopenwith"
+    private const val XSPACE = 999
 
-    @Volatile
-    private var cleanShareApps: Set<String> = emptySet()
-
-    @Volatile
-    private var cleanOpenWithApps: Set<String> = emptySet()
-
-    private var shareMenuObserverRegistered = false
-
-    private fun refreshShareMenuSnapshot() {
-        val prefs = MainModule.mPrefs
-        cleanShareApps = HashSet(prefs.getStringSet("system_cleanshare_apps"))
-        cleanOpenWithApps = HashSet(prefs.getStringSet("system_cleanopenwith_apps"))
+    fun installQuery(loader: ClassLoader) {
+        val owner = Class.forName("com.android.server.pm.ComputerEngine", false, loader)
+        installOnce(queryMethod(owner), List::class.java) { QueryHook(owner) }
     }
 
-    private fun installShareMenuSnapshot() {
-        refreshShareMenuSnapshot()
-        if (shareMenuObserverRegistered) return
-        shareMenuObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null || key == "system_cleanshare_apps" || key == "system_cleanopenwith_apps") {
-                    refreshShareMenuSnapshot()
-                }
-            }
-        })
-    }
+    // Both shorter overloads delegate here. Arg 4 is the calling UID, arg 5 the queried user.
+    internal fun queryMethod(owner: Class<*>): Method = owner.getDeclaredMethod(
+        "queryIntentActivitiesInternal", Intent::class.java, String::class.java,
+        Long::class.javaPrimitiveType, Long::class.javaPrimitiveType,
+        Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
+        Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
+    )
 
-    @JvmStatic
-    fun CleanShareMenuHook(lpparam: PackageReadyParam) {
-        installShareMenuSnapshot()
-        ModuleHelper.hookAllMethods("miui.securityspace.XSpaceResolverActivityHelper.ResolverActivityRunner", lpparam.classLoader, "run", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                if (throwable != null) return XposedHelpers.throwOrReturn(throwable, result)
-                try {
-                    val thisObject = chain.thisObject
-
-                    val mOriginalIntent = XposedHelpers.getObjectField(thisObject, "mOriginalIntent") as Intent?
-                    if (mOriginalIntent == null) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    val action = mOriginalIntent.action
-                    if (action == null) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    if (action != Intent.ACTION_SEND && action != Intent.ACTION_SENDTO && action != Intent.ACTION_SEND_MULTIPLE) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    if (mOriginalIntent.dataString != null && mOriginalIntent.dataString!!.contains(":")) { return XposedHelpers.throwOrReturn(throwable, result) }
-
-                    val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
-                    val mAimPackageName = XposedHelpers.getObjectField(thisObject, "mAimPackageName") as String?
-                    if (mAimPackageName == null) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    val selectedApps = cleanShareApps
-                    val mRootView = XposedHelpers.getObjectField(thisObject, "mRootView") as View
-                    val appResId1 = HookUtils.getResId(mContext.resources, "app1", "id", "android.miui")
-                    val appResId2 = HookUtils.getResId(mContext.resources, "app2", "id", "android.miui")
-                    val removeOriginal = selectedApps.contains(mAimPackageName) || selectedApps.contains(mAimPackageName + "|0")
-                    val removeDual = selectedApps.contains(mAimPackageName + "|999")
-                    val originalApp = mRootView.findViewById<View>(appResId1)
-                    val dualApp = mRootView.findViewById<View>(appResId2)
-                    if (removeOriginal) dualApp?.performClick()
-                    else if (removeDual) originalApp?.performClick()
-
-                } catch (t: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-    }
-
-    @JvmStatic
-    fun CleanShareMenuServiceHook(lpparam: SystemServerStartingParam) {
-        installShareMenuSnapshot()
-        ModuleHelper.hookAllMethods("com.android.server.pm.ComputerEngine", lpparam.classLoader,
-            "queryIntentActivitiesInternal", cleanMenuServiceHook(false))
-    }
-
-    private fun hideMimeType(mimeFlags: Int, mimeType: String?): Boolean {
-        var dataType = MimeType.OTHERS
-        if (mimeType != null) {
-            if (mimeType.startsWith("image/")) dataType = MimeType.IMAGE
-            else if (mimeType.startsWith("audio/")) dataType = MimeType.AUDIO
-            else if (mimeType.startsWith("video/")) dataType = MimeType.VIDEO
-            else if (mimeType.startsWith("text/") ||
-                mimeType.startsWith("application/pdf") ||
-                mimeType.startsWith("application/msword") ||
-                mimeType.startsWith("application/vnd.ms-") ||
-                mimeType.startsWith("application/vnd.openxmlformats-")) dataType = MimeType.DOCUMENT
-            else if (mimeType.startsWith("application/vnd.android.package-archive") ||
-                mimeType.startsWith("application/zip") ||
-                mimeType.startsWith("application/x-zip") ||
-                mimeType.startsWith("application/octet-stream") ||
-                mimeType.startsWith("application/rar") ||
-                mimeType.startsWith("application/x-rar") ||
-                mimeType.startsWith("application/x-tar") ||
-                mimeType.startsWith("application/x-bzip") ||
-                mimeType.startsWith("application/gzip") ||
-                mimeType.startsWith("application/x-lz") ||
-                mimeType.startsWith("application/x-compress") ||
-                mimeType.startsWith("application/x-7z") ||
-                mimeType.startsWith("application/java-archive")) dataType = MimeType.ARCHIVE
-            else if (mimeType.startsWith("link/")) dataType = MimeType.LINK
-        }
-        return (mimeFlags and dataType) == dataType
-    }
-
-    private fun getContentType(context: Context, intent: Intent): String? {
-        val scheme = intent.scheme
-        val linkSchemes = scheme == "http" || scheme == "https" || scheme == "vnd.youtube"
-        var mimeType = intent.type
-        if (mimeType == null && linkSchemes) mimeType = "link/*"
-        if (mimeType == null && intent.data != null) try {
-            mimeType = context.contentResolver.getType(intent.data!!)
-        } catch (t: Throwable) { FatalErrors.unwrapAndRethrowIfFatal(t) }
-        return mimeType
-    }
-
-    private fun isRemoveApp(isDynamic: Boolean, context: Context, pkgName: String, selectedApps: Set<String>, mimeType: String?): Pair<Boolean, Boolean> {
-        val key = "system_cleanopenwith_apps"
-        val mimeFlags0: Int
-        val mimeFlags999: Int
-        if (isDynamic) {
-            mimeFlags0 = MainModule.mPrefs.getInt("${key}_${pkgName}|0", MimeType.ALL)
-            mimeFlags999 = MainModule.mPrefs.getInt("${key}_${pkgName}|999", MimeType.ALL)
+    fun installResolver(param: PackageReadyParam) {
+        if (param.packageName == ProcessRouter.SECURITY_CORE_PACKAGE) {
+            val owner = Class.forName("com.miui.xspace.ui.activity.XSpaceResolveActivity", false, param.classLoader)
+            installOnce(owner.getDeclaredMethod("onCreate", Bundle::class.java)) { CoreChooserHook(owner) }
         } else {
-            mimeFlags0 = MainModule.mPrefs.getInt("${key}_${pkgName}|0", MimeType.ALL)
-            mimeFlags999 = MainModule.mPrefs.getInt("${key}_${pkgName}|999", MimeType.ALL)
+            val owner = Class.forName("miui.securityspace.XSpaceResolverActivityHelper\$ResolverActivityRunner", false, param.classLoader)
+            installOnce(owner.getDeclaredMethod("run")) { FrameworkChooserHook }
         }
-        val removeOriginal = (selectedApps.contains(pkgName) || selectedApps.contains(pkgName + "|0")) && hideMimeType(mimeFlags0, mimeType)
-        val removeDual = selectedApps.contains(pkgName + "|999") && hideMimeType(mimeFlags999, mimeType)
-        return Pair(removeOriginal, removeDual)
     }
 
-    @JvmStatic
-    fun CleanOpenWithMenuHook(lpparam: PackageReadyParam) {
-        installShareMenuSnapshot()
-        ModuleHelper.hookAllMethods("miui.securityspace.XSpaceResolverActivityHelper.ResolverActivityRunner", lpparam.classLoader, "run", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                if (throwable != null) return XposedHelpers.throwOrReturn(throwable, result)
-                try {
-                    val thisObject = chain.thisObject
-
-                    val mOriginalIntent = XposedHelpers.getObjectField(thisObject, "mOriginalIntent") as Intent?
-                    if (mOriginalIntent == null) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    val action = mOriginalIntent.action
-                    if (action != Intent.ACTION_VIEW) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
-                    val mAimPackageName = XposedHelpers.getObjectField(thisObject, "mAimPackageName") as String?
-                    if (mAimPackageName == null) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    val selectedApps = cleanOpenWithApps
-                    val mimeType = getContentType(mContext, mOriginalIntent)
-                    val isRemove = isRemoveApp(true, mContext, mAimPackageName, selectedApps, mimeType)
-
-                    val mRootView = XposedHelpers.getObjectField(thisObject, "mRootView") as View
-                    val appResId1 = HookUtils.getResId(mContext.resources, "app1", "id", "android.miui")
-                    val appResId2 = HookUtils.getResId(mContext.resources, "app2", "id", "android.miui")
-                    val originalApp = mRootView.findViewById<View>(appResId1)
-                    val dualApp = mRootView.findViewById<View>(appResId2)
-                    if (isRemove.first) dualApp?.performClick()
-                    else if (isRemove.second) originalApp?.performClick()
-
-                } catch (t: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+    private inline fun installOnce(method: Method, result: Class<*> = Void.TYPE, prepare: () -> MethodHook) {
+        val owner = method.declaringClass
+        require(!Modifier.isStatic(method.modifiers) && method.returnType == result)
+        synchronized(owner) {
+            val installed = XposedHelpers.getAdditionalStaticField(owner, INSTALLED)
+            if (installed == true) return
+            check(installed == null)
+            val hook = prepare()
+            // If intercept fails after changing the host, the other feature must not install it again.
+            XposedHelpers.setAdditionalStaticField(owner, INSTALLED, false)
+            checkNotNull(ModuleHelper.hookMethod(method, hook))
+            XposedHelpers.setAdditionalStaticField(owner, INSTALLED, true)
+        }
     }
 
-    @JvmStatic
-    fun CleanOpenWithMenuServiceHook(lpparam: SystemServerStartingParam) {
-        installShareMenuSnapshot()
-        ModuleHelper.hookAllMethods("com.android.server.pm.ComputerEngine", lpparam.classLoader,
-            "queryIntentActivitiesInternal", cleanMenuServiceHook(true))
-    }
+    internal class QueryHook(owner: Class<*>) : MethodHook() {
+        private val available = owner.getDeclaredMethod("isPackageAvailable", String::class.java, Int::class.javaPrimitiveType)
+            .also { require(!Modifier.isStatic(it.modifiers) && it.returnType == Boolean::class.javaPrimitiveType) }
 
-    internal fun cleanMenuServiceHook(openWith: Boolean) = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
             val result = chain.proceed()
-            val selected = if (openWith) cleanOpenWithApps else cleanShareApps
-            if (selected.isEmpty()) return result
+            if (result !is List<*> || result.isEmpty()) return result
+            val prefs = activePrefs() ?: return result
             return try {
-                if (chain.executable.parameterCount < 6) return result
                 val intent = chain.getArg(0) as? Intent ?: return result
-                if (openWith) {
-                    if (intent.action != Intent.ACTION_VIEW) return result
-                    val scheme = intent.scheme
-                    if (intent.type == null && scheme != "http" && scheme != "https" && scheme != "vnd.youtube") return result
-                } else {
-                    if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SENDTO && intent.action != Intent.ACTION_SEND_MULTIPLE) return result
-                    if (intent.dataString?.contains(":") == true) return result
-                }
-                if (intent.getBooleanExtra("CustoMIUIzer", false)) return result
+                if (intent.component != null || intent.`package` != null || intent.selector != null) return result
+                val user = chain.getArg(5) as? Int ?: return result
+                if (user != 0 && user != XSPACE) return result
+                val rule = ruleFor(prefs, intent) { chain.getArg(1) as? String } ?: return result
                 @Suppress("UNCHECKED_CAST")
-                val resolved = result as? kotlin.collections.List<ResolveInfo> ?: return result
-                if (resolved.isEmpty()) return result
-                val context = XposedHelpers.getObjectField(chain.thisObject, "mContext") as Context
-                val mime = if (openWith) getContentType(context, intent) else null
-                filterResolvedActivities(resolved, { pkg ->
-                    if (openWith) isRemoveApp(false, context, pkg, selected, mime)
-                    else Pair(pkg in selected || "$pkg|0" in selected, "$pkg|999" in selected)
-                }, { pkg ->
-                    try { XposedHelpers.callMethod(context.packageManager, "getPackageInfoAsUser", pkg, 0, 999) != null }
-                    catch (t: Throwable) { FatalErrors.unwrapAndRethrowIfFatal(t); false }
-                })
+                filterResolvedActivities(result as List<ResolveInfo>, user, rule::hidden) { pkg ->
+                    available.invoke(chain.thisObject, pkg, XSPACE) == true
+                }
             } catch (t: Throwable) {
                 FatalErrors.unwrapAndRethrowIfFatal(t)
-                if (t !is BadParcelableException) XposedHelpers.log(t)
+                if (t !is BadParcelableException && t.cause !is SecurityException) XposedHelpers.log(t)
                 result
             }
         }
     }
 
-    internal fun filterResolvedActivities(
-        resolved: kotlin.collections.List<ResolveInfo>,
-        selection: (String) -> Pair<Boolean, Boolean>,
+    internal inline fun filterResolvedActivities(
+        resolved: List<ResolveInfo>,
+        user: Int,
+        selection: (String) -> Hidden,
         hasDual: (String) -> Boolean,
-    ): kotlin.collections.List<ResolveInfo> {
+    ): List<ResolveInfo> {
         val decisions = HashMap<String, Boolean>()
         var filtered: ArrayList<ResolveInfo>? = null
         for ((index, item) in resolved.withIndex()) {
             val pkg = item.activityInfo?.packageName
             val remove = pkg != null && decisions.getOrPut(pkg) {
-                val selected = selection(pkg)
-                selected.first && (selected.second || !hasDual(pkg))
+                when (selection(pkg)) {
+                    Hidden.NONE -> false
+                    Hidden.BOTH -> true
+                    Hidden.DUAL -> user == XSPACE
+                    Hidden.ORIGINAL -> user == 0 && !hasDual(pkg)
+                }
             }
             if (remove && filtered == null) filtered = ArrayList<ResolveInfo>(resolved.size).apply {
                 addAll(resolved.subList(0, index))
@@ -271,4 +119,154 @@ object SystemShareMenuHooks {
         return filtered ?: resolved
     }
 
+    internal class CoreChooserHook(owner: Class<*>) : MethodHook() {
+        // Field names differ across ROMs. Only accept the activity's single declared dialog.
+        private val dialog = owner.declaredFields.single {
+            !Modifier.isStatic(it.modifiers) && Dialog::class.java.isAssignableFrom(it.type)
+        }.apply { isAccessible = true }
+
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            val prefs = activePrefs() ?: return result
+            ModuleHelper.guarded {
+                val activity = chain.thisObject as Activity
+                if (activity.isFinishing || activity.isDestroyed) return@guarded
+                val wrapper = activity.intent ?: return@guarded
+                if (wrapper.action != "miui.intent.action.ACTION_XSPACE_RESOLVER_ACTIVITY_FROM_CORE") return@guarded
+                val pkg = wrapper.getStringExtra("android.intent.extra.xspace_resolver_activity_aim_package") ?: return@guarded
+                val intent = wrapper.getParcelableExtra(
+                    "android.intent.extra.xspace_resolver_activity_original_intent", Intent::class.java,
+                ) ?: return@guarded
+                val hidden = chooserSelection(prefs, intent, pkg) ?: return@guarded
+                val shown = dialog.get(activity) as? Dialog ?: return@guarded
+                if (!shown.isShowing) return@guarded
+                val root = shown.window?.decorView ?: return@guarded
+                // This activity is exported. Never forward an incoming nested Intent on the user's behalf.
+                applySelection(root, hidden, ProcessRouter.SECURITY_CORE_PACKAGE)
+            }
+            return result
+        }
+    }
+
+    internal object FrameworkChooserHook : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            val prefs = activePrefs() ?: return result
+            ModuleHelper.guarded {
+                val runner = chain.thisObject
+                // A remembered default can forward the intent without inflating the chooser.
+                val root = XposedHelpers.getObjectField(runner, "mRootView") as? View ?: return@guarded
+                val intent = XposedHelpers.getObjectField(runner, "mOriginalIntent") as? Intent ?: return@guarded
+                val pkg = XposedHelpers.getObjectField(runner, "mAimPackageName") as? String ?: return@guarded
+                val hidden = chooserSelection(prefs, intent, pkg) ?: return@guarded
+                applySelection(root, hidden, "android.miui")
+            }
+            return result
+        }
+    }
+
+    private fun chooserSelection(prefs: Map<String, Any>, intent: Intent, pkg: String): Hidden? {
+        if (pkg.isEmpty() || (intent.component?.packageName ?: intent.`package` ?: pkg) != pkg) return null
+        val user = Process.myUid() / 100000
+        if (user != 0 && user != XSPACE) return null
+        val hidden = ruleFor(prefs, intent) { null }?.hidden(pkg)
+        return if (hidden == Hidden.ORIGINAL || hidden == Hidden.DUAL) hidden else null
+    }
+
+    private fun applySelection(root: View, hidden: Hidden, resourcesPackage: String) {
+        fun item(name: String): View? {
+            val id = HookUtils.getResId(root.resources, name, "id", resourcesPackage)
+            return if (id == 0) null else root.findViewById(id)
+        }
+        val original = item("app1") ?: return
+        val dual = item("app2") ?: return
+        if (original === dual || original.visibility != View.VISIBLE || dual.visibility != View.VISIBLE) return
+        val remaining = if (hidden == Hidden.ORIGINAL) dual else original
+        if (!remaining.isEnabled || !remaining.hasOnClickListeners()) return
+        if (resourcesPackage == "android.miui" && (item("always_option") as? CheckBox)?.isChecked == false) {
+            remaining.performClick()
+        } else {
+            val removed = if (hidden == Hidden.ORIGINAL) original else dual
+            removed.visibility = View.GONE
+        }
+    }
+
+    private fun activePrefs(): Map<String, Any>? {
+        val prefs = MainModule.mPrefs.getAll()
+        return if (prefs[SHARE] == true || prefs[OPEN_WITH] == true) prefs else null
+    }
+
+    private inline fun ruleFor(prefs: Map<String, Any>, intent: Intent, resolvedType: () -> String?): Rule? {
+        val openWith = when (intent.action) {
+            Intent.ACTION_VIEW -> true
+            Intent.ACTION_SEND, Intent.ACTION_SENDTO, Intent.ACTION_SEND_MULTIPLE -> false
+            else -> return null
+        }
+        if (prefs[if (openWith) OPEN_WITH else SHARE] != true) return null
+        val apps = prefs[if (openWith) "system_cleanopenwith_apps" else "system_cleanshare_apps"] as? Set<*> ?: return null
+        if (apps.isEmpty()) return null
+        val category = if (openWith) {
+            val type = intent.type ?: resolvedType()
+            if (type != null) mimeCategory(type) else when (intent.scheme) {
+                "http", "https", "vnd.youtube" -> MimeType.LINK
+                // An untyped content URI only matches a rule covering every type. Never query an external provider here.
+                "content" -> MimeType.ALL
+                else -> return null
+            }
+        } else {
+            if (intent.dataString?.contains(':') == true) return null
+            0
+        }
+        if (intent.getBooleanExtra("CustoMIUIzer", false)) return null
+        return Rule(prefs, apps, category)
+    }
+
+    internal enum class Hidden { NONE, ORIGINAL, DUAL, BOTH }
+
+    private class Rule(val prefs: Map<String, Any>, val apps: Set<*>, val category: Int) {
+        private fun matches(id: String): Boolean {
+            if (category == 0) return true
+            val flags = prefs["system_cleanopenwith_apps_$id"] as? Int ?: MimeType.ALL
+            return flags and category == category
+        }
+
+        fun hidden(pkg: String): Hidden {
+            val main = "$pkg|0"
+            val clone = "$pkg|999"
+            val original = (pkg in apps || main in apps) && matches(main)
+            val dual = clone in apps && matches(clone)
+            return when {
+                original && dual -> Hidden.BOTH
+                original -> Hidden.ORIGINAL
+                dual -> Hidden.DUAL
+                else -> Hidden.NONE
+            }
+        }
+    }
+
+    private fun mimeCategory(mimeType: String): Int {
+        if (mimeType.startsWith("image/")) return MimeType.IMAGE
+        if (mimeType.startsWith("audio/")) return MimeType.AUDIO
+        if (mimeType.startsWith("video/")) return MimeType.VIDEO
+        if (mimeType.startsWith("text/") ||
+            mimeType.startsWith("application/pdf") ||
+            mimeType.startsWith("application/msword") ||
+            mimeType.startsWith("application/vnd.ms-") ||
+            mimeType.startsWith("application/vnd.openxmlformats-")) return MimeType.DOCUMENT
+        if (mimeType.startsWith("application/vnd.android.package-archive") ||
+            mimeType.startsWith("application/zip") ||
+            mimeType.startsWith("application/x-zip") ||
+            mimeType.startsWith("application/octet-stream") ||
+            mimeType.startsWith("application/rar") ||
+            mimeType.startsWith("application/x-rar") ||
+            mimeType.startsWith("application/x-tar") ||
+            mimeType.startsWith("application/x-bzip") ||
+            mimeType.startsWith("application/gzip") ||
+            mimeType.startsWith("application/x-lz") ||
+            mimeType.startsWith("application/x-compress") ||
+            mimeType.startsWith("application/x-7z") ||
+            mimeType.startsWith("application/java-archive")) return MimeType.ARCHIVE
+        if (mimeType.startsWith("link/")) return MimeType.LINK
+        return MimeType.OTHERS
+    }
 }

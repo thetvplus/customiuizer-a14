@@ -230,13 +230,18 @@ class RemainingFeaturesWiringTest {
         assertEquals("system_statusbarcolor", generic.preferenceKey)
     }
 
-    private fun fakePackageReadyParam(): XposedModuleInterface.PackageReadyParam {
+    @Test fun securityCoreGetsOnlyTheTwoMenuRules() {
+        val specs = AndroidPackageFeatures.all(fakePackageReadyParam("com.miui.securitycore"), PrefMap())
+        assertEquals(listOf("system_cleanshare", "system_cleanopenwith"), specs.map { it.preferenceKey })
+    }
+
+    private fun fakePackageReadyParam(pkg: String = "com.example.test"): XposedModuleInterface.PackageReadyParam {
         return Proxy.newProxyInstance(
             XposedModuleInterface.PackageReadyParam::class.java.classLoader,
             arrayOf(XposedModuleInterface.PackageReadyParam::class.java)
         ) { _, method, _ ->
             when (method.name) {
-                "getPackageName" -> "com.example.test"
+                "getPackageName" -> pkg
                 "getClassLoader" -> ClassLoader.getSystemClassLoader()
                 "toString" -> "FakePackageReadyParam"
                 "equals" -> false

@@ -307,7 +307,7 @@ internal class CleanShareMenuServiceFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemShareMenuHooks.CleanShareMenuServiceHook(lpparam)
+    override fun installHook() = SystemShareMenuHooks.installQuery(lpparam.classLoader)
 }
 
 internal class CleanOpenWithMenuServiceFeature(
@@ -324,7 +324,7 @@ internal class CleanOpenWithMenuServiceFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemShareMenuHooks.CleanOpenWithMenuServiceHook(lpparam)
+    override fun installHook() = SystemShareMenuHooks.installQuery(lpparam.classLoader)
 }
 
 internal class AutoBrightnessRangeFeature(

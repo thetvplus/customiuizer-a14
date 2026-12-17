@@ -16,5 +16,5 @@ class XposedScopeTest(unittest.TestCase):
         # Entry-point wiring is checked by CurrentArchitectureTest. Scope admission
         # must remain mandatory even when a broken entry point is absent.
         scope = self._load_scope()
-        required = {"system", "android", "com.android.systemui", "com.miui.home"}
+        required = {"system", "android", "com.android.systemui", "com.miui.home", "com.miui.securitycore"}
         self.assertFalse(required - scope, f"Missing required scopes: {required - scope}")

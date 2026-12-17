@@ -6,6 +6,9 @@ English | [简体中文](CHANGELOG.md)
 
 ### User changes
 
+- Turning off either menu filter restores the system results the next time you open that menu. Explicit app targets and work profile queries are left alone.
+- The Dual Apps chooser now supports the main Xiaomi Security Core process (`com.miui.securitycore`). Enable this scope in your framework to use it. The chooser keeps the remaining option available for confirmation and never automatically opens the clone if both copies are hidden.
+- Cancelling the file type dialog in Open with no longer adds the app to the hidden list.
 - After the initial restart, editing per-app rotation or brightness lists or disabling a rule refreshes the current window. Turning off the rotation allowlist lets Android read the foreground app’s requested orientation again.
 - When an app requests its own brightness, a per-app level or cap now respects manual brightness adjustments that HyperOS remembers for the task.
 - The brightness editor and Android now use the same list of up to 256 apps. When all slots are full, saving a new level replaces one entry for an app outside the current list.

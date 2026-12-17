@@ -190,7 +190,7 @@
       "target": "SYSTEM_SERVER",
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
-      "installHook": "SystemShareMenuHooks.CleanShareMenuServiceHook(lpparam)",
+      "installHook": "SystemShareMenuHooks.installQuery(lpparam.classLoader)",
       "enableCondition": "prefs.getBoolean(\"system_cleanshare\")",
       "allowedProcess": "system_server",
       "deniedProcess": ""
@@ -203,7 +203,7 @@
       "target": "SYSTEM_SERVER",
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
-      "installHook": "SystemShareMenuHooks.CleanOpenWithMenuServiceHook(lpparam)",
+      "installHook": "SystemShareMenuHooks.installQuery(lpparam.classLoader)",
       "enableCondition": "prefs.getBoolean(\"system_cleanopenwith\")",
       "allowedProcess": "system_server",
       "deniedProcess": ""
@@ -3011,10 +3011,10 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "AndroidPackageFeatures",
-      "installHook": "SystemShareMenuHooks.CleanShareMenuHook(lpparam)",
+      "installHook": "SystemShareMenuHooks.installResolver(lpparam)",
       "enableCondition": "prefs.getBoolean(\"system_cleanshare\")",
-      "allowedProcess": "android",
-      "deniedProcess": ""
+      "allowedProcess": "android; com.miui.securitycore",
+      "deniedProcess": "com.miui.securitycore secondary processes"
     },
     {
       "featureIdInt": 239,
@@ -3024,10 +3024,10 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "AndroidPackageFeatures",
-      "installHook": "SystemShareMenuHooks.CleanOpenWithMenuHook(lpparam)",
+      "installHook": "SystemShareMenuHooks.installResolver(lpparam)",
       "enableCondition": "prefs.getBoolean(\"system_cleanopenwith\")",
-      "allowedProcess": "android",
-      "deniedProcess": ""
+      "allowedProcess": "android; com.miui.securitycore",
+      "deniedProcess": "com.miui.securitycore secondary processes"
     },
     {
       "featureIdInt": 240,
@@ -3495,6 +3495,7 @@
     "com.miui.powerkeeper",
     "com.miui.screenshot",
     "com.miui.securitycenter",
+    "com.miui.securitycore",
     "com.sohu.inputmethod.sogou",
     "com.sohu.inputmethod.sogou.xiaomi",
     "com.tencent.wetype",
@@ -3519,6 +3520,7 @@
     "com.miui.guardprovider": "GuardProviderInstaller",
     "com.android.incallui": "PhoneInstaller",
     "com.miui.securitycenter": "SecurityCenterInstaller",
+    "com.miui.securitycore": "AndroidPackageInstaller",
     "com.miui.powerkeeper": "PowerKeeperInstaller",
     "com.android.settings": "SettingsInstaller",
     "com.miui.packageinstaller": "PackageInstallerRouter",

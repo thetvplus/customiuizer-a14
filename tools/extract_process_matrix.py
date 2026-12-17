@@ -167,6 +167,7 @@ def parse_main_module_routing() -> dict[str, str]:
         "com.miui.guardprovider": "GuardProviderInstaller",
         "com.android.incallui": "PhoneInstaller",
         "com.miui.securitycenter": "SecurityCenterInstaller",
+        "com.miui.securitycore": "AndroidPackageInstaller",
         "com.miui.powerkeeper": "PowerKeeperInstaller",
         "com.android.settings": "SettingsInstaller",
         "com.miui.packageinstaller": "PackageInstallerRouter",
@@ -186,6 +187,8 @@ def map_processes(target: str, installer_base: str, pref: str, install_hook: str
             return ["com.miui.home", "com.mi.android.globallauncher"], ["secondary processes", "other launchers"]
         return ["com.miui.home"], ["third-party launchers (unless selected app sets)"]
     if target == "SYSTEM_PACKAGE":
+        if installer_base == "AndroidPackageFeatures" and pref in {"system_cleanshare", "system_cleanopenwith"}:
+            return ["android", "com.miui.securitycore"], ["com.miui.securitycore secondary processes"]
         if installer_base == "SecurityCenterFeatures":
             if pref == "system_hidelowbatwarn":
                 return ["com.miui.securitycenter", "com.miui.securitycenter.remote"], ["com.miui.securitycenter.bootaware"]
