@@ -607,7 +607,7 @@
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
       "installHook": "SystemDisplayHooks.WallpaperScaleLevelHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_other_wallpaper_scale\", 6) > 6",
+      "enableCondition": "prefs.getInt(\"system_other_wallpaper_scale\", 6) in 7..30",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },

@@ -849,7 +849,7 @@ internal class WallpaperScaleLevelFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_other_wallpaper_scale", 6) > 6
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_other_wallpaper_scale", 6) in 7..30
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)

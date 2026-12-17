@@ -4,13 +4,11 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.provider.Settings
 import android.view.Display
 import android.view.View
 import io.github.libxposed.api.XposedInterface
-import miui.os.Build
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 import tv.withaibuild.customiuizer.MainModule
@@ -37,8 +35,9 @@ object SystemDisplayHooks {
     private const val DISABLE_WINDOW_BLURS_SETTING = "disable_window_blurs"
 
     private class DisplaySnapshot(prefs: Map<String, Any>) {
+        val showUserDarkModeApps = prefs["system_force_darken_allapps"] == true
         val forceWindowBlursDisabled = prefs[PREF_DISABLE_WINDOW_BLURS] == true
-        val wallpaperScale = (prefs["system_other_wallpaper_scale"] as? Int ?: 6) / 10f
+        val wallpaperScale = ((prefs["system_other_wallpaper_scale"] as? Int)?.takeIf { it in 7..30 } ?: 0) / 10f
         val screenAnimDurationMs = (prefs["system_screenanim_duration"] as? Int)?.takeIf { it in 1..1500 }?.toLong() ?: 0L
         val dimPercent = (prefs["system_dimtime"] as? Int)?.takeIf { it in 1..99 } ?: 0
         val resetOnScreenOff = prefs[RESET_ON_OFF] == true
@@ -51,13 +50,15 @@ object SystemDisplayHooks {
     }
 
     @Volatile private var display = DisplaySnapshot(emptyMap())
+    internal val showUserDarkModeApps: Boolean get() = display.showUserDarkModeApps
     internal val hideChargeAnimation: Boolean get() = display.chargeOption in 2..3
 
     private object DisplayObserver : ModuleHelper.PreferenceObserver {
         override fun onChange(key: String?) = ModuleHelper.guarded {
             when (key) {
                 null, PREF_DISABLE_WINDOW_BLURS, "system_screenanim_duration", "system_dimtime", RESET_ON_OFF,
-                "system_nolightuponcharges", "system_chargeanimtime", "system_other_wallpaper_scale" -> refreshDisplaySnapshot()
+                "system_nolightuponcharges", "system_chargeanimtime", "system_other_wallpaper_scale",
+                "system_force_darken_allapps" -> refreshDisplaySnapshot()
             }
         }
     }
@@ -533,48 +534,6 @@ object SystemDisplayHooks {
         }
     }
 
-    internal fun interceptGetDarkModeAppList(chain: XposedInterface.Chain): Any? {
-        return withTemporaryStaticBoolean(Build::class.java, "IS_INTERNATIONAL_BUILD", true, chain)
-    }
-
-    internal fun withTemporaryStaticBoolean(
-        clazz: Class<*>,
-        fieldName: String,
-        temporaryValue: Boolean,
-        chain: XposedInterface.Chain
-    ): Any? {
-        var result: Any? = null
-        var throwable: Throwable? = null
-
-        try {
-            XposedHelpers.setStaticBooleanField(clazz, fieldName, temporaryValue)
-        } catch (t: Throwable) {
-            throwable = t
-        }
-
-        if (throwable == null) {
-            try {
-                result = chain.proceed()
-            } catch (t: Throwable) {
-                throwable = t
-                result = null
-            }
-        }
-
-        try {
-            XposedHelpers.setStaticBooleanField(clazz, fieldName, !temporaryValue)
-        } catch (t: Throwable) {
-            if (throwable == null) {
-                throwable = t
-                result = null
-            } else {
-                throwable.addSuppressed(t)
-            }
-        }
-
-        return XposedHelpers.throwOrReturn(throwable, result)
-    }
-
     @JvmStatic
     fun AutoBrightnessRangeHook(lpparam: SystemServerStartingParam) {
         val loader = lpparam.classLoader
@@ -662,95 +621,28 @@ object SystemDisplayHooks {
 
     @JvmStatic
     fun ForceDarkAllAppsHook(lpparam: SystemServerStartingParam) {
-        ModuleHelper.hookAllMethods("com.android.server.ForceDarkAppListProvider", lpparam.classLoader, "fillDarkModeAppSettingsInfo", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                try {
-
-                    XposedHelpers.callMethod(chain.getArg(0), "setShowInSettings", true)
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        if (!Build.IS_INTERNATIONAL_BUILD) {
-            ModuleHelper.findAndHookMethod("com.android.server.ForceDarkAppListManager", lpparam.classLoader, "getDarkModeAppList", Long::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!, object : MethodHook() {
-                override fun intercept(chain: XposedInterface.Chain): Any? = interceptGetDarkModeAppList(chain)
-            })
-        }
-        ModuleHelper.findAndHookMethod("com.android.server.ForceDarkAppListManager", lpparam.classLoader, "shouldShowInSettings", ApplicationInfo::class.java, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    if (chain.getArg(0) == null) {
-                        return XposedHelpers.throwOrReturn(null, false)
-                    }
-                    val applicationInfo = chain.getArg(0) as ApplicationInfo
-                    val flags = applicationInfo.flags
-                    val systemApp = (flags and 1) != 0 || (flags and 128) != 0 || applicationInfo.uid < 10000
-                    skipped = true; result = !systemApp; throwable = null
-
-                    if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+        installDisplaySnapshot()
+        ForceDarkAppHooks.install(lpparam.classLoader)
     }
 
     @JvmStatic
     fun WallpaperScaleLevelHook(lpparam: SystemServerStartingParam) {
         installDisplaySnapshot()
-        ModuleHelper.hookAllConstructors("com.android.server.wm.WallpaperController", lpparam.classLoader, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
-
-                    val scale = display.wallpaperScale
-                    XposedHelpers.setObjectField(thisObject, "mMaxWallpaperScale", scale)
-                    ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-                        override fun onChange(key: String?) = ModuleHelper.guarded {
-                            if (key == "system_other_wallpaper_scale") {
-                                refreshDisplaySnapshot()
-                                XposedHelpers.setObjectField(thisObject, "mMaxWallpaperScale", display.wallpaperScale)
-                            }
-                        }
-                    }, thisObject)
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+        XposedHelpers.findMethodExact(
+            "com.android.server.wm.WallpaperController", lpparam.classLoader, "zoomOutToScale", java.lang.Float.TYPE
+        ).install(java.lang.Float.TYPE, wallpaperScaleHook())
     }
 
+    internal fun wallpaperScaleHook() = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            val scale = display.wallpaperScale
+            if (scale == 0f || result !is Float || !result.isFinite()) return result
+            val zoom = chain.getArg(0) as? Float ?: return result
+            if (zoom !in 0f..1f) return result
+            // Keep the host's lerp and unscaled endpoint. Never overwrite the controller's ROM default.
+            val value = 1f + (scale - 1f) * (1f - zoom)
+            return if (value == result) result else value
+        }
+    }
 }

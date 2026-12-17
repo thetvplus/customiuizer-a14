@@ -78,6 +78,30 @@ class PassiveFeatureBoundaryTest {
         MainModule.mPrefs.put(key, value)
         SystemDisplayHooks.refreshDisplaySnapshot()
     }
+    @Test fun wallpaperScaleIsAnEndpointAndDefaultReleasesTheCurrentRomValue() {
+        val key = "system_other_wallpaper_scale"
+        val hook = SystemDisplayHooks.wallpaperScaleHook()
+        displayPref(key, 16)
+        for ((zoom, expected) in listOf(0f to 1.6f, .5f to 1.3f, 1f to 1f)) {
+            val chain = Chain(args = listOf(zoom), result = 1.04f)
+            assertEquals(expected, hook.intercept(chain) as Float, 0.00001f)
+            assertEquals(1, chain.calls)
+            assertEquals(0, chain.ownerReads)
+        }
+        displayPref(key, 7)
+        assertEquals(.7f, hook.intercept(Chain(args = listOf(0f), result = 1.11f)))
+        for (zoom in listOf(-1f, Float.NaN, 2f)) {
+            assertEquals(1.07f, hook.intercept(Chain(args = listOf(zoom), result = 1.07f)))
+        }
+        val error = IllegalStateException("native wallpaper")
+        assertSame(error, assertThrows(IllegalStateException::class.java) { hook.intercept(Chain(failure = error)) })
+        for (default in listOf(6, 0, 31)) {
+            displayPref(key, default)
+            val chain = Chain(result = 1.08f)
+            assertEquals(chain.result, hook.intercept(chain))
+            assertEquals(0, chain.argReads)
+        }
+    }
     @Test fun screenOffDurationReturnsEachAnimatorToItsOwnLatestNativeValue() {
         val key = "system_screenanim_duration"
         val animator = ObjectAnimator.ofFloat(View(RuntimeEnvironment.getApplication()), View.ALPHA, 1f, 0f)

@@ -27,6 +27,8 @@ internal object CommittedSystemPreferences {
         put(LOCATION + "close", false)
         put(LOCATION + "close_delay", 0)
         put("pref_key_system_screenanim_duration", 0)
+        put("pref_key_system_other_wallpaper_scale", 6)
+        put("pref_key_system_force_darken_allapps", false)
         put("pref_key_system_dimtime", 0)
         put(CHARGE_WAKE, "1")
         put("pref_key_system_autobrightness_reset_when_screenoff", false)

@@ -11,6 +11,7 @@
 | `definition_sources.sql` | 宿主、插件 / split、必要 boot framework | 统一记录 DEX 定义来源；跨目标比较使用完整描述符和样本哈希，不比较局部索引。 |
 | `share_menu_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / SecurityCoreAdd.apk | 分享和打开方式的查询重载、分身启动目标与选择框。结合 Manifest、对话框类型和资源表核对进程、控件及用户映射。 |
 | `display_power_contract.sql` | services.jar / framework.jar / MiuiSystemUI.apk | 屏幕动画、自动亮度、变暗时长与充电。解码确认亮度限制顺序、熄屏复位消息、唤醒原因及动画清理入口。 |
+| `wallpaper_dark_mode_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / Settings.apk | 壁纸插值和强制深色列表。核对设置进程身份、客户端时间戳、用户参数、应用实际开关值与服务端缓存。 |
 | `app_behavior_contract.sql` | services.jar / miui-services.jar / framework.jar | 按应用旋转、窗口亮度和媒体音量记忆。解码主屏配置重算、手动亮度记录的创建与清理及音频焦点交接，核对关闭后的系统处理和输出切换。 |
 | `automation_contract.sql` | services.jar / framework.jar / SettingsProvider.apk / framework-connectivity.jar | VPN、定位和 Wi-Fi 自动化。核对前台切换、最近任务移除、定位设置行 ID 和网络回调顺序。对照 IKEv2 失败与正常退出时的会话清理，不能只用 runner 是否存在判断连接状态。联网框架以设备实际加载的 APEX 为准，缺失时保留待验。 |
 | `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 更新提醒与安装就绪状态、服务批量切换、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对系统更新入口、服务声明与默认状态。 |

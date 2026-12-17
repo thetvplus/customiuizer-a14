@@ -6,6 +6,7 @@ English | [简体中文](CHANGELOG.md)
 
 ### User changes
 
+- Resetting wallpaper zoom restores the system scale on the next zoom. Reopening Dark mode after toggling the user app controls refreshes the list and preserves your per-app choices.
 - Fixed screen-off animation timing and the percentage of the timeout spent dimmed. Selecting the default restores system timing on the next animation or timeout calculation.
 - Brightness limits now apply only to automatic suggestions. Manual brightness, doze and thermal limits stay under system control. Turning the feature off also restores native response times. The separate reset option waits for the screen to turn off.
 - Hiding the charging animation preserves unplug and sleep cleanup. Choosing the default duration restores the timeout the system selects for each charging session.

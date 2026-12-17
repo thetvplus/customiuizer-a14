@@ -38,7 +38,7 @@ class CommittedSystemPreferencesTest {
         }
         val snapshot = read(committed)
         assertEquals(1, committed.getAllCount)
-        assertEquals(27, snapshot.size)
+        assertEquals(29, snapshot.size)
         assertFalse(snapshot.containsKey("pref_key_system_chargeanimtime")) // SystemUI only
         assertEquals(30, snapshot["pref_key_system_appbehavior_block_limit"])
         assertEquals("[]", snapshot[rules])
@@ -61,6 +61,7 @@ class CommittedSystemPreferencesTest {
     @Test fun clearingDisplayOverridesReleasesStaleSettingsBeforeDispatch() {
         val defaults = mapOf(
             "pref_key_system_screenanim_duration" to 0, "pref_key_system_dimtime" to 0,
+            "pref_key_system_other_wallpaper_scale" to 6, "pref_key_system_force_darken_allapps" to false,
             "pref_key_system_nolightuponcharges" to "1", "pref_key_system_autobrightness" to false,
             "pref_key_system_autobrightness_limitmin" to false, "pref_key_system_autobrightness_limitmax" to false,
             "pref_key_system_autobrightness_min" to 25, "pref_key_system_autobrightness_max" to 75,
