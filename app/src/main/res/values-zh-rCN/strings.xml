@@ -451,6 +451,7 @@
     <string name="launcher_folderwidth_title">使用整个文件夹的宽度</string>
     <string name="launcher_folderspace_title">减少边距</string>
     <string name="launcher_disable_log_title">停用桌面使用统计</string>
+    <string name="launcher_disable_log_summ">修改后请重启桌面。关闭后沿用系统原有的统计设置。</string>
     <string name="launcher_fixanim_title">跟随系统动画时长</string>
     <string name="launcher_fixanim_summ">让支持的桌面弹簧动画跟随系统“动画时长比例”。更改后重启桌面生效。</string>
     <string name="launcher_fixlaunch_title">修复应用信息</string>

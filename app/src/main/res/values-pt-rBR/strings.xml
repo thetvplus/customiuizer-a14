@@ -426,6 +426,7 @@
     <string name="launcher_folderwidth_title">Usar toda a largura da pasta</string>
     <string name="launcher_folderspace_title">Reduzir preenchimento lateral</string>
     <string name="launcher_disable_log_title">Desativar análise</string>
+    <string name="launcher_disable_log_summ">Reinicie o launcher após alterar esta opção. Se você a desativar, o launcher voltará a usar as configurações originais de análise.</string>
     <string name="launcher_fixanim_title">Corrigir animação</string>
     <string name="launcher_fixanim_summ">Aplique a escala de duração dos animadores de valor a algumas animações na launcher</string>
     <string name="launcher_fixlaunch_title">Corrigir informações do app</string>

@@ -2,6 +2,7 @@ package tv.withaibuild.customiuizer.mods
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.job.JobParameters
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -26,8 +27,33 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallba
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import tv.withaibuild.customiuizer.mods.utils.feature.LauncherDisableLogFeature
+import tv.withaibuild.customiuizer.mods.utils.feature.LauncherFixAnimFeature
+import tv.withaibuild.customiuizer.mods.utils.feature.LauncherFixAppInfoLaunchFeature
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.PrefMap
+
+/** One process observer shared by the package-ready and post-attach launcher hooks. */
+internal object LauncherCompatibility : ModuleHelper.PreferenceObserver {
+    @Volatile var disableLog = false
+        private set
+    @Volatile var fixAnim = false
+        private set
+    @Volatile var fixLaunch = false
+        private set
+
+    fun observe() {
+        ModuleHelper.observePreferenceChange(this)
+        onChange(null)
+    }
+
+    @Synchronized
+    override fun onChange(key: String?) {
+        if (key == null || key == "launcher_disable_log") disableLog = LauncherDisableLogFeature.evaluateEnabled(MainModule.mPrefs)
+        if (key == null || key == "launcher_fixanim") fixAnim = LauncherFixAnimFeature.evaluateEnabled(MainModule.mPrefs)
+        if (key == null || key == "launcher_fixlaunch") fixLaunch = LauncherFixAppInfoLaunchFeature.evaluateEnabled(MainModule.mPrefs)
+    }
+}
 
 /** Only the synchronous reset call owns this window; early returns and exceptions release it. */
 internal class RecentsBlurScope {
@@ -167,15 +193,17 @@ object Launcher {
     @JvmStatic
     fun FixAppInfoLaunchHook(lpparam: PackageReadyParam) {
         val userId = UserHandle::class.java.getDeclaredMethod("getIdentifier").apply { isAccessible = true }
-        ModuleHelper.hookAllMethods("com.miui.home.launcher.shortcuts.ShortcutMenuManager", lpparam.classLoader, "startAppDetailsActivity", object : MethodHook() {
+        LauncherCompatibility.observe()
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.shortcuts.ShortcutMenuManager", lpparam.classLoader,
+            "startAppDetailsActivity", "com.miui.home.launcher.shortcuts.ShortcutMenuItem", View::class.java, object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
+                if (!LauncherCompatibility.fixLaunch) return chain.proceed()
                 val handled = ModuleHelper.guarded(false) {
                     val item = chain.getArg(0) ?: return@guarded false
                     val view = chain.getArg(1) as? View ?: return@guarded false
                     val component = XposedHelpers.callMethod(item, "getComponentName") as? ComponentName ?: return@guarded false
                     val user = XposedHelpers.callMethod(item, "getUserHandle") as? UserHandle ?: return@guarded false
                     ModuleHelper.openAppInfo(view.context, component.packageName, userId.invoke(user) as Int)
-                    true
                 }
                 return if (handled) null else chain.proceed()
             }
@@ -457,11 +485,19 @@ object Launcher {
 
     @JvmStatic
     fun DisableLauncherLogHook(lpparam: PackageReadyParam) {
-        ModuleHelper.hookAllMethods("com.miui.home.launcher.AnalyticalDataCollectorJobService", lpparam.classLoader, "onStartJob", HookerClassHelper.returnConstant(false))
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.AnalyticalDataCollector", lpparam.classLoader, "canTrackLaunchAppEvent", HookerClassHelper.returnConstant(false))
-        val OneTrackInterfaceUtils = XposedHelpers.findClassIfExists("com.miui.home.launcher.common.OneTrackInterfaceUtils", lpparam.classLoader)
-        if (OneTrackInterfaceUtils != null) {
-            XposedHelpers.setStaticObjectField(OneTrackInterfaceUtils, "IS_ENABLE", false)
+        LauncherCompatibility.observe()
+        val suppress = object : MethodHook(XposedInterface.PRIORITY_HIGHEST) {
+            override fun intercept(chain: XposedInterface.Chain): Any? =
+                if (LauncherCompatibility.disableLog) false else chain.proceed()
+        }
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.AnalyticalDataCollectorJobService", lpparam.classLoader,
+            "onStartJob", JobParameters::class.java, suppress)
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.AnalyticalDataCollector", lpparam.classLoader,
+            "canTrackLaunchAppEvent", suppress)
+        // OneTrack reads this final flag during init. Only a launcher restart can restore its native setup.
+        val oneTrack = XposedHelpers.findClassIfExists("com.miui.home.launcher.common.OneTrackInterfaceUtils", lpparam.classLoader) ?: return
+        if (LauncherCompatibility.disableLog && XposedHelpers.getStaticObjectField(oneTrack, "IS_ENABLE") == true) {
+            XposedHelpers.setStaticBooleanField(oneTrack, "IS_ENABLE", false)
         }
     }
 

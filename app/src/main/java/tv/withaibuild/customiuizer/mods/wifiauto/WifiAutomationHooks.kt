@@ -105,6 +105,7 @@ internal object WifiAutomationHooks {
         private var observing = false
         private var priming = false
         private var settling = true
+        private var vpnChanged = false
         private val reconcile = Runnable { ModuleHelper.guarded { reconcileNetwork() } }
         private val stateUpdate = Runnable { ModuleHelper.guarded {
             if (!closed && user.invoke(null) == 0)
@@ -123,7 +124,11 @@ internal object WifiAutomationHooks {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = ModuleHelper.guarded {
                 if (closed || callback !== this) return@guarded
                 if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
-                    tracker.vpn(network); networkChanged(); statesChanged(); return@guarded
+                    if (tracker.vpn(network)) {
+                        raw.remove(network)
+                        networkChanged(vpn = true)
+                    }
+                    return@guarded
                 }
                 val info = caps.transportInfo as? WifiInfo
                 val ssid = info?.ssid
@@ -135,7 +140,10 @@ internal object WifiAutomationHooks {
                 networkChanged()
             }
             override fun onLost(network: Network) = ModuleHelper.guarded {
-                if (!closed && callback === this) { tracker.lost(network); raw.remove(network); networkChanged(); statesChanged() }
+                if (!closed && callback === this) {
+                    raw.remove(network)
+                    networkChanged(vpn = tracker.lost(network))
+                }
             }
         }
 
@@ -188,8 +196,9 @@ internal object WifiAutomationHooks {
             networkChanged()
         }
 
-        fun networkChanged() {
+        private fun networkChanged(vpn: Boolean = false) {
             if (closed || priming) return
+            if (vpn) vpnChanged = true
             settling = true
             handler.removeCallbacks(reconcile)
             handler.postDelayed(reconcile, 500L) // One finite coalesced settle window, including AP handoffs.
@@ -235,9 +244,12 @@ internal object WifiAutomationHooks {
             // Redacted identity suspends commands; a confirmed empty underlying Wi-Fi set is a real exit.
             val known = state.known && (state.identity == null || access.identityAllowed())
             settling = false
-            coordinator.network(if (known) state.identity?.let(options::match) else null, known)
+            val changed = vpnChanged
+            vpnChanged = false
+            coordinator.network(if (known) state.identity?.let(options::match) else null, known, changed)
         }
         private fun unregister() {
+            vpnChanged = false
             val value = callback
             callback = null
             try {

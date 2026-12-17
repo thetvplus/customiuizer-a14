@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods.locationauto
 
 import android.os.Handler
+import android.os.SystemClock
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.lang.ref.WeakReference
@@ -20,6 +21,9 @@ internal data class LocationAutomationOptions(
     }
     val tracksTasks = desired == true && autoClose
     val delaysBlockedClose = desired == false && closeDelaySeconds > 0
+
+    fun sameTriggers(other: LocationAutomationOptions): Boolean =
+        desired == other.desired && tracksTasks == other.tracksTasks && apps == other.apps
 
     companion object {
         const val PREFIX = "system_locationauto_"
@@ -43,24 +47,29 @@ internal data class LocationAutomationOptions(
 /** Handler-confined task ownership and one pending automatic close. */
 internal class LocationAutomation(
     private val handler: Handler,
-    private val change: (Boolean) -> Boolean,
-    private val acquire: () -> Boolean = { change(true) },
-    private val release: (removedId: Int) -> Unit = { change(false) },
+    private val block: () -> Unit,
+    private val acquire: () -> Boolean,
+    private val release: (removedId: Int) -> Unit,
     private val finished: () -> Unit,
 ) {
     private val tasks = HashMap<Int, WeakReference<Any>>()
     private var ownsLocation = false
     private var overflow = false
     val idle: Boolean get() = tasks.isEmpty()
-    private var closePending = false
+    private var closeStartedAt = -1L
     private var closingTaskId: Int? = null
+    private var blockingActivity: WeakReference<Any>? = null
     private val close = Runnable {
         ModuleHelper.guarded {
-            closePending = false
+            closeStartedAt = -1L
             try {
                 val removedId = closingTaskId
-                if (removedId != null) release(removedId) else change(false)
-            } finally { finished() }
+                if (removedId != null) release(removedId)
+                else if (blockingActivity?.get() != null) block()
+            } finally {
+                blockingActivity = null
+                finished()
+            }
         }
     }
 
@@ -93,21 +102,44 @@ internal class LocationAutomation(
         requestClose(delaySeconds, id)
     }
 
-    fun requestClose(delaySeconds: Int) = requestClose(delaySeconds, null)
+    fun blockWhileResumed(activity: Any, delaySeconds: Int) {
+        if (blockingActivity?.get() !== activity) blockingActivity = WeakReference(activity)
+        requestClose(delaySeconds, null)
+    }
+
+    fun leftForeground(activity: Any) {
+        if (blockingActivity?.get() !== activity) return
+        cancelClose()
+        finished()
+    }
 
     private fun requestClose(delaySeconds: Int, removedId: Int?) {
-        if (closePending) return
+        if (closeStartedAt >= 0L) return
         closingTaskId = removedId
-        if (delaySeconds == 0) close.run()
-        else {
-            closePending = handler.postDelayed(close, delaySeconds * 1000L)
-            if (!closePending) finished()
+        closeStartedAt = SystemClock.uptimeMillis()
+        scheduleClose(delaySeconds)
+    }
+
+    fun updateDelay(delaySeconds: Int) {
+        if (closeStartedAt < 0L) return
+        handler.removeCallbacks(close)
+        scheduleClose(delaySeconds)
+    }
+
+    private fun scheduleClose(delaySeconds: Int) {
+        val deadline = closeStartedAt + delaySeconds * 1000L
+        if (deadline <= SystemClock.uptimeMillis()) close.run()
+        else if (!handler.postAtTime(close, deadline)) {
+            closeStartedAt = -1L
+            blockingActivity = null
+            finished()
         }
     }
 
     fun cancelClose() {
-        if (!closePending) return
-        closePending = false
+        blockingActivity = null
+        if (closeStartedAt < 0L) return
+        closeStartedAt = -1L
         handler.removeCallbacks(close)
     }
 

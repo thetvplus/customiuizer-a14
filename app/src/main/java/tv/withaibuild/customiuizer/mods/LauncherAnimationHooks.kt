@@ -26,11 +26,13 @@ object LauncherAnimationHooks {
 
     @JvmStatic
     fun FixAnimHook(lpparam: PackageReadyParam) {
+        LauncherCompatibility.observe()
         ModuleHelper.findAndHookMethod("com.miui.home.launcher.animate.SpringAnimator", lpparam.classLoader, "getSpringForce",
             Float::class.javaPrimitiveType!!, Float::class.javaPrimitiveType!!, Float::class.javaPrimitiveType!!, object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
                 val scale = ValueAnimator.getDurationScale()
                 if (scale == 1.0f) return chain.proceed()
+                if (!LauncherCompatibility.fixAnim) return chain.proceed()
                 val original = chain.getArg(2) as Float
                 val updated = scaleStiffness(original, scale)
                 if (updated == original) return chain.proceed()

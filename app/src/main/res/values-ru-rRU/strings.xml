@@ -415,6 +415,7 @@
     <string name="launcher_folderwidth_title">Использовать всю ширину папки</string>
     <string name="launcher_folderspace_title">Уменьшить боковые отступы</string>
     <string name="launcher_disable_log_title">Отключить аналитику</string>
+    <string name="launcher_disable_log_summ">После изменения перезапустите рабочий стол. Если выключить эту опцию, восстановятся исходные настройки сбора статистики.</string>
     <string name="launcher_fixanim_title">Исправить анимацию</string>
     <string name="launcher_fixanim_summ">Применяет масштабирование продолжительности аниматоров значений к некоторым анимациям ланчера</string>
     <string name="launcher_fixlaunch_title">Исправить данные о приложении</string>

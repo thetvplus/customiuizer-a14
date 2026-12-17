@@ -220,7 +220,8 @@ public class MainModule extends XposedModule {
 
         if (isLauncherPkg) {
             ReflectionCache.onSafeLifecycle(lpparam.getClassLoader());
-            LauncherInstaller.install(lpparam, mPrefs);
+            // Only a published snapshot can distinguish a missing default-on key from a failed read.
+            if (prefReady) LauncherInstaller.install(lpparam, mPrefs);
         }
 
         final boolean isStatusBarColor = mPrefs.getBoolean("system_statusbarcolor") && mPrefs.getStringSet("system_statusbarcolor_apps").contains(pkg);
@@ -229,8 +230,10 @@ public class MainModule extends XposedModule {
             || mPrefs.getStringAsInt("controls_volumemedia_down", 0) > 0) && mPrefs.getStringSet("controls_mediaplayer_apps").contains(pkg);
         final boolean pocoFolderIconBlur = GenericAppFeatures.shouldInstallPocoFolderIconBlur(mPrefs, pkg, processName);
         final boolean pocoRecentsDeck = GenericAppFeatures.shouldInstallPocoRecentsDeck(mPrefs, pkg, processName);
-        if (isLauncherPkg || isStatusBarColor || isNoOverscroll || controlMedia || pocoFolderIconBlur || pocoRecentsDeck) {
-            GenericAppInstaller.installPostAttach(lpparam, mPrefs, isLauncherPkg, isStatusBarColor, isNoOverscroll, controlMedia, pocoFolderIconBlur, pocoRecentsDeck);
+        final boolean pocoCompatibility = GenericAppFeatures.shouldInstallPocoCompatibility(mPrefs, pkg, processName);
+        if (isLauncherPkg || isStatusBarColor || isNoOverscroll || controlMedia || pocoFolderIconBlur || pocoRecentsDeck || pocoCompatibility) {
+            GenericAppInstaller.installPostAttach(lpparam, mPrefs, isLauncherPkg, isStatusBarColor, isNoOverscroll,
+                controlMedia, pocoFolderIconBlur, pocoRecentsDeck, pocoCompatibility);
         }
 
         HookDiagnostics.printSummaryForStage("onPackageReady");

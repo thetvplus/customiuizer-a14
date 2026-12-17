@@ -5,6 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.LauncherCompatibility
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
 import tv.withaibuild.customiuizer.utils.PrefMap
@@ -88,6 +90,32 @@ class RemainingFeaturesWiringTest {
             GenericAppFeatures.all(fakePackageReadyParam(), PrefMap())
         val ids = all.map { it.id }
         assertEquals("All remaining features should have unique FeatureIds", ids.size, ids.toSet().size)
+    }
+
+    @Test
+    fun launcherCompatibilityHonorsDefaultsIndividualChangesAndBulkDisable() {
+        val prefs = MainModule.mPrefs
+        val saved = prefs.getAll()
+        val feature = LauncherPackageReadyFeatures.all(fakePackageReadyParam(), prefs)
+            .single { it.id == LauncherDisableLogFeatureId }
+        try {
+            prefs.replaceSnapshot(mapOf("launcher_fixanim" to true, "launcher_fixlaunch" to true))
+            LauncherCompatibility.onChange(null)
+            assertTrue(feature.isEnabled(prefs) && LauncherCompatibility.disableLog)
+            assertTrue(LauncherCompatibility.fixAnim && LauncherCompatibility.fixLaunch)
+            prefs.put("launcher_fixanim", false)
+            LauncherCompatibility.onChange("launcher_fixanim")
+            assertFalse(LauncherCompatibility.fixAnim)
+            assertTrue(LauncherCompatibility.fixLaunch)
+
+            prefs.replaceSnapshot(mapOf("launcher_disable_log" to false))
+            LauncherCompatibility.onChange(null)
+            assertFalse(feature.isEnabled(prefs))
+            assertFalse(LauncherCompatibility.disableLog || LauncherCompatibility.fixAnim || LauncherCompatibility.fixLaunch)
+        } finally {
+            prefs.replaceSnapshot(saved)
+            LauncherCompatibility.onChange(null)
+        }
     }
 
     @Test

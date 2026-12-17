@@ -420,6 +420,7 @@
     <string name="launcher_folderwidth_title">Využití celé šířky složky</string>
     <string name="launcher_folderspace_title">Snížit boční polstrování</string>
     <string name="launcher_disable_log_title">Zakázat analytiku</string>
+    <string name="launcher_disable_log_summ">Po změně této volby restartujte spouštěč. Vypnutím volby obnovíte původní nastavení analytiky spouštěče.</string>
     <string name="launcher_fixanim_title">Opravit animace</string>
     <string name="launcher_fixanim_summ">Použít škálování doby trvání animátorů hodnot na některé animace spouštěče</string>
     <string name="launcher_fixlaunch_title">Opravit informace o aplikaci</string>

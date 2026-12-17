@@ -22,7 +22,11 @@ import org.robolectric.annotation.Config
 class LocationAutomationTest {
     private val handler = Handler(Looper.getMainLooper())
     private val clock get() = shadowOf(handler.looper)
-    private fun automation(location: Location) = LocationAutomation(handler, location::change) {}
+    private fun automation(
+        location: Location,
+        acquire: () -> Boolean = { location.change(true) },
+        release: (Int) -> Unit = { location.change(false) },
+    ) = LocationAutomation(handler, { location.change(false) }, acquire, release) {}
 
     @Test fun listModeAndCloseAreIndependent() {
         val allowed = LocationAutomationOptions(true, "allow", setOf("example.maps"), autoClose = false)
@@ -171,9 +175,9 @@ class LocationAutomationTest {
         val location = Location(enabled = true)
         var revision = 10
         val recordedRevision = revision
-        fun recovered() = LocationAutomation(handler, location::change, acquire = { true }, release = {
+        fun recovered() = automation(location, acquire = { true }, release = {
             if (revision == recordedRevision) location.change(false)
-        }) {}
+        })
 
         revision++
         recovered().unobservedTaskRemoved(1, 0)
@@ -201,9 +205,9 @@ class LocationAutomationTest {
         val maps = ComponentName("example.maps", "Maps")
         val apps = setOf(maps.packageName)
         var recent = listOf(recentTask(1, base = maps), recentTask(2, base = maps))
-        fun tracking() = LocationAutomation(handler, location::change, release = { removedId ->
+        fun tracking() = automation(location, release = { removedId ->
             if (!hasRemainingLocationTasks(recent, removedId, apps)) location.change(false)
-        }) {}
+        })
 
         val first = tracking()
         first.resumed(1, observed)
@@ -257,19 +261,66 @@ class LocationAutomationTest {
     @Test fun blocklistKeepsOneDeadlineUntilLeavingAndDoesNotReenable() {
         val location = Location(enabled = true)
         val policy = automation(location)
-        policy.requestClose(10)
+        val activity = Any()
+        policy.blockWhileResumed(activity, 10)
         clock.idleFor(Duration.ofSeconds(9))
-        policy.requestClose(10)
+        policy.blockWhileResumed(activity, 10)
         assertTrue(location.enabled)
         clock.idleFor(Duration.ofSeconds(1))
         assertEquals(listOf(false), location.requests)
 
         location.enabled = true
-        policy.requestClose(10)
-        policy.cancelClose()
+        policy.blockWhileResumed(activity, 10)
+        policy.leftForeground(activity)
         clock.idleFor(Duration.ofSeconds(10))
         assertTrue(location.enabled)
         assertEquals(listOf(false), location.requests)
+    }
+
+    @Test fun earlierActivityLeavingCannotCancelANewerMatchingForeground() {
+        val location = Location(enabled = true)
+        val policy = automation(location)
+        val first = Any()
+        val next = Any()
+        policy.blockWhileResumed(first, 10)
+        clock.idleFor(Duration.ofSeconds(4))
+        policy.blockWhileResumed(next, 10)
+        policy.leftForeground(first)
+        policy.updateDelay(6)
+        clock.idleFor(Duration.ofSeconds(2))
+        assertEquals(listOf(false), location.requests)
+        java.lang.ref.Reference.reachabilityFence(next)
+    }
+
+    @Test fun delayChangesKeepElapsedTimeAndCannotReviveAnAbandonedClose() {
+        val location = Location()
+        val task = Any()
+        val policy = automation(location)
+        policy.resumed(1, task)
+        policy.removed(1, task, 5)
+        clock.idleFor(Duration.ofSeconds(3))
+        policy.updateDelay(10)
+        clock.idleFor(Duration.ofSeconds(6))
+        assertTrue(location.enabled)
+        policy.updateDelay(8)
+        assertFalse(location.enabled)
+        val next = automation(location)
+        next.resumed(2, task)
+        next.removed(2, task, 8)
+        next.cancelClose()
+        next.updateDelay(0)
+        clock.idleFor(Duration.ofSeconds(20))
+        assertEquals(listOf(true, false, true), location.requests)
+        assertTrue(location.enabled)
+    }
+
+    @Test fun delayOnlyChangesKeepQueuedEventsButDisableAndModeChangesDoNot() {
+        val options = LocationAutomationOptions(true, "allow", setOf("example.maps"), true, 5)
+        assertTrue(options.sameTriggers(options.copy(closeDelaySeconds = 20)))
+        assertFalse(options.sameTriggers(options.copy(enabled = false)))
+        assertFalse(options.sameTriggers(options.copy(autoClose = false)))
+        assertFalse(options.sameTriggers(options.copy(mode = "block")))
+        assertFalse(options.sameTriggers(options.copy(apps = setOf("example.other"))))
     }
 
     private class Location(var enabled: Boolean = false, var available: Boolean = true) {

@@ -1,5 +1,6 @@
--- services.jar and framework.jar, one ROM at a time. Keep file_id for decode.
--- Check the exact overloads and the order of VPN state notifications versus token publication.
+-- Query services.jar, framework.jar, SettingsProvider.apk and the active
+-- framework-connectivity.jar separately. Keep each file_id for decode.
+-- Verify setState's no-op branch, settings row IDs and callback order in the method bodies.
 SELECT file_id, method_descriptor FROM class_methods
 WHERE (class_descriptor='Lcom/android/server/wm/ActivityRecord;' AND method_name IN ('getTask','setState','completeResumeLocked'))
 OR (class_descriptor='Lcom/android/server/wm/Task;' AND method_name IN ('removedFromRecents','getBaseIntent'))
@@ -8,7 +9,13 @@ OR (class_descriptor='Lcom/android/server/connectivity/VpnProfileStore;' AND met
 OR (class_descriptor='Lcom/android/server/VpnManagerService;' AND method_name IN ('getVpnConfig','startLegacyVpn'))
 OR (class_descriptor='Lcom/android/internal/net/VpnProfile;' AND method_name = 'decode')
 OR (class_descriptor='Lcom/android/internal/os/BackgroundThread;' AND method_name = 'getHandler')
-OR (class_descriptor='Landroid/app/ActivityManager;' AND method_name='getCurrentUser')
+OR (class_descriptor='Landroid/app/ActivityManager;' AND method_name IN ('getCurrentUser','getRecentTasks'))
+OR (class_descriptor='Landroid/location/LocationManager;' AND method_name IN ('isLocationEnabled','isLocationEnabledForUser','setLocationEnabledForUser'))
+OR (class_descriptor='Lcom/android/server/location/LocationManagerService;' AND method_name IN ('isLocationEnabledForUser','setLocationEnabledForUser'))
+OR (class_descriptor='Lcom/android/providers/settings/SettingsState$Setting;' AND method_name IN ('getId','update'))
+OR (class_descriptor='Lcom/android/providers/settings/SettingsProvider;' AND method_name='query')
+OR (class_descriptor='Landroid/net/ConnectivityManager$NetworkCallback;' AND method_name IN ('onAvailable','onCapabilitiesChanged','onLost'))
+OR (class_descriptor='Landroid/net/ConnectivityManager$CallbackHandler;' AND method_name='handleMessage')
 OR (class_descriptor='Landroid/os/ServiceManager;' AND method_name='getService')
 ORDER BY method_descriptor;
 
@@ -28,4 +35,6 @@ SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE (method_class='Lcom/android/server/VpnManagerService;' AND callee LIKE 'Lcom/android/server/connectivity/Vpn;->startLegacyVpn(%')
    OR callee='Lcom/android/server/wm/Task;->removedFromRecents()V'
    OR (method_class='Lcom/android/server/connectivity/Vpn;' AND callee LIKE 'Lcom/android/server/connectivity/Vpn;->updateState(%')
+   OR (method_class IN ('Landroid/net/ConnectivityManager$NetworkCallback;','Landroid/net/ConnectivityManager$CallbackHandler;')
+       AND callee LIKE 'Landroid/net/ConnectivityManager$NetworkCallback;->on%')
 ORDER BY file_id, method, callee;

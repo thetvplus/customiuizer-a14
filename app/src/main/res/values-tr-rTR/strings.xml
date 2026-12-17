@@ -376,6 +376,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="launcher_folderwidth_title">Tüm klasörlerin genişliğini kullan</string>
     <string name="launcher_folderspace_title">Yan dolguyu azalt</string>
     <string name="launcher_disable_log_title">Analitiği devre dışı bırak</string>
+    <string name="launcher_disable_log_summ">Bu ayarı değiştirdikten sonra başlatıcıyı yeniden başlatın. Seçeneği kapattığınızda başlatıcının özgün kullanım istatistikleri ayarları geri yüklenir.</string>
     <string name="launcher_fixanim_title">Animasyonu düzelt</string>
     <string name="launcher_fixanim_summ">Değer animatörlerinin süre ölçeklemesini bazı başlatıcı animasyonlarına uygula</string>
     <string name="launcher_fixlaunch_title">Uygulama bilgilerini düzelt</string>

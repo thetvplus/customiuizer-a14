@@ -50,10 +50,9 @@ class VpnAutoSwitchCoordinatorTest {
             val attempts = backend.starts.size
             backend.state = Snapshot(true)
             backend.fail = false
-            if (failure != "unavailable") {
-                assertNull(c.reconcile(21_000))
-                assertEquals(failure, attempts, backend.starts.size)
-            }
+            // A VPN state broadcast (including a manual disconnect) is not a new trigger.
+            assertNull(failure, c.reconcile(21_000))
+            assertEquals(failure, attempts, backend.starts.size)
             assertTrue(failure, c.policy.resumed("app.a", 0, 1, task))
             assertEquals(Settings.START_TIMEOUT, c.reconcile(22_000))
             assertEquals(failure, attempts + 1, backend.starts.size)
@@ -112,6 +111,21 @@ class VpnAutoSwitchCoordinatorTest {
         assertNull(c.reconcile(700))
         assertEquals(VpnAutoSwitchPolicy.Status.PAUSED, c.status)
         assertEquals(2, backend.starts.size)
+    }
+
+    @Test fun unreadableFirstSnapshotCannotTakeOverAManualSessionThatLaterAppears() {
+        val backend = Backend().apply { state = Snapshot(false) }
+        val c = VpnAutoSwitchCoordinator(options, backend)
+        val task = Any()
+        assertTrue(c.policy.resumed("app.a", 0, 1, task))
+        assertNull(c.reconcile(100))
+        backend.state = Snapshot(true, session = Session(target, Any()))
+        assertNull(c.reconcile(200))
+        backend.state = Snapshot(true)
+        assertNull(c.reconcile(300))
+        assertEquals(VpnAutoSwitchPolicy.Status.PAUSED, c.status)
+        assertFalse(c.policy.resumed("app.a", 0, 1, task))
+        assertTrue(backend.starts.isEmpty() && backend.stops.isEmpty())
     }
 
     @Test fun disablingDuringStartCleansLateConnectionAndReleasesAllWork() {

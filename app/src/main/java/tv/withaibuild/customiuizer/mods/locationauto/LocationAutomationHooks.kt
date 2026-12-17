@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
+import io.github.libxposed.api.XposedInterface
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.appbehavior.AppWindowBehaviorHooks.field
 import tv.withaibuild.customiuizer.mods.appbehavior.AppWindowBehaviorHooks.method
@@ -27,6 +28,7 @@ internal object LocationAutomationHooks {
         val task = Class.forName("com.android.server.wm.Task", false, loader)
         val resumed = checkNotNull(state.enumConstants).single { (it as Enum<*>).name == "RESUMED" }
         val activityUser = field(activity, "mUserId")
+        val activityState = field(activity, "mState")
         val packageName = field(activity, "packageName")
         val getTask = method(activity, "getTask")
         val getBaseIntent = method(task, "getBaseIntent")
@@ -36,26 +38,37 @@ internal object LocationAutomationHooks {
         val removedFromRecents = method(task, "removedFromRecents")
         val runtime = Runtime(backgroundHandler(loader))
         val resumeHandle = checkNotNull(ModuleHelper.hookMethod(setState, object : MethodHook() {
-            override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
-                val options = runtime.options ?: return@guarded
-                val desired = options.desired ?: return@guarded
-                if (callback.getArg(0) !== resumed || callback.getThrowable() != null) return@guarded
-                val record = callback.getThisObject() ?: return@guarded
-                if (activityUser.getInt(record) != 0) return@guarded
-                val pkg = packageName.get(record) as? String ?: return@guarded
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val options = runtime.options ?: return chain.proceed()
+                val desired = options.desired ?: return chain.proceed()
+                val entering = chain.getArg(0) === resumed
+                if (!entering && !options.delaysBlockedClose) return chain.proceed()
+                val record = chain.thisObject ?: return chain.proceed()
+                // The host accepts repeated setState calls without a real foreground transition.
+                val pkg = ModuleHelper.guarded<String?>(null) {
+                    if (activityUser.getInt(record) != 0 || (activityState.get(record) === resumed) == entering) null
+                    else packageName.get(record) as? String
+                } ?: return chain.proceed()
                 val matching = pkg in options.apps
-                if (!matching && !options.delaysBlockedClose) return@guarded
-                val owner = if (options.tracksTasks) getTask.invoke(record) ?: return@guarded else null
-                val id = if (owner != null) taskId.getInt(owner) else -1
-                runtime.handler.post { ModuleHelper.guarded {
-                    if (runtime.options !== options) return@guarded
-                    when {
-                        !matching -> runtime.stopTracking()
-                        options.delaysBlockedClose -> runtime.deferBlockedClose(options.closeDelaySeconds)
-                        owner != null -> runtime.resumeTask(id, owner)
-                        else -> runtime.setIfNeeded(desired)
-                    }
-                } }
+                if (!matching && (!entering || !options.delaysBlockedClose)) return chain.proceed()
+                val result = chain.proceed()
+                ModuleHelper.guarded {
+                    if ((activityState.get(record) === resumed) != entering) return@guarded
+                    val owner = if (options.tracksTasks) getTask.invoke(record) ?: return@guarded else null
+                    val id = if (owner != null) taskId.getInt(owner) else -1
+                    runtime.handler.post { ModuleHelper.guarded {
+                        val current = runtime.options ?: return@guarded
+                        if (current !== options && !current.sameTriggers(options)) return@guarded
+                        when {
+                            !entering -> runtime.leftForeground(record)
+                            !matching -> runtime.stopTracking()
+                            current.delaysBlockedClose -> runtime.deferBlockedClose(record, current.closeDelaySeconds)
+                            owner != null -> runtime.resumeTask(id, owner)
+                            else -> runtime.setIfNeeded(desired)
+                        }
+                    } }
+                }
+                return result
             }
         }))
         try {
@@ -68,7 +81,8 @@ internal object LocationAutomationHooks {
                     val id = taskId.getInt(owner)
                     val basePackage = (getBaseIntent.invoke(owner) as? Intent)?.component?.packageName
                     runtime.handler.post { ModuleHelper.guarded {
-                        if (runtime.options === options) runtime.removeTask(id, owner, basePackage, options)
+                        val current = runtime.options ?: return@guarded
+                        if (current === options || current.sameTriggers(options)) runtime.removeTask(id, owner, basePackage, current)
                     } }
                 }
             }))
@@ -76,22 +90,18 @@ internal object LocationAutomationHooks {
             ModuleHelper.guarded { resumeHandle.unhook() }
             throw failure
         }
+        val initial = MainModule.mPrefs.getAll()
         runtime.options = LocationAutomationOptions.read(MainModule.mPrefs)
-        PreferenceObserverRegistry.observePreferenceChange(object : PreferenceObserverRegistry.PreferenceObserver {
+        val observer = object : PreferenceObserverRegistry.PreferenceObserver {
             override fun onChange(key: String?) {
                 if (key != null && !key.startsWith(LocationAutomationOptions.PREFIX)) return
                 runtime.handler.post { ModuleHelper.guarded {
-                    val updated = LocationAutomationOptions.read(MainModule.mPrefs)
-                    val optionsBefore = runtime.options ?: return@guarded
-                    if (updated == optionsBefore) return@guarded
-                    runtime.options = updated
-                    if (!updated.tracksTasks || updated.apps != optionsBefore.apps) {
-                        runtime.stopTracking()
-                        ContextResolver.findContext(null)?.let(runtime::clearOwnership)
-                    }
+                    runtime.configure(LocationAutomationOptions.read(MainModule.mPrefs))
                 } }
             }
-        })
+        }
+        PreferenceObserverRegistry.observePreferenceChange(observer)
+        if (initial !== MainModule.mPrefs.getAll()) observer.onChange(null)
     }
 
     private class Runtime(val handler: Handler) {
@@ -102,6 +112,18 @@ internal object LocationAutomationHooks {
         private var tracking: Tracking? = null
         private var claimedRevision: String? = null
 
+        fun configure(updated: LocationAutomationOptions) {
+            val before = options ?: return
+            if (updated == before) return
+            options = updated
+            if (updated.sameTriggers(before)) {
+                if (updated.closeDelaySeconds != before.closeDelaySeconds) tracking?.policy?.updateDelay(updated.closeDelaySeconds)
+                return
+            }
+            stopTracking()
+            ContextResolver.findContext(null)?.let(::clearOwnership)
+        }
+
         private fun isPrimaryUser() = currentUser.invoke(null) == 0
 
         fun setIfNeeded(desired: Boolean): Boolean {
@@ -109,6 +131,8 @@ internal object LocationAutomationHooks {
             val context = ContextResolver.findContext(null) ?: return false
             val location = context.getSystemService(LocationManager::class.java) ?: return false
             if (location.isLocationEnabled == desired) return false
+            // A queued close may run before the handler consumes the preference notification.
+            if (!MainModule.mPrefs.getBoolean(LocationAutomationOptions.PREFIX + "enabled")) return false
             setLocation.invoke(location, desired, Process.myUserHandle())
             return location.isLocationEnabled == desired
         }
@@ -178,9 +202,13 @@ internal object LocationAutomationHooks {
             if (setIfNeeded(false)) clearOwnership(context)
         }
 
-        fun deferBlockedClose(delaySeconds: Int) {
+        fun deferBlockedClose(activity: Any, delaySeconds: Int) {
             if (!isPrimaryUser()) return
-            (tracking ?: startTracking())?.policy?.requestClose(delaySeconds)
+            (tracking ?: startTracking())?.policy?.blockWhileResumed(activity, delaySeconds)
+        }
+
+        fun leftForeground(activity: Any) {
+            tracking?.policy?.leftForeground(activity)
         }
 
         private fun startTracking(): Tracking? {
@@ -202,7 +230,7 @@ internal object LocationAutomationHooks {
         }
 
         private inner class Tracking(val context: Context) : BroadcastReceiver() {
-            val policy = LocationAutomation(handler, ::setIfNeeded,
+            val policy = LocationAutomation(handler, block = { setIfNeeded(false) },
                 acquire = { acquire(context) }, release = { release(context, it) }) {
                 if (tracking === this) stopTracking()
             }

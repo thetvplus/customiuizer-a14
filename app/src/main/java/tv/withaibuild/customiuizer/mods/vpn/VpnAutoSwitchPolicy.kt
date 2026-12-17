@@ -61,9 +61,9 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
     fun resumed(pkg: String, user: Int, taskId: Int, taskOwner: Any): Boolean {
         if (!options.configured || user != 0 || taskId < 0 || pkg !in options.apps) return false
         val key = TaskKey(taskId, pkg)
-        val retry = blocked == Status.FAILED
+        val retry = blocked == Status.FAILED || blocked == Status.UNAVAILABLE
         if (retry) blocked = null
-        if (tasks[key] === taskOwner) return retry || status == Status.UNAVAILABLE
+        if (tasks[key] === taskOwner) return retry || (blocked == null && status == Status.UNAVAILABLE)
         tasks.entries.removeIf { it.key.id == taskId && it.value !== taskOwner }
         if (tasks.size >= Settings.MAX_TASKS && key !in tasks) {
             // Unknown live tasks must never cause a premature automatic disconnect.
@@ -91,7 +91,11 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
     fun evaluate(snapshot: Snapshot, now: Long): Action {
         if (!snapshot.known) {
             if (pendingUntil > 0 && now >= pendingUntil) startFailed()
-            else status = Status.UNAVAILABLE
+            else {
+                // An unknown first read may hide a manual connection. A later disconnect is not a trigger.
+                if (hasTasks && owned == null && pendingUntil == 0L && blocked == null) blocked = Status.UNAVAILABLE
+                status = Status.UNAVAILABLE
+            }
             return Action.NONE
         }
         if (snapshot.protected) {

@@ -426,6 +426,7 @@
     <string name="launcher_folderwidth_title">Sử dụng toàn bộ chiều rộng của thư mục</string>
     <string name="launcher_folderspace_title">Giảm khoảng cách cạnh</string>
     <string name="launcher_disable_log_title">Chặn thu thập dữ liệu</string>
+    <string name="launcher_disable_log_summ">Khởi động lại trình khởi chạy sau khi thay đổi tùy chọn này. Khi tắt, trình khởi chạy sẽ dùng lại cài đặt thống kê ban đầu.</string>
     <string name="launcher_fixanim_title">Sửa hoạt ảnh</string>
     <string name="launcher_fixanim_summ">Áp dụng tỷ lệ thời lượng giá trị hoạt ảnh cho một số hoạt ảnh của trình khởi chạy</string>
     <string name="launcher_fixlaunch_title">Sửa thông tin ứng dụng</string>

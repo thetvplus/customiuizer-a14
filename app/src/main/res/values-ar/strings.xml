@@ -444,7 +444,8 @@
     <string name="launcher_folder_cols_title">عدد الأعمدة في المجلدات</string>
     <string name="launcher_folderwidth_title">استخدم عرض المجلد بأكمله</string>
     <string name="launcher_folderspace_title">خفض الحشو الجانبي</string>
-    <string name="launcher_disable_log_title">عطّل</string>
+    <string name="launcher_disable_log_title">تعطيل إحصاءات استخدام الشاشة الرئيسية</string>
+    <string name="launcher_disable_log_summ">أعد تشغيل مشغّل الشاشة الرئيسية بعد تغيير هذا الخيار. عند إيقافه، تعود إعدادات إحصاءات الاستخدام الأصلية للمشغّل.</string>
     <string name="launcher_fixanim_title">إصلاح الرسوم المتحركة</string>
     <string name="launcher_fixanim_summ">اجعل الرسوم المتحركة الربيعية المدعومة تتبع مقياس مدة النظام. أعد تشغيل القاذفة بعد تغيير هذا الخيار.</string>
     <string name="launcher_fixlaunch_title">اضبط معلومات التطبيق</string>

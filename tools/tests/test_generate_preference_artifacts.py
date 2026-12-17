@@ -271,9 +271,10 @@ class GeneratePreferenceArtifactsTest(unittest.TestCase):
             self.assertEqual(expected, actual)
             self.assertEqual([child.get(ANDROID_TITLE) for child in source],
                              [child.get(ANDROID_TITLE) for child in selector])
-            sections = list(selector)
-            self.assertTrue(all((child.tag == PREFERENCE_CATEGORY and len(child)) or
-                                child.get(ANDROID_KEY) in EXPECTED_SPLITS for child in sections))
+            # A bare directory row renders as a separate card without an outer heading or group spacing.
+            for section in selector:
+                self.assertEqual(PREFERENCE_CATEGORY, section.tag, section.get(ANDROID_KEY))
+                self.assertTrue(section.get(ANDROID_TITLE) and len(section), category)
 
     def test_search_index_matches_page_ownership_sections_and_adapter_order(self) -> None:
         entries = _generated_search_entries(ET.parse(self.xml_dir / "mod_search_index.xml").getroot())

@@ -8,11 +8,14 @@ English | [简体中文](CHANGELOG.md)
 
 - If Auto VPN cannot read the connection state, the client rejects a start, or the request times out, switching back to the same trigger app retries the connection. A manual disconnect still pauses automation until you remove all trigger apps from Recents and reopen one.
 - A temporary failure to read VPN state preserves the existing connection and disconnection deadlines. Client mode keeps working if the system VPN profile store is unavailable.
-- If a Wi-Fi rule cannot read VPN state before its first connection, it can retry on the next valid state change. A manual disconnect stops further attempts for that scene.
+- Wi-Fi rules recognize manual VPN disconnections and switches on the same network. If the first state check fails, a VPN notification alone cannot trigger a reconnect.
+- Auto Location counts time already elapsed when you change a pending delay. Leaving a blocklisted app or disabling automation cancels a pending location shutdown.
+- The Launcher page now groups Compatibility & fixes under a heading with consistent spacing. Turning off the animation or app info fix restores normal launcher handling. The launcher also handles the click if both app info screens fail to open.
+- Disable analytics now follows its displayed default on Xiaomi Launcher. Restart the launcher after changing it. POCO Launcher users can opt into the animation and app info fixes independently.
 
 ### Engineering notes
 
-- Added a DexSQL query for foreground transitions, task removal, VPN sessions and system profiles. Auto VPN releases its runtime listener once there are no tasks or sessions to manage.
+- Added DexSQL queries for foreground transitions, task removal, VPN sessions, location settings, network callbacks and launcher call sites. Auto VPN releases its runtime listener once there are no tasks or sessions to manage.
 - Aligned the Kotlin language and API levels with 2.5. Updated Gradle to 9.9.4, Python to 3.15.3 and PyYAML to 6.0.5. Fixed Windows tests dropping empty Git environment variables during cleanup.
 
 ## r2612.5 — 2026-12-15

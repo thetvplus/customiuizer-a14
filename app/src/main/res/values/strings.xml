@@ -474,6 +474,7 @@
     <string name="launcher_folderwidth_title">Use entire folder\'s width</string>
     <string name="launcher_folderspace_title">Reduce side padding</string>
     <string name="launcher_disable_log_title">Disable analytics</string>
+    <string name="launcher_disable_log_summ">Restart the launcher after changing this option. Turning it off restores the launcher’s own analytics settings.</string>
     <string name="launcher_fixanim_title">Fix animation</string>
     <string name="launcher_fixanim_summ">Make supported launcher spring animations follow the system Animator duration scale. Restart the launcher after changing this option.</string>
     <string name="launcher_fixlaunch_title">Fix app info</string>

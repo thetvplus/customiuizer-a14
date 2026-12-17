@@ -396,7 +396,8 @@
     <string name="launcher_folder_cols_title">Número de columnas en carpetas</string>
     <string name="launcher_folderwidth_title">Usar todo el ancho de la carpeta</string>
     <string name="launcher_folderspace_title">Reducir el tamaño de la separación</string>
-    <string name="launcher_disable_log_title">Deshabilitar analíticos</string>
+    <string name="launcher_disable_log_title">Desactivar las estadísticas de uso del lanzador</string>
+    <string name="launcher_disable_log_summ">Reinicia el lanzador después de cambiar esta opción. Al desactivarla, se restablecen los ajustes de estadísticas del lanzador.</string>
     <string name="launcher_fixanim_title">Corregir animación</string>
     <string name="launcher_fixanim_summ">Aplicar valores de duración de escala de animador a algunas animaciones de pantalla de inicio</string>
     <string name="launcher_fixlaunch_title">Corregir info de la app</string>
@@ -681,7 +682,7 @@
     <string name="notselected">No seleccionado</string>
     <string name="warning">¡Atención!</string>
     <string name="soft_reboot">Reinicio rápido</string>
-    <string name="restart_launcher">Reiniciar navegador</string>
+    <string name="restart_launcher">Reiniciar el lanzador</string>
     <string name="restart_systemui">Reiniciar SystemUI</string>
     <string name="restart_securitycenter">Reiniciar centro de seguridad</string>
     <string name="backup_restore">Administrar ajustes</string>
