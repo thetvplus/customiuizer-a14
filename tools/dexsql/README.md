@@ -9,7 +9,7 @@
 | 文件 | 输入 | 用途 |
 | --- | --- | --- |
 | `definition_sources.sql` | 宿主、插件 / split、必要 boot framework | 统一记录 DEX 定义来源；跨目标比较使用完整描述符和样本哈希，不比较局部索引。 |
-| `app_behavior_contract.sql` | services.jar / framework.jar | 按应用旋转、窗口亮度和媒体音量记忆。解码主屏配置重算、亮度覆盖重建及音频焦点交接，核对关闭后的系统处理和输出切换。 |
+| `app_behavior_contract.sql` | services.jar / miui-services.jar / framework.jar | 按应用旋转、窗口亮度和媒体音量记忆。解码主屏配置重算、手动亮度记录的创建与清理及音频焦点交接，核对关闭后的系统处理和输出切换。 |
 | `automation_contract.sql` | services.jar / framework.jar / SettingsProvider.apk / framework-connectivity.jar | VPN、定位和 Wi-Fi 自动化。核对前台切换、最近任务移除、定位设置行 ID 和网络回调顺序。对照 IKEv2 失败与正常退出时的会话清理，不能只用 runner 是否存在判断连接状态。联网框架以设备实际加载的 APEX 为准，缺失时保留待验。 |
 | `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 更新提醒与安装就绪状态、服务批量切换、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对系统更新入口、服务声明与默认状态。 |
 | `apk_hook_api_definitions.sql` | 最终 R8 模块 APK | 应为零行：检查 compileOnly Hook API 未被打包，Service SDK 不在禁止范围。 |

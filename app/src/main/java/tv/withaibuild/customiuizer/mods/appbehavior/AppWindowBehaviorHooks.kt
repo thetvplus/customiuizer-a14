@@ -62,7 +62,7 @@ internal object AppWindowBehaviorHooks {
                             target = cfg.brightness(pkg, info.name, params.screenBrightness)
                             params
                         } ?: return chain.proceed()
-                        return withBrightness(attrs, target) { chain.proceed() }
+                        return withBrightness(attrs, target, chain.thisObject, access.brightnessOverride) { chain.proceed() }
                     }
                 })))
             }
@@ -88,10 +88,22 @@ internal object AppWindowBehaviorHooks {
         })
     }
 
-    internal inline fun <T> withBrightness(attrs: WindowManager.LayoutParams, target: Float, block: () -> T): T {
+    internal inline fun <T> withBrightness(
+        attrs: WindowManager.LayoutParams, target: Float, root: Any?, brightnessOverride: Field?, block: () -> T,
+    ): T {
         val raw = attrs.screenBrightness
         if (raw == target) return block()
-        // The native method runs under the WM global lock. Never leave the app's request altered.
+        if (raw >= 0f && target >= 0f && root != null && brightnessOverride != null) {
+            // HyperOS compares the real request with the user's manual adjustment. Only change
+            // the result if this window won the previously unclaimed override under the WM lock.
+            val unclaimed = ModuleHelper.guarded(false) { brightnessOverride.getFloat(root).isNaN() }
+            val result = block()
+            if (unclaimed) ModuleHelper.guarded {
+                if (brightnessOverride.getFloat(root) == raw) brightnessOverride.setFloat(root, target)
+            }
+            return result
+        }
+        // Adding or suppressing a request must go through the native visibility and ordering checks.
         attrs.screenBrightness = target
         try { return block() } finally { attrs.screenBrightness = raw }
     }
@@ -134,6 +146,7 @@ internal object AppWindowBehaviorHooks {
         private val display = common.display
         val activity = if (rotation) null else field(checkNotNull(window), "mActivityRecord")
         val attrs = if (rotation) null else field(checkNotNull(window), "mAttrs")
+        val brightnessOverride = root?.let { XposedHelpers.findFieldIfExists(it, "mScreenBrightnessOverride") }
         val orientation = if (rotation) method(record, "getOrientation", Int::class.javaPrimitiveType!!) else null
         val handleWindow = if (rotation) null else method(checkNotNull(root), "handleNotObscuredLocked", checkNotNull(window), Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!)
         fun eligible(value: Any): Boolean = user.getInt(value) == 0 && display.invoke(value) == 0 && multi.invoke(value) == false

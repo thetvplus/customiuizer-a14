@@ -40,7 +40,8 @@ class AppWindowAccessIsolationTest {
             sources["DisplayContent"] = "public int pendingLayoutChanges = 4;"
         } else {
             sources["WindowState"] = "public Object mActivityRecord; public Object mAttrs;"
-            sources["RootWindowContainer"] = "public boolean handleNotObscuredLocked(WindowState w, boolean a, boolean b){return true;}"
+            sources["RootWindowContainer"] = "public float mScreenBrightnessOverride = Float.NaN;" +
+                "public boolean handleNotObscuredLocked(WindowState w, boolean a, boolean b){return true;}"
         }
         val files = sources.map { (name, body) ->
             directory.resolve("$name.java").apply {
@@ -83,7 +84,7 @@ class AppWindowAccessIsolationTest {
             .apply { isAccessible = true }
         val access = constructor.newInstance(loader, rotationOnly, common)
         assertEquals(rotationOnly, type.getDeclaredField("orientation").apply { isAccessible = true }.get(access) != null)
-        for (name in listOf("activity", "attrs", "handleWindow", "info"))
+        for (name in listOf("activity", "attrs", "handleWindow", "info", "brightnessOverride"))
             assertEquals(!rotationOnly, type.getDeclaredField(name).apply { isAccessible = true }.get(access) != null)
         val failure = assertThrows(InvocationTargetException::class.java) { constructor.newInstance(loader, !rotationOnly, common) }
         assertTrue(failure.cause is ReflectiveOperationException)
