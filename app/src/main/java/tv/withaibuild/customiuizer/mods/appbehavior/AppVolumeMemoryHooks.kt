@@ -87,7 +87,7 @@ internal object AppVolumeMemoryHooks {
     }
 
     private class VolumeRuntime(loader: ClassLoader, private val service: Class<*>, private val handler: Handler) {
-        private val getService = AppWindowBehaviorHooks.method(Class.forName("android.os.ServiceManager", false, loader), "getService", String::class.java)
+        private val getService = XposedHelpers.findMethodExact("android.os.ServiceManager", loader, "getService", String::class.java)
         private val deviceForStream = AppWindowBehaviorHooks.method(service, "getDeviceForStream", Int::class.javaPrimitiveType!!)
         private val currentUser = AppWindowBehaviorHooks.method(android.app.ActivityManager::class.java, "getCurrentUser")
         private val playback = Class.forName("android.media.AudioPlaybackConfiguration", false, loader)

@@ -118,7 +118,7 @@ internal object AppWindowBehaviorHooks {
         val display = method(record, "getDisplayId")
         private val globalLock = field(wmClass, "mGlobalLock")
         private val traverse = method(wmClass, "requestTraversal")
-        private val getService = method(Class.forName("android.os.ServiceManager", false, loader), "getService", String::class.java)
+        private val getService = XposedHelpers.findMethodExact("android.os.ServiceManager", loader, "getService", String::class.java)
 
         fun refresh(rotate: Boolean) {
             // A newly selected foreground app may never have matched either hook.
