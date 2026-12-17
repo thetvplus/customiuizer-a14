@@ -81,14 +81,21 @@ class ProcessMatrixEligibilityTest(unittest.TestCase):
         cls.matrix = json.loads(MATRIX.read_text(encoding="utf-8"))
         cls.rows = {row["featureIdName"]: row for row in cls.matrix["features"]}
 
-    def test_poco_folder_blur_is_scoped_without_broad_launcher_routing(self):
+    def test_poco_only_shares_verified_launcher_fixes_and_keeps_separate_deck_and_blur(self):
         poco = "com.mi.android.globallauncher"
         self.assertIn(poco, self.matrix["scope"])
         self.assertNotIn(poco, self.matrix["routing"])
-        row = self.rows["poco_folder_icon_blur"]
-        self.assertEqual(poco, row["allowedProcess"])
-        self.assertEqual("APPLICATION_ATTACHED", row["phase"])
-        self.assertEqual("GenericAppFeatures", row["installer"])
+        for name in ("poco_folder_icon_blur", "poco_recents_deck"):
+            row = self.rows[name]
+            self.assertEqual(poco, row["allowedProcess"])
+            self.assertEqual("APPLICATION_ATTACHED", row["phase"])
+            self.assertEqual("GenericAppFeatures", row["installer"])
+        shared = {name for name, row in self.rows.items()
+                  if row["target"] == "LAUNCHER" and poco in row["allowedProcess"].split("; ")}
+        self.assertEqual({"launcher_fix_app_info_launch", "launcher_fix_anim"}, shared)
+        for name in shared:
+            self.assertEqual({"com.miui.home", poco}, set(self.rows[name]["allowedProcess"].split("; ")))
+        self.assertEqual("com.miui.home", self.rows["launcher_disable_log"]["allowedProcess"])
         self.assertEqual("com.miui.home", self.rows["launcher_folder_icon_blur"]["allowedProcess"])
 
     def test_status_bar_height_matches_its_resource_package_allowlist(self):

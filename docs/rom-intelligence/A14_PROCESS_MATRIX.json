@@ -1933,7 +1933,7 @@
       "phase": "PACKAGE_READY",
       "installer": "LauncherPackageReadyFeatures",
       "installHook": "Launcher.DisableLauncherLogHook(lpparam)",
-      "enableCondition": "prefs.getBoolean(\"launcher_disable_log\")",
+      "enableCondition": "prefs.getBoolean(\"launcher_disable_log\", true)",
       "allowedProcess": "com.miui.home",
       "deniedProcess": "third-party launchers (unless selected app sets)"
     },
@@ -2207,8 +2207,8 @@
       "installer": "LauncherPostAttachFeatures",
       "installHook": "Launcher.FixAppInfoLaunchHook(lpparam)",
       "enableCondition": "prefs.getBoolean(\"launcher_fixlaunch\")",
-      "allowedProcess": "com.miui.home",
-      "deniedProcess": "third-party launchers (unless selected app sets)"
+      "allowedProcess": "com.miui.home; com.mi.android.globallauncher",
+      "deniedProcess": "secondary processes; other launchers"
     },
     {
       "featureIdInt": 176,
@@ -2376,8 +2376,8 @@
       "installer": "LauncherPostAttachFeatures",
       "installHook": "LauncherAnimationHooks.FixAnimHook(lpparam)",
       "enableCondition": "prefs.getBoolean(\"launcher_fixanim\")",
-      "allowedProcess": "com.miui.home",
-      "deniedProcess": "third-party launchers (unless selected app sets)"
+      "allowedProcess": "com.miui.home; com.mi.android.globallauncher",
+      "deniedProcess": "secondary processes; other launchers"
     },
     {
       "featureIdInt": 189,
@@ -3311,7 +3311,7 @@
       "phase": "APPLICATION_ATTACHED",
       "installer": "GenericAppFeatures",
       "installHook": "LauncherFolderIconBlur.installPoco(lpparam.classLoader, attachedVersion(), checkNotNull(applicationContext))",
-      "enableCondition": "packageName == \"com.mi.android.globallauncher\" && prefs.getBoolean(\"launcher_folder_icon_blur\")",
+      "enableCondition": "packageName == POCO_LAUNCHER && prefs.getBoolean(\"launcher_folder_icon_blur\")",
       "allowedProcess": "com.mi.android.globallauncher",
       "deniedProcess": "secondary processes; other Launcher features"
     },
@@ -3402,9 +3402,9 @@
       "phase": "APPLICATION_ATTACHED",
       "installer": "GenericAppFeatures",
       "installHook": "tv.withaibuild.customiuizer.mods.recents.IosRecentsDeckHooks.install(lpparam, mPrefs)",
-      "enableCondition": "packageName == \"com.mi.android.globallauncher\" && prefs.getBoolean(\"system_recents_ios18_deck\")",
-      "allowedProcess": "com.miui.home + selected packages",
-      "deniedProcess": ""
+      "enableCondition": "packageName == POCO_LAUNCHER && prefs.getBoolean(\"system_recents_ios18_deck\")",
+      "allowedProcess": "com.mi.android.globallauncher",
+      "deniedProcess": "secondary processes; other Launcher features"
     },
     {
       "featureIdInt": 270,

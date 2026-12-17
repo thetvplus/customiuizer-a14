@@ -182,6 +182,8 @@ def map_processes(target: str, installer_base: str, pref: str, install_hook: str
     if target == "SYSTEM_UI":
         return ["com.android.systemui"], ["miui.systemui.plugin (ClassLoader extracted at runtime)"]
     if target == "LAUNCHER":
+        if installer_base == "LauncherPostAttachFeatures" and pref in {"launcher_fixanim", "launcher_fixlaunch"}:
+            return ["com.miui.home", "com.mi.android.globallauncher"], ["secondary processes", "other launchers"]
         return ["com.miui.home"], ["third-party launchers (unless selected app sets)"]
     if target == "SYSTEM_PACKAGE":
         if installer_base == "SecurityCenterFeatures":
@@ -230,7 +232,7 @@ def map_processes(target: str, installer_base: str, pref: str, install_hook: str
                 "com.tencent.wetype",
             ], ["packages outside scope.list (no callback with static scope)"]
         if installer_base == "GenericAppFeatures":
-            if pref == "launcher_folder_icon_blur":
+            if pref in {"launcher_folder_icon_blur", "system_recents_ios18_deck"}:
                 return ["com.mi.android.globallauncher"], ["secondary processes; other Launcher features"]
             return ["com.miui.home + selected packages"], []
         if installer_base == "AndroidPackageFeatures":
