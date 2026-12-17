@@ -6,6 +6,9 @@ English | [简体中文](CHANGELOG.md)
 
 ### User changes
 
+- After the initial restart, editing per-app rotation or brightness lists or disabling a rule refreshes the current window. Turning off the rotation allowlist lets Android read the foreground app’s requested orientation again.
+- The brightness editor and Android now use the same list of up to 256 apps. When all slots are full, saving a new level replaces one entry for an app outside the current list.
+- Switching audio outputs during a player handoff preserves the new output’s volume. Disabling volume memory or removing the app from its list cancels pending restores.
 - If Auto VPN cannot read the connection state, the client rejects a start, or the request times out, switching back to the same trigger app retries the connection. A manual disconnect still pauses automation until you remove all trigger apps from Recents and reopen one.
 - A temporary failure to read VPN state preserves the existing connection and disconnection deadlines. Client mode keeps working if the system VPN profile store is unavailable.
 - When Android reports an IKEv2 failure, Auto VPN releases its own failed session. Return to a trigger app to retry. Changing targets after a manual disconnect keeps automation paused.

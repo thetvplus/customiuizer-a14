@@ -36,28 +36,43 @@ internal data class AppBehaviorPolicy(
 
     companion object {
         const val PREFIX = "system_appbehavior_"
+        const val MAX_APPS = 256
+        const val MAX_LEVEL_CHARS = MAX_APPS * (255 + 5) - 1 // package=100; without a trailing separator
+
+        fun brightnessApps(apps: Set<*>): List<String> = apps.asSequence().filterIsInstance<String>()
+            .filter { it.length in 1..255 }.sorted().take(MAX_APPS).toList()
+
         fun volumeApps(prefs: PrefMap) = selectedApps(prefs.getAll(), "volume")
 
         private fun selectedApps(snapshot: Map<String, Any>, name: String): Set<String> {
             if (snapshot[PREFIX + name] != true) return emptySet()
             @Suppress("UNCHECKED_CAST")
             val apps = snapshot[PREFIX + name + "_apps"] as? Set<String> ?: return emptySet()
-            return apps.take(256).toSet()
+            if (apps.size <= MAX_APPS) return apps.toSet()
+            return if (name == "brightness") brightnessApps(apps).toSet() else apps.take(MAX_APPS).toSet()
         }
 
-        fun read(prefs: PrefMap): AppBehaviorPolicy {
+        fun read(prefs: PrefMap, rotationInstalled: Boolean = true, brightnessInstalled: Boolean = true): AppBehaviorPolicy {
             val values = prefs.getAll()
-            return AppBehaviorPolicy(selectedApps(values, "rotation"), selectedApps(values, "brightness"),
-                decodeLevels((values[PREFIX + "brightness_values"] as? String).orEmpty()), selectedApps(values, "block"),
-                (values[PREFIX + "block_limit"] as? Int ?: 0).coerceIn(0, 100),
-                (values[PREFIX + "exceptions"] as? String).orEmpty().take(32768).split(',', '\n').asSequence()
-                    .map(String::trim).filter { '/' in it }.take(128).toSet())
+            val rotation = if (rotationInstalled) selectedApps(values, "rotation") else emptySet()
+            if (!brightnessInstalled) return AppBehaviorPolicy(rotation)
+            val brightness = selectedApps(values, "brightness")
+            val blocked = selectedApps(values, "block")
+            if (brightness.isEmpty() && blocked.isEmpty()) return AppBehaviorPolicy(rotation)
+            return AppBehaviorPolicy(
+                rotation, brightness,
+                levels = if (brightness.isEmpty()) emptyMap() else decodeLevels((values[PREFIX + "brightness_values"] as? String).orEmpty()),
+                blocked = blocked,
+                limit = if (blocked.isEmpty()) 0 else (values[PREFIX + "block_limit"] as? Int ?: 0).coerceIn(0, 100),
+                exceptions = (values[PREFIX + "exceptions"] as? String).orEmpty().take(32768).split(',', '\n').asSequence()
+                    .map(String::trim).filter { '/' in it }.take(128).toSet(),
+            )
         }
 
-        fun decodeLevels(value: String): Map<String, Int> = value.take(32768).split(';').asSequence()
-            .take(256).mapNotNull { entry ->
+        fun decodeLevels(value: String): Map<String, Int> = value.take(MAX_LEVEL_CHARS).splitToSequence(';')
+            .take(MAX_APPS).mapNotNull { entry ->
                 val at = entry.indexOf('=')
-                if (at <= 0) return@mapNotNull null
+                if (at !in 1..255) return@mapNotNull null
                 val level = entry.substring(at + 1).toIntOrNull()?.takeIf { it in 1..100 } ?: return@mapNotNull null
                 entry.substring(0, at) to level
             }.toMap()

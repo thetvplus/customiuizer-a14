@@ -80,9 +80,8 @@ internal object AppVolumeMemoryHooks {
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) {
                 if (key != null && key != AppBehaviorPolicy.PREFIX + "volume" && key != AppBehaviorPolicy.PREFIX + "volume_apps") return
-                handler.post { ModuleHelper.guarded {
-                    session.configure(AppBehaviorPolicy.volumeApps(MainModule.mPrefs))
-                } }
+                // Revoke the owner here, before an already queued restore can run.
+                session.configure(AppBehaviorPolicy.volumeApps(MainModule.mPrefs))
             }
         })
     }
@@ -122,18 +121,18 @@ internal object AppVolumeMemoryHooks {
                 (it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA || it.audioAttributes.usage == AudioAttributes.USAGE_GAME)
         }
 
-        fun restore(target: VolumeFocusSession.Owner, retry: Boolean = true): Unit = identity {
+        fun restore(target: VolumeFocusSession.Owner, retryRoute: Int = 0): Unit = identity {
             if (!session.canRestore(target) || !ready(target)) return@identity
+            val route = deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) as Int
+            if (route == 0 || (retryRoute != 0 && route != retryRoute)) return@identity
+            val saved = memory.get(target.pkg, route) ?: return@identity
             // Native multi-audio focus may allow several media owners. Leave their shared stream alone.
             if (otherMedia(target)) {
-                // Allow one finite focus handoff; never keep checking background playback.
-                if (retry) handler.postDelayed({ ModuleHelper.guarded { restore(target, false) } }, 250L)
+                // A focus handoff may finish late. A different output keeps its native volume.
+                if (retryRoute == 0) handler.postDelayed({ ModuleHelper.guarded { restore(target, route) } }, 250L)
                 return@identity
             }
             val am = manager ?: return@identity
-            val route = deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) as Int
-            if (route == 0) return@identity
-            val saved = memory.get(target.pkg, route) ?: return@identity
             val actual = am.getStreamVolume(AudioManager.STREAM_MUSIC)
             val level = saved.coerceIn(am.getStreamMinVolume(AudioManager.STREAM_MUSIC), am.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
             if (level != actual && deviceForStream.invoke(audio, AudioManager.STREAM_MUSIC) == route &&

@@ -90,6 +90,25 @@ class CommittedAutomationPreferencesTest {
         assertEquals(256, (snapshot["pref_key_system_appbehavior_volume_apps"] as Set<*>).size)
     }
 
+    @Test fun brightnessEditorAndBothPublicationPathsKeepTheSameAppsAndWholeLevels() {
+        val key = "pref_key_system_appbehavior_brightness"
+        val apps = (0..256).map { "sample." + "a".repeat(245) + it.toString().padStart(3, '0') }
+        val edited = apps.take(256)
+        val committed = FakeSharedPreferences().apply {
+            put(key, true)
+            put(key + "_apps", apps.reversed().toSet())
+            put(key + "_values", edited.joinToString(";") { "$it=100" })
+        }
+        for (values in listOf(committed.all, read(committed))) {
+            val prefs = PrefMap().apply { replaceSnapshot(values) }
+            val policy = AppBehaviorPolicy.read(prefs)
+            assertTrue(edited.first() in policy.brightness)
+            assertFalse(apps.last() in policy.brightness)
+            assertEquals(256, policy.levels.size)
+            assertEquals(100, policy.levels[edited.last()])
+        }
+    }
+
     @Test fun committedLocationRulesReplaceStaleValuesBeforeObserversRun() {
         val prefix = "pref_key_system_locationauto_"
         val stale = FakeSharedPreferences().apply {

@@ -2,6 +2,7 @@ package tv.withaibuild.customiuizer.utils
 
 import android.content.SharedPreferences
 import android.os.Bundle
+import tv.withaibuild.customiuizer.mods.appbehavior.AppBehaviorPolicy
 import tv.withaibuild.customiuizer.mods.locationauto.LocationAutomationOptions
 
 /** Fixed cold bridge for system_server frameworks that acknowledge writes but cache old values. */
@@ -44,8 +45,15 @@ internal object CommittedAutomationPreferences {
                 when (default) {
                     is Boolean -> putBoolean(name, value as Boolean)
                     is Int -> putInt(name, value as Int)
-                    is String -> putString(name, (value as String).take(65537))
-                    else -> putStringArrayList(name, ArrayList((value as Set<*>).take(256).filterIsInstance<String>().filter { it.length <= 255 }))
+                    is String -> putString(name, (value as String).take(
+                        if (name == APP + "brightness_values") AppBehaviorPolicy.MAX_LEVEL_CHARS else 65537))
+                    else -> {
+                        val apps = value as Set<*>
+                        val names = if (name == APP + "brightness_apps" && apps.size > AppBehaviorPolicy.MAX_APPS)
+                            AppBehaviorPolicy.brightnessApps(apps)
+                        else apps.take(256).filterIsInstance<String>().filter { it.length <= 255 }
+                        putStringArrayList(name, ArrayList(names))
+                    }
                 }
             }
         }
