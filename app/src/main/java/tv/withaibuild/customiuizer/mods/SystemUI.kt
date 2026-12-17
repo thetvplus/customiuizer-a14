@@ -1,10 +1,11 @@
 package tv.withaibuild.customiuizer.mods
 
+import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
-import tv.withaibuild.customiuizer.MainModule
-import io.github.libxposed.api.XposedInterface
+import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import java.lang.reflect.Modifier
 
 /**
  * SystemUI hooks that belong to no larger surface.
@@ -14,14 +15,6 @@ import io.github.libxposed.api.XposedInterface
  * menu and the charge animation; neither surface shares runtime state.
  */
 object SystemUI {
-    @Volatile private var chargeAnimationOption = 1
-    private val chargeObserver = object : ModuleHelper.PreferenceObserver {
-        override fun onChange(key: String?) {
-            if (key == null || key == "system_nolightuponcharges")
-                chargeAnimationOption = MainModule.mPrefs.getStringAsInt("system_nolightuponcharges", 1)
-        }
-    }
-
     @JvmStatic
     fun ExtendedPowerMenuHook(lpparam: PackageReadyParam) {
         ExtendedPowerMenu.install(lpparam.classLoader)
@@ -29,15 +22,18 @@ object SystemUI {
 
     @JvmStatic
     fun NoLightUpOnChargeHook(lpparam: PackageReadyParam) {
-        chargeObserver.onChange(null)
-        ModuleHelper.observePreferenceChange(chargeObserver, this)
-        ModuleHelper.findAndHookMethod("com.miui.charge.MiuiChargeController", lpparam.classLoader,
-            "shouldShowChargeAnim", chargeAnimationHook { chargeAnimationOption })
+        SystemDisplayHooks.installDisplaySnapshot()
+        // shouldShowChargeAnim() also gates unplug and sleep cleanup. Leave those paths intact.
+        val show = XposedHelpers.findMethodExact(
+            "com.miui.charge.MiuiChargeController", lpparam.classLoader, "showChargeAnimation", Integer.TYPE
+        )
+        require(!Modifier.isStatic(show.modifiers) && show.returnType == Void.TYPE)
+        checkNotNull(ModuleHelper.hookMethod(show, chargeAnimationHook()))
     }
 
-    internal fun chargeAnimationHook(option: () -> Int) = object : MethodHook() {
+    internal fun chargeAnimationHook() = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
-            return if (option() in 2..3) false else chain.proceed()
+            return if (SystemDisplayHooks.hideChargeAnimation) null else chain.proceed()
         }
     }
 }

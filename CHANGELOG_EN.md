@@ -6,6 +6,9 @@ English | [简体中文](CHANGELOG.md)
 
 ### User changes
 
+- Fixed screen-off animation timing and the percentage of the timeout spent dimmed. Selecting the default restores system timing on the next animation or timeout calculation.
+- Brightness limits now apply only to automatic suggestions. Manual brightness, doze and thermal limits stay under system control. Turning the feature off also restores native response times. The separate reset option waits for the screen to turn off.
+- Hiding the charging animation preserves unplug and sleep cleanup. Choosing the default duration restores the timeout the system selects for each charging session.
 - Turning off either menu filter restores the system results the next time you open that menu. Explicit app targets and work profile queries are left alone.
 - The Dual Apps chooser now supports the main Xiaomi Security Core process (`com.miui.securitycore`). Enable this scope in your framework to use it. The chooser keeps the remaining option available for confirmation and never automatically opens the clone if both copies are hidden.
 - Cancelling the file type dialog in Open with no longer adds the app to the hidden list.

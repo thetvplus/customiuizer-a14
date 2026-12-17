@@ -48,7 +48,7 @@ class WindowBlurControllerTest {
 
     private fun module(disabled: Boolean) {
         MainModule.mPrefs.put("system_disable_window_blurs", disabled)
-        XposedHelpers.callMethod(SystemDisplayHooks, "refreshDisplaySnapshot")
+        SystemDisplayHooks.refreshDisplaySnapshot()
     }
     private fun apply(controller: NativeController) {
         XposedHelpers.callMethod(SystemDisplayHooks, "applyWindowBlurPolicy", controller)
@@ -56,7 +56,7 @@ class WindowBlurControllerTest {
     @After fun close() {
         Settings.Global.putString(context.contentResolver, "disable_window_blurs", savedSetting)
         MainModule.mPrefs.replaceSnapshot(saved)
-        XposedHelpers.callMethod(SystemDisplayHooks, "refreshDisplaySnapshot")
+        SystemDisplayHooks.refreshDisplaySnapshot()
     }
 
     @Test fun togglingModuleRestoresTheLatestDeveloperSettingWithoutWritingIt() {

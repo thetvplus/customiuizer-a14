@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import android.animation.ObjectAnimator
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -33,7 +34,7 @@ class PassiveFeatureBoundaryTest {
     @After fun tearDown() { MainModule.mPrefs.replaceSnapshot(saved); refresh() }
     private fun refresh() {
         LauncherLayoutHooks::class.java.getDeclaredMethod("refreshLayoutSnapshot").apply { isAccessible = true }.invoke(LauncherLayoutHooks)
-        SystemDisplayHooks::class.java.getDeclaredMethod("refreshDisplaySnapshot").apply { isAccessible = true }.invoke(SystemDisplayHooks)
+        SystemDisplayHooks.refreshDisplaySnapshot()
         SystemLockScreenHooks.refreshNoScreenLockSnapshot()
         Launcher::class.java.getDeclaredMethod("refreshRecentsBlurPreferences").apply { isAccessible = true }.invoke(Launcher)
         LauncherIconHooks.refreshIconStyleSnapshot()
@@ -73,28 +74,55 @@ class PassiveFeatureBoundaryTest {
             }
         }
     }
+    private fun displayPref(key: String, value: Any) {
+        MainModule.mPrefs.put(key, value)
+        SystemDisplayHooks.refreshDisplaySnapshot()
+    }
+    @Test fun screenOffDurationReturnsEachAnimatorToItsOwnLatestNativeValue() {
+        val key = "system_screenanim_duration"
+        val animator = ObjectAnimator.ofFloat(View(RuntimeEnvironment.getApplication()), View.ALPHA, 1f, 0f)
+        animator.duration = 100L
+        animator.addListener(SystemDisplayHooks.ScreenOffDuration())
+        displayPref(key, 350)
+        animator.start()
+        assertEquals(350L, animator.duration)
+        displayPref(key, 0)
+        animator.cancel()
+        assertEquals(100L, animator.duration)
+        animator.duration = 185L
+        animator.start()
+        assertEquals(185L, animator.duration)
+        animator.end()
+        displayPref(key, 500)
+        animator.start()
+        assertEquals(500L, animator.duration)
+        animator.duration = 240L
+        animator.end()
+        assertEquals(240L, animator.duration)
+    }
     class PowerState(@JvmField var mScreenState: Int = 2)
     class DisplayOwner {
         @JvmField var mUseAutoBrightness = true
         @JvmField var mPowerState = PowerState()
         @JvmField var mHandler = Handler(Looper.getMainLooper())
-        var readyReads = 0
-        fun readyToUpdateDisplayState(): Boolean { readyReads++; return true }
+        companion object { const val MSG_RESET_SHORT_MODEL = 271 }
     }
     @Test fun nestedScreenCallsKeepTheirOwnEligibilityAndController() {
-        val hook = SystemDisplayHooks.autoBrightnessScreenOffHook()
+        displayPref("system_autobrightness_reset_when_screenoff", true)
+        val hook = SystemDisplayHooks.ScreenOffReset(DisplayOwner::class.java)
         val outer = DisplayOwner(); val inner = DisplayOwner()
         val outerCall = Chain(outer, listOf(1, false), true, native = {
             hook.intercept(Chain(inner, listOf(2, false), true))
             outer.mPowerState.mScreenState = 1
         })
         assertEquals(true, hook.intercept(outerCall))
-        assertEquals(1, outerCall.calls); assertEquals(1, outer.readyReads); assertEquals(0, inner.readyReads)
-        assertTrue(outer.mHandler.hasMessages(255)); assertFalse(inner.mHandler.hasMessages(255))
-        outer.mHandler.removeMessages(255)
+        assertEquals(1, outerCall.calls)
+        assertTrue(outer.mHandler.hasMessages(271)); assertFalse(inner.mHandler.hasMessages(271))
+        outer.mHandler.removeMessages(271)
     }
     @Test fun unrelatedScreenEventsAndNativeFailuresDoNotRequestAnExtraUpdate() {
-        val hook = SystemDisplayHooks.autoBrightnessScreenOffHook()
+        displayPref("system_autobrightness_reset_when_screenoff", true)
+        val hook = SystemDisplayHooks.ScreenOffReset(DisplayOwner::class.java)
         for ((state, report) in listOf(2 to false, 1 to true)) {
             val chain = Chain(args = listOf(state, report), result = false)
             assertEquals(false, hook.intercept(chain)); assertEquals(0, chain.ownerReads)
@@ -103,24 +131,51 @@ class PassiveFeatureBoundaryTest {
         val failure = IllegalStateException("native transition rejected")
         val chain = Chain(owner, listOf(1, false), failure = failure)
         assertSame(failure, assertThrows(IllegalStateException::class.java) { hook.intercept(chain) })
-        assertEquals(0, owner.readyReads); assertFalse(owner.mHandler.hasMessages(255))
+        assertEquals(1, chain.calls); assertFalse(owner.mHandler.hasMessages(271))
     }
-    class DimOwner {
-        @JvmField var mMaximumScreenDimDurationConfig = 7000
-        @JvmField var mMaximumScreenDimRatioConfig = .2f
+    @Test fun onlyCompletedOffTransitionsWithResetStillEnabledCanPost() {
+        val key = "system_autobrightness_reset_when_screenoff"
+        val hook = SystemDisplayHooks.ScreenOffReset(DisplayOwner::class.java)
+        val owner = DisplayOwner()
+        val off = listOf(1, false)
+        val disabled = Chain(owner, off, true)
+        hook.intercept(disabled)
+        assertEquals(0, disabled.ownerReads)
+        displayPref(key, true)
+        hook.intercept(Chain(owner, off, true))
+        assertFalse(owner.mHandler.hasMessages(271))
+        owner.mUseAutoBrightness = false
+        hook.intercept(Chain(owner, off, true, native = { owner.mPowerState.mScreenState = 1 }))
+        owner.mUseAutoBrightness = true
+        hook.intercept(Chain(owner, off, true))
+        owner.mPowerState = PowerState()
+        hook.intercept(Chain(owner, off, true, native = { owner.mPowerState = PowerState(1) }))
+        assertFalse(owner.mHandler.hasMessages(271))
+        owner.mPowerState = PowerState()
+        hook.intercept(Chain(owner, off, true, native = {
+            owner.mPowerState.mScreenState = 1
+            displayPref(key, false)
+        }))
+        assertFalse(owner.mHandler.hasMessages(271))
     }
     @Test fun dimDefaultsUseTheCurrentNativeConfigurationAndFailuresDoNotMutateIt() {
-        val hook = SystemDisplayHooks.screenDimConfigurationHook(); val owner = DimOwner()
-        MainModule.mPrefs.put("system_dimtime", 80); refresh()
-        hook.intercept(Chain(owner))
-        assertEquals(600000, owner.mMaximumScreenDimDurationConfig); assertEquals(.8f, owner.mMaximumScreenDimRatioConfig)
-        MainModule.mPrefs.put("system_dimtime", 0); refresh()
-        hook.intercept(Chain(owner, native = { owner.mMaximumScreenDimDurationConfig = 9000; owner.mMaximumScreenDimRatioConfig = .3f }))
-        assertEquals(9000, owner.mMaximumScreenDimDurationConfig); assertEquals(.3f, owner.mMaximumScreenDimRatioConfig)
-        MainModule.mPrefs.put("system_dimtime", 90); refresh()
+        val hook = SystemDisplayHooks.screenDimDurationHook()
+        displayPref("system_dimtime", 80)
+        val timed = Chain(args = listOf(30_000L), result = 6_000L)
+        assertEquals(24_000L, hook.intercept(timed))
+        assertEquals(1, timed.calls)
+        assertEquals(0, timed.ownerReads)
+        assertEquals(600_000L, hook.intercept(Chain(args = listOf(Long.MAX_VALUE), result = 7_000L)))
+        assertEquals(7_000L, hook.intercept(Chain(args = listOf(-1L), result = 7_000L)))
+        displayPref("system_dimtime", 0)
+        val native = Chain(result = 9_000L)
+        assertEquals(9_000L, hook.intercept(native))
+        assertEquals(0, native.argReads)
+        displayPref("system_dimtime", 90)
         val failure = SecurityException("native")
-        assertSame(failure, assertThrows(SecurityException::class.java) { hook.intercept(Chain(owner, failure = failure)) })
-        assertEquals(9000, owner.mMaximumScreenDimDurationConfig); assertEquals(.3f, owner.mMaximumScreenDimRatioConfig)
+        val failed = Chain(failure = failure)
+        assertSame(failure, assertThrows(SecurityException::class.java) { hook.intercept(failed) })
+        assertEquals(1, failed.calls)
     }
     @Test fun appLockSkipsOnlyTheSelectedComponentAfterASuccessfulNativeDecision() {
         SystemLockScreenHooks.noScreenLockConfig = SystemLockScreenHooks.noScreenLockConfig.copy(skipActivities = setOf("example.app|example.app.Selected"))

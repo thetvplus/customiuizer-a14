@@ -189,7 +189,7 @@ internal class ChargeAnimationFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_chargeanimtime", 20) < 20
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_chargeanimtime", 20) in 3..19
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
@@ -2199,7 +2199,7 @@ internal class NoLightUpOnChargeSystemUiFeature(
     companion object {
         // Option 2 and 3 both suppress the charge animation. Option 3 still wakes natively.
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_nolightuponcharges", 1) > 1
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_nolightuponcharges", 1) in 2..3
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)

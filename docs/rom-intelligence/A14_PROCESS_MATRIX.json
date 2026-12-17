@@ -61,7 +61,7 @@
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
       "installHook": "SystemDisplayHooks.ScreenAnimHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_screenanim_duration\", 0) > 0",
+      "enableCondition": "prefs.getInt(\"system_screenanim_duration\", 0) in 1..1500",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },
@@ -87,7 +87,7 @@
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
       "installHook": "SystemDisplayHooks.ScreenDimTimeHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_dimtime\", 0) > 0",
+      "enableCondition": "prefs.getInt(\"system_dimtime\", 0) in 1..99",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },
@@ -711,7 +711,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemDisplayHooks.ChargeAnimationHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_chargeanimtime\", 20) < 20",
+      "enableCondition": "prefs.getInt(\"system_chargeanimtime\", 20) in 3..19",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -1816,7 +1816,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemUI.NoLightUpOnChargeHook(lpparam)",
-      "enableCondition": "prefs.getStringAsInt(\"system_nolightuponcharges\", 1) > 1",
+      "enableCondition": "prefs.getStringAsInt(\"system_nolightuponcharges\", 1) in 2..3",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },

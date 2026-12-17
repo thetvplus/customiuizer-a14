@@ -24,7 +24,7 @@ class PrefsProviderTest {
     @Test fun committedHeightIsRestrictedToSystemUidAndDoesNotInventAMissingMirror() {
         ShadowBinder.setCallingUid(10381)
         try {
-            for (method in listOf(PrefsProvider.COMMITTED_HEIGHT, PrefsProvider.COMMITTED_AUTOMATION,
+            for (method in listOf(PrefsProvider.COMMITTED_HEIGHT, PrefsProvider.COMMITTED_SYSTEM,
                 PrefsProvider.COMMITTED_WINDOW_BLUR))
                 assertThrows(SecurityException::class.java) { provider.call(method, null, null) }
             ShadowBinder.setCallingUid(1000)
@@ -32,7 +32,7 @@ class PrefsProviderTest {
             try {
                 AppHelper.remotePrefs = null
                 assertNull(provider.call(PrefsProvider.COMMITTED_HEIGHT, null, null))
-                assertNull(provider.call(PrefsProvider.COMMITTED_AUTOMATION, null, null))
+                assertNull(provider.call(PrefsProvider.COMMITTED_SYSTEM, null, null))
                 assertNull(provider.call(PrefsProvider.COMMITTED_WINDOW_BLUR, null, null))
             } finally { AppHelper.remotePrefs = previous }
         } finally { ShadowBinder.reset() }
@@ -80,6 +80,6 @@ class PrefsProviderTest {
         org.junit.Assert.assertEquals(permission, info.readPermission)
         org.junit.Assert.assertEquals(permission, info.writePermission)
         org.junit.Assert.assertEquals(PermissionInfo.PROTECTION_SIGNATURE,
-            pm.getPermissionInfo(permission, 0).protectionLevel and PermissionInfo.PROTECTION_MASK_BASE)
+            pm.getPermissionInfo(permission, 0).protection)
     }
 }

@@ -133,7 +133,7 @@ internal class ScreenAnimFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_screenanim_duration", 0) > 0
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_screenanim_duration", 0) in 1..1500
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
@@ -167,7 +167,7 @@ internal class ScreenDimTimeFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_dimtime", 0) > 0
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_dimtime", 0) in 1..99
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)

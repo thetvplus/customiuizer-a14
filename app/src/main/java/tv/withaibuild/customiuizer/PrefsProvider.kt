@@ -11,7 +11,7 @@ import android.os.Bundle
 import tv.withaibuild.customiuizer.mods.DualStatusBarHeight
 import tv.withaibuild.customiuizer.mods.utils.StatusBarHeightConfig
 import tv.withaibuild.customiuizer.utils.AppHelper
-import tv.withaibuild.customiuizer.utils.CommittedAutomationPreferences
+import tv.withaibuild.customiuizer.utils.CommittedSystemPreferences
 import java.io.FileNotFoundException
 import java.io.IOException
 
@@ -22,7 +22,8 @@ class PrefsProvider : ContentProvider() {
         const val COMMITTED_HEIGHT = "committed_statusbar_height"
         const val HEIGHT_DP = "height_dp"
         const val DUAL_HEIGHT_DIMENSIONS = "dual_height_dimensions"
-        const val COMMITTED_AUTOMATION = "committed_automation"
+        // Keep the wire name compatible with an already running system_server.
+        const val COMMITTED_SYSTEM = "committed_automation"
         const val COMMITTED_WINDOW_BLUR = "committed_window_blur"
         const val WINDOW_BLUR_DISABLED = "pref_key_system_disable_window_blurs"
     }
@@ -38,14 +39,14 @@ class PrefsProvider : ContentProvider() {
      * This provider stays non-exported and exposes no complete preference map.
      */
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
-        if (method != COMMITTED_HEIGHT && method != COMMITTED_AUTOMATION && method != COMMITTED_WINDOW_BLUR)
+        if (method != COMMITTED_HEIGHT && method != COMMITTED_SYSTEM && method != COMMITTED_WINDOW_BLUR)
             return super.call(method, arg, extras)
         if (Binder.getCallingUid() != 1000) throw SecurityException("System UID required")
         val remote = AppHelper.remotePrefs ?: return null
         if (method == COMMITTED_WINDOW_BLUR) return Bundle().apply {
             putBoolean(WINDOW_BLUR_DISABLED, remote.getBoolean(WINDOW_BLUR_DISABLED, false))
         }
-        if (method == COMMITTED_AUTOMATION) return CommittedAutomationPreferences.read(remote, arg)
+        if (method == COMMITTED_SYSTEM) return CommittedSystemPreferences.read(remote, arg)
         val dp = remote.getInt("pref_key_" + StatusBarHeightConfig.PREF_KEY, StatusBarHeightConfig.DEFAULT_SENTINEL)
         return Bundle().apply {
             if (dp in StatusBarHeightConfig.DEFAULT_SENTINEL..80) putInt(HEIGHT_DP, dp)
