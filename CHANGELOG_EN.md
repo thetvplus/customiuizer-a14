@@ -17,6 +17,7 @@ English | [简体中文](CHANGELOG.md)
 
 - Added DexSQL queries for foreground transitions, task removal, VPN sessions, location settings, network callbacks and launcher call sites. Auto VPN releases its runtime listener once there are no tasks or sessions to manage.
 - Aligned the Kotlin language and API levels with 2.5. Updated Gradle to 9.9.4, Python to 3.15.3 and PyYAML to 6.0.5. Fixed Windows tests dropping empty Git environment variables during cleanup.
+- Updated Fragment and Fragment KTX to 1.9.2 for fixes to crashes and lingering views after interrupted predictive back transitions.
 
 ## r2612.5 — 2026-12-15
 
