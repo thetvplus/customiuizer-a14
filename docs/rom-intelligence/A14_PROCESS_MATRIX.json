@@ -3470,6 +3470,19 @@
       "enableCondition": "{ prefs -> QsToggleToastFeature.evaluateEnabled(prefs) }",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
+    },
+    {
+      "featureIdInt": 275,
+      "featureIdName": "media_wallpaper_dimming",
+      "name": "Media Wallpaper Dimming",
+      "preferenceKey": "launcher_disable_wallpaper_dimming",
+      "target": "SYSTEM_PACKAGE",
+      "phase": "PACKAGE_READY",
+      "installer": "MediaFeatures",
+      "installHook": "WallpaperDimming.install(lpparam.classLoader, mPrefs)",
+      "enableCondition": "packageName == \"com.miui.miwallpaper\" && prefs.getBoolean(\"launcher_disable_wallpaper_dimming\")",
+      "allowedProcess": "com.miui.miwallpaper",
+      "deniedProcess": ""
     }
   ],
   "scope": [

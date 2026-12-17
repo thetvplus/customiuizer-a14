@@ -852,6 +852,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="launcher_dock_height_title">Yuva yüksekliği</string>
     <string name="launcher_dock_topmargin_title">Yuva üst kenar boşluğu</string>
     <string name="launcher_indicator_topmargin_title">Sayfa göstergesi üst kenar boşluğu</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Ek duvar kağıdı karartmasını kaldır</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Ana ekran ve kilit ekranındaki sabit duvar kağıtları için geçerlidir. Karanlık modun karartma ayarı korunur. Etkinleştirdikten sonra telefonu yeniden başlatın.</string>
     <string name="launcher_wallpaper_colormode_title">Ana ekran duvar kağıdı renk modunu zorla</string>
     <string name="needs_systemui_restart">Uygulamak için sistem arayüzünü yeniden başlatın.</string>
     <string name="reset_settings">Ayarları sıfırla</string>

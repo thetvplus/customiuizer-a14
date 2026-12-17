@@ -486,6 +486,8 @@
     <string name="launcher_doubletap_title">双击动作</string>
     <string name="launcher_doubletap_summ">双击任意主屏幕空白处的动作</string>
     <string name="launcher_bugfixes">兼容与修复</string>
+    <string name="launcher_disable_wallpaper_dimming_title">去除壁纸压暗</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">取消桌面和锁屏静态壁纸的额外压暗，保留系统深色模式的调暗设置。开启后请重启手机。</string>
     <string name="launcher_wallpaper_colormode_title">强制桌面壁纸颜色模式</string>
     <string name="system_resizablewidgets_title">自由调整小部件</string>
 

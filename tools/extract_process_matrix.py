@@ -206,6 +206,7 @@ def map_processes(target: str, installer_base: str, pref: str, install_hook: str
         if installer_base == "MediaFeatures":
             packages = {
                 "launcher_disable_wallpaperscale": "com.miui.miwallpaper",
+                "launcher_disable_wallpaper_dimming": "com.miui.miwallpaper",
                 "system_screenshot": "com.miui.screenshot",
                 "system_gallery_screenshots_path": "com.miui.gallery",
             }

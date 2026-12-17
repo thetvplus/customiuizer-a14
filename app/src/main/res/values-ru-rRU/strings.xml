@@ -911,6 +911,8 @@
     <string name="dialog_change_locale_save_failed">Не удалось сохранить настройки языка. Повторите попытку.</string>
     <string name="dialog_change_locale_title">Изменение языка интерфейса</string>
     <string name="launcher_dock_height_title">Высота дока</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Убрать дополнительное затемнение обоев</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Действует на статичные обои рабочего стола и экрана блокировки. Затемнение в тёмном режиме задаётся в настройках системы. После включения перезагрузите телефон.</string>
     <string name="launcher_wallpaper_colormode_title">Форсировать цветовой режим обоев рабочего стола</string>
     <string name="restart_no_root">Root-права недоступны</string>
     <string name="restart_target_not_running">Целевой процесс не запущен</string>

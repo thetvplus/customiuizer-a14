@@ -459,6 +459,8 @@
     <string name="launcher_pinch_title">Pinça com dois dedos</string>
     <string name="launcher_spread_title">Expandir com dois dedos</string>
     <string name="launcher_bugfixes">Compatibilidade e correções</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Remover escurecimento extra do papel de parede</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Aplica-se a imagens estáticas nas telas inicial e de bloqueio. O ajuste de escurecimento do modo escuro é mantido. Reinicie o celular após ativar.</string>
     <string name="launcher_wallpaper_colormode_title">Forçar modo de cor do plano de fundo da tela inicial</string>
     <string name="system_resizablewidgets_title">Redimensionamento livre de widgets</string>
     <string name="controls_mods">Som e controles</string>

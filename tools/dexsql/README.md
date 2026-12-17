@@ -14,6 +14,7 @@
 | `wallpaper_dark_mode_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / Settings.apk | 壁纸插值和强制深色列表。核对设置进程身份、客户端时间戳、用户参数、应用实际开关值与服务端缓存。 |
 | `drawer_blur_contract.sql` | MiuiSystemUI.apk / MIUISystemUIPlugin.apk | 通知栏和控制中心背景模糊。核对互切、复位和通知弹窗各自传给 `applyBlur` 的对象与窗口，以及插件 `asView` 的返回值。 |
 | `window_blur_contract.sql` | services.jar / miui-services.jar | 系统窗口级模糊。核对控制器创建和偏好补读顺序、开发者选项写入、各 ROM 的限制条件及锁内通知。 |
+| `wallpaper_dimming_contract.sql` | WallpaperT.apk | 静态壁纸压暗。核对桌面和锁屏传给 `updateMaskLayerStatus` 的参数顺序、渲染器重绘与销毁入口，以及着色器的 `uDarkMode` 和 `uDarken`。 |
 | `app_behavior_contract.sql` | services.jar / miui-services.jar / framework.jar | 按应用旋转、窗口亮度和媒体音量记忆。解码主屏配置重算、手动亮度记录的创建与清理及音频焦点交接，核对关闭后的系统处理和输出切换。 |
 | `automation_contract.sql` | services.jar / framework.jar / SettingsProvider.apk / framework-connectivity.jar | VPN、定位和 Wi-Fi 自动化。核对前台切换、最近任务移除、定位设置行 ID 和网络回调顺序。对照 IKEv2 失败与正常退出时的会话清理，不能只用 runner 是否存在判断连接状态。联网框架以设备实际加载的 APEX 为准，缺失时保留待验。 |
 | `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 更新提醒与安装就绪状态、服务批量切换、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对系统更新入口、服务声明与默认状态。 |

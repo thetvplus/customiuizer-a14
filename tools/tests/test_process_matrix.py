@@ -136,6 +136,7 @@ class ProcessMatrixEligibilityTest(unittest.TestCase):
         source = (FEATURE_DIR / "MediaFeatures.kt").read_text(encoding="utf-8")
         features = {
             "media_disable_unlock_wallpaper_scale": "MediaDisableUnlockWallpaperScaleFeature",
+            "media_wallpaper_dimming": "MediaWallpaperDimmingFeature",
             "media_screenshot_config": "MediaScreenshotConfigFeature",
             "media_gallery_screenshot_path": "MediaGalleryScreenshotPathFeature",
         }

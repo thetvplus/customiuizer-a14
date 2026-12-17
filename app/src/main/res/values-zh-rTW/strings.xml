@@ -834,6 +834,8 @@
     <string name="launcher_dock_height_title">底欄高度</string>
     <string name="launcher_dock_topmargin_title">底欄頂部邊距</string>
     <string name="launcher_indicator_topmargin_title">頁面指示器頂部邊距</string>
+    <string name="launcher_disable_wallpaper_dimming_title">移除桌布額外調暗</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">取消主螢幕和鎖定畫面靜態桌布的額外調暗，保留系統深色模式的調暗設定。開啟後請重新啟動手機。</string>
     <string name="launcher_wallpaper_colormode_title">強制主螢幕壁紙顏色模式</string>
     <string name="needs_systemui_restart">重新啟動系統介面後生效。</string>
     <string name="reset_settings">重設設定</string>

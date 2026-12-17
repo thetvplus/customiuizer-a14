@@ -93,6 +93,23 @@ class RemainingFeaturesWiringTest {
     }
 
     @Test
+    fun wallpaperDimmingIsIndependentAndLimitedToTheWallpaperHost() {
+        val prefs = PrefMap()
+        fun spec(pkg: String) = MediaFeatures.all(fakePackageReadyParam(pkg), prefs)
+            .single { it.id == MediaWallpaperDimmingFeatureId }
+        val wallpaper = spec("com.miui.miwallpaper")
+        assertFalse(wallpaper.isEnabled(prefs))
+        prefs.put("launcher_disable_wallpaperscale", true)
+        assertFalse(wallpaper.isEnabled(prefs))
+        prefs.put("launcher_disable_wallpaper_dimming", true)
+        assertTrue(wallpaper.isEnabled(prefs))
+        assertTrue(wallpaper.create().isEnabled(prefs))
+        for (pkg in listOf("com.miui.home", "com.android.systemui", "com.miui.gallery", "com.miui.screenshot")) {
+            assertFalse(spec(pkg).isEnabled(prefs))
+        }
+    }
+
+    @Test
     fun launcherCompatibilityHonorsDefaultsIndividualChangesAndBulkDisable() {
         val prefs = MainModule.mPrefs
         val saved = prefs.getAll()

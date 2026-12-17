@@ -222,6 +222,15 @@
                   }
                 },
                 {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_launcher_disable_wallpaper_dimming",
+                    "android:title": "@string/launcher_disable_wallpaper_dimming_title",
+                    "android:summary": "@string/launcher_disable_wallpaper_dimming_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
                   "type": "choice",
                   "attributes": {
                     "android:key": "pref_key_launcher_wallpaper_colormode",

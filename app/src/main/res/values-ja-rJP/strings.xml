@@ -459,6 +459,8 @@
     <string name="launcher_pinch_title">2 本指でピンチイン</string>
     <string name="launcher_spread_title">2 本指でピンチアウト</string>
     <string name="launcher_bugfixes">互換性と修正</string>
+    <string name="launcher_disable_wallpaper_dimming_title">壁紙の追加の減光を無効にする</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">ホーム画面とロック画面の静止画の壁紙が余分に暗くなるのを防ぎます。ダークモードの減光設定は維持されます。有効にした後、端末を再起動してください。</string>
     <string name="launcher_wallpaper_colormode_title">ホーム画面の壁紙カラーモードを強制する</string>
     <string name="system_resizablewidgets_title">ウィジェットのリサイズを自由にする</string>
     <string name="controls_mods">サウンドと操作</string>

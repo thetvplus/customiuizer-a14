@@ -4,6 +4,7 @@ import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.LauncherAnimationHooks
 import tv.withaibuild.customiuizer.mods.System as ModsSystem
+import tv.withaibuild.customiuizer.mods.WallpaperDimming
 import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
@@ -23,6 +24,15 @@ object MediaFeatures {
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> MediaDisableUnlockWallpaperScaleFeature.evaluateEnabled(prefs, lpparam.packageName.orEmpty()) },
             factory = { MediaDisableUnlockWallpaperScaleFeature(lpparam, mPrefs) },
+        ),
+        LazyFeatureSpec(
+            id = MediaWallpaperDimmingFeatureId,
+            name = "Media Wallpaper Dimming",
+            preferenceKey = "launcher_disable_wallpaper_dimming",
+            target = FeatureTarget.SYSTEM_PACKAGE,
+            phase = InstallPhase.PACKAGE_READY,
+            enabled = { prefs -> MediaWallpaperDimmingFeature.evaluateEnabled(prefs, lpparam.packageName.orEmpty()) },
+            factory = { MediaWallpaperDimmingFeature(lpparam, mPrefs) },
         ),
         LazyFeatureSpec(
             id = MediaScreenshotConfigFeatureId,
@@ -63,6 +73,27 @@ internal class MediaDisableUnlockWallpaperScaleFeature(
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs, packageName)
     override fun installHook() = LauncherAnimationHooks.DisableUnlockWallpaperScale(lpparam)
+}
+
+internal class MediaWallpaperDimmingFeature(
+    lpparam: PackageReadyParam,
+    mPrefs: PrefMap
+) : BasePackageReadyFeature(
+    lpparam,
+    mPrefs,
+    MediaWallpaperDimmingFeatureId,
+    "Media Wallpaper Dimming",
+    "launcher_disable_wallpaper_dimming",
+    FeatureTarget.SYSTEM_PACKAGE,
+) {
+    companion object {
+        @JvmStatic
+        fun evaluateEnabled(prefs: PrefMap, packageName: String): Boolean =
+            packageName == "com.miui.miwallpaper" && prefs.getBoolean("launcher_disable_wallpaper_dimming")
+    }
+
+    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs, packageName)
+    override fun install() = WallpaperDimming.install(lpparam.classLoader, mPrefs)
 }
 
 internal class MediaScreenshotConfigFeature(

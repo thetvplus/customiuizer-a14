@@ -511,6 +511,8 @@
     <string name="launcher_pinch_title">Two-finger pinch</string>
     <string name="launcher_spread_title">Two-finger spread</string>
     <string name="launcher_bugfixes">Compatibility &amp; fixes</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Remove extra wallpaper dimming</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Keeps bright areas of still wallpapers on the Home and Lock screens from being darkened. Dark mode dimming still applies. Restart your phone after enabling.</string>
     <string name="launcher_wallpaper_colormode_title">Force homescreen wallpaper color mode</string>
     <string name="system_resizablewidgets_title">Free widget resize</string>
 

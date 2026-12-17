@@ -926,6 +926,8 @@
     <string name="dialog_change_locale_save_failed">Uložení jazykového nastavení se nezdařilo, zkuste to znovu.</string>
     <string name="dialog_change_locale_title">Změna jazyka rozhraní</string>
     <string name="launcher_dock_height_title">Výška doku</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Zrušit dodatečné ztmavení tapety</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Platí pro statické tapety na domovské a zamykací obrazovce. Ztmavení v tmavém režimu zůstane podle nastavení systému. Po zapnutí restartujte telefon.</string>
     <string name="launcher_wallpaper_colormode_title">Vynutit barevný režim tapety domovské obrazovky</string>
     <string name="restart_no_root">Oprávnění root není k dispozici</string>
     <string name="restart_target_not_running">Cílový proces neběží</string>

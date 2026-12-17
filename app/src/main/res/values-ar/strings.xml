@@ -482,6 +482,8 @@
     <string name="launcher_pinch_title">قرصة ذات ضلعين</string>
     <string name="launcher_spread_title">انتشرت ذقنين</string>
     <string name="launcher_bugfixes">التوافق و التثبيت</string>
+    <string name="launcher_disable_wallpaper_dimming_title">إلغاء التعتيم الإضافي للخلفية</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">يلغي التعتيم الإضافي للخلفيات الثابتة على الشاشة الرئيسية وشاشة القفل. يبقى تعتيم الوضع الداكن كما هو. أعد تشغيل الهاتف بعد التفعيل.</string>
     <string name="launcher_wallpaper_colormode_title">أجبر نمط ألوان ورق الجدران على الشاشة المنزلية</string>
     <string name="system_resizablewidgets_title">تحجيم الودجة الحرة</string>
     <string name="controls_mods">عناصر التحكم</string>

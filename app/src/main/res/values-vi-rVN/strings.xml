@@ -459,6 +459,8 @@
     <string name="launcher_pinch_title">Chụm hai ngón tay</string>
     <string name="launcher_spread_title">Mở rộng hai ngón tay</string>
     <string name="launcher_bugfixes">Tương thích và sửa lỗi</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Bỏ lớp làm tối bổ sung trên hình nền</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Áp dụng cho hình nền tĩnh trên màn hình chính và màn hình khóa. Giữ nguyên tùy chọn làm tối của chế độ tối. Hãy khởi động lại điện thoại sau khi bật.</string>
     <string name="launcher_wallpaper_colormode_title">Buộc chế độ ảnh nền có màu ở màn hình chính</string>
     <string name="system_resizablewidgets_title">Tự do điều chỉnh tiện ích</string>
     <string name="controls_mods">Âm thanh và thao tác</string>

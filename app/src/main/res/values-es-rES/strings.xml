@@ -873,6 +873,8 @@
     <string name="dialog_change_locale_save_failed">No se pudo guardar el idioma. Inténtalo de nuevo.</string>
     <string name="dialog_change_locale_title">Cambiar idioma de la interfaz</string>
     <string name="launcher_dock_height_title">Altura del dock</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Quitar el oscurecimiento adicional del fondo</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Se aplica a los fondos estáticos de las pantallas de inicio y de bloqueo. Se respeta el ajuste del modo oscuro. Reinicia el teléfono tras activar esta opción.</string>
     <string name="launcher_wallpaper_colormode_title">Forzar el modo de color del fondo de la pantalla de inicio</string>
     <string name="needs_systemui_restart">Reinicia la interfaz del sistema para aplicar.</string>
     <string name="restart_no_root">Permiso root no disponible</string>
