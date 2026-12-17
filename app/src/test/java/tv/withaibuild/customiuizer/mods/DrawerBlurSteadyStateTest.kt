@@ -11,7 +11,7 @@ class DrawerBlurSteadyStateTest {
     fun doFrameSteadyPathHasNoHotAllocations() {
         val body = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/SystemDisplayHooks.kt",
-            "internal fun onDoFrame"
+            "val drawerScope = object : MethodHook()"
         )
 
         assertFalse("doFrame must not allocate WeakReference on hot path", body.contains("WeakReference("))
@@ -19,20 +19,23 @@ class DrawerBlurSteadyStateTest {
         assertFalse("doFrame must not touch additional instance fields", body.contains("setAdditionalInstanceField"))
         assertFalse("doFrame must not touch additional instance fields", body.contains("removeAdditionalInstanceField"))
         assertFalse("doFrame must not read preferences", body.contains("MainModule.mPrefs"))
-        assertTrue("doFrame resolves a cached target reference", body.contains("resolveDrawerBlurTargetRef("))
+        assertFalse("doFrame must not read the shared instance map", body.contains("getAdditionalInstanceField"))
+        assertTrue("doFrame restores the outer owner", body.contains("source.set(previous)"))
     }
 
     @Test
-    fun applyBlurSteadyPathHasNoHotAllocations() {
+    fun applyBlurUsesPreparedFieldsAndOnlyBuildsReplacementArguments() {
         val body = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/SystemDisplayHooks.kt",
-            "internal fun onApplyBlur"
+            "val applyBlur = object : MethodHook()"
         )
 
         assertFalse("applyBlur must not allocate WeakReference", body.contains("WeakReference("))
         assertFalse("applyBlur must not create State", body.contains("State()"))
         assertFalse("applyBlur must not read preferences", body.contains("MainModule.mPrefs"))
-        assertTrue("applyBlur checks the active scope", body.contains("state.depth > 0"))
+        assertFalse("applyBlur must not copy the host argument list", body.contains("getArgsArray") || body.contains("chain.args"))
+        assertFalse("applyBlur must not search fields", body.contains("declaredFields") || body.contains("findField"))
+        assertTrue("applyBlur checks the active scope", body.contains("source.get() ?: return chain.proceed()"))
     }
 
     private fun methodBody(relativePath: String, prefix: String): String {

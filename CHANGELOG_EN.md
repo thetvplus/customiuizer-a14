@@ -6,6 +6,7 @@ English | [简体中文](CHANGELOG.md)
 
 ### User changes
 
+- Fixed background blur reverting to the system level when switching between the notification shade and Control center. Choose 0% to remove blur or Default to restore the system level on the next draw. Notification pop-ups keep their own blur.
 - Resetting wallpaper zoom restores the system scale on the next zoom. Reopening Dark mode after toggling the user app controls refreshes the list and preserves your per-app choices.
 - Fixed screen-off animation timing and the percentage of the timeout spent dimmed. Selecting the default restores system timing on the next animation or timeout calculation.
 - Brightness limits now apply only to automatic suggestions. Manual brightness, doze and thermal limits stay under system control. Turning the feature off also restores native response times. The separate reset option waits for the screen to turn off.

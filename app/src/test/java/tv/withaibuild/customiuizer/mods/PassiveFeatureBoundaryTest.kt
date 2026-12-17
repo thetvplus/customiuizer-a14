@@ -104,7 +104,9 @@ class PassiveFeatureBoundaryTest {
     }
     @Test fun screenOffDurationReturnsEachAnimatorToItsOwnLatestNativeValue() {
         val key = "system_screenanim_duration"
-        val animator = ObjectAnimator.ofFloat(View(RuntimeEnvironment.getApplication()), View.ALPHA, 1f, 0f)
+        // ObjectAnimator holds a weak target and cancels itself if the View is collected.
+        val target = View(RuntimeEnvironment.getApplication())
+        val animator = ObjectAnimator.ofFloat(target, View.ALPHA, 1f, 0f)
         animator.duration = 100L
         animator.addListener(SystemDisplayHooks.ScreenOffDuration())
         displayPref(key, 350)
@@ -123,6 +125,7 @@ class PassiveFeatureBoundaryTest {
         animator.duration = 240L
         animator.end()
         assertEquals(240L, animator.duration)
+        assertSame(target, animator.target)
     }
     class PowerState(@JvmField var mScreenState: Int = 2)
     class DisplayOwner {
