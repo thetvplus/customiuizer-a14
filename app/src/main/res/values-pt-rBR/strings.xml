@@ -351,7 +351,7 @@
     <string name="system_mods_recents">Lista de apps recentes</string>
     <string name="system_removecleaner_title">Remover botão de limpeza</string>
     <string name="launcher_disable_wallpaperscale_title">Desativar escala do plano de fundo</string>
-    <string name="launcher_disable_wallpaperscale_summ">Impede o zoom do papel de parede em Recentes e ao abrir/fechar apps, e desativa a animação de escala ao desbloquear. Após alterar, force a parada do launcher.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Desativa o zoom do papel de parede em Recentes, ao abrir ou fechar apps e ao desbloquear. Reinicie o telefone após ativar.</string>
     <string name="system_recents_disable_wallpaperscale_title">Desativar escala do plano de fundo em Recentes</string>
     <string name="system_recents_disable_wallpaperscale_summ">Usa o ajuste de papel de parede da tela inicial, exceto ao desbloquear. Reinicie a tela inicial após alterar.</string>
     <string name="system_clearalltasks_title">Limpar tudo</string>

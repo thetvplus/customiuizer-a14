@@ -346,7 +346,7 @@
     <string name="system_mods_recents">Seznam posledních aplikací</string>
     <string name="system_removecleaner_title">Odstranit tlačítko Smazat</string>
     <string name="launcher_disable_wallpaperscale_title">Zakázat měřítko tapety</string>
-    <string name="launcher_disable_wallpaperscale_summ">Vypne přiblížení tapety v přehledu a při otevírání/zavírání aplikací a také animaci měřítka při odemknutí. Po změně násilně ukončete spouštěč.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Vypne přibližování tapety v přehledu, při otevírání a zavírání aplikací a při odemykání. Po zapnutí restartujte telefon.</string>
     <string name="system_recents_disable_wallpaperscale_title">Zakázat měřítko tapety v přehledu</string>
     <string name="system_recents_disable_wallpaperscale_summ">Sdílí nastavení tapety plochy kromě odemykání. Po změně restartujte plochu.</string>
     <string name="system_clearalltasks_title">Smazat vše</string>

@@ -323,7 +323,7 @@
     <string name="system_mods_recents">Lista de aplicaciones recientes</string>
     <string name="system_removecleaner_title">Remover botón de cierre</string>
     <string name="launcher_disable_wallpaperscale_title">Desactivar escala del fondo</string>
-    <string name="launcher_disable_wallpaperscale_summ">Evita el zoom del fondo en Recientes y al abrir/cerrar apps, y desactiva la animación de escala al desbloquear. Tras cambiarlo, fuerza la detención del launcher.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Desactiva el zoom del fondo en Recientes, al abrir o cerrar aplicaciones y al desbloquear. Reinicia el teléfono tras activar esta opción.</string>
     <string name="system_recents_disable_wallpaperscale_title">Desactivar escala del fondo en Recientes</string>
     <string name="system_recents_disable_wallpaperscale_summ">Comparte el ajuste del fondo de inicio, salvo al desbloquear. Reinicia el inicio tras cambiarlo.</string>
     <string name="system_clearalltasks_title">Limpiar todo</string>

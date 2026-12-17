@@ -395,7 +395,7 @@
     <string name="system_mods_recents">Recent apps list</string>
     <string name="system_removecleaner_title">Remove cleaner button</string>
     <string name="launcher_disable_wallpaperscale_title">Disable wallpaper scale</string>
-    <string name="launcher_disable_wallpaperscale_summ">Keep wallpaper from zooming in recents and app open/close, and disable the unlock wallpaper scale animation. Force-stop the launcher after changing.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Disable wallpaper zoom in Recents, when opening or closing apps, and on unlock. Restart your phone after enabling.</string>
     <string name="system_recents_disable_wallpaperscale_title">Disable wallpaper scale in recents</string>
     <string name="system_recents_disable_wallpaperscale_summ">Shares the home screen wallpaper setting, excluding unlock. Restart Home after changes.</string>
     <string name="system_recents_card_style_hide_title">Hide app name</string>

@@ -341,7 +341,7 @@
     <string name="system_mods_recents">Список последних приложений</string>
     <string name="system_removecleaner_title">Убрать кнопку очистки</string>
     <string name="launcher_disable_wallpaperscale_title">Отключить масштаб обоев</string>
-    <string name="launcher_disable_wallpaperscale_summ">Отключает масштаб обоев в недавних задачах и при открытии/закрытии приложений, а также анимацию масштаба при разблокировке. После изменения принудительно остановите рабочий стол.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Отключает масштабирование обоев в списке недавних приложений, при открытии и закрытии приложений и при разблокировке. После включения перезагрузите телефон.</string>
     <string name="system_recents_disable_wallpaperscale_title">Отключить масштаб обоев в недавних</string>
     <string name="system_recents_disable_wallpaperscale_summ">Общая настройка обоев рабочего стола, кроме разблокировки. После изменения перезапустите рабочий стол.</string>
     <string name="system_clearalltasks_title">Очистить все</string>

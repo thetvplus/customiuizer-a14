@@ -92,7 +92,7 @@ class ProcessMatrixEligibilityTest(unittest.TestCase):
             self.assertEqual("GenericAppFeatures", row["installer"])
         shared = {name for name, row in self.rows.items()
                   if row["target"] == "LAUNCHER" and poco in row["allowedProcess"].split("; ")}
-        self.assertEqual({"launcher_fix_app_info_launch", "launcher_fix_anim"}, shared)
+        self.assertEqual({"launcher_fix_app_info_launch", "launcher_fix_anim", "launcher_disable_wallpaper_scale"}, shared)
         for name in shared:
             self.assertEqual({"com.miui.home", poco}, set(self.rows[name]["allowedProcess"].split("; ")))
         self.assertEqual("com.miui.home", self.rows["launcher_disable_log"]["allowedProcess"])

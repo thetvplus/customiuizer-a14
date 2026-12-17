@@ -351,7 +351,7 @@
     <string name="system_mods_recents">Danh sách ứng dụng gần đây</string>
     <string name="system_removecleaner_title">Xóa nút dọn dẹp</string>
     <string name="launcher_disable_wallpaperscale_title">Tắt thu phóng hình nền</string>
-    <string name="launcher_disable_wallpaperscale_summ">Tắt thu phóng hình nền khi vào đa nhiệm và khi mở/đóng ứng dụng, đồng thời tắt hiệu ứng thu phóng khi mở khóa. Sau khi đổi, hãy buộc dừng trình khởi chạy.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Tắt thu phóng hình nền trong màn hình đa nhiệm, khi mở hoặc đóng ứng dụng và khi mở khóa. Hãy khởi động lại điện thoại sau khi bật.</string>
     <string name="system_recents_disable_wallpaperscale_title">Tắt thu phóng hình nền trong đa nhiệm</string>
     <string name="system_recents_disable_wallpaperscale_summ">Dùng chung cài đặt hình nền màn hình chính, trừ mở khóa. Khởi động lại màn hình chính sau khi đổi.</string>
     <string name="system_clearalltasks_title">Dọn sạch tất cả</string>

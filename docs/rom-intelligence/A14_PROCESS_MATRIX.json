@@ -2337,8 +2337,8 @@
       "installer": "LauncherPostAttachFeatures",
       "installHook": "LauncherAnimationHooks.DisableLauncherWallpaperScale(lpparam)",
       "enableCondition": "prefs.getBoolean(\"system_recents_disable_wallpaperscale\") || prefs.getBoolean(\"launcher_disable_wallpaperscale\")",
-      "allowedProcess": "com.miui.home",
-      "deniedProcess": "third-party launchers (unless selected app sets)"
+      "allowedProcess": "com.miui.home; com.mi.android.globallauncher",
+      "deniedProcess": "secondary processes; other launchers"
     },
     {
       "featureIdInt": 186,

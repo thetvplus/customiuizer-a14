@@ -183,7 +183,9 @@ def map_processes(target: str, installer_base: str, pref: str, install_hook: str
     if target == "SYSTEM_UI":
         return ["com.android.systemui"], ["miui.systemui.plugin (ClassLoader extracted at runtime)"]
     if target == "LAUNCHER":
-        if installer_base == "LauncherPostAttachFeatures" and pref in {"launcher_fixanim", "launcher_fixlaunch"}:
+        if installer_base == "LauncherPostAttachFeatures" and pref in {
+            "launcher_fixanim", "launcher_fixlaunch", "system_recents_disable_wallpaperscale",
+        }:
             return ["com.miui.home", "com.mi.android.globallauncher"], ["secondary processes", "other launchers"]
         return ["com.miui.home"], ["third-party launchers (unless selected app sets)"]
     if target == "SYSTEM_PACKAGE":

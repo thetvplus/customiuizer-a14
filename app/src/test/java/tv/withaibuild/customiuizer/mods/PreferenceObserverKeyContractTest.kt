@@ -24,7 +24,6 @@ class PreferenceObserverKeyContractTest {
         setObserverRegisteredFlag(SystemUILockScreenHooks, "swipeSuppressionObserverRegistered", false)
         setObserverRegisteredFlag(LauncherFolderHooks, "folderPreferenceObserverRegistered", false)
         setObserverRegisteredFlag(Launcher, "recentsBlurObserverRegistered", false)
-        setObserverRegisteredFlag(LauncherAnimationHooks, "wallpaperZoomObserverRegistered", false)
         setObserverRegisteredFlag(SystemUIBatteryHooks, "batteryStyleObserverRegistered", false)
     }
 
@@ -283,7 +282,7 @@ class PreferenceObserverKeyContractTest {
     }
 
     private fun getDisableRecentsDimLayer(): Boolean {
-        val field = LauncherAnimationHooks::class.java.getDeclaredField("disableRecentsDimLayer")
+        val field = LauncherAnimationHooks::class.java.getDeclaredField("disableLauncherWallpaperScale")
         field.isAccessible = true
         return field.get(null) as Boolean
     }

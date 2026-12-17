@@ -33,7 +33,8 @@ object GenericAppFeatures {
     @JvmStatic
     fun shouldInstallPocoCompatibility(prefs: PrefMap, packageName: String, processName: String?): Boolean =
         packageName == POCO_LAUNCHER && packageName == processName &&
-            (LauncherFixAnimFeature.evaluateEnabled(prefs) || LauncherFixAppInfoLaunchFeature.evaluateEnabled(prefs))
+            (LauncherFixAnimFeature.evaluateEnabled(prefs) || LauncherFixAppInfoLaunchFeature.evaluateEnabled(prefs) ||
+                LauncherDisableWallpaperScaleFeature.evaluateEnabled(prefs))
 
     @JvmStatic
     @JvmOverloads
@@ -51,7 +52,7 @@ object GenericAppFeatures {
     ): List<FeatureSpec> {
         val pocoFixes = includePocoCompatibility && !includeLauncher && lpparam.packageName == POCO_LAUNCHER
         val count = (if (includeLauncher) 1 else 0) +
-            (if (pocoFixes) 2 else 0) +
+            (if (pocoFixes) 3 else 0) +
             (if (includeStatusBarBackground) 1 else 0) +
             (if (includeNoOverscroll) 1 else 0) +
             (if (includeVolumeMediaPlayer) 1 else 0) +
@@ -62,6 +63,7 @@ object GenericAppFeatures {
         if (pocoFixes) {
             features.add(LauncherFixAnimFeature(lpparam, mPrefs))
             features.add(LauncherFixAppInfoLaunchFeature(lpparam, mPrefs))
+            features.add(LauncherDisableWallpaperScaleFeature(lpparam, mPrefs))
         }
         if (includePocoRecentsDeck) {
             features.add(LazyFeatureSpec(

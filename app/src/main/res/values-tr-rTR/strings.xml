@@ -306,7 +306,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_mods_recents">Son uygulamalar listesi</string>
     <string name="system_removecleaner_title">Temizleyici düğmesini kaldır</string>
     <string name="launcher_disable_wallpaperscale_title">Duvar kağıdı ölçeğini kapat</string>
-    <string name="launcher_disable_wallpaperscale_summ">Son uygulamalar ve uygulama açma/kapama sırasında duvar kağıdı yakınlaştırmasını kapatır; kilit açma ölçek animasyonunu da kapatır. Değiştirdikten sonra başlatıcıyı zorla durdurun.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Son uygulamalarda, uygulamalar açılıp kapatılırken ve kilit açılırken duvar kağıdının yakınlaştırılmasını devre dışı bırakır. Etkinleştirdikten sonra telefonu yeniden başlatın.</string>
     <string name="system_recents_disable_wallpaperscale_title">Son uygulamalarda duvar kağıdı ölçeğini kapat</string>
     <string name="system_recents_disable_wallpaperscale_summ">Kilit açma dışında ana ekran duvar kâğıdı ayarıyla ortaktır. Değişiklikten sonra ana ekranı yeniden başlatın.</string>
     <string name="system_clearalltasks_title">Hepsini temizle</string>

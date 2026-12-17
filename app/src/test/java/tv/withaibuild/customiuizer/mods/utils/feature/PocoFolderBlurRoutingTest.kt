@@ -76,14 +76,15 @@ class PocoFolderBlurRoutingTest {
         assertFalse(GenericAppFeatures.shouldInstallPocoCompatibility(prefs, poco, poco))
         fun selected(pkg: String) = GenericAppFeatures.selected(packageParam(pkg), prefs, false, false,
             false, false, includePocoCompatibility = true)
-        for (key in listOf("launcher_fixlaunch", "launcher_fixanim")) {
+        for (key in listOf("launcher_fixlaunch", "launcher_fixanim", "system_recents_disable_wallpaperscale", "launcher_disable_wallpaperscale")) {
             prefs.put(key, true)
             assertTrue(GenericAppFeatures.shouldInstallPocoCompatibility(prefs, poco, poco))
             assertFalse(GenericAppFeatures.shouldInstallPocoCompatibility(prefs, poco, "$poco:remote"))
             assertFalse(GenericAppFeatures.shouldInstallPocoCompatibility(prefs, "other", "other"))
             assertTrue(selected("other").isEmpty())
             val specs = selected(poco)
-            assertEquals(key, specs.single { it.isEnabled(prefs) }.preferenceKey)
+            val expected = if (key == "launcher_disable_wallpaperscale") "system_recents_disable_wallpaperscale" else key
+            assertEquals(expected, specs.single { it.isEnabled(prefs) }.preferenceKey)
             assertTrue(specs.all { it.target == FeatureTarget.LAUNCHER && it.phase == InstallPhase.APPLICATION_ATTACHED })
             prefs.put(key, false)
             assertTrue(specs.none { it.isEnabled(prefs) })

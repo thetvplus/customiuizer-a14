@@ -367,7 +367,7 @@
     <string name="system_mods_recents">قائمة التطبيقات الحديثة</string>
     <string name="system_removecleaner_title">أزل زر التنظيف</string>
     <string name="launcher_disable_wallpaperscale_title">عطّل حجم الجدار</string>
-    <string name="launcher_disable_wallpaperscale_summ">حافظ على ورق الحائط من التكبير في التطبيقات الحديثة المفتوحة/المغلقة، و عطّل الرسوم المتحركة لمقياس ورق الجدار. أوقف القاذفة بعد تغييرها.</string>
+    <string name="launcher_disable_wallpaperscale_summ">يعطّل تكبير الخلفية في التطبيقات الأخيرة وعند فتح التطبيقات وإغلاقها وعند فتح قفل الشاشة. أعد تشغيل الهاتف بعد التفعيل.</string>
     <string name="system_recents_disable_wallpaperscale_title">عطّل جدول الجدار في الآونة الأخيرة</string>
     <string name="system_recents_disable_wallpaperscale_summ">يتشارك لوحة جدار الشاشة المنزلية، باستثناء فتح. إعادة تشغيل المنزل بعد التغييرات.</string>
     <string name="system_recents_card_style_hide_title">إخفاء تطبيق الاسم</string>

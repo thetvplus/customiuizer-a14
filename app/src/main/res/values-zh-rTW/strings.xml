@@ -327,7 +327,7 @@
     <string name="system_mods_recents">最近應用列表</string>
     <string name="system_removecleaner_title">移除清理按鈕</string>
     <string name="launcher_disable_wallpaperscale_title">停用壁紙縮放</string>
-    <string name="launcher_disable_wallpaperscale_summ">關閉最近任務、開啟/關閉應用時的壁紙縮放，並關閉解鎖壁紙縮放動畫。修改後請強制停止桌面。</string>
+    <string name="launcher_disable_wallpaperscale_summ">停用最近任務、開啟或關閉應用程式以及解鎖時的桌布縮放。啟用後請重新啟動手機。</string>
     <string name="system_recents_disable_wallpaperscale_title">最近任務中停用壁紙縮放</string>
     <string name="system_recents_disable_wallpaperscale_summ">與桌面桌布縮放設定共用效果，不含解鎖動畫。修改後重新啟動桌面。</string>
     <string name="system_clearalltasks_title">清空</string>

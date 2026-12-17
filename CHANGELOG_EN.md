@@ -2,10 +2,13 @@
 
 English | [简体中文](CHANGELOG.md)
 
-## Unreleased
+## r2612.6 — Local candidate
+
+versionCode 705. Changes since r2612.5.
 
 ### User changes
 
+- Fixed wallpaper zoom staying disabled on unlock after turning off the launcher option. POCO Launcher now supports wallpaper zoom controls too. Restart your phone after first enabling the launcher option. For the Recents option alone, restart the launcher.
 - Added “Remove extra wallpaper dimming” in Launcher settings. Enable it and restart your phone to preserve highlights in still wallpapers on the Home and Lock screens. The system’s dark mode dimming setting still applies.
 - Fixed “Disable window-level blur” sometimes failing to apply at startup or staying active after a change in Developer options. Turning the switch off lets the system recalculate blur using its current settings and device state.
 - Fixed background blur reverting to the system level when switching between the notification shade and Control center. Choose 0% to remove blur or Default to restore the system level on the next draw. Notification pop-ups keep their own blur.

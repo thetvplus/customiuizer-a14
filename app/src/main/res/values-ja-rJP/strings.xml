@@ -351,7 +351,7 @@
     <string name="system_mods_recents">最近のタスクの表示</string>
     <string name="system_removecleaner_title">クリーナーボタンを非表示にする</string>
     <string name="launcher_disable_wallpaperscale_title">壁紙の拡大を無効にする</string>
-    <string name="launcher_disable_wallpaperscale_summ">最近のタスクとアプリの開閉時の壁紙ズームを無効にし、ロック解除時の壁紙スケールも無効にします。変更後はランチャーを強制停止してください。</string>
+    <string name="launcher_disable_wallpaperscale_summ">履歴画面、アプリの起動と終了、ロック解除時の壁紙のズームを無効にします。有効にした後、端末を再起動してください。</string>
     <string name="system_recents_disable_wallpaperscale_title">最近のタスクで壁紙の拡大を無効にする</string>
     <string name="system_recents_disable_wallpaperscale_summ">ホーム画面の壁紙設定と共通です。ロック解除は含みません。変更後はホームを再起動してください。</string>
     <string name="system_clearalltasks_title">タスクをすべて終了する</string>

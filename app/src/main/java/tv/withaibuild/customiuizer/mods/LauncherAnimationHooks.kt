@@ -1,10 +1,12 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.animation.ValueAnimator
+import android.os.IBinder
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedInterface
+import java.lang.reflect.Modifier
 import tv.withaibuild.customiuizer.MainModule
-import tv.withaibuild.customiuizer.mods.utils.FatalErrors
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -65,195 +67,86 @@ object LauncherAnimationHooks {
     private var suppressLauncherWallpaperZoom = false
 
     @Volatile
-    private var disableRecentsDimLayer = false
+    private var disableLauncherWallpaperScale = false
 
     @Volatile
     private var wallpaperColorMode = 1
 
-    @Volatile
-    private var wallpaperZoomObserverRegistered = false
-
-    @Volatile
-    private var wallpaperZoomClassLoader: ClassLoader? = null
-
-    @JvmStatic
-    fun DisableUnlockWallpaperScale(lpparam: PackageReadyParam) {
-        ModuleHelper.findAndHookMethod("com.miui.miwallpaper.manager.WallpaperServiceController", lpparam.classLoader, "noNeedDesktopWallpaperScaleAnim", HookerClassHelper.returnConstant(true))
+    // WallpaperT owns the unlock animation. The recents-only switch never overrides it.
+    internal object UnlockWallpaperScale : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? =
+            if (disableLauncherWallpaperScale) true else chain.proceed()
     }
 
     @JvmStatic
-    fun DisableLauncherWallpaperScale(lpparam: PackageReadyParam) {
-        wallpaperZoomClassLoader = lpparam.classLoader
+    fun DisableUnlockWallpaperScale(lpparam: PackageReadyParam): FeatureInstallResult {
+        val method = XposedHelpers.findMethodExactIfExists(
+            "com.miui.miwallpaper.manager.WallpaperServiceController", lpparam.classLoader,
+            "noNeedDesktopWallpaperScaleAnim"
+        ) ?: return FeatureInstallResult.FAILED_PERMANENT
+        if (method.returnType != java.lang.Boolean.TYPE || Modifier.isStatic(method.modifiers)) {
+            return FeatureInstallResult.FAILED_PERMANENT
+        }
         installWallpaperZoomSnapshot()
-        applyWallpaperZoomEnabledFlag(lpparam.classLoader, !suppressLauncherWallpaperZoom)
+        return if (ModuleHelper.hookMethod(method, UnlockWallpaperScale) != null) FeatureInstallResult.INSTALLED
+        else FeatureInstallResult.FAILED_TRANSIENT
+    }
 
-        val clampZoomOut = object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    if (!suppressLauncherWallpaperZoom) {
-                        return XposedHelpers.proceedOrThrow(chain, null)
-                    }
-                    val args = XposedHelpers.getArgsArray(chain)
-                    var changed = false
-                    for (i in args.indices) {
-                        val value = args[i]
-                        if (value is Float && value != 0f) {
-                            args[i] = wallpaperZoomOutValue(value, true)
-                            changed = true
-                        }
-                    }
-                    result = if (changed) chain.proceed(args) else chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
+    internal object WallpaperZoomOut : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            if (!suppressLauncherWallpaperZoom || chain.getArg(1) == 0f) return chain.proceed()
+            return chain.proceed(arrayOf(chain.getArg(0), 0f))
         }
-        val skipZoomAnim = object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    if (shouldSkipWallpaperZoomAnimation(suppressLauncherWallpaperZoom)) {
-                        return null
-                    }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        }
-        val homeZoomOut = object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    if (suppressLauncherWallpaperZoom) {
-                        return 0f
-                    }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        }
-
-        val classLoader = lpparam.classLoader
-        ModuleHelper.hookAllMethodsSilently("android.app.WallpaperManager", classLoader, "setWallpaperZoomOut", clampZoomOut)
-        ModuleHelper.hookAllMethodsSilently("android.view.IWindowSession\$Stub\$Proxy", classLoader, "setWallpaperZoomOut", clampZoomOut)
-        for (zoomClassName in WALLPAPER_ZOOM_MANAGER_CLASSES) {
-            ModuleHelper.hookAllMethodsSilently(zoomClassName, classLoader, "setWallpaperZoomOut", clampZoomOut)
-            ModuleHelper.hookAllMethodsSilently(zoomClassName, classLoader, "animateWallpaperZoom", skipZoomAnim)
-            ModuleHelper.hookAllMethodsSilently(zoomClassName, classLoader, "startWallpaperZoomAnim", skipZoomAnim)
-        }
-        ModuleHelper.hookAllMethodsSilently("com.miui.home.launcher.WallpaperUtils", classLoader, "setWallpaperZoomOut", clampZoomOut)
-        ModuleHelper.hookAllMethodsSilently("com.miui.home.launcher.WallpaperUtils", classLoader, "animateWallpaperZoom", skipZoomAnim)
-        ModuleHelper.hookAllMethodsSilently("com.miui.home.recents.OverviewState", classLoader, "getWallpaperZoomOut", homeZoomOut)
-        ModuleHelper.hookAllMethodsSilently("com.android.quickstep.views.RecentsView", classLoader, "getWallpaperZoomOut", homeZoomOut)
-        ModuleHelper.hookAllMethodsSilently("com.android.launcher3.Launcher", classLoader, "getWallpaperZoomOut", homeZoomOut)
-
-        ModuleHelper.hookAllMethodsSilently("com.miui.home.recents.DimLayer", classLoader, "isSupportDim", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    if (disableRecentsDimLayer) {
-                        return false
-                    }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
     }
 
     @JvmStatic
-    internal fun shouldDisableLauncherWallpaperZoomPermanently(launcherPref: Boolean): Boolean = launcherPref
+    fun DisableLauncherWallpaperScale(lpparam: PackageReadyParam): FeatureInstallResult {
+        installWallpaperZoomSnapshot()
+        val loader = lpparam.classLoader
+        // Both MIUI WallpaperElement and POCO WallpaperZoomManager reflect this exact API.
+        // Do not hook the Binder proxy a second time or rewrite the ROM's final ZOOM_ENABLED.
+        fun clampAt(owner: String) = ModuleHelper.findAndHookMethodSilently(
+            owner, loader, "setWallpaperZoomOut", IBinder::class.java, java.lang.Float.TYPE, WallpaperZoomOut
+        )
+        if (!clampAt("android.app.WallpaperManager") && !clampAt("android.view.IWindowSession\$Stub\$Proxy")) {
+            return FeatureInstallResult.FAILED_TRANSIENT
+        }
+        ModuleHelper.findAndHookMethodSilently(
+            "com.miui.home.launcher.wallpaper.WallpaperZoomManager", loader, "animateWallpaperZoom",
+            java.lang.Boolean.TYPE, object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? =
+                    if (suppressLauncherWallpaperZoom) null else chain.proceed()
+            }
+        )
+        ModuleHelper.findAndHookMethodSilently(
+            "com.miui.home.recents.DimLayer", loader, "isSupportDim", object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? =
+                    if (disableLauncherWallpaperScale) false else chain.proceed()
+            }
+        )
+        return FeatureInstallResult.INSTALLED
+    }
 
-    @JvmStatic
-    internal fun shouldSuppressLauncherWallpaperZoom(recentsPref: Boolean, launcherPref: Boolean): Boolean =
-        recentsPref || launcherPref
-
-    @JvmStatic
-    internal fun shouldKeepRecentsWallpaperZoomDisabled(recentsPref: Boolean, launcherPref: Boolean): Boolean =
-        shouldSuppressLauncherWallpaperZoom(recentsPref, launcherPref)
-
-    @JvmStatic
-    internal fun wallpaperZoomOutValue(requested: Float, suppress: Boolean): Float =
-        if (suppress) 0f else requested
-
-    @JvmStatic
-    internal fun shouldSkipWallpaperZoomAnimation(suppress: Boolean): Boolean = suppress
+    private object WallpaperPreferences : ModuleHelper.PreferenceObserver {
+        override fun onChange(key: String?) {
+            if (key == null || key == PREF_LAUNCHER_WALLPAPER_SCALE ||
+                key == PREF_RECENTS_WALLPAPER_SCALE || key == PREF_WALLPAPER_COLOR_MODE
+            ) refreshWallpaperZoomPreferences()
+        }
+    }
 
     @JvmStatic
     internal fun installWallpaperZoomSnapshot() {
+        ModuleHelper.observePreferenceChange(WallpaperPreferences)
         refreshWallpaperZoomPreferences()
-        if (wallpaperZoomObserverRegistered) return
-        wallpaperZoomObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null || key == PREF_LAUNCHER_WALLPAPER_SCALE || key == PREF_RECENTS_WALLPAPER_SCALE || key == PREF_WALLPAPER_COLOR_MODE) {
-                    refreshWallpaperZoomPreferences()
-                    applyWallpaperZoomEnabledFlag(wallpaperZoomClassLoader, !suppressLauncherWallpaperZoom)
-                }
-            }
-        }, this)
     }
 
     private fun refreshWallpaperZoomPreferences() {
-        val launcherPref = MainModule.mPrefs.getBoolean(PREF_LAUNCHER_WALLPAPER_SCALE)
-        val recentsPref = MainModule.mPrefs.getBoolean(PREF_RECENTS_WALLPAPER_SCALE)
-        suppressLauncherWallpaperZoom = shouldSuppressLauncherWallpaperZoom(recentsPref, launcherPref)
-        disableRecentsDimLayer = shouldDisableLauncherWallpaperZoomPermanently(launcherPref)
-        wallpaperColorMode = MainModule.mPrefs.getStringAsInt(PREF_WALLPAPER_COLOR_MODE, 1)
-    }
-
-    private val WALLPAPER_ZOOM_MANAGER_CLASSES = arrayOf(
-        "com.miui.home.launcher.wallpaper.WallpaperZoomManagerKt",
-        "com.miui.home.launcher.wallpaper.WallpaperZoomManager",
-    )
-
-    private fun applyWallpaperZoomEnabledFlag(classLoader: ClassLoader?, enabled: Boolean) {
-        if (classLoader == null) return
-        for (className in WALLPAPER_ZOOM_MANAGER_CLASSES) {
-            val zoomClass = XposedHelpers.findClassIfExists(className, classLoader) ?: continue
-            setWallpaperZoomEnabled(zoomClass, enabled)
-            val companionClass = XposedHelpers.findClassIfExists("$className\$Companion", classLoader)
-            setWallpaperZoomEnabled(companionClass, enabled)
-            try {
-                val companion = XposedHelpers.getStaticObjectField(zoomClass, "Companion")
-                if (companion != null) {
-                    val field = XposedHelpers.findFieldIfExists(companion.javaClass, "ZOOM_ENABLED")
-                    field?.setBoolean(companion, enabled)
-                }
-            } catch (t: Throwable) {
-                FatalErrors.rethrowIfFatal(t)
-            }
-        }
-    }
-
-    private fun setWallpaperZoomEnabled(zoomClass: Class<*>?, enabled: Boolean) {
-        if (zoomClass == null) return
-        try {
-            val field = XposedHelpers.findFieldIfExists(zoomClass, "ZOOM_ENABLED") ?: return
-            field.setBoolean(null, enabled)
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-        }
+        val prefs = MainModule.mPrefs
+        val launcher = prefs.getBoolean(PREF_LAUNCHER_WALLPAPER_SCALE)
+        disableLauncherWallpaperScale = launcher
+        suppressLauncherWallpaperZoom = launcher || prefs.getBoolean(PREF_RECENTS_WALLPAPER_SCALE)
+        wallpaperColorMode = prefs.getStringAsInt(PREF_WALLPAPER_COLOR_MODE, 1)
     }
 
     @JvmStatic

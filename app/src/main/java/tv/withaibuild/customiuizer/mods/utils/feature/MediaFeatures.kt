@@ -72,7 +72,7 @@ internal class MediaDisableUnlockWallpaperScaleFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs, packageName)
-    override fun installHook() = LauncherAnimationHooks.DisableUnlockWallpaperScale(lpparam)
+    override fun install() = LauncherAnimationHooks.DisableUnlockWallpaperScale(lpparam)
 }
 
 internal class MediaWallpaperDimmingFeature(

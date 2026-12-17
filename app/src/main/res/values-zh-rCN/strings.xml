@@ -376,7 +376,7 @@
     <string name="system_mods_recents">最近任务</string>
     <string name="system_removecleaner_title">移除清理按钮</string>
     <string name="launcher_disable_wallpaperscale_title">禁用壁纸缩放</string>
-    <string name="launcher_disable_wallpaperscale_summ">关闭最近任务、打开/关闭应用时的壁纸缩放，并关闭解锁壁纸缩放动画。修改后请强制停止桌面。</string>
+    <string name="launcher_disable_wallpaperscale_summ">禁用最近任务、打开或关闭应用以及解锁时的壁纸缩放。开启后请重启手机。</string>
     <string name="system_recents_disable_wallpaperscale_title">最近任务中禁用壁纸缩放</string>
     <string name="system_recents_disable_wallpaperscale_summ">与桌面壁纸缩放设置共用效果，不含解锁动画。修改后重启桌面。</string>
     <string name="system_recents_card_style_hide_title">隐藏应用名称</string>
