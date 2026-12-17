@@ -737,7 +737,8 @@
     <string name="do_restore">復元</string>
     <string name="storage_unavailable">適切なストレージが確保できません</string>
     <string name="storage_cannot_backup">バックアップファイルの作成に失敗しました</string>
-    <string name="storage_cannot_restore">設定のバックアップがありません</string>
+    <string name="storage_cannot_restore">設定を復元できません。CustoMIUIzer A14 で作成した完全な CUI2 バックアップを選択してください。</string>
+    <string name="restore_icon_failed">設定を復元しました。ランチャーアイコンを更新できなかったため、もう一度設定してください。</string>
     <string name="backup_ok">設定のバックアップが完了しました!</string>
     <string name="restore_ok">設定の復元が完了しました!</string>
     <string name="select_app">アプリを選択</string>

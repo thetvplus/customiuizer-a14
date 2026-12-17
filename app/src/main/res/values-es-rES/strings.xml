@@ -692,7 +692,8 @@
     <string name="do_restore">Restaurar</string>
     <string name="storage_unavailable">No se tiene acceso a ningún almacenamiento</string>
     <string name="storage_cannot_backup">Error al crear copia de seguridad</string>
-    <string name="storage_cannot_restore">No se encontró copia de seguridad</string>
+    <string name="storage_cannot_restore">No se pudieron restaurar los ajustes. Selecciona una copia CUI2 completa creada con CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">Se restauraron los ajustes, pero no se pudo actualizar el icono del lanzador. Vuelve a configurarlo.</string>
     <string name="backup_ok">¡Copia de seguridad creada correctamente!</string>
     <string name="restore_ok">¡Los ajustes se restauraron correctamente!</string>
     <string name="select_app">Seleccinar una app</string>

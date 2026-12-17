@@ -737,7 +737,8 @@
     <string name="do_restore">Khôi phục</string>
     <string name="storage_unavailable">Không thể truy cập bất kỳ bộ nhớ phù hợp nào</string>
     <string name="storage_cannot_backup">Không thể tạo tệp sao lưu</string>
-    <string name="storage_cannot_restore">Không tìm thấy bản sao lưu cài đặt nào</string>
+    <string name="storage_cannot_restore">Không thể khôi phục cài đặt. Hãy chọn bản sao lưu CUI2 đầy đủ được tạo bằng CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">Đã khôi phục cài đặt nhưng không thể cập nhật biểu tượng trình khởi chạy. Hãy đặt lại biểu tượng.</string>
     <string name="backup_ok">Sao lưu cài đặt thành công!</string>
     <string name="restore_ok">Khôi phục cài đặt thành công!</string>
     <string name="select_app">Chọn ứng dụng</string>

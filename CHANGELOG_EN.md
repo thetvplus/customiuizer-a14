@@ -2,12 +2,24 @@
 
 English | [简体中文](CHANGELOG.md)
 
-## r2612.6 — Local candidate
+## Unreleased
 
-versionCode 705. Changes since r2612.5.
+## r2612.6 — 2026-12-17
+
+versionCode 705. Changes since r2612.5:
+
+### Release summary
+
+- Added “Remove extra wallpaper dimming” for still wallpapers on the Home and Lock screens. Include Xiaomi Wallpaper in the module scope and reboot after enabling the option.
+- Fixed the portrait status bar appearing beside landscape iOS Deck cards. The bar returns when you leave Recents or rotate back to portrait.
+- Auto VPN can retry a failed connection when you return to an app. Manual disconnections still pause automation.
+- Fixed backups failing to restore immediately after an overwrite. Only CUI2 backups from A14 are supported.
+- Fixed options that could keep affecting wallpaper zoom, blur, brightness and app choosers after being turned off.
 
 ### User changes
 
+- iOS Deck temporarily hides the status bar only when landscape cards appear inside a portrait window. A bar that was already hidden stays hidden. Card layout and gestures are unchanged.
+- Saving a shorter backup over an existing file now removes leftover bytes. Complete CUI2 backups still work. Imports of upstream Java serialization files have been removed. A separate warning now identifies launcher icon failures after a successful restore.
 - Fixed wallpaper zoom staying disabled on unlock after turning off the launcher option. POCO Launcher now supports wallpaper zoom controls too. Restart your phone after first enabling the launcher option. For the Recents option alone, restart the launcher.
 - Added “Remove extra wallpaper dimming” in Launcher settings. Enable it and restart your phone to preserve highlights in still wallpapers on the Home and Lock screens. The system’s dark mode dimming setting still applies.
 - Fixed “Disable window-level blur” sometimes failing to apply at startup or staying active after a change in Developer options. Turning the switch off lets the system recalculate blur using its current settings and device state.

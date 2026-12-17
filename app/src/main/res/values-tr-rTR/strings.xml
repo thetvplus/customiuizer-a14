@@ -668,7 +668,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="do_restore">Eski haline getir</string>
     <string name="storage_unavailable">Uygun herhangi bir depolamaya erişim sağlanamıyor</string>
     <string name="storage_cannot_backup">Yedekleme dosyası oluşturulamadı</string>
-    <string name="storage_cannot_restore">Ayarlar yedeği bulunamadı</string>
+    <string name="storage_cannot_restore">Ayarlar geri yüklenemedi. CustoMIUIzer A14 ile oluşturulmuş eksiksiz bir CUI2 yedeği seçin.</string>
+    <string name="restore_icon_failed">Ayarlar geri yüklendi ancak başlatıcı simgesi güncellenemedi. Simgeyi yeniden ayarlayın.</string>
     <string name="backup_ok">Ayarlar başarıyla yedeklendi!</string>
     <string name="restore_ok">Ayarlar başarıyla geri yüklendi!</string>
     <string name="select_app">Uygulamayı seç</string>

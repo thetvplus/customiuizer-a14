@@ -760,7 +760,8 @@
     <string name="do_restore">恢复</string>
     <string name="storage_unavailable">无法访问任何合适的存储空间</string>
     <string name="storage_cannot_backup">创建备份文件失败</string>
-    <string name="storage_cannot_restore">没有找到设置备份</string>
+    <string name="storage_cannot_restore">无法恢复设置。请选择米客 A14 生成的完整 CUI2 备份。</string>
+    <string name="restore_icon_failed">设置已恢复，但启动器图标未能更新。请重新设置启动器图标。</string>
     <string name="backup_ok">设置备份成功！</string>
     <string name="restore_ok">设置恢复成功！</string>
     <string name="select_app">选择应用</string>

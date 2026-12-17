@@ -14,11 +14,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import tv.withaibuild.customiuizer.utils.BackupFormatV2
 import tv.withaibuild.customiuizer.utils.BackupRestore
 import tv.withaibuild.customiuizer.utils.IslandPreferenceDefaults
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.ObjectOutputStream
 
 /** Run unchanged against d6f47fd and the fix to document the original failure paths. */
 @RunWith(RobolectricTestRunner::class)
@@ -60,9 +59,7 @@ class IslandRegressionReproductionTest {
     @Test fun restoringAnOldBackupRetainsFeedbackBeforeTheNextApplicationStartup() {
         val app = RuntimeEnvironment.getApplication()
         val prefs = app.getSharedPreferences("island-restore-repro", Context.MODE_PRIVATE)
-        val bytes = ByteArrayOutputStream().also { stream ->
-            ObjectOutputStream(stream).use { it.writeObject(hashMapOf("pref_key_system_strong_toast_mode" to "3")) }
-        }.toByteArray()
+        val bytes = BackupFormatV2.encode(mapOf("pref_key_system_strong_toast_mode" to "3"))
         val result = BackupRestore.performRestore(ByteArrayInputStream(bytes), prefs, emptySet(), { true })
         assertTrue(result.commitSucceeded)
         assertTrue(IslandPreferenceDefaults.feedbackKeys.all { prefs.getBoolean(it, false) })

@@ -5,9 +5,12 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Matrix
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.util.SparseIntArray
 import android.view.accessibility.AccessibilityManager
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
@@ -53,7 +56,7 @@ internal class DeckGestureBoundary { @Volatile var quickSwitching=false }
 
 /** Native stack lifetime, algorithms, visible cards and finite transition ticket. */
 internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val headerConfig: DeckHeaderConfig,
-    private val radiusHandoff: DeckRadiusHandoff?,private val container: View,
+    private val radiusHandoff: DeckRadiusHandoff?,val container: View,
     private val gestureBoundary: DeckGestureBoundary) : View.OnLayoutChangeListener,ViewTreeObserver.OnPreDrawListener {
     companion object {
         const val OWNER="a14.recents.deck.owner"
@@ -228,6 +231,7 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
     private var tasksAllowed=true
     private var geometryReady=true
     private var rotation=api.recentsRotation.getInt(container)
+    private var hiddenStatusBar: WindowInsetsController?=null
     private var suspended=false
     var closed=false
         private set
@@ -308,9 +312,28 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
         cleanup.run { stable.updateMinimum() }
         cleanup.finish()
     }
+    // The launcher can rotate the overview inside a portrait window. Leave its
+    // layout insets, navigation gestures and any pre-existing fullscreen request alone.
+    fun hideMisalignedStatusBar() {
+        if(hiddenStatusBar!=null || !allowed || !current.landscape ||
+            (rotation!=Surface.ROTATION_90 && rotation!=Surface.ROTATION_270)) return
+        val root=container.rootView
+        if(root.width<=0 || root.width>=root.height) return
+        val bars=WindowInsets.Type.statusBars()
+        if(root.rootWindowInsets?.isVisible(bars)!=true) return
+        val controller=root.windowInsetsController ?: return
+        controller.hide(bars)
+        hiddenStatusBar=controller
+    }
+    fun restoreStatusBar() {
+        val controller=hiddenStatusBar ?: return
+        hiddenStatusBar=null
+        ModuleHelper.guarded { controller.show(WindowInsets.Type.statusBars()) }
+    }
     fun rotationChanged(rotation: Int) {
         if(this.rotation!=rotation) {
             this.rotation=rotation
+            if(rotation!=Surface.ROTATION_90 && rotation!=Surface.ROTATION_270) restoreStatusBar()
             retireGeometry()
         }
     }
@@ -742,7 +765,10 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
             if(ticket!=transition) return@onUi
             endTransition(ticket,cancelled=true)
             clearEntryShadow()
-            if(gestureBoundary.quickSwitching) retireGeometry() else refresh(false)
+            if(gestureBoundary.quickSwitching) {
+                restoreStatusBar()
+                retireGeometry()
+            } else refresh(false)
         }
     }
     private fun releaseSpring(link: LinkedSpring) {
@@ -781,6 +807,7 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
         suspended=value
         val cleanup=CleanupActions()
         if(value) {
+            restoreStatusBar()
             transition=0; clickedCard=null; frozen.clear(); stack.removeCallbacks(ticketTimeout)
             for(link in linkedSprings.toList()) cleanup.run { releaseSpring(link) }
             linkedSprings.clear()
@@ -820,6 +847,7 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
     fun close() {
         if(closed) return
         closed=true; transition=0; flingVelocity=0; pairs.clear(); frozen.clear()
+        restoreStatusBar()
         val cleanup=CleanupActions()
         cleanup.run { stack.removeCallbacks(ticketTimeout) }
         for(link in linkedSprings.toList()) cleanup.run { releaseSpring(link) }

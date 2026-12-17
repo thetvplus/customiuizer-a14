@@ -622,9 +622,7 @@ open class PreferenceFragmentBase : Fragment() {
             try {
                 val completed = BackupRestore.runDocumentOperation {
                     val prefs = AppHelper.appPrefs ?: error("Preferences unavailable")
-                    val output = app.contentResolver.openOutputStream(uri)
-                        ?: error("Backup output stream unavailable")
-                    BackupRestore.performBackup(prefs, output)
+                    BackupRestore.performBackup(prefs) { mode -> app.contentResolver.openOutputStream(uri, mode) }
                 } ?: return@launch
                 if (completed && isAdded && !owner.isFinishing && !owner.isDestroyed) {
                     AlertDialog.Builder(owner)
@@ -696,7 +694,7 @@ open class PreferenceFragmentBase : Fragment() {
                         BackupRestore.Status.PARTIAL_FAILURE -> {
                             AlertDialog.Builder(validAct)
                                 .setTitle(R.string.warning)
-                                .setMessage(R.string.storage_cannot_restore)
+                                .setMessage(R.string.restore_icon_failed)
                                 .setPositiveButton(android.R.string.ok) { _, _ -> }
                                 .show()
                         }

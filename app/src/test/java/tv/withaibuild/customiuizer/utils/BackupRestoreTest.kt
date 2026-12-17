@@ -2,8 +2,9 @@ package tv.withaibuild.customiuizer.utils
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption
 import java.util.HashMap
 import java.util.HashSet
 import java.util.LinkedHashMap
@@ -17,12 +18,6 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class BackupRestoreTest {
-
-    // Legacy ObjectOutputStream type codes used for raw malicious fixtures.
-    private val TC_NULL = 0x70
-    private val TC_CLASSDESC = 0x72
-    private val TC_OBJECT = 0x73
-    private val TC_ENDBLOCKDATA = 0x78
 
     private val retiredHyperOsOneEntries = linkedMapOf<String, Any?>(
         "pref_key_system_betterpopups_nohide" to true,
@@ -79,28 +74,6 @@ class BackupRestoreTest {
         @Suppress("UNCHECKED_CAST")
         val live = prefs.getStringSet("key1", emptySet()) as Set<String>
         assertFalse(live.contains("b"))
-    }
-
-    @Test
-    fun decodeLegacyBackupAcceptsHashMap() {
-        val map = HashMap<String, Any?>()
-        map["pref_key_enabled"] = true
-        val bytes = serialize(map)
-
-        val decoded = BackupRestore.decodeLegacyBackup(bytes)
-        assertNotNull(decoded)
-        assertEquals(true, decoded["pref_key_enabled"])
-    }
-
-    @Test
-    fun decodeLegacyBackupRejectsNonMapRoot() {
-        val bytes = serialize("not a map")
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            org.junit.Assert.fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue(e.message?.contains("not a Map") == true)
-        }
     }
 
     @Test
@@ -193,11 +166,11 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun performRestoreReturnsSuccessForValidLegacyBackup() {
+    fun performRestoreReplacesOldSettingsWithValidBackup() {
         val map = HashMap<String, Any?>()
         map["pref_key_miuizer_launchericon"] = false
         map["pref_key_miuizer_locale"] = "en"
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences().apply {
             put("pref_key_removed_old_feature", "value")
@@ -221,7 +194,7 @@ class BackupRestoreTest {
     }
 
     @Test fun musicReturnBackupKeepsItsExplicitAppSetAndOffSwitch() {
-        val input = ByteArrayInputStream(serialize(hashMapOf<String, Any?>(
+        val input = ByteArrayInputStream(BackupFormatV2.encode(hashMapOf<String, Any?>(
             "pref_key_system_island_media_return" to false,
             "pref_key_system_island_media_apps" to hashSetOf("chosen.music"))))
         val prefs = FakeSharedPreferences()
@@ -231,7 +204,7 @@ class BackupRestoreTest {
     }
 
     @Test fun numericModeImportsAndStartupAreCanonicalBeforeTheStringPreferenceIsRead() {
-        val input = ByteArrayInputStream(serialize(hashMapOf<String, Any?>(
+        val input = ByteArrayInputStream(BackupFormatV2.encode(hashMapOf<String, Any?>(
             "pref_key_system_island_waveform_mode" to 2, "pref_key_system_island_waveform" to false)))
         val prefs = FakeSharedPreferences()
         assertTrue(BackupRestore.performRestore(input, prefs, emptySet(), { true }).commitSucceeded)
@@ -244,7 +217,7 @@ class BackupRestoreTest {
 
     @Test fun restoringOldIslandBackupsMigratesBeforeTheSettingsActivityCanPersistDefaults() {
         for (mode in listOf("3", "4")) {
-            val input = ByteArrayInputStream(serialize(hashMapOf<String, Any?>(
+            val input = ByteArrayInputStream(BackupFormatV2.encode(hashMapOf<String, Any?>(
                 "pref_key_system_strong_toast_mode" to mode, "pref_key_system_island_waveform" to false)))
             val prefs = FakeSharedPreferences()
             val result = BackupRestore.performRestore(input, prefs, emptySet(), { true })
@@ -259,7 +232,7 @@ class BackupRestoreTest {
     fun performRestorePrimaryCommitFalseAndRollbackTrueUpdatesAndRestoresVisibleState() {
         val map = HashMap<String, Any?>()
         map["pref_key_system_strong_toast_mode"] = "2"
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences().apply {
             put("pref_key_miuizer_locale", "original")
@@ -301,7 +274,7 @@ class BackupRestoreTest {
     fun performRestorePrimaryCommitFalseAndRollbackFalseRestoresOriginalReconcileMarker() {
         val map = HashMap<String, Any?>()
         map["pref_key_system_strong_toast_mode"] = "2"
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences().apply {
             put("pref_key_miuizer_locale", "original")
@@ -331,7 +304,7 @@ class BackupRestoreTest {
     fun performRestoreDoesNotReconcileWhenCommitFails() {
         val map = HashMap<String, Any?>()
         map["pref_key_system_strong_toast_mode"] = "2"
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences().apply {
             put("pref_key_miuizer_locale", "value")
@@ -356,7 +329,7 @@ class BackupRestoreTest {
     fun performRestoreReturnsPartialFailureWhenReconcileFails() {
         val map = HashMap<String, Any?>()
         map["pref_key_miuizer_launchericon"] = true
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences()
 
@@ -376,7 +349,7 @@ class BackupRestoreTest {
     fun performRestorePrimaryCommitFalseRestoresOriginalReconcileMarker() {
         val map = HashMap<String, Any?>()
         map["pref_key_miuizer_locale"] = "en"
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences().apply {
             put("pref_key_miuizer_locale", "zh-CN")
@@ -417,7 +390,7 @@ class BackupRestoreTest {
         val map = HashMap<String, Any?>()
         map["pref_key_miuizer_locale"] = "en"
         map["pref_key_miuizer_launchericon"] = true
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences()
 
@@ -445,7 +418,7 @@ class BackupRestoreTest {
     fun performRestorePrimaryCommitSnapshotContainsReconcileMarker() {
         val map = HashMap<String, Any?>()
         map["pref_key_miuizer_locale"] = "en"
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences()
 
@@ -470,7 +443,7 @@ class BackupRestoreTest {
     fun performRestoreAutoLocaleAfterExplicitLocalLeavesReconcileMarker() {
         val map = HashMap<String, Any?>()
         map["pref_key_miuizer_locale"] = "auto"
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences().apply {
             put("pref_key_miuizer_locale", "en")
@@ -495,7 +468,7 @@ class BackupRestoreTest {
     fun performRestoreDoesNotCallApplyForLocaleMarker() {
         val map = HashMap<String, Any?>()
         map["pref_key_miuizer_locale"] = "en"
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences().apply {
             // If the restore path uses apply() for the marker, this will throw.
@@ -519,7 +492,7 @@ class BackupRestoreTest {
     fun performRestoreRejectsTruncatedInput() {
         val map = HashMap<String, Any?>()
         map["pref_key_enabled"] = true
-        val full = serialize(map)
+        val full = BackupFormatV2.encode(map)
         val truncated = full.copyOfRange(0, full.size / 2)
         val input = ByteArrayInputStream(truncated)
 
@@ -562,7 +535,7 @@ class BackupRestoreTest {
             add("com.missing")
         }
         map["pref_key_miuizer_locale"] = "keep"
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences()
 
@@ -591,7 +564,7 @@ class BackupRestoreTest {
         map["pref_key_miuizer_locale"] = "en"
         map["pref_key_miuizer_locale_applied"] = "zh"
         map["pref_key_miuizer_synced_from_lsposed"] = true
-        val input = ByteArrayInputStream(serialize(map))
+        val input = ByteArrayInputStream(BackupFormatV2.encode(map))
 
         val prefs = FakeSharedPreferences()
 
@@ -636,19 +609,6 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun decodeLegacyBackupRejectsLinkedHashMap() {
-        val map = LinkedHashMap<String, Any?>()
-        map["pref_key_test"] = true
-        val bytes = serialize(map)
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue(e.cause is java.io.InvalidClassException)
-        }
-    }
-
-    @Test
     fun performRestoreDetectsV2AndSucceeds() {
         val entries = linkedMapOf(
             "pref_key_miuizer_launchericon" to false,
@@ -670,22 +630,14 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun performRestoreDetectsLegacyJavaSerialization() {
-        val map = HashMap<String, Any?>()
-        map["pref_key_miuizer_launchericon"] = true
-        val input = ByteArrayInputStream(serialize(map))
-
-        val prefs = FakeSharedPreferences()
-        val result = BackupRestore.performRestore(
-            input,
-            prefs,
-            installedPackages = emptySet(),
-            launcherReconciler = { true },
-        )
-
-        assertEquals(BackupRestore.Status.SUCCESS, result.status)
-        assertTrue(result.commitSucceeded)
-        assertTrue(prefs.getBoolean("pref_key_miuizer_launchericon", false))
+    fun rejectsJavaSerializationBeforeOpeningTheEditor() {
+        val bytes = ByteArrayOutputStream()
+        ObjectOutputStream(bytes).use { it.writeObject(hashMapOf("pref_key_miuizer_launchericon" to false)) }
+        val prefs = FakeSharedPreferences().apply { editShouldThrow = true }
+        val result = BackupRestore.performRestore(bytes.toByteArray().inputStream(), prefs, emptySet())
+        assertEquals(BackupRestore.Status.FAILURE, result.status)
+        assertFalse(result.commitSucceeded)
+        assertEquals(0, prefs.getAllCount)
     }
 
     @Test
@@ -715,7 +667,7 @@ class BackupRestoreTest {
         }
 
         val output = ByteArrayOutputStream()
-        val success = BackupRestore.performBackup(prefs, output)
+        val success = BackupRestore.performBackup(prefs) { output }
 
         assertTrue(success)
 
@@ -763,18 +715,38 @@ class BackupRestoreTest {
         val prefs = FakeSharedPreferences().apply {
             put("pref_key_miuizer_launchericon", 1.5)
         }
-
-        var closed = false
-        val output = object : ByteArrayOutputStream() {
-            override fun close() { closed = true; super.close() }
-        }
         try {
-            BackupRestore.performBackup(prefs, output)
+            BackupRestore.performBackup(prefs) { error("Invalid settings must not open the document") }
             fail("Expected BackupFormatV2.BackupFormatException")
         } catch (e: BackupFormatV2.BackupFormatException) {
             assertTrue(e.message?.contains("Unsupported") == true)
         }
-        assertTrue("Output must close even when encoding fails", closed)
+    }
+
+    @Test
+    fun shorterBackupReplacesTheWholeDocumentAndRestoresImmediately() {
+        val file = Files.createTempFile("backup-overwrite", ".bin")
+        val prefs = FakeSharedPreferences().apply {
+            put("pref_key_miuizer_launchericon", true)
+            put("pref_key_miuizer_locale", "en")
+        }
+        try {
+            fun save() = BackupRestore.performBackup(prefs) { mode ->
+                // Model a document provider that truncates only when explicitly requested.
+                Files.newOutputStream(file, if (mode == "wt") StandardOpenOption.TRUNCATE_EXISTING else StandardOpenOption.WRITE)
+            }
+            assertTrue(save())
+            val previousSize = Files.size(file)
+            prefs.edit().remove("pref_key_miuizer_locale").commit()
+            assertTrue(save())
+            assertTrue(Files.size(file) < previousSize)
+            val restored = FakeSharedPreferences()
+            assertTrue(BackupRestore.performRestore(Files.newInputStream(file), restored, emptySet()).isSuccess)
+            assertTrue(restored.getBoolean("pref_key_miuizer_launchericon", false))
+            assertFalse(restored.contains("pref_key_miuizer_locale"))
+        } finally {
+            Files.deleteIfExists(file)
+        }
     }
 
     @Test
@@ -810,363 +782,6 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun decodeLegacyBackupRejectsCustomReadObjectBeforeExecution() {
-        EvilSerializable.readObjectCalled = false
-
-        val map = HashMap<String, Any?>()
-        map["pref_key_evil"] = EvilSerializable()
-        val bytes = serialize(map)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertFalse("Custom readObject must not run", EvilSerializable.readObjectCalled)
-        }
-    }
-
-    @Test
-    fun decodeLegacyBackupRejectsOversizedHashMapCapacity() {
-        val map = HashMap<String, String>()
-        repeat(4) { map["k$it"] = "v" }
-        val bytes = serialize(map).toMutableList()
-
-        // Locate the HashMap custom block: TC_BLOCKDATA (0x77) followed by length 8 (0x08).
-        val blockIndex = (0 until bytes.size - 1)
-            .first { i -> bytes[i] == 0x77.toByte() && bytes[i + 1] == 0x08.toByte() } + 2
-
-        // Patch the declared capacity to exceed LEGACY_MAX_ARRAY_LENGTH.
-        val cap = (BackupRestore.LEGACY_MAX_ARRAY_LENGTH + 1).toInt()
-        bytes[blockIndex] = (cap ushr 24).toByte()
-        bytes[blockIndex + 1] = (cap ushr 16 and 0xFF).toByte()
-        bytes[blockIndex + 2] = (cap ushr 8 and 0xFF).toByte()
-        bytes[blockIndex + 3] = (cap and 0xFF).toByte()
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes.toByteArray())
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected capacity bound", e.message?.contains("capacity") == true)
-        }
-    }
-
-    @Test
-    fun decodeLegacyBackupRejectsDeepGraph() {
-        val root = HashMap<String, Any?>()
-        var current = root
-        repeat(20) {
-            val next = HashMap<String, Any?>()
-            current["x"] = next
-            current = next
-        }
-        current["x"] = true
-
-        try {
-            BackupRestore.decodeLegacyBackup(serialize(root))
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected depth bound", e.message?.contains("depth") == true)
-        }
-    }
-
-    @Test
-    fun decodeLegacyBackupContainsAllSupportedTypes() {
-        val map = HashMap<String, Any?>()
-        map["bool"] = true
-        map["int"] = 42
-        map["long"] = 1234567890123L
-        map["float"] = 3.14f
-        map["string"] = "hello"
-        map["set"] = HashSet<String>().apply { add("a"); add("b") }
-
-        val decoded = BackupRestore.decodeLegacyBackup(serialize(map)) as Map<String, Any?>
-
-        assertEquals(true, decoded["bool"])
-        assertEquals(42, decoded["int"])
-        assertEquals(1234567890123L, decoded["long"])
-        assertEquals(3.14f, decoded["float"])
-        assertEquals("hello", decoded["string"])
-        @Suppress("UNCHECKED_CAST")
-        val set = decoded["set"] as Set<String>
-        assertEquals(setOf("a", "b"), set)
-    }
-
-    @Test
-    fun decodeLegacyBackupRejectsTrailingByte() {
-        val map = HashMap<String, Any?>()
-        map["key"] = true
-        val bytes = serialize(map).toMutableList()
-        bytes.add(0x00)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes.toByteArray())
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected trailing bytes rejection", e.message?.contains("trailing") == true)
-        }
-    }
-
-    @Test
-    fun decodeLegacyBackupRejectsSecondRootObject() {
-        val map = HashMap<String, Any?>()
-        map["key"] = true
-
-        val output = ByteArrayOutputStream()
-        ObjectOutputStream(output).use { oos ->
-            oos.writeObject(map)
-            oos.writeObject(map)
-        }
-
-        try {
-            BackupRestore.decodeLegacyBackup(output.toByteArray())
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected trailing bytes rejection", e.message?.contains("trailing") == true)
-        }
-    }
-
-    @Test
-    fun decodeLegacyBackupRejectsDeepClassDescriptorChainWithoutStackOverflow() {
-        val output = ByteArrayOutputStream()
-        val data = java.io.DataOutputStream(output)
-
-        // Stream header.
-        data.writeByte(0xAC)
-        data.writeByte(0xED)
-        data.writeByte(0x00)
-        data.writeByte(0x05)
-
-        // Root TC_OBJECT.
-        data.writeByte(TC_OBJECT)
-
-        // Build a 20-level class-descriptor chain using java.lang.Number (an
-        // allowlisted descriptor with no instance data). Each descriptor's
-        // superclass is another TC_CLASSDESC, forcing superclass recursion.
-        val chainDepth = 20
-        val numberName = "java.lang.Number"
-        val numberSuid = -8742448824652078965L
-        val numberFlags = 0x02
-
-        repeat(chainDepth) { index ->
-            data.writeByte(TC_CLASSDESC)
-            data.writeUTF(numberName)
-            data.writeLong(numberSuid)
-            data.writeByte(numberFlags)
-            data.writeShort(0)
-            data.writeByte(TC_ENDBLOCKDATA)
-            if (index == chainDepth - 1) {
-                data.writeByte(TC_NULL)
-            }
-        }
-
-        try {
-            BackupRestore.decodeLegacyBackup(output.toByteArray())
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected descriptor depth bound", e.message?.contains("descriptor depth") == true)
-        }
-    }
-
-    @Test
-    fun decodeLegacyBackupRejectsHandleLimit() {
-        val map = HashMap<String, HashSet<String>>()
-        repeat(100) { i ->
-            val set = HashSet<String>()
-            repeat(BackupFormatV2.MAX_SET_ITEMS) { j ->
-                set.add(String.format("s%05d", i * BackupFormatV2.MAX_SET_ITEMS + j))
-            }
-            map["set$i"] = set
-        }
-
-        try {
-            BackupRestore.decodeLegacyBackup(serialize(map))
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected handle bound", e.message?.contains("handle") == true)
-        }
-    }
-
-    @Test
-    fun performRestoreLegacyCountsNonStringKeyAsInvalidSkipped() {
-        val map = HashMap<Any?, Any?>()
-        map[123] = "bad-key"
-        map["pref_key_miuizer_launchericon"] = true
-
-        val prefs = FakeSharedPreferences()
-        val result = BackupRestore.performRestore(
-            ByteArrayInputStream(serialize(map)),
-            prefs,
-            emptySet(),
-            launcherReconciler = { true },
-        )
-
-        assertEquals(BackupRestore.Status.SUCCESS, result.status)
-        assertEquals(1, result.invalidSkipped)
-        assertEquals(1, result.restored)
-        assertTrue(prefs.getBoolean("pref_key_miuizer_launchericon", false))
-        assertNull(prefs.getString("123", null))
-    }
-
-    @Test
-    fun performRestoreLegacyCountsMalformedSetAsInvalidSkipped() {
-        val map = HashMap<Any?, Any?>()
-        val set = HashSet<Any?>()
-        set.add("com.ok")
-        set.add(123)
-        map["bad_set"] = set
-        map["pref_key_miuizer_launchericon"] = true
-
-        val prefs = FakeSharedPreferences()
-        val result = BackupRestore.performRestore(
-            ByteArrayInputStream(serialize(map)),
-            prefs,
-            emptySet(),
-            launcherReconciler = { true },
-        )
-
-        assertEquals(BackupRestore.Status.SUCCESS, result.status)
-        assertEquals(1, result.invalidSkipped)
-        assertEquals(1, result.restored)
-        assertNull(prefs.getStringSet("bad_set", null))
-        assertTrue(prefs.getBoolean("pref_key_miuizer_launchericon", false))
-    }
-
-    @Test
-    fun performRestoreLegacyCountsNestedMapAsInvalidSkipped() {
-        val map = HashMap<Any?, Any?>()
-        val nested = HashMap<String, Any?>()
-        nested["x"] = true
-        map["bad_value"] = nested
-        map["pref_key_miuizer_launchericon"] = true
-
-        val prefs = FakeSharedPreferences()
-        val result = BackupRestore.performRestore(
-            ByteArrayInputStream(serialize(map)),
-            prefs,
-            emptySet(),
-            launcherReconciler = { true },
-        )
-
-        assertEquals(BackupRestore.Status.SUCCESS, result.status)
-        assertEquals(1, result.invalidSkipped)
-        assertEquals(1, result.restored)
-        assertNull(prefs.getString("bad_value", null))
-        assertTrue(prefs.getBoolean("pref_key_miuizer_launchericon", false))
-    }
-
-    @Test
-    fun legacyHashMapRejectsNaNLoadFactor() {
-        val map = HashMap<String, Any?>()
-        map["key"] = true
-        val bytes = patchHashMapLoadFactor(serialize(map), Float.NaN)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected loadFactor validation", e.message?.contains("loadFactor") == true)
-        }
-    }
-
-    @Test
-    fun legacyHashMapRejectsZeroOrNegativeLoadFactor() {
-        val map = HashMap<String, Any?>()
-        map["key"] = true
-        val bytes = patchHashMapLoadFactor(serialize(map), -0.5f)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected loadFactor validation", e.message?.contains("loadFactor") == true)
-        }
-    }
-
-    @Test
-    fun legacyHashMapRejectsPositiveInfinityLoadFactor() {
-        val map = HashMap<String, Any?>()
-        map["key"] = true
-        val bytes = patchHashMapLoadFactor(serialize(map), Float.POSITIVE_INFINITY)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected loadFactor validation", e.message?.contains("loadFactor") == true)
-        }
-    }
-
-    @Test
-    fun legacyHashMapRejectsNegativeExplicitCapacity() {
-        val map = HashMap<String, Any?>()
-        map["key"] = true
-        val bytes = patchHashMapCapacity(serialize(map), -1)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected negative capacity rejection", e.message?.contains("capacity") == true)
-        }
-    }
-
-    @Test
-    fun legacyHashSetRejectsNegativeCapacity() {
-        val set = HashSet<String>()
-        set.add("x")
-        val bytes = patchHashSetCapacity(serialize(set), -1)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected negative capacity rejection", e.message?.contains("capacity") == true)
-        }
-    }
-
-    @Test
-    fun legacyHashSetRejectsNaNLoadFactor() {
-        val set = HashSet<String>()
-        set.add("x")
-        val bytes = patchHashSetLoadFactor(serialize(set), Float.NaN)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected loadFactor validation", e.message?.contains("loadFactor") == true)
-        }
-    }
-
-    @Test
-    fun legacyHashSetRejectsZeroOrNegativeLoadFactor() {
-        val set = HashSet<String>()
-        set.add("x")
-        val bytes = patchHashSetLoadFactor(serialize(set), 0f)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected loadFactor validation", e.message?.contains("loadFactor") == true)
-        }
-    }
-
-    @Test
-    fun legacyHashSetRejectsPositiveInfinityLoadFactor() {
-        val set = HashSet<String>()
-        set.add("x")
-        val bytes = patchHashSetLoadFactor(serialize(set), Float.POSITIVE_INFINITY)
-
-        try {
-            BackupRestore.decodeLegacyBackup(bytes)
-            fail("Expected BackupRestoreException")
-        } catch (e: BackupRestore.BackupRestoreException) {
-            assertTrue("Expected loadFactor validation", e.message?.contains("loadFactor") == true)
-        }
-    }
-
-    @Test
     fun catalogKnownPreferenceRoundTripsWithoutBackupWhitelist() {
         assertTrue(
             "launchericon must come from the generated catalog, not BackupRestore.DROPPED_KEYS",
@@ -1176,7 +791,7 @@ class BackupRestoreTest {
             put("pref_key_miuizer_launchericon", true)
         }
         val output = ByteArrayOutputStream()
-        assertTrue(BackupRestore.performBackup(prefs, output))
+        assertTrue(BackupRestore.performBackup(prefs) { output })
 
         val restored = FakeSharedPreferences()
         val result = BackupRestore.performRestore(
@@ -1197,7 +812,7 @@ class BackupRestoreTest {
             put("pref_key_removed_old_feature", true)
         }
         val output = ByteArrayOutputStream()
-        assertTrue(BackupRestore.performBackup(prefs, output))
+        assertTrue(BackupRestore.performBackup(prefs) { output })
         val decoded = BackupFormatV2.decode(output.toByteArray())
         assertEquals("en", decoded["pref_key_miuizer_locale"])
         assertFalse(decoded.containsKey("pref_key_removed_old_feature"))
@@ -1384,7 +999,7 @@ class BackupRestoreTest {
         }
         val output = ByteArrayOutputStream()
 
-        assertTrue(BackupRestore.performBackup(prefs, output))
+        assertTrue(BackupRestore.performBackup(prefs) { output })
         val decoded = BackupFormatV2.decode(output.toByteArray())
         for (key in retiredHyperOsOneEntries.keys) assertFalse(key, decoded.containsKey(key))
         for ((key, value) in retainedHyperOsOneEntries) assertEquals(key, value, decoded[key])
@@ -1394,113 +1009,36 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun restoringOldV2AndLegacyBackupsCannotReviveRetiredPreferences() {
+    fun restoringOldV2BackupsCannotReviveRetiredPreferences() {
         val entries = LinkedHashMap(retiredHyperOsOneEntries + retainedHyperOsOneEntries).apply {
             put("pref_key_system_notif_disable_strong_toast", true)
         }
-        val backups = listOf(BackupFormatV2.encode(entries), serialize(HashMap(entries)))
-
-        for (backup in backups) {
-            val prefs = FakeSharedPreferences().apply {
-                for ((key, value) in retiredHyperOsOneEntries) put(key, value)
-                put(CurrentPreferenceContract.CONTRACT_REVISION_KEY, 1)
-            }
-            val result = BackupRestore.performRestore(
-                ByteArrayInputStream(backup),
-                prefs,
-                installedPackages = setOf("com.clock", "com.calendar", "com.retired"),
-                launcherReconciler = { true },
-            )
-
-            assertEquals(BackupRestore.Status.SUCCESS, result.status)
-            assertTrue(result.commitConfirmedDurable)
-            assertEquals(12, result.deprecatedIgnored)
-            assertEquals(0, result.unknownIgnored)
-            assertEquals(0, result.invalidSkipped)
-            assertEquals(0, result.appSelectionsSanitized)
-            assertEquals(1, result.migrated)
-            assertEquals(retainedHyperOsOneEntries.size + 1, result.restored)
-            assertEquals(1, prefs.commitSnapshotCount())
-            val durable = prefs.commitSnapshot(0)
-            for (key in retiredHyperOsOneEntries.keys) assertFalse(key, durable.containsKey(key))
-            for ((key, value) in retainedHyperOsOneEntries) assertEquals(key, value, durable[key])
-            assertFalse(durable.containsKey("pref_key_system_notif_disable_strong_toast"))
-            assertEquals("2", durable["pref_key_system_strong_toast_mode"])
-            assertEquals(2, durable[CurrentPreferenceContract.CONTRACT_REVISION_KEY])
+        val backup = BackupFormatV2.encode(entries)
+        val prefs = FakeSharedPreferences().apply {
+            for ((key, value) in retiredHyperOsOneEntries) put(key, value)
+            put(CurrentPreferenceContract.CONTRACT_REVISION_KEY, 1)
         }
-    }
+        val result = BackupRestore.performRestore(
+            ByteArrayInputStream(backup),
+            prefs,
+            installedPackages = setOf("com.clock", "com.calendar", "com.retired"),
+            launcherReconciler = { true },
+        )
 
-    private fun findFirstClassDataEnd(bytes: List<Byte>): Int {
-        for (i in 0 until bytes.size - 1) {
-            if (bytes[i] == TC_ENDBLOCKDATA.toByte() && bytes[i + 1] == TC_NULL.toByte()) {
-                return i + 2
-            }
-        }
-        throw IllegalArgumentException("Class data end not found in serialized fixture")
-    }
-
-    private fun patchHashMapLoadFactor(bytes: ByteArray, newLoadFactor: Float): ByteArray {
-        val list = bytes.toMutableList()
-        val end = findFirstClassDataEnd(list)
-        val bits = java.lang.Float.floatToIntBits(newLoadFactor)
-        list[end] = (bits ushr 24).toByte()
-        list[end + 1] = (bits ushr 16).toByte()
-        list[end + 2] = (bits ushr 8).toByte()
-        list[end + 3] = bits.toByte()
-        return list.toByteArray()
-    }
-
-    private fun patchHashMapCapacity(bytes: ByteArray, newCapacity: Int): ByteArray {
-        val list = bytes.toMutableList()
-        val end = findFirstClassDataEnd(list)
-        // JDK 17 HashMap custom block: TC_BLOCKDATA(1) + len(1) + capacity(4) + size(4)
-        val capIndex = end + 8 + 2
-        list[capIndex] = (newCapacity ushr 24).toByte()
-        list[capIndex + 1] = (newCapacity ushr 16).toByte()
-        list[capIndex + 2] = (newCapacity ushr 8).toByte()
-        list[capIndex + 3] = newCapacity.toByte()
-        return list.toByteArray()
-    }
-
-    private fun patchHashSetCapacity(bytes: ByteArray, newCapacity: Int): ByteArray {
-        val list = bytes.toMutableList()
-        val end = findFirstClassDataEnd(list)
-        // JDK 17 HashSet custom block: TC_BLOCKDATA(1) + len(1) + capacity(4) + loadFactor(4) + size(4)
-        val capIndex = end + 2
-        list[capIndex] = (newCapacity ushr 24).toByte()
-        list[capIndex + 1] = (newCapacity ushr 16).toByte()
-        list[capIndex + 2] = (newCapacity ushr 8).toByte()
-        list[capIndex + 3] = newCapacity.toByte()
-        return list.toByteArray()
-    }
-
-    private fun patchHashSetLoadFactor(bytes: ByteArray, newLoadFactor: Float): ByteArray {
-        val list = bytes.toMutableList()
-        val end = findFirstClassDataEnd(list)
-        // JDK 17 HashSet custom block: TC_BLOCKDATA(1) + len(1) + capacity(4) + loadFactor(4) + size(4)
-        val lfIndex = end + 6
-        val bits = java.lang.Float.floatToIntBits(newLoadFactor)
-        list[lfIndex] = (bits ushr 24).toByte()
-        list[lfIndex + 1] = (bits ushr 16).toByte()
-        list[lfIndex + 2] = (bits ushr 8).toByte()
-        list[lfIndex + 3] = bits.toByte()
-        return list.toByteArray()
-    }
-
-    private fun serialize(obj: Any): ByteArray {
-        val output = ByteArrayOutputStream()
-        ObjectOutputStream(output).use { it.writeObject(obj) }
-        return output.toByteArray()
-    }
-
-    class EvilSerializable : java.io.Serializable {
-        companion object {
-            @JvmField
-            var readObjectCalled = false
-        }
-
-        private fun readObject(s: java.io.ObjectInputStream) {
-            readObjectCalled = true
-        }
+        assertEquals(BackupRestore.Status.SUCCESS, result.status)
+        assertTrue(result.commitConfirmedDurable)
+        assertEquals(12, result.deprecatedIgnored)
+        assertEquals(0, result.unknownIgnored)
+        assertEquals(0, result.invalidSkipped)
+        assertEquals(0, result.appSelectionsSanitized)
+        assertEquals(1, result.migrated)
+        assertEquals(retainedHyperOsOneEntries.size + 1, result.restored)
+        assertEquals(1, prefs.commitSnapshotCount())
+        val durable = prefs.commitSnapshot(0)
+        for (key in retiredHyperOsOneEntries.keys) assertFalse(key, durable.containsKey(key))
+        for ((key, value) in retainedHyperOsOneEntries) assertEquals(key, value, durable[key])
+        assertFalse(durable.containsKey("pref_key_system_notif_disable_strong_toast"))
+        assertEquals("2", durable["pref_key_system_strong_toast_mode"])
+        assertEquals(2, durable[CurrentPreferenceContract.CONTRACT_REVISION_KEY])
     }
 }

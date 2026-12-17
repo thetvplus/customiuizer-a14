@@ -732,7 +732,8 @@
     <string name="do_restore">Obnova</string>
     <string name="storage_unavailable">Nelze získat přístup k žádnému vhodnému úložišti</string>
     <string name="storage_cannot_backup">Nepodařilo se vytvořit soubor zálohy</string>
-    <string name="storage_cannot_restore">Nebyla nalezena žádná záloha nastavení</string>
+    <string name="storage_cannot_restore">Nastavení se nepodařilo obnovit. Vyberte úplnou zálohu CUI2 vytvořenou v aplikaci CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">Nastavení bylo obnoveno, ale ikonu ve spouštěči se nepodařilo aktualizovat. Nastavte ji znovu.</string>
     <string name="backup_ok">Nastavení byla úspěšně zálohována!</string>
     <string name="restore_ok">Nastavení byla úspěšně obnovena!</string>
     <string name="select_app">Vybrat aplikaci</string>

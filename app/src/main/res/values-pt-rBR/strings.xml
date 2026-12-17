@@ -737,7 +737,8 @@
     <string name="do_restore">Restaurar</string>
     <string name="storage_unavailable">Incapaz de obter acesso a qualquer armazenamento adequado</string>
     <string name="storage_cannot_backup">Falha ao criar arquivo de backup</string>
-    <string name="storage_cannot_restore">Nenhum backup de configurações encontrado</string>
+    <string name="storage_cannot_restore">Não foi possível restaurar as configurações. Escolha um backup CUI2 completo criado pelo CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">As configurações foram restauradas, mas o ícone do inicializador não foi atualizado. Configure-o novamente.</string>
     <string name="backup_ok">As configurações foram copiadas com sucesso!</string>
     <string name="restore_ok">As configurações foram restauradas com sucesso!</string>
     <string name="select_app">Selecionar app</string>

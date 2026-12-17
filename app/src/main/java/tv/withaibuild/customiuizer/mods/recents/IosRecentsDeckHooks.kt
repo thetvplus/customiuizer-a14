@@ -391,10 +391,35 @@ internal object IosRecentsDeckHooks {
         // Native entry already reloads the stack and requests its layout in the
         // same call. Refresh admission before that traversal without requesting
         // another layout on repeated state notifications or on exit.
-        after(api.setOverview) { owner(api.recentsStack.get(it.getThisObject()))?.refresh(false) }
+        after(api.setOverview) {
+            val active=owner(api.recentsStack.get(it.getThisObject())) ?: return@after
+            if(it.getArg(0)==false) active.restoreStatusBar()
+            active.refresh(false)
+        }
         before(api.splitStart) { latest.get().get()?.suspend(true) }
         after(api.splitEnd) { latest.get().get()?.suspend(false) }
-        return PreparedHookBatch().install(entries)
+        val result=PreparedHookBatch().install(entries)
+        // Separate optional pair. An unfamiliar launcher must keep the complete card pipeline.
+        if(result==FeatureInstallResult.INSTALLED && !prefs.getBoolean("system_recents_hide_statusbar")) {
+            ModuleHelper.guarded {
+                val type=api.recentsContainer
+                val complete=XposedHelpers.findClass(
+                    "com.miui.home.recents.messages.FsGestureEnterRecentsCompleteEvent",param.classLoader)
+                val landscape=api.exact(type,"isInLandscapeOverview",Boolean::class.javaPrimitiveType!!)
+                entries.clear()
+                before(api.exact(type,"exitLandscapeOverview",Void.TYPE)) {
+                    val active=latest.get().get() ?: return@before
+                    if(active.container===it.getThisObject()) active.restoreStatusBar()
+                }
+                after(api.exact(type,"onMessageEvent",Void.TYPE,complete)) {
+                    val active=latest.get().get() ?: return@after
+                    if(active.container===it.getThisObject() && landscape.invoke(active.container)==true)
+                        active.hideMisalignedStatusBar()
+                }
+                PreparedHookBatch().install(entries)
+            }
+        }
+        return result
     }
 
     internal fun openingAlignmentHook(frames: ThreadLocal<ArrayList<DeckOwner.Card?>>): MethodHook = object : MethodHook() {

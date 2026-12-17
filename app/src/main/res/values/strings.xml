@@ -823,7 +823,8 @@
     <string name="do_restore">Restore</string>
     <string name="storage_unavailable">Unable to get access to any suitable storage</string>
     <string name="storage_cannot_backup">Failed to create backup file</string>
-    <string name="storage_cannot_restore">No settings backup found</string>
+    <string name="storage_cannot_restore">Could not restore settings. Choose a complete CUI2 backup created by CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">Settings were restored, but the launcher icon could not be updated. Set the icon again.</string>
     <string name="backup_ok">Settings were backed up successfully!</string>
     <string name="restore_ok">Settings were successfully restored!</string>
     <string name="select_app">Select app</string>

@@ -674,7 +674,8 @@
     <string name="do_restore">恢復</string>
     <string name="storage_unavailable">無法訪問任何合適的儲存空間</string>
     <string name="storage_cannot_backup">建立備份檔案失敗</string>
-    <string name="storage_cannot_restore">沒有找到設置備份</string>
+    <string name="storage_cannot_restore">無法還原設定。請選擇米客 A14 產生的完整 CUI2 備份。</string>
+    <string name="restore_icon_failed">設定已還原，但啟動器圖示未能更新。請重新設定啟動器圖示。</string>
     <string name="backup_ok">設置備份成功！</string>
     <string name="restore_ok">設置恢復成功！</string>
     <string name="select_app">選擇應用</string>

@@ -717,7 +717,8 @@
     <string name="do_restore">Восстановить</string>
     <string name="storage_unavailable">Не удалось получить доступ к подходящему хранилищу</string>
     <string name="storage_cannot_backup">Ошибка при создании файла</string>
-    <string name="storage_cannot_restore">Не найдено сохранённых настроек</string>
+    <string name="storage_cannot_restore">Не удалось восстановить настройки. Выберите полную резервную копию CUI2, созданную в CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">Настройки восстановлены, но значок в лаунчере не обновился. Настройте его заново.</string>
     <string name="backup_ok">Настройки успешно сохранены!</string>
     <string name="restore_ok">Настройки успешно восстановлены!</string>
     <string name="select_app">Выбрать приложение</string>

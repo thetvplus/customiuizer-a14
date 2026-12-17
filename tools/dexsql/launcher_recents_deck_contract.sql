@@ -63,6 +63,13 @@ WHERE class_descriptor LIKE 'Lcom/miui/home/recents/%'
  'updateTaskView','applyParams','setFullscreenProgress')
 ORDER BY method_descriptor;
 
+SELECT file_id, method_descriptor FROM class_methods
+WHERE method_descriptor IN (
+ 'Lcom/miui/home/recents/views/RecentsContainer;->onMessageEvent(Lcom/miui/home/recents/messages/FsGestureEnterRecentsCompleteEvent;)V',
+ 'Lcom/miui/home/recents/views/RecentsContainer;->isInLandscapeOverview()Z',
+ 'Lcom/miui/home/recents/views/RecentsContainer;->exitLandscapeOverview()V')
+ORDER BY method_descriptor;
+
 SELECT file_id, class_descriptor, field_descriptor FROM class_fields
 WHERE (field_name='mCornerRadius' AND class_descriptor LIKE 'Lcom/miui/home/recents/%')
  OR (class_descriptor='Lcom/miui/home/recents/views/TaskView;' AND field_name='mFullscreenProgress')

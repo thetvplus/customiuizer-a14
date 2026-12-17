@@ -778,7 +778,8 @@
     <string name="do_restore">استعادة</string>
     <string name="storage_unavailable">تعذّر الوصول إلى مساحة تخزين مناسبة</string>
     <string name="storage_cannot_backup">تعذّر إنشاء ملف النسخة الاحتياطية</string>
-    <string name="storage_cannot_restore">لم يتم العثور على نسخة احتياطية من الإعدادات</string>
+    <string name="storage_cannot_restore">تعذرت استعادة الإعدادات. اختر نسخة احتياطية كاملة بتنسيق CUI2 أنشأها CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">تمت استعادة الإعدادات، لكن تعذر تحديث أيقونة المشغّل. أعد ضبط الأيقونة.</string>
     <string name="backup_ok">تم إنشاء نسخة احتياطية من الإعدادات</string>
     <string name="restore_ok">تمت استعادة الإعدادات</string>
     <string name="select_app">اختر تطبيقًا</string>
