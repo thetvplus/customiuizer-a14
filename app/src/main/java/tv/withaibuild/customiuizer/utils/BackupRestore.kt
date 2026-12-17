@@ -29,10 +29,7 @@ import kotlin.coroutines.coroutineContext
  * no observer, no background worker. The only mutable data it creates lives for the
  * duration of one user-initiated backup or restore.
  *
- * M2 final format:
- * - Backup writes V2 (CUI2 / typed entries / CRC32).
- * - Restore auto-detects V2 or legacy Java serialization.
- * - Legacy reader is a focused restricted decoder; no `ObjectInputStream` / `ObjectInputFilter`.
+ * Only CUI2 documents with a valid checksum may enter the restore transaction.
  */
 object BackupRestore {
     private val documentOperation = Mutex()
@@ -93,22 +90,6 @@ object BackupRestore {
         "pref_key_miuizer_synced_from_lsposed",
         CurrentPreferenceContract.CONTRACT_REVISION_KEY,
     )
-
-    /** Legacy Java serialization stream header: 0xAC 0xED 0x00 0x05. */
-    private val LEGACY_MAGIC = byteArrayOf(0xAC.toByte(), 0xED.toByte(), 0x00, 0x05)
-
-    /**
-     * Legacy deserialization graph limits.
-     *
-     * Evidence from a JDK 17 fixture (5 entries + 3-item HashSet):
-     *   maxDepth = 3, maxReferences = 23, maxArrayLength = 16.
-     * Headroom for a full 4096-entry HashMap/HashSet table (next power-of-two
-     * above 4096/0.75 is 8192). 16384 provides margin while staying small.
-     */
-    const val LEGACY_MAX_DEPTH = 16L
-    const val LEGACY_MAX_DESCRIPTOR_DEPTH = 8L
-    const val LEGACY_MAX_REFERENCES = 100_000L
-    const val LEGACY_MAX_ARRAY_LENGTH = 16_384L
 
     enum class Status { SUCCESS, PARTIAL_FAILURE, FAILURE }
 
@@ -186,9 +167,8 @@ object BackupRestore {
     }
 
     /**
-     * Writes the current preferences to [output] in the M2 V2 format.
-     *
-     * The output stream is closed by this function.
+     * Encode before opening the document so a rejected setting leaves the old backup intact.
+     * SAF providers may preserve the tail of an existing file in the default "w" mode.
      *
      * @return true if the encoded bytes were fully written.
      * @throws BackupFormatV2.BackupFormatException if a bound is exceeded or a
@@ -197,13 +177,11 @@ object BackupRestore {
     @JvmStatic
     fun performBackup(
         prefs: SharedPreferences,
-        output: OutputStream,
+        openOutput: (String) -> OutputStream?,
     ): Boolean {
-        output.use { out ->
-            val entries = filterBackupEntries(prefs)
-            val encoded = BackupFormatV2.encode(entries)
+        val encoded = BackupFormatV2.encode(filterBackupEntries(prefs))
+        checkNotNull(openOutput("wt")) { "Backup output stream unavailable" }.use { out ->
             out.write(encoded)
-            out.flush()
         }
         return true
     }
@@ -255,113 +233,6 @@ object BackupRestore {
             output.write(buffer, 0, read)
         }
         return output.toByteArray()
-    }
-
-    /**
-     * Decodes a V2 or restricted legacy Java-serialized backup.
-     *
-     * - First 4 bytes `CUI2` → V2.
-     * - First 4 bytes `AC ED 00 05` → legacy.
-     * - Anything else → structural failure.
-     *
-     * The legacy path uses the focused restricted decoder (no `ObjectInputStream` /
-     * `ObjectInputFilter`) and validates the root object. No unchecked
-     * `Map<String, Any?>` cast is performed before format detection.
-     *
-     * @throws BackupRestoreException if the file is not a recognized backup.
-     */
-    @JvmStatic
-    fun decodeBackup(bytes: ByteArray): Map<*, *> {
-        if (bytes.size < 4) {
-            throw BackupRestoreException("Backup file too short")
-        }
-
-        val firstFour = ((bytes[0].toInt() and 0xFF) shl 24) or
-            ((bytes[1].toInt() and 0xFF) shl 16) or
-            ((bytes[2].toInt() and 0xFF) shl 8) or
-            (bytes[3].toInt() and 0xFF)
-
-        val decoded = when {
-            firstFour == BackupFormatV2.MAGIC -> BackupFormatV2.decode(bytes)
-            bytes.size >= LEGACY_MAGIC.size &&
-                bytes[0] == LEGACY_MAGIC[0] &&
-                bytes[1] == LEGACY_MAGIC[1] &&
-                bytes[2] == LEGACY_MAGIC[2] &&
-                bytes[3] == LEGACY_MAGIC[3] -> decodeLegacyBackup(bytes)
-            else -> throw BackupRestoreException("Unrecognized backup format")
-        }
-
-        postDecodeBoundsCheck(decoded)
-        return decoded
-    }
-
-    /**
-     * Decodes a legacy Java-serialized backup using the focused restricted decoder.
-     *
-     * No `ObjectInputStream` / `ObjectInputFilter` is used; the decoder parses
-     * the proven historical ObjectOutputStream subset and rejects everything else
-     * before any application class can be instantiated or any custom `readObject`
-     * can run.
-     */
-    @JvmStatic
-    fun decodeLegacyBackup(bytes: ByteArray): Map<*, *> {
-        try {
-            return LegacyBackupDecoder.decode(bytes)
-        } catch (e: BackupRestoreException) {
-            throw e
-        } catch (oom: OutOfMemoryError) {
-            throw oom
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            throw BackupRestoreException("Legacy decode failed", t)
-        }
-    }
-
-    // Legacy reader is implemented in LegacyBackupDecoder (focused parser, no
-    // ObjectInputStream / ObjectInputFilter, so no per-stream reflection is
-    // required at Android runtime).
-
-    /**
-     * Post-decode bounds check for both V2 and legacy formats.
-     *
-     * Defense in depth: the V2 decoder and legacy focused parser already
-     * enforce most bounds, but this pass guarantees the decoded in-memory map
-     * also respects the final M2 constants before normalization.
-     */
-    @JvmStatic
-    private fun postDecodeBoundsCheck(raw: Map<*, *>) {
-        if (raw.size > BackupFormatV2.MAX_ENTRY_COUNT) {
-            throw BackupRestoreException("Decoded entry count ${raw.size} exceeds ${BackupFormatV2.MAX_ENTRY_COUNT}")
-        }
-        for ((rawKey, rawValue) in raw) {
-            if (rawKey !is String) {
-                continue // handled by normalization, but avoid null cast
-            }
-            val keyBytes = rawKey.toByteArray(Charsets.UTF_8)
-            if (keyBytes.size > BackupFormatV2.MAX_KEY_BYTES) {
-                throw BackupRestoreException("Decoded key length ${keyBytes.size} exceeds ${BackupFormatV2.MAX_KEY_BYTES}")
-            }
-            when (rawValue) {
-                is String -> {
-                    val stringBytes = rawValue.toByteArray(Charsets.UTF_8)
-                    if (stringBytes.size > BackupFormatV2.MAX_STRING_BYTES) {
-                        throw BackupRestoreException("Decoded string length ${stringBytes.size} exceeds ${BackupFormatV2.MAX_STRING_BYTES}")
-                    }
-                }
-                is Set<*> -> {
-                    if (rawValue.size > BackupFormatV2.MAX_SET_ITEMS) {
-                        throw BackupRestoreException("Decoded StringSet size ${rawValue.size} exceeds ${BackupFormatV2.MAX_SET_ITEMS}")
-                    }
-                    for (item in rawValue) {
-                        if (item !is String) continue
-                        val itemBytes = item.toByteArray(Charsets.UTF_8)
-                        if (itemBytes.size > BackupFormatV2.MAX_STRING_BYTES) {
-                            throw BackupRestoreException("Decoded set item length ${itemBytes.size} exceeds ${BackupFormatV2.MAX_STRING_BYTES}")
-                        }
-                    }
-                }
-            }
-        }
     }
 
     /**
@@ -520,12 +391,10 @@ object BackupRestore {
     }
 
     /**
-     * Performs the full M2 restore pipeline.
+     * Restores a CUI2 document.
      *
-     * - bounded input read (final M2 `MAX_FILE_SIZE`);
-     * - V2 or legacy format detection;
-     * - V2 decode with CRC32 and bounds;
-     * - restricted legacy focused decoder (no `ObjectInputStream` / `ObjectInputFilter`);
+     * - bounded input read (`MAX_FILE_SIZE`);
+     * - bounded CUI2 decode with CRC32;
      * - entry validation and tombstone filtering;
      * - app-selection sanitization;
      * - pre-restore snapshot capture;
@@ -558,7 +427,7 @@ object BackupRestore {
         }
 
         val rawRoot = try {
-            decodeBackup(bytes)
+            BackupFormatV2.decode(bytes)
         } catch (oom: OutOfMemoryError) {
             throw oom
         } catch (t: Throwable) {
@@ -660,7 +529,7 @@ object BackupRestore {
     }
 
     /**
-     * Performs the full M2 restore pipeline using a `PackageManager`.
+     * Performs a CUI2 restore using a `PackageManager`.
      *
      * Package query and launcher reconcile are performed outside the destructive
      * transaction. This is the production overload used by [PreferenceFragmentBase].
@@ -691,6 +560,4 @@ object BackupRestore {
 
         return performRestore(inputStream, prefs, installedPackages, reconciler)
     }
-
-    class BackupRestoreException(message: String, cause: Throwable? = null) : Exception(message, cause)
 }

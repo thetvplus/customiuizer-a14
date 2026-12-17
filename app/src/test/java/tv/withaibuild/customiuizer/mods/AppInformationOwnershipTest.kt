@@ -2,19 +2,47 @@ package tv.withaibuild.customiuizer.mods
 
 import android.app.Activity
 import android.content.ClipboardManager
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.os.Bundle
+import android.provider.Settings
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class AppInformationOwnershipTest {
+    @Test fun launcherClickIsHandledOnlyWhenAnAppInfoScreenOpens() {
+        val attempts = mutableListOf<Intent>()
+        var acceptedAction: String? = null
+        val context = object : ContextWrapper(null) {
+            override fun startActivity(intent: Intent) {
+                attempts.add(intent)
+                if (intent.action != acceptedAction) throw SecurityException()
+            }
+        }
+        assertFalse(ModuleHelper.openAppInfo(context, "test.app", -1))
+        assertTrue(attempts.isEmpty())
+        assertFalse(ModuleHelper.openAppInfo(context, "test.app", 0))
+        assertEquals(2, attempts.size)
+        assertEquals("com.miui.securitycenter", attempts.first().`package`)
+        assertEquals("package:test.app", attempts.last().dataString)
+
+        acceptedAction = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        assertTrue(ModuleHelper.openAppInfo(context, "test.app", 0))
+        acceptedAction = attempts.first().action
+        attempts.clear()
+        assertTrue(ModuleHelper.openAppInfo(context, "test.app", 10))
+        assertEquals(10, attempts.single().getIntExtra("miui.intent.extra.USER_ID", -1))
+    }
+
     class Row(val key: String, val title: String, val value: String)
     class Fragment(private val host: Activity, pkg: String, uid: Int) {
         @JvmField var info = PackageInfo().apply {

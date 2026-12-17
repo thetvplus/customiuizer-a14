@@ -167,6 +167,7 @@ def parse_main_module_routing() -> dict[str, str]:
         "com.miui.guardprovider": "GuardProviderInstaller",
         "com.android.incallui": "PhoneInstaller",
         "com.miui.securitycenter": "SecurityCenterInstaller",
+        "com.miui.securitycore": "AndroidPackageInstaller",
         "com.miui.powerkeeper": "PowerKeeperInstaller",
         "com.android.settings": "SettingsInstaller",
         "com.miui.packageinstaller": "PackageInstallerRouter",
@@ -182,8 +183,14 @@ def map_processes(target: str, installer_base: str, pref: str, install_hook: str
     if target == "SYSTEM_UI":
         return ["com.android.systemui"], ["miui.systemui.plugin (ClassLoader extracted at runtime)"]
     if target == "LAUNCHER":
+        if installer_base == "LauncherPostAttachFeatures" and pref in {
+            "launcher_fixanim", "launcher_fixlaunch", "system_recents_disable_wallpaperscale",
+        }:
+            return ["com.miui.home", "com.mi.android.globallauncher"], ["secondary processes", "other launchers"]
         return ["com.miui.home"], ["third-party launchers (unless selected app sets)"]
     if target == "SYSTEM_PACKAGE":
+        if installer_base == "AndroidPackageFeatures" and pref in {"system_cleanshare", "system_cleanopenwith"}:
+            return ["android", "com.miui.securitycore"], ["com.miui.securitycore secondary processes"]
         if installer_base == "SecurityCenterFeatures":
             if pref == "system_hidelowbatwarn":
                 return ["com.miui.securitycenter", "com.miui.securitycenter.remote"], ["com.miui.securitycenter.bootaware"]
@@ -201,6 +208,7 @@ def map_processes(target: str, installer_base: str, pref: str, install_hook: str
         if installer_base == "MediaFeatures":
             packages = {
                 "launcher_disable_wallpaperscale": "com.miui.miwallpaper",
+                "launcher_disable_wallpaper_dimming": "com.miui.miwallpaper",
                 "system_screenshot": "com.miui.screenshot",
                 "system_gallery_screenshots_path": "com.miui.gallery",
             }
@@ -230,7 +238,7 @@ def map_processes(target: str, installer_base: str, pref: str, install_hook: str
                 "com.tencent.wetype",
             ], ["packages outside scope.list (no callback with static scope)"]
         if installer_base == "GenericAppFeatures":
-            if pref == "launcher_folder_icon_blur":
+            if pref in {"launcher_folder_icon_blur", "system_recents_ios18_deck"}:
                 return ["com.mi.android.globallauncher"], ["secondary processes; other Launcher features"]
             return ["com.miui.home + selected packages"], []
         if installer_base == "AndroidPackageFeatures":

@@ -222,6 +222,15 @@
                   }
                 },
                 {
+                  "type": "toggle",
+                  "attributes": {
+                    "android:key": "pref_key_launcher_disable_wallpaper_dimming",
+                    "android:title": "@string/launcher_disable_wallpaper_dimming_title",
+                    "android:summary": "@string/launcher_disable_wallpaper_dimming_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
                   "type": "choice",
                   "attributes": {
                     "android:key": "pref_key_launcher_wallpaper_colormode",
@@ -1034,35 +1043,44 @@
     {
       "type": "section",
       "attributes": {
-        "android:key": "pref_key_launcher_cat_bugfixes",
-        "android:title": "@string/launcher_bugfixes"
+        "android:title": "@string/prefs_group_compatibility"
       },
       "children": [
         {
-          "type": "toggle",
+          "type": "section",
           "attributes": {
-            "android:key": "pref_key_launcher_disable_log",
-            "android:title": "@string/launcher_disable_log_title",
-            "android:defaultValue": "true"
-          }
-        },
-        {
-          "type": "toggle",
-          "attributes": {
-            "android:key": "pref_key_launcher_fixanim",
-            "android:title": "@string/launcher_fixanim_title",
-            "android:summary": "@string/launcher_fixanim_summ",
-            "android:defaultValue": "false"
-          }
-        },
-        {
-          "type": "toggle",
-          "attributes": {
-            "android:key": "pref_key_launcher_fixlaunch",
-            "android:title": "@string/launcher_fixlaunch_title",
-            "android:summary": "@string/launcher_fixlaunch_summ",
-            "android:defaultValue": "false"
-          }
+            "android:key": "pref_key_launcher_cat_bugfixes",
+            "android:title": "@string/launcher_bugfixes"
+          },
+          "children": [
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_launcher_disable_log",
+                "android:title": "@string/launcher_disable_log_title",
+                "android:summary": "@string/launcher_disable_log_summ",
+                "android:defaultValue": "true"
+              }
+            },
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_launcher_fixanim",
+                "android:title": "@string/launcher_fixanim_title",
+                "android:summary": "@string/launcher_fixanim_summ",
+                "android:defaultValue": "false"
+              }
+            },
+            {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_launcher_fixlaunch",
+                "android:title": "@string/launcher_fixlaunch_title",
+                "android:summary": "@string/launcher_fixlaunch_summ",
+                "android:defaultValue": "false"
+              }
+            }
+          ]
         }
       ]
     }

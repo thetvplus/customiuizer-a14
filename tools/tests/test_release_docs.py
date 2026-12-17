@@ -3,13 +3,13 @@ import base64
 import copy
 import hashlib
 import json
-import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from tools import release_docs as docs, signed_release as release
+from tools.tests import temporary_env
 
 SHA = "a" * 40
 VERSION = "r14.25.3"
@@ -470,7 +470,7 @@ class BaselineReviewTest(unittest.TestCase):
         for ref in ("refs/heads/untrusted","refs/heads/main","refs/heads/master"):
             env={"GITHUB_ACTIONS":"true","GITHUB_REPOSITORY":release.REPO,"GITHUB_EVENT_NAME":"workflow_dispatch",
                  "GITHUB_REF":ref,"GITHUB_SHA":SHA,"GITHUB_WORKFLOW_REF":"attacker/untrusted.yml@refs/heads/master"}
-            with patch.dict(os.environ,env),patch("sys.argv",["signed_release.py","sync-docs","--version",VERSION,"--apply"]),patch.object(docs,"sync_published") as sync:
+            with temporary_env(**env),patch("sys.argv",["signed_release.py","sync-docs","--version",VERSION,"--apply"]),patch.object(docs,"sync_published") as sync:
                 self.assertEqual(1,release.main());sync.assert_not_called()
 
     def test_initial_release_requires_the_pinned_stable_source_and_unchanged_app_tree(self):

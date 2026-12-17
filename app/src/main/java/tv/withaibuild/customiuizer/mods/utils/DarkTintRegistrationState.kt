@@ -46,24 +46,16 @@ internal class DarkTintRegistrationState(
     fun canRegister(): Boolean = !registered && !disposed
 
     /**
-     * Attempt to register. Calls [registerFn] at most once; if [applyInitialTint] is
-     * non-null it is also called once after a successful registration.
+     * Attempt to register. The native dispatcher supplies the initial tint.
      *
      * Returns the result of [registerFn] if a registration attempt happened, false
      * if it was already registered or already disposed.
      */
-    fun register(
-        registerFn: () -> Boolean,
-        applyInitialTint: (() -> Boolean)? = null,
-    ): Boolean {
+    fun register(registerFn: () -> Boolean): Boolean {
         if (registered || disposed) return false
         released = false
-        val ok = registerFn()
-        if (ok) {
-            registered = true
-            applyInitialTint?.invoke()
-        }
-        return ok
+        registered = registerFn()
+        return registered
     }
 
     /**

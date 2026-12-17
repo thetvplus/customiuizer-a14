@@ -9,6 +9,8 @@ package tv.withaibuild.customiuizer.mods.utils
  */
 object ProcessRouter {
 
+    const val SECURITY_CORE_PACKAGE = "com.miui.securitycore"
+
     /** Exact package names known to be input method packages. */
     private val inputMethodExactPackages = setOf(
         "com.baidu.input",
@@ -59,6 +61,7 @@ object ProcessRouter {
             "com.android.systemui" -> if (packageName == actualProcessName) ProcessScope.SYSTEM_UI else ProcessScope.SYSTEM_UI_PLUGIN
             "com.miui.home" -> ProcessScope.LAUNCHER
             "com.android.settings" -> if (packageName == actualProcessName) ProcessScope.SETTINGS_MAIN else ProcessScope.SETTINGS_REMOTE
+            SECURITY_CORE_PACKAGE -> if (packageName == actualProcessName) ProcessScope.SECURITY_CORE else ProcessScope.UNSUPPORTED
             "com.miui.securitycenter" -> when (actualProcessName) {
                 "com.miui.securitycenter" -> ProcessScope.SECURITY_CENTER_MAIN
                 "com.miui.securitycenter.remote" -> ProcessScope.SECURITY_CENTER_POWER

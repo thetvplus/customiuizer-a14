@@ -34,9 +34,9 @@ internal object VpnAutoSwitchSettings {
             fun read(prefs: PrefMap): Options {
                 val values = prefs.getAll()
                 val target = Target.read(values)
-                val apps = (values["${PREFIX}apps"] as? Set<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
-                val selected = if (apps.size > MAX_APPS) emptySet() else apps.filterTo(HashSet()) {
-                    it.isNotBlank() && (target.kind != "app" || it != target.id)
+                val apps = values["${PREFIX}apps"] as? Set<*>
+                val selected = if (apps == null || apps.size > MAX_APPS) emptySet() else buildSet {
+                    for (pkg in apps) if (pkg is String && pkg.isNotBlank() && (target.kind != "app" || pkg != target.id)) add(pkg)
                 }
                 return Options(values["${PREFIX}enabled"] as? Boolean ?: false,
                     target, selected,

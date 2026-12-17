@@ -13,10 +13,11 @@ import java.nio.charset.StandardCharsets
 import java.util.LinkedHashMap
 import java.util.LinkedHashSet
 import java.util.zip.CRC32
+import java.util.zip.CheckedOutputStream
 import tv.withaibuild.customiuizer.BuildConfig
 
 /**
- * M2 final V2 backup format and restricted legacy reader.
+ * CUI2 backup format.
  *
  * Format:
  *   MAGIC          4 bytes  "CUI2"
@@ -44,7 +45,7 @@ object BackupFormatV2 {
     const val TYPE_STRING = 5
     const val TYPE_STRING_SET = 6
 
-    // M2 final bounds, covering the current preference corpus with headroom.
+    // Bounds covering the current preference corpus with headroom.
     const val MAX_FILE_SIZE = 2L * 1024 * 1024          // 2 MiB
     const val MAX_ENTRY_COUNT = 4096
     const val MAX_KEY_BYTES = 128
@@ -53,9 +54,6 @@ object BackupFormatV2 {
 
     /** Header length + CRC footer length: 4 + 4 + 4 + 4 + 4 = 20 bytes. */
     const val MIN_FILE_LENGTH = 20
-
-    /** Legacy Java serialization stream header: 0xAC 0xED 0x00 0x05. */
-    val LEGACY_MAGIC = byteArrayOf(0xAC.toByte(), 0xED.toByte(), 0x00, 0x05)
 
     class BackupFormatException(message: String) : Exception(message)
 
@@ -81,9 +79,6 @@ object BackupFormatV2 {
             if (keyBytes.size > MAX_KEY_BYTES) {
                 throw BackupFormatException("Key too long: ${keyBytes.size} > $MAX_KEY_BYTES")
             }
-            if (keyBytes.size > 65535) {
-                throw BackupFormatException("Key length exceeds 16-bit limit")
-            }
             totalSize += 2 + keyBytes.size // key length + bytes
             totalSize += 1 // type tag
             totalSize += measureValueSize(value)
@@ -95,7 +90,8 @@ object BackupFormatV2 {
         }
 
         val output = ByteArrayOutputStream(totalSize.toInt())
-        val data = DataOutputStream(output)
+        val crc = CRC32()
+        val data = DataOutputStream(CheckedOutputStream(output, crc))
 
         data.writeInt(MAGIC)
         data.writeInt(FORMAT_VERSION)
@@ -107,15 +103,7 @@ object BackupFormatV2 {
             writeValue(data, entries[key])
         }
 
-        data.flush()
-
-        val payload = output.toByteArray()
-        val crc = CRC32()
-        crc.update(payload, 0, payload.size)
-        val crcValue = crc.value.toInt()
-
-        data.writeInt(crcValue)
-
+        data.writeInt(crc.value.toInt())
         return output.toByteArray()
     }
 
@@ -156,7 +144,7 @@ object BackupFormatV2 {
             throw BackupFormatException("Unsupported V2 format version: $version")
         }
 
-        val appRevision = input.readInt() // metadata only
+        input.readInt() // App revision is metadata only.
 
         val entryCount = input.readInt()
         if (entryCount < 0 || entryCount > MAX_ENTRY_COUNT) {
@@ -182,9 +170,6 @@ object BackupFormatV2 {
         val keyBytes = encodeStrictUtf8(key)
         if (keyBytes.size > MAX_KEY_BYTES) {
             throw BackupFormatException("Key too long: ${keyBytes.size} > $MAX_KEY_BYTES")
-        }
-        if (keyBytes.size > 65535) {
-            throw BackupFormatException("Key length exceeds 16-bit limit")
         }
         data.writeShort(keyBytes.size)
         data.write(keyBytes)

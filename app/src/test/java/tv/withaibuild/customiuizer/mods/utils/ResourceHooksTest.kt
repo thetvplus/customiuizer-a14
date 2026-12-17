@@ -364,7 +364,7 @@ class ResourceHooksTest {
             installer.install {
                 entered.countDown()
                 proceed.await(2, TimeUnit.SECONDS)
-                installCount.incrementAndGet() > 0
+                installCount.incrementAndGet()
                 TestUnhooker()
             }
         }

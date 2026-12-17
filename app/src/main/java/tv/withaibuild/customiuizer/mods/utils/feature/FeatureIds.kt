@@ -955,6 +955,10 @@ data object MediaDisableUnlockWallpaperScaleFeatureId : FeatureId {
     override val id = 235
     override val name = "media_disable_unlock_wallpaper_scale"
 }
+data object MediaWallpaperDimmingFeatureId : FeatureId {
+    override val id = 275
+    override val name = "media_wallpaper_dimming"
+}
 data object MediaScreenshotConfigFeatureId : FeatureId {
     override val id = 236
     override val name = "media_screenshot_config"

@@ -9,6 +9,15 @@
 | 文件 | 输入 | 用途 |
 | --- | --- | --- |
 | `definition_sources.sql` | 宿主、插件 / split、必要 boot framework | 统一记录 DEX 定义来源；跨目标比较使用完整描述符和样本哈希，不比较局部索引。 |
+| `share_menu_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / SecurityCoreAdd.apk | 分享和打开方式的查询重载、分身启动目标与选择框。结合 Manifest、对话框类型和资源表核对进程、控件及用户映射。 |
+| `display_power_contract.sql` | services.jar / framework.jar / MiuiSystemUI.apk | 屏幕动画、自动亮度、变暗时长与充电。解码确认亮度限制顺序、熄屏复位消息、唤醒原因及动画清理入口。 |
+| `wallpaper_dark_mode_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / Settings.apk | 壁纸插值和强制深色列表。核对设置进程身份、客户端时间戳、用户参数、应用实际开关值与服务端缓存。 |
+| `drawer_blur_contract.sql` | MiuiSystemUI.apk / MIUISystemUIPlugin.apk | 通知栏和控制中心背景模糊。核对互切、复位和通知弹窗各自传给 `applyBlur` 的对象与窗口，以及插件 `asView` 的返回值。 |
+| `window_blur_contract.sql` | services.jar / miui-services.jar | 系统窗口级模糊。核对控制器创建和偏好补读顺序、开发者选项写入、各 ROM 的限制条件及锁内通知。 |
+| `wallpaper_dimming_contract.sql` | WallpaperT.apk | 静态壁纸压暗。核对桌面和锁屏传给 `updateMaskLayerStatus` 的参数顺序、渲染器重绘与销毁入口，以及着色器的 `uDarkMode` 和 `uDarken`。 |
+| `wallpaper_zoom_contract.sql` | MiuiHome / MiLauncherGlobal / framework.jar / WallpaperT.apk | 壁纸缩放。核对桌面反射入口、窗口令牌和缩放量、POCO 动画、系统能力标记与壁纸进程的解锁判断。 |
+| `app_behavior_contract.sql` | services.jar / miui-services.jar / framework.jar | 按应用旋转、窗口亮度和媒体音量记忆。解码主屏配置重算、手动亮度记录的创建与清理及音频焦点交接，核对关闭后的系统处理和输出切换。 |
+| `automation_contract.sql` | services.jar / framework.jar / SettingsProvider.apk / framework-connectivity.jar | VPN、定位和 Wi-Fi 自动化。核对前台切换、最近任务移除、定位设置行 ID 和网络回调顺序。对照 IKEv2 失败与正常退出时的会话清理，不能只用 runner 是否存在判断连接状态。联网框架以设备实际加载的 APEX 为准，缺失时保留待验。 |
 | `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 更新提醒与安装就绪状态、服务批量切换、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对系统更新入口、服务声明与默认状态。 |
 | `apk_hook_api_definitions.sql` | 最终 R8 模块 APK | 应为零行：检查 compileOnly Hook API 未被打包，Service SDK 不在禁止范围。 |
 | `apk_settings_api_refs.sql` | 最终 R8 模块 APK | 检查 Manifest 入口的直接 Hook API 指令引用；结合 mapping、类加载回归及设备启动复核间接路径。 |
@@ -24,6 +33,7 @@
 | `control_center_collapse_contract.sql` | A14 SystemUI | 自动收起的原生 click 与异步状态提示出口；结合 Smali 区分业务刷新和晚到的 Header 提示。 |
 | `control_center_resource_contract.sql` | A14 控制中心 plugin | 页眉、步数和磁贴的实现声明、资源字段与继承；使用 AAPT2 核对同一插件的资源表。 |
 | `launcher_dock_contract.sql` | Launcher、必要时加入 SystemUI / framework | Dock 显示、编辑 / 拖拽、几何与材质；原图标 / FloatingIconView2 的隐藏、取消 / merge / 换目标清理、实例字段读写与坐标消费者，以及原生焦点通知 IPC。结合完整 decode 确认 owner，不由异步 lambda 或 skip 标志名称推断竞态，不推进动画或强制显示图标。 |
+| `launcher_compatibility_contract.sql` | MiuiHome / POCO | 兼容与修复。核对应用详情参数与返回值、弹簧刚度、统计任务入口和 OneTrack 常量的初始化及读取点。 |
 | `launcher_unlock_contract.sql` | Launcher | HotSeats 解锁参与者、V12 原生准备 / 弹簧 / 重置与属性更新；背景交由同一原生控制器，不能把编辑 AnimationSet 当作解锁链。 |
 | `launcher_recents_deck_contract.sql` | A14 Launcher | Deck 类继承、完整方法 / 字段描述符、内容 alpha 与触摸 / 回弹直接调用者及字段读写；用关键 Smali 确认调用顺序，按样本哈希比较，不跨 Dataset 连接局部索引。 |
 | `navigation_gestures_contract.sql` | Launcher | 返回区域初始化 / setSize、侧滑停顿、快速切换和输入声明；核对无参初始化、字段重置及配置变化调用者。 |

@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods.appbehavior
 
 import android.app.Application
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
@@ -31,13 +32,15 @@ class VolumeRouteHandoffTest {
         }
     }
 
-    @Test fun switchingToBluetoothDuringTheReadPreservesTheSavedSpeakerLevel() {
-        val context = RuntimeEnvironment.getApplication()
-        val manager = context.getSystemService(AudioManager::class.java)
-        val stream = AudioManager.STREAM_MUSIC
-        val speaker = 2
-        val bluetooth = 128
-        val service = AudioService(speaker)
+    private val context = RuntimeEnvironment.getApplication()
+    private val manager = context.getSystemService(AudioManager::class.java)
+    private val stream = AudioManager.STREAM_MUSIC
+    private val speaker = 2
+    private val bluetooth = 128
+    private val service = AudioService(speaker)
+    private val store = "customiuizer_a14_app_volume_v1"
+
+    private fun withOwner(block: (Any, VolumeFocusSession.Owner) -> Unit) {
         val hooks = AppVolumeMemoryHooks::class.java
         val session = ReflectionHelpers.getStaticField<VolumeFocusSession>(hooks, "session")
         val requester = Any()
@@ -49,9 +52,17 @@ class VolumeRouteHandoffTest {
                 .apply { isAccessible = true }.newInstance(hooks.classLoader, service.javaClass, Handler(Looper.getMainLooper()))
             ReflectionHelpers.setField(runtime, "context", context)
             ReflectionHelpers.setField(runtime, "audio", service)
-            val remember = runtimeType.getDeclaredMethod("remember", VolumeFocusSession.Owner::class.java, Int::class.javaPrimitiveType)
+            block(runtime, owner)
+        } finally {
+            session.released(requester)
+            session.configure(emptySet())
+        }
+    }
+
+    @Test fun switchingToBluetoothDuringTheReadPreservesTheSavedSpeakerLevel() {
+        withOwner { runtime, owner ->
+            val remember = runtime.javaClass.getDeclaredMethod("remember", owner.javaClass, Int::class.javaPrimitiveType)
                 .apply { isAccessible = true }
-            val store = "customiuizer_a14_app_volume_v1"
             manager.setStreamVolume(stream, 3, 0)
             remember.invoke(runtime, owner, speaker)
             service.afterQuery = {
@@ -65,9 +76,24 @@ class VolumeRouteHandoffTest {
             val saved = VolumeMemory().apply { decode(Settings.Secure.getString(context.contentResolver, store).orEmpty()) }
             assertEquals(6, saved.get("player", bluetooth))
             assertEquals(3, saved.get("player", speaker))
-        } finally {
-            session.released(requester)
-            session.configure(emptySet())
+        }
+    }
+
+    @Test fun delayedFocusRestoreStaysOnTheOriginalOutput() = withOwner { runtime, owner ->
+        Settings.Secure.putString(context.contentResolver, store, "player@2=3;player@128=6")
+        val restore = runtime.javaClass.getDeclaredMethod("restore", owner.javaClass, Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }
+        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        for (output in listOf(bluetooth, speaker)) {
+            service.route = speaker
+            manager.setStreamVolume(stream, 4, 0)
+            shadowOf(manager).setActivePlaybackConfigurationsFor(listOf(media))
+            restore.invoke(runtime, owner, 0)
+            assertEquals(4, manager.getStreamVolume(stream))
+            service.route = output
+            shadowOf(manager).setActivePlaybackConfigurationsFor(emptyList())
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250))
+            assertEquals(if (output == speaker) 3 else 4, manager.getStreamVolume(stream))
         }
     }
 }

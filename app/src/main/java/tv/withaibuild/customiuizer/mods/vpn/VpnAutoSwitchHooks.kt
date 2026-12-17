@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Handler
 import android.os.SystemClock
+import io.github.libxposed.api.XposedInterface
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ContextResolver
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
@@ -18,7 +19,7 @@ import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings as Settings
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Installs only when enabled at boot. Native callbacks publish scalars to a shared system handler. */
+/** Observe primary-user task transitions. Run VPN work on the system background handler. */
 internal object VpnAutoSwitchHooks {
     @Volatile private var options: Settings.Options? = null
     @Volatile private var runtime: Runtime? = null
@@ -38,6 +39,7 @@ internal object VpnAutoSwitchHooks {
             ?: error("ActivityRecord.State is missing RESUMED")
         val pkgField = VpnAutoSwitchAccess.field(activity, "packageName")
         val userField = VpnAutoSwitchAccess.field(activity, "mUserId")
+        val activityState = VpnAutoSwitchAccess.field(activity, "mState")
         val taskId = VpnAutoSwitchAccess.field(task, "mTaskId")
         val taskUser = VpnAutoSwitchAccess.field(task, "mUserId")
         val vpnUser = VpnAutoSwitchAccess.field(vpn, "mUserId")
@@ -53,22 +55,30 @@ internal object VpnAutoSwitchHooks {
                 installed.add(checkNotNull(ModuleHelper.hookMethod(method, callback)))
             }
             hook(resumeMethod, object : MethodHook() {
-                override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
-                    val config = options ?: return@guarded
-                    if (!config.configured || callback.getThrowable() != null || callback.getArg(0) !== resumed) return@guarded
-                    val record = callback.getThisObject() ?: return@guarded
-                    if (userField.getInt(record) != 0) return@guarded
-                    val pkg = pkgField.get(record) as String
-                    if (pkg !in config.apps) return@guarded
-                    val nativeTask = getTask.invoke(record) ?: return@guarded
-                    val id = taskId.getInt(nativeTask)
-                    handler.post { ModuleHelper.guarded {
-                        val latest = options ?: return@guarded
-                        if (!latest.acceptsResumeFrom(config, pkg)) return@guarded
-                        current(latest, loader)?.let {
-                            if (it.policy.resumed(pkg, 0, id, nativeTask)) it.check()
-                        }
-                    } }
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    val config = options
+                    if (config?.configured != true || chain.getArg(0) !== resumed) return chain.proceed()
+                    val record = chain.thisObject ?: return chain.proceed()
+                    // setState also runs when already RESUMED. Retry only on a real transition.
+                    val pkg = ModuleHelper.guarded<String?>(null) {
+                        val name = pkgField.get(record) as? String
+                        if (name != null && name in config.apps && userField.getInt(record) == 0 &&
+                            activityState.get(record) !== resumed) name else null
+                    }
+                    val result = chain.proceed()
+                    if (pkg != null) ModuleHelper.guarded {
+                        if (activityState.get(record) !== resumed) return@guarded
+                        val nativeTask = getTask.invoke(record) ?: return@guarded
+                        val id = taskId.getInt(nativeTask)
+                        handler.post { ModuleHelper.guarded {
+                            val latest = options ?: return@guarded
+                            if (!latest.acceptsResumeFrom(config, pkg)) return@guarded
+                            current(latest, loader, handler)?.let {
+                                if (it.policy.resumed(pkg, 0, id, nativeTask)) it.check()
+                            }
+                        } }
+                    }
+                    return result
                 }
             })
             hook(removeMethod, object : MethodHook() {
@@ -95,8 +105,10 @@ internal object VpnAutoSwitchHooks {
             installed.asReversed().forEach { ModuleHelper.guarded { it.unhook() } }
             throw failure
         }
+        val initial = MainModule.mPrefs.getAll()
         options = Settings.Options.read(MainModule.mPrefs)
-        PreferenceObserverRegistry.observePreferenceChange(object : PreferenceObserverRegistry.PreferenceObserver {
+        status = if (options?.enabled == true) "READY" else "DISABLED"
+        val observer = object : PreferenceObserverRegistry.PreferenceObserver {
             override fun onChange(key: String?) {
                 if (key != null && !key.startsWith(Settings.PREFIX)) return
                 handler.post { ModuleHelper.guarded {
@@ -104,29 +116,28 @@ internal object VpnAutoSwitchHooks {
                     val updated = Settings.Options.read(MainModule.mPrefs)
                     if (updated == options) return@guarded
                     options = updated
-                    runtime?.configure(updated)
+                    runtime?.check(updated)
                     if (runtime == null) status = if (updated.enabled) "READY" else "DISABLED"
                 } }
             }
-        })
-        status = "READY"
+        }
+        PreferenceObserverRegistry.observePreferenceChange(observer)
+        if (initial !== MainModule.mPrefs.getAll()) observer.onChange(null)
     }
 
-    private fun current(config: Settings.Options, loader: ClassLoader): Runtime? {
+    private fun current(config: Settings.Options, loader: ClassLoader, handler: Handler): Runtime? {
         if (options !== config || !config.configured) return null
         runtime?.let { return it }
         val context = ContextResolver.findContext(null) ?: return null
-        return Runtime(context, loader, config).also { it.start(); runtime = it }
+        return Runtime(context, loader, config, handler).also { it.start(); runtime = it }
     }
 
     internal fun backgroundHandler(loader: ClassLoader): Handler = XposedHelpers.callStaticMethod(
         XposedHelpers.findClass("com.android.internal.os.BackgroundThread", loader), "getHandler") as Handler
 
-    private class Runtime(private val context: Context, loader: ClassLoader, config: Settings.Options) {
-        private val access = VpnAutoSwitchAccess(context, loader)
-        private val coordinator = VpnAutoSwitchCoordinator(config, access)
+    private class Runtime(private val context: Context, loader: ClassLoader, config: Settings.Options, private val handler: Handler) {
+        private val coordinator = VpnAutoSwitchCoordinator(config, VpnAutoSwitchAccess(context, loader))
         val policy: VpnAutoSwitchPolicy get() = coordinator.policy
-        private val handler = backgroundHandler(loader)
         private val currentUser = ActivityManager::class.java.getDeclaredMethod("getCurrentUser")
         @Volatile private var closed = false
         private val queued = AtomicBoolean()
@@ -136,9 +147,7 @@ internal object VpnAutoSwitchHooks {
             override fun onReceive(context: Context, intent: Intent) {
                 // A different user's session must never inherit primary-user app tracking.
                 if (intent.action == "android.intent.action.USER_SWITCHED") handler.post { ModuleHelper.guarded {
-                    coordinator.abandon()
                     close()
-                    if (runtime === this@Runtime) runtime = null
                 } }
             }
         }
@@ -149,45 +158,29 @@ internal object VpnAutoSwitchHooks {
         }
 
         fun signal() {
-            if (!closed && queued.compareAndSet(false, true)) handler.post(reconcile)
+            if (!closed && queued.compareAndSet(false, true) && !handler.post(reconcile)) queued.set(false)
         }
 
-        fun configure(updated: Settings.Options) {
+        fun check(updated: Settings.Options? = null) {
             if (closed) return
-            if (currentUser.invoke(null) != 0) {
-                coordinator.abandon()
+            if (!ModuleHelper.guarded(false) { currentUser.invoke(null) == 0 }) {
                 close()
-                if (runtime === this) runtime = null
-                return
-            }
-            coordinator.configure(updated, SystemClock.elapsedRealtime())
-            check()
-        }
-
-        fun check() {
-            if (closed) return
-            handler.removeCallbacks(timer)
-            if (currentUser.invoke(null) != 0) {
-                coordinator.abandon()
-                close()
-                if (runtime === this) runtime = null
                 status = "UNAVAILABLE"
                 return
             }
             val startedAt = SystemClock.elapsedRealtime()
+            if (updated != null) coordinator.configure(updated, startedAt)
             val next = coordinator.reconcile(startedAt)
             status = coordinator.status.name
-            if (!coordinator.active) {
-                close()
-                if (runtime === this) runtime = null
-                return
-            }
+            if (!coordinator.active) return close()
+            handler.removeCallbacks(timer)
             next?.let { handler.postDelayed(timer, (it - (SystemClock.elapsedRealtime() - startedAt)).coerceAtLeast(0L)) }
         }
 
-        fun close() {
+        private fun close() {
             if (closed) return
             closed = true
+            if (runtime === this) runtime = null
             handler.removeCallbacks(reconcile)
             handler.removeCallbacks(timer)
             coordinator.abandon()

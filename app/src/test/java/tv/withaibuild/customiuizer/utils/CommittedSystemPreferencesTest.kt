@@ -12,11 +12,11 @@ import tv.withaibuild.customiuizer.mods.utils.PreferenceBootstrap
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
-class CommittedAutomationPreferencesTest {
+class CommittedSystemPreferencesTest {
     private val enabled = "pref_key_system_wifiauto_enabled"
     private val rules = "pref_key_system_wifiauto_rules"
     private fun read(prefs: FakeSharedPreferences, key: String? = null) =
-        CommittedAutomationPreferences.values(CommittedAutomationPreferences.read(prefs, key))
+        CommittedSystemPreferences.values(CommittedSystemPreferences.read(prefs, key))
 
     @Test fun singleChangesUseTypedReadsAndDeletionExplicitlyPublishesTheDefault() {
         val committed = FakeSharedPreferences().apply { put(enabled, true) }
@@ -25,10 +25,10 @@ class CommittedAutomationPreferencesTest {
         assertEquals(mapOf(enabled to false), read(committed, enabled))
         assertEquals(0, committed.getAllCount)
         assertThrows(IllegalArgumentException::class.java) { read(committed, "pref_key_other") }
-        assertFalse(CommittedAutomationPreferences.owns("pref_key_system_appbehavior_unrecognized"))
+        assertFalse(CommittedSystemPreferences.owns("pref_key_system_appbehavior_unrecognized"))
     }
 
-    @Test fun bulkSnapshotIsAtomicTypedAndRestrictedToTheAutomationKeys() {
+    @Test fun bulkSnapshotIsAtomicTypedAndRestrictedToTheSystemAllowlist() {
         val apps = linkedSetOf("sample.player")
         val committed = FakeSharedPreferences().apply {
             put("pref_key_system_appbehavior_rotation_apps", apps)
@@ -38,13 +38,56 @@ class CommittedAutomationPreferencesTest {
         }
         val snapshot = read(committed)
         assertEquals(1, committed.getAllCount)
-        assertEquals(18, snapshot.size)
+        assertEquals(29, snapshot.size)
+        assertFalse(snapshot.containsKey("pref_key_system_chargeanimtime")) // SystemUI only
         assertEquals(30, snapshot["pref_key_system_appbehavior_block_limit"])
         assertEquals("[]", snapshot[rules])
         assertEquals(0, snapshot["pref_key_system_locationauto_close_delay"])
         assertFalse(snapshot.containsKey("pref_key_other_private"))
         apps.clear()
         assertEquals(setOf("sample.player"), snapshot["pref_key_system_appbehavior_rotation_apps"])
+    }
+
+    @Test fun numericChargeChoiceDoesNotBreakBulkAutomationOrSingleUpdates() {
+        val key = "pref_key_system_nolightuponcharges"
+        val committed = FakeSharedPreferences().apply { put(key, 2); put(enabled, true) }
+        assertEquals(mapOf(key to "2"), read(committed, key))
+        assertEquals(0, committed.getAllCount)
+        val bulk = read(committed)
+        assertEquals("2", bulk[key])
+        assertEquals(true, bulk[enabled])
+    }
+
+    @Test fun clearingDisplayOverridesReleasesStaleSettingsBeforeDispatch() {
+        val defaults = mapOf(
+            "pref_key_system_screenanim_duration" to 0, "pref_key_system_dimtime" to 0,
+            "pref_key_system_other_wallpaper_scale" to 6, "pref_key_system_force_darken_allapps" to false,
+            "pref_key_system_nolightuponcharges" to "1", "pref_key_system_autobrightness" to false,
+            "pref_key_system_autobrightness_limitmin" to false, "pref_key_system_autobrightness_limitmax" to false,
+            "pref_key_system_autobrightness_min" to 25, "pref_key_system_autobrightness_max" to 75,
+            "pref_key_system_autobrightness_reset_when_screenoff" to false
+        )
+        val stale = FakeSharedPreferences().apply {
+            for ((key, value) in defaults) put(key, when (value) {
+                is Boolean -> true
+                is Int -> 50
+                else -> "2"
+            })
+        }
+        val cleared = FakeSharedPreferences()
+        val prefs = PrefMap()
+        val observed = mutableListOf<Map<String, Any>>()
+        val bootstrap = PreferenceBootstrap.create(prefs, { stale }) { observed.add(prefs.getAll()) }
+        assertTrue(bootstrap.bootstrap())
+        for ((key, value) in defaults) {
+            bootstrap.refreshRemoteKey(key, read(cleared, key))
+            assertEquals(value, observed.last()[key.removePrefix("pref_key_")])
+        }
+        assertEquals(0, cleared.getAllCount)
+        bootstrap.refreshRemoteKey(null, read(cleared))
+        assertEquals(defaults.size + 1, observed.size)
+        for ((key, value) in defaults) assertEquals(value, observed.last()[key.removePrefix("pref_key_")])
+        assertEquals("2", stale.getString("pref_key_system_nolightuponcharges", ""))
     }
 
     @Test fun acknowledgedBulkAndSingleChangesReplaceAStaleSystemServerCacheBeforeDispatch() {
@@ -88,6 +131,25 @@ class CommittedAutomationPreferencesTest {
         assertEquals(65537, (snapshot[rules] as String).length)
         assertTrue(WifiAutomaticSettings.decode(snapshot[rules] as String).isEmpty())
         assertEquals(256, (snapshot["pref_key_system_appbehavior_volume_apps"] as Set<*>).size)
+    }
+
+    @Test fun brightnessEditorAndBothPublicationPathsKeepTheSameAppsAndWholeLevels() {
+        val key = "pref_key_system_appbehavior_brightness"
+        val apps = (0..256).map { "sample." + "a".repeat(245) + it.toString().padStart(3, '0') }
+        val edited = apps.take(256)
+        val committed = FakeSharedPreferences().apply {
+            put(key, true)
+            put(key + "_apps", apps.reversed().toSet())
+            put(key + "_values", edited.joinToString(";") { "$it=100" })
+        }
+        for (values in listOf(committed.all, read(committed))) {
+            val prefs = PrefMap().apply { replaceSnapshot(values) }
+            val policy = AppBehaviorPolicy.read(prefs)
+            assertTrue(edited.first() in policy.brightness)
+            assertFalse(apps.last() in policy.brightness)
+            assertEquals(256, policy.levels.size)
+            assertEquals(100, policy.levels[edited.last()])
+        }
     }
 
     @Test fun committedLocationRulesReplaceStaleValuesBeforeObserversRun() {

@@ -26,15 +26,21 @@ class System_AppBehavior : SubFragment() {
             val prefs = AppHelper.appPrefs ?: return@setOnPreferenceChangeListener false
             val levels = AppBehaviorPolicy.decodeLevels(prefs.getString(prefix + "brightness_values", "").orEmpty()).toMutableMap()
             val level = (value as Number).toInt().coerceIn(0, 100)
+            if (level == (levels[pkg] ?: 0)) return@setOnPreferenceChangeListener true
             if (level == 0) levels.remove(pkg) else levels[pkg] = level
-            prefs.edit().putString(prefix + "brightness_values", levels.entries.take(256).joinToString(";") { "${it.key}=${it.value}" }).apply()
+            if (levels.size > AppBehaviorPolicy.MAX_APPS) {
+                val active = AppBehaviorPolicy.brightnessApps(prefs.getStringSet(prefix + "brightness_apps", emptySet()).orEmpty()).toSet()
+                if (pkg !in active) return@setOnPreferenceChangeListener false
+                levels.remove(levels.keys.first { it !in active })
+            }
+            prefs.edit().putString(prefix + "brightness_values", levels.entries.joinToString(";") { "${it.key}=${it.value}" }).apply()
             true
         }
     }
 
     override fun onResume() {
         super.onResume()
-        val apps = AppHelper.appPrefs?.getStringSet(prefix + "brightness_apps", emptySet()).orEmpty().sorted().take(256)
+        val apps = AppBehaviorPolicy.brightnessApps(AppHelper.appPrefs?.getStringSet(prefix + "brightness_apps", emptySet()).orEmpty())
         findPreference<ListPreference>(prefix + "edit_app")?.apply {
             // The existing selector supplies app names/icons; this small editor uses unambiguous package IDs.
             entries = apps.toTypedArray()

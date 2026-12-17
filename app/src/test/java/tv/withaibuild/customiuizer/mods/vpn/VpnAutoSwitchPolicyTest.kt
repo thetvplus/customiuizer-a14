@@ -230,9 +230,12 @@ class VpnAutoSwitchPolicyTest {
     @Test fun unavailableOrExpiredBackendNeverSchedulesRapidRetries() {
         val p = policy(); opened(p)
         assertEquals(START, p.evaluate(down, 100))
-        assertNull(p.nextDelay(Snapshot(false), 20_101))
-        assertNull(p.nextDelay(down, 20_101))
-        assertEquals(20_000L, p.nextDelay(down, 100))
+        assertEquals(20_000L, p.nextDelay(100))
+        assertEquals(NONE, p.evaluate(Snapshot(false), 20_101))
+        assertNull(p.nextDelay(20_101))
+        assertEquals(NONE, p.evaluate(down, 20_102))
+        assertNull(p.nextDelay(20_102))
+        assertEquals(VpnAutoSwitchPolicy.Status.FAILED, p.status)
     }
 
     @Test fun ruleUpdateRetainsUnchangedSessionAndOnlyRemovesUnselectedTasks() {
@@ -249,11 +252,11 @@ class VpnAutoSwitchPolicyTest {
     @Test fun connectingNativeRunnerIsOwnedButDoesNotClaimConnected() {
         val p = policy(); opened(p)
         assertEquals(START, p.evaluate(down, 100))
-        val connecting = Snapshot(true, session = Session(target, Any()), connected = false)
+        val connecting = Snapshot(true, session = Session(target, Any()), connection = VpnAutoSwitchPolicy.Connection.CONNECTING)
         assertEquals(NONE, p.evaluate(connecting, 200))
         assertEquals(VpnAutoSwitchPolicy.Status.CONNECTING, p.status)
         assertNotNull(p.owned)
-        assertEquals(NONE, p.evaluate(connecting.copy(connected = true), 300))
+        assertEquals(NONE, p.evaluate(connecting.copy(connection = VpnAutoSwitchPolicy.Connection.CONNECTED), 300))
         assertEquals(VpnAutoSwitchPolicy.Status.OWNED, p.status)
     }
 

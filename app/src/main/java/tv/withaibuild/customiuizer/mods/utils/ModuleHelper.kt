@@ -601,7 +601,8 @@ class ModuleHelper private constructor() {
         }
 
         @JvmStatic
-        fun openAppInfo(context: Context, pkg: String, user: Int) {
+        fun openAppInfo(context: Context, pkg: String, user: Int): Boolean {
+            if (user < 0 || pkg.isBlank()) return false
             try {
                 val intent = Intent("miui.intent.action.APP_MANAGER_APPLICATION_DETAIL")
                 intent.setPackage("com.miui.securitycenter")
@@ -628,8 +629,10 @@ class ModuleHelper private constructor() {
                 } catch (t2: Throwable) {
                     val toReport = FatalErrors.unwrapAndRethrowIfFatal(t2)
                     XposedHelpers.log("openAppInfo fallback failed: ${toReport.javaClass.simpleName}")
+                    return false
                 }
             }
+            return true
         }
 
         @JvmStatic

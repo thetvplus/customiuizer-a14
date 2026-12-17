@@ -50,7 +50,6 @@ object AppLocaleController {
      */
     private const val RECONCILE_MARKER = ""
 
-    private const val LEGACY_AUTO = "1"
     private const val TAG = "AppLocaleController"
 
     // Display order: auto, then the supported explicit locales.
@@ -58,21 +57,10 @@ object AppLocaleController {
         "auto", "en", "zh-CN", "zh-TW", "ru-RU", "ja-JP", "vi-VN", "cs-CZ", "pt-BR", "tr-TR", "es-ES", "ar"
     )
 
-    /**
-     * Normalize a raw user selection or a persisted value.
-     *
-     * - `null`, empty, or unknown values -> `auto`
-     * - legacy `"1"` -> `auto`
-     * - any supported tag as-is
-     */
+    /** Unknown or missing selections follow the system locale. */
     @JvmStatic
-    fun normalizeLocaleTag(tag: String?): String = when {
-        tag == null || tag.isBlank() -> AUTO
-        tag == LEGACY_AUTO -> AUTO
-        SUPPORTED_LOCALE_TAGS.contains(tag) -> tag
-        tag.equals(AUTO, ignoreCase = true) -> AUTO
-        else -> AUTO
-    }
+    fun normalizeLocaleTag(tag: String?): String =
+        if (tag != null && tag in SUPPORTED_LOCALE_TAGS) tag else AUTO
 
     /** Read the normalized user selection from the shared preferences. */
     @JvmStatic

@@ -376,7 +376,7 @@
     <string name="system_mods_recents">最近任务</string>
     <string name="system_removecleaner_title">移除清理按钮</string>
     <string name="launcher_disable_wallpaperscale_title">禁用壁纸缩放</string>
-    <string name="launcher_disable_wallpaperscale_summ">关闭最近任务、打开/关闭应用时的壁纸缩放，并关闭解锁壁纸缩放动画。修改后请强制停止桌面。</string>
+    <string name="launcher_disable_wallpaperscale_summ">禁用最近任务、打开或关闭应用以及解锁时的壁纸缩放。开启后请重启手机。</string>
     <string name="system_recents_disable_wallpaperscale_title">最近任务中禁用壁纸缩放</string>
     <string name="system_recents_disable_wallpaperscale_summ">与桌面壁纸缩放设置共用效果，不含解锁动画。修改后重启桌面。</string>
     <string name="system_recents_card_style_hide_title">隐藏应用名称</string>
@@ -451,6 +451,7 @@
     <string name="launcher_folderwidth_title">使用整个文件夹的宽度</string>
     <string name="launcher_folderspace_title">减少边距</string>
     <string name="launcher_disable_log_title">停用桌面使用统计</string>
+    <string name="launcher_disable_log_summ">修改后请重启桌面。关闭后沿用系统原有的统计设置。</string>
     <string name="launcher_fixanim_title">跟随系统动画时长</string>
     <string name="launcher_fixanim_summ">让支持的桌面弹簧动画跟随系统“动画时长比例”。更改后重启桌面生效。</string>
     <string name="launcher_fixlaunch_title">修复应用信息</string>
@@ -485,6 +486,8 @@
     <string name="launcher_doubletap_title">双击动作</string>
     <string name="launcher_doubletap_summ">双击任意主屏幕空白处的动作</string>
     <string name="launcher_bugfixes">兼容与修复</string>
+    <string name="launcher_disable_wallpaper_dimming_title">去除壁纸压暗</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">取消桌面和锁屏静态壁纸的额外压暗，保留系统深色模式的调暗设置。开启后请重启手机。</string>
     <string name="launcher_wallpaper_colormode_title">强制桌面壁纸颜色模式</string>
     <string name="system_resizablewidgets_title">自由调整小部件</string>
 
@@ -757,7 +760,8 @@
     <string name="do_restore">恢复</string>
     <string name="storage_unavailable">无法访问任何合适的存储空间</string>
     <string name="storage_cannot_backup">创建备份文件失败</string>
-    <string name="storage_cannot_restore">没有找到设置备份</string>
+    <string name="storage_cannot_restore">无法恢复设置。请选择米客 A14 生成的完整 CUI2 备份。</string>
+    <string name="restore_icon_failed">设置已恢复，但启动器图标未能更新。请重新设置启动器图标。</string>
     <string name="backup_ok">设置备份成功！</string>
     <string name="restore_ok">设置恢复成功！</string>
     <string name="select_app">选择应用</string>

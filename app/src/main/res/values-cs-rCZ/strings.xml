@@ -346,7 +346,7 @@
     <string name="system_mods_recents">Seznam posledních aplikací</string>
     <string name="system_removecleaner_title">Odstranit tlačítko Smazat</string>
     <string name="launcher_disable_wallpaperscale_title">Zakázat měřítko tapety</string>
-    <string name="launcher_disable_wallpaperscale_summ">Vypne přiblížení tapety v přehledu a při otevírání/zavírání aplikací a také animaci měřítka při odemknutí. Po změně násilně ukončete spouštěč.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Vypne přibližování tapety v přehledu, při otevírání a zavírání aplikací a při odemykání. Po zapnutí restartujte telefon.</string>
     <string name="system_recents_disable_wallpaperscale_title">Zakázat měřítko tapety v přehledu</string>
     <string name="system_recents_disable_wallpaperscale_summ">Sdílí nastavení tapety plochy kromě odemykání. Po změně restartujte plochu.</string>
     <string name="system_clearalltasks_title">Smazat vše</string>
@@ -420,6 +420,7 @@
     <string name="launcher_folderwidth_title">Využití celé šířky složky</string>
     <string name="launcher_folderspace_title">Snížit boční polstrování</string>
     <string name="launcher_disable_log_title">Zakázat analytiku</string>
+    <string name="launcher_disable_log_summ">Po změně této volby restartujte spouštěč. Vypnutím volby obnovíte původní nastavení analytiky spouštěče.</string>
     <string name="launcher_fixanim_title">Opravit animace</string>
     <string name="launcher_fixanim_summ">Použít škálování doby trvání animátorů hodnot na některé animace spouštěče</string>
     <string name="launcher_fixlaunch_title">Opravit informace o aplikaci</string>
@@ -731,7 +732,8 @@
     <string name="do_restore">Obnova</string>
     <string name="storage_unavailable">Nelze získat přístup k žádnému vhodnému úložišti</string>
     <string name="storage_cannot_backup">Nepodařilo se vytvořit soubor zálohy</string>
-    <string name="storage_cannot_restore">Nebyla nalezena žádná záloha nastavení</string>
+    <string name="storage_cannot_restore">Nastavení se nepodařilo obnovit. Vyberte úplnou zálohu CUI2 vytvořenou v aplikaci CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">Nastavení bylo obnoveno, ale ikonu ve spouštěči se nepodařilo aktualizovat. Nastavte ji znovu.</string>
     <string name="backup_ok">Nastavení byla úspěšně zálohována!</string>
     <string name="restore_ok">Nastavení byla úspěšně obnovena!</string>
     <string name="select_app">Vybrat aplikaci</string>
@@ -925,6 +927,8 @@
     <string name="dialog_change_locale_save_failed">Uložení jazykového nastavení se nezdařilo, zkuste to znovu.</string>
     <string name="dialog_change_locale_title">Změna jazyka rozhraní</string>
     <string name="launcher_dock_height_title">Výška doku</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Zrušit dodatečné ztmavení tapety</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Platí pro statické tapety na domovské a zamykací obrazovce. Ztmavení v tmavém režimu zůstane podle nastavení systému. Po zapnutí restartujte telefon.</string>
     <string name="launcher_wallpaper_colormode_title">Vynutit barevný režim tapety domovské obrazovky</string>
     <string name="restart_no_root">Oprávnění root není k dispozici</string>
     <string name="restart_target_not_running">Cílový proces neběží</string>

@@ -52,16 +52,16 @@ object PreferenceObserverRegistry {
         if (prefObserver != null) observers.add(prefObserver)
     }
 
+    internal fun observerFor(owner: Any): PreferenceObserver? =
+        XposedHelpers.getAdditionalInstanceField(owner, PREF_OBSERVER_FIELD) as? PreferenceObserver
+
     fun observePreferenceChange(prefObserver: PreferenceObserver?, owner: Any?) {
         if (prefObserver == null) return
         if (owner == null) {
             observePreferenceChange(prefObserver)
             return
         }
-        val old = XposedHelpers.getAdditionalInstanceField(owner, PREF_OBSERVER_FIELD)
-        if (old is PreferenceObserver) {
-            dropOwnedObserver(old)
-        }
+        observerFor(owner)?.let(::dropOwnedObserver)
         XposedHelpers.setAdditionalInstanceField(owner, PREF_OBSERVER_FIELD, prefObserver)
         try {
             observerOwners.add(WeakReference(prefObserver))

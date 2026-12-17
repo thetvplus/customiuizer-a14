@@ -18,11 +18,13 @@ internal class WifiAutomationCoordinator(private val backend: Backend) {
     private val vpn = WifiVpnLease()
     private var selected: Rule? = null
     private var known = false
-    private var vpnUsed = false
     val pendingRestoration get() = leases.values.any { it.owned }
 
-    fun network(scene: Rule?, reliable: Boolean) {
-        if (known == reliable && selected == scene) return
+    fun network(scene: Rule?, reliable: Boolean, vpnChanged: Boolean = false) {
+        if (known == reliable && selected == scene) {
+            if (reliable && vpnChanged) syncVpn(observeOnly = true)
+            return
+        }
         known = reliable
         selected = scene
         if (reliable) sync()
@@ -52,10 +54,12 @@ internal class WifiAutomationCoordinator(private val backend: Backend) {
             }
             priorWrite = priorWrite || changed
         }
-        if (scene?.vpn?.let { it != -1 } == true) vpnUsed = true
-        if (vpnUsed) backend.vpn()?.let { vpn.reconcile(scene?.vpn?.takeIf { it != -1 }, backend.vpnTarget(), backend.vpnBusy(), it) }
-        if (scene == null) { leases.values.forEach { it.finishSession() }; vpn.end(); vpnUsed = false }
+        syncVpn()
+        if (scene == null) { leases.values.forEach { it.finishSession() }; vpn.end() }
     }
+
+    private fun syncVpn(observeOnly: Boolean = false) =
+        vpn.reconcile(selected?.vpn?.takeIf { it != -1 }, backend, observeOnly)
 
     fun statesChanged(commandsAllowed: Boolean) {
         if (known && commandsAllowed) sync()
@@ -66,6 +70,6 @@ internal class WifiAutomationCoordinator(private val backend: Backend) {
     fun close(restore: Boolean) {
         if (restore) { known = true; selected = null; sync() }
         if (!restore) leases.values.forEach { it.end() }
-        vpn.end(); vpnUsed = false; known = restore && pendingRestoration; selected = null
+        vpn.end(); known = restore && pendingRestoration; selected = null
     }
 }

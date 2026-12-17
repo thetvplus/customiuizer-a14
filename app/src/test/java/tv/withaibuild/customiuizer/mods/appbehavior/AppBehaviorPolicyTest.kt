@@ -75,10 +75,39 @@ class AppBehaviorPolicyTest {
         assertEquals(256, AppBehaviorPolicy.decodeLevels((1..400).joinToString(";") { "app$it=50" }).size)
     }
 
+    private class Root {
+        @JvmField var mScreenBrightnessOverride = Float.NaN
+    }
+
+    @Test fun nativeBrightnessVetoSurvivesTheRuleAndAnEarlierWindowKeepsItsOverride() {
+        val root = Root()
+        val brightness = AppWindowBehaviorHooks.field(root.javaClass, "mScreenBrightnessOverride")
+        val attrs = WindowManager.LayoutParams().apply { screenBrightness = 1f }
+        var manual: Float? = 1f
+        fun traverse() = AppWindowBehaviorHooks.withBrightness(attrs, .4f, root, brightness) {
+            // HyperOS forgets the manual adjustment when the app changes its request.
+            if (root.mScreenBrightnessOverride.isNaN() && attrs.screenBrightness != manual) {
+                manual = null
+                root.mScreenBrightnessOverride = attrs.screenBrightness
+            }
+        }
+        traverse()
+        assertEquals(1f, manual)
+        assertTrue(root.mScreenBrightnessOverride.isNaN())
+        attrs.screenBrightness = .8f
+        traverse()
+        assertNull(manual)
+        assertEquals(.4f, root.mScreenBrightnessOverride)
+        root.mScreenBrightnessOverride = .8f
+        traverse()
+        assertEquals(.8f, root.mScreenBrightnessOverride)
+        assertEquals(.8f, attrs.screenBrightness)
+    }
+
     @Test fun nativeCallSeesPolicyAndFinallyAlwaysRestoresRawWindow() {
         val attrs = WindowManager.LayoutParams().apply { screenBrightness = 1f }
         var calls = 0
-        val result = AppWindowBehaviorHooks.withBrightness(attrs, .5f) {
+        val result = AppWindowBehaviorHooks.withBrightness(attrs, .5f, null, null) {
             calls++
             assertEquals(.5f, attrs.screenBrightness)
             27
@@ -88,7 +117,7 @@ class AppBehaviorPolicyTest {
         assertEquals(1f, attrs.screenBrightness)
         val error = OutOfMemoryError("native")
         try {
-            AppWindowBehaviorHooks.withBrightness(attrs, -1f) { calls++; throw error }
+            AppWindowBehaviorHooks.withBrightness(attrs, -1f, null, null) { calls++; throw error }
             fail()
         } catch (actual: OutOfMemoryError) { assertSame(error, actual) }
         assertEquals(2, calls)
@@ -102,7 +131,7 @@ class AppBehaviorPolicyTest {
             val pkg = if (index % 2 == 0) "app" else "other"
             val raw = if (index % 3 == 0) 1f else -1f
             attrs.screenBrightness = raw
-            AppWindowBehaviorHooks.withBrightness(attrs, policy.brightness(pkg, "Main", raw)) {
+            AppWindowBehaviorHooks.withBrightness(attrs, policy.brightness(pkg, "Main", raw), null, null) {
                 assertEquals(if (pkg == "app") .3f else raw, attrs.screenBrightness)
             }
             assertEquals(raw, attrs.screenBrightness)

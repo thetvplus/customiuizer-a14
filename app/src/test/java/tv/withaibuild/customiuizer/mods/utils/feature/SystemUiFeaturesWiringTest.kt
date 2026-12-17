@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.withaibuild.customiuizer.installers.SystemUiInstaller
 import tv.withaibuild.customiuizer.mods.utils.FeatureInstallRegistry
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.FeatureInstallState
 import tv.withaibuild.customiuizer.mods.utils.FeatureInstallStateTestAccess
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
@@ -100,6 +101,26 @@ class SystemUiFeaturesWiringTest {
             prefs.put(key, true)
             assertTrue(feature.isEnabled(prefs))
         }
+    }
+
+    @Test fun drawerBlurInstallsOnlyForValidNonDefaultPercentages() {
+        val prefs = PrefMap()
+        val spec = SystemUiFeatures.all(fakePackageReadyParam(), prefs).single { it.id == DrawerBlurRatioFeatureId }
+        val feature = spec.create()
+        assertEquals("system_drawer_blur", spec.preferenceKey)
+        assertFalse(spec.isEnabled(prefs))
+        for (value in listOf(-1, 0, 99, 100, 101, "20")) {
+            prefs.put("system_drawer_blur", value)
+            val enabled = value is Int && value in 0..99
+            assertEquals(enabled, spec.isEnabled(prefs))
+            assertEquals(enabled, feature.isEnabled(prefs))
+        }
+    }
+
+    @Test fun drawerBlurDoesNotRetryMissingSystemUiClasses() {
+        val prefs = PrefMap().apply { put("system_drawer_blur", 50) }
+        val spec = SystemUiFeatures.all(fakePackageReadyParam(), prefs).single { it.id == DrawerBlurRatioFeatureId }
+        assertEquals(FeatureInstallResult.FAILED_PERMANENT, spec.create().install())
     }
 
     @Test fun homeIndicatorIsLazyAndRespectsTheExistingHideNavigationOption() {

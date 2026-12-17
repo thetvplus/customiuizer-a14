@@ -45,7 +45,7 @@ python tools/hook_body_prefmap_scan.py --check
 | --- | --- |
 | Hook 参数、输入与偏好 | 实际适配器 / 状态机的调用计数，包含参数改写、原生异常、fatal 和取消；关键断言放在被测回调外，避免异常隔离吞掉失败 |
 | 设置列表 / 搜索 | 固定输入与扩大集比较稳定分组、状态读取、Row / 元数据复用和陈旧结果隔离，不设脆弱 Host 耗时阈值 |
-| 备份 | 最大允许 payload、严格格式 / CRC、输入所有权、可变集合和旧格式兼容 |
+| 备份 | 最大允许 payload、严格 CUI2 格式 / CRC、输入所有权、可变集合及覆盖写入后立即恢复 |
 | 图像 / 波形 / Dock | 需求切换、可见性、取得 / 释放、稳定帧不重复工作；设备再测 UI / RenderThread / GPU，租约数不换算 CPU 或续航 |
 | AAPT2 资源压缩 | 先 shorten-resource-paths，再仅对其输出 enable-compact-entries；比较完整 dump 的名字、ID、类型、值、密度、语言和 day/night，避免混入路径缩短收益 |
 
@@ -55,7 +55,7 @@ python tools/hook_body_prefmap_scan.py --check
 
 ## 删除与 APK 体积
 
-删除前按 [AGENTS](../AGENTS.md#产品与取舍)检查动态入口及实际消费者，保留旧备份解码、ROM ABI fallback、native unwind 和必要 consumer rules；没有文本引用不足以证明无用。
+删除前按 [AGENTS](../AGENTS.md#产品与取舍)检查动态入口及实际消费者，保留 CUI2 设置迁移、ROM ABI fallback、native unwind 和必要 consumer rules。没有文本引用不足以证明无用。
 
 最终体积比较使用 [apk_size_report.py](../tools/apk_size_report.py)，按 DEX、资源表 / 文件、native、Manifest 与 ZIP 条目归因：
 

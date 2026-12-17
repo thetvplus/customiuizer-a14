@@ -158,23 +158,19 @@ internal class NetworkIndicatorWifiFeature(private val lpparam: PackageReadyPara
     override fun install(): FeatureInstallResult = ModsSystem.NetworkIndicatorWifi(lpparam)
 }
 
-internal class DrawerBlurRatioFeature(
-    lpparam: PackageReadyParam,
-    mPrefs: PrefMap
-) : BaseSystemUiFeature(
-    lpparam,
-    mPrefs,
-    DrawerBlurRatioFeatureId,
-    "Drawer Blur Ratio",
-    "system_drawer_blur"
-) {
+internal class DrawerBlurRatioFeature(private val lpparam: PackageReadyParam) : FeatureDefinition {
+    override val id = DrawerBlurRatioFeatureId
+    override val name = "Drawer Blur Ratio"
+    override val preferenceKey = "system_drawer_blur"
+    override val target = FeatureTarget.SYSTEM_UI
+    override val phase = InstallPhase.PACKAGE_READY
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_drawer_blur", 100) < 100
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_drawer_blur", 100) in 0..99
     }
 
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemDisplayHooks.DrawerBlurRatioHook(lpparam)
+    override fun isEnabled(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
+    override fun install(): FeatureInstallResult = SystemDisplayHooks.DrawerBlurRatioHook(lpparam)
 }
 
 internal class ChargeAnimationFeature(
@@ -189,7 +185,7 @@ internal class ChargeAnimationFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_chargeanimtime", 20) < 20
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_chargeanimtime", 20) in 3..19
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
@@ -2199,7 +2195,7 @@ internal class NoLightUpOnChargeSystemUiFeature(
     companion object {
         // Option 2 and 3 both suppress the charge animation. Option 3 still wakes natively.
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_nolightuponcharges", 1) > 1
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_nolightuponcharges", 1) in 2..3
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
@@ -2267,7 +2263,7 @@ object SystemUiFeatures {
             target = FeatureTarget.SYSTEM_UI,
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> DrawerBlurRatioFeature.evaluateEnabled(prefs) },
-            factory = { DrawerBlurRatioFeature(lpparam, mPrefs) },
+            factory = { DrawerBlurRatioFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = ChargeAnimationFeatureId,

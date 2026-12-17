@@ -273,7 +273,7 @@ internal class LauncherDisableLogFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("launcher_disable_log")
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("launcher_disable_log", true)
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)

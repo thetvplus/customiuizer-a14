@@ -351,7 +351,7 @@
     <string name="system_mods_recents">Lista de apps recentes</string>
     <string name="system_removecleaner_title">Remover botão de limpeza</string>
     <string name="launcher_disable_wallpaperscale_title">Desativar escala do plano de fundo</string>
-    <string name="launcher_disable_wallpaperscale_summ">Impede o zoom do papel de parede em Recentes e ao abrir/fechar apps, e desativa a animação de escala ao desbloquear. Após alterar, force a parada do launcher.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Desativa o zoom do papel de parede em Recentes, ao abrir ou fechar apps e ao desbloquear. Reinicie o telefone após ativar.</string>
     <string name="system_recents_disable_wallpaperscale_title">Desativar escala do plano de fundo em Recentes</string>
     <string name="system_recents_disable_wallpaperscale_summ">Usa o ajuste de papel de parede da tela inicial, exceto ao desbloquear. Reinicie a tela inicial após alterar.</string>
     <string name="system_clearalltasks_title">Limpar tudo</string>
@@ -426,6 +426,7 @@
     <string name="launcher_folderwidth_title">Usar toda a largura da pasta</string>
     <string name="launcher_folderspace_title">Reduzir preenchimento lateral</string>
     <string name="launcher_disable_log_title">Desativar análise</string>
+    <string name="launcher_disable_log_summ">Reinicie o launcher após alterar esta opção. Se você a desativar, o launcher voltará a usar as configurações originais de análise.</string>
     <string name="launcher_fixanim_title">Corrigir animação</string>
     <string name="launcher_fixanim_summ">Aplique a escala de duração dos animadores de valor a algumas animações na launcher</string>
     <string name="launcher_fixlaunch_title">Corrigir informações do app</string>
@@ -458,6 +459,8 @@
     <string name="launcher_pinch_title">Pinça com dois dedos</string>
     <string name="launcher_spread_title">Expandir com dois dedos</string>
     <string name="launcher_bugfixes">Compatibilidade e correções</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Remover escurecimento extra do papel de parede</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Aplica-se a imagens estáticas nas telas inicial e de bloqueio. O ajuste de escurecimento do modo escuro é mantido. Reinicie o celular após ativar.</string>
     <string name="launcher_wallpaper_colormode_title">Forçar modo de cor do plano de fundo da tela inicial</string>
     <string name="system_resizablewidgets_title">Redimensionamento livre de widgets</string>
     <string name="controls_mods">Som e controles</string>
@@ -734,7 +737,8 @@
     <string name="do_restore">Restaurar</string>
     <string name="storage_unavailable">Incapaz de obter acesso a qualquer armazenamento adequado</string>
     <string name="storage_cannot_backup">Falha ao criar arquivo de backup</string>
-    <string name="storage_cannot_restore">Nenhum backup de configurações encontrado</string>
+    <string name="storage_cannot_restore">Não foi possível restaurar as configurações. Escolha um backup CUI2 completo criado pelo CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">As configurações foram restauradas, mas o ícone do inicializador não foi atualizado. Configure-o novamente.</string>
     <string name="backup_ok">As configurações foram copiadas com sucesso!</string>
     <string name="restore_ok">As configurações foram restauradas com sucesso!</string>
     <string name="select_app">Selecionar app</string>

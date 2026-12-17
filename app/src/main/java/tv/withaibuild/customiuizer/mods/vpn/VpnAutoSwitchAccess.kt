@@ -12,6 +12,7 @@ import android.net.Network
 import android.net.LinkProperties
 import android.os.Binder
 import android.util.SparseArray
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.Connection
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings as Settings
 import java.lang.reflect.Field
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -20,13 +21,10 @@ import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLoader) : VpnAutoSwitchCoordinator.Backend {
     private val managerClass = Class.forName("com.android.server.VpnManagerService", false, loader)
     private val vpnClass = Class.forName("com.android.server.connectivity.Vpn", false, loader)
-    private val profileClass = Class.forName("com.android.internal.net.VpnProfile", false, loader)
     private val configClass = Class.forName("com.android.internal.net.VpnConfig", false, loader)
-    private val storeClass = Class.forName("com.android.server.connectivity.VpnProfileStore", false, loader)
     private val serviceManager = Class.forName("android.os.ServiceManager", false, loader)
         .getDeclaredMethod("getService", String::class.java)
     private val vpns = field(managerClass, "mVpns")
-    private val store = field(managerClass, "mVpnProfileStore")
     private val managerLockdown = field(managerClass, "mLockdownEnabled")
     private val owner = field(vpnClass, "mPackage")
     private val config = field(vpnClass, "mConfig")
@@ -36,25 +34,32 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
     private val lockdown = field(vpnClass, "mLockdown")
     private val networkInfo = field(vpnClass, "mNetworkInfo")
     private val configUser = field(configClass, "user")
-    private val decode = profileClass.getDeclaredMethod("decode", String::class.java, ByteArray::class.java)
-    private val profileName = field(profileClass, "name")
-    private val profileType = field(profileClass, "type")
-    private val storeGet = storeClass.getDeclaredMethod("get", String::class.java)
-    private val storeList = storeClass.getDeclaredMethod("list", String::class.java)
-    private val startLegacy = vpnClass.getDeclaredMethod("startLegacyVpn", profileClass, Network::class.java, LinkProperties::class.java)
+    // Clients and session checks do not depend on the ROM's system-profile store.
+    private val profiles by lazy(LazyThreadSafetyMode.NONE) { Profiles(loader, managerClass) }
+    private val startLegacy by lazy(LazyThreadSafetyMode.NONE) {
+        vpnClass.getDeclaredMethod("startLegacyVpn", profiles.profileClass, Network::class.java, LinkProperties::class.java)
+    }
     private val prepare = vpnClass.getDeclaredMethod("prepare", String::class.java, String::class.java, Int::class.javaPrimitiveType)
 
-    override fun snapshot(): VpnAutoSwitchPolicy.Snapshot = ModuleHelper.guarded(VpnAutoSwitchPolicy.Snapshot(false)) {
-        withVpn { manager, vpn -> snapshotOf(manager, vpn) } ?: VpnAutoSwitchPolicy.Snapshot(false)
-    }
+    override fun snapshot(): VpnAutoSwitchPolicy.Snapshot = ModuleHelper.guarded(null) {
+        withVpn { manager, vpn -> snapshotOf(manager, vpn) }
+    } ?: VpnAutoSwitchPolicy.Snapshot(false)
 
+    @Suppress("DEPRECATION") // Android 14's Vpn.updateState publishes terminal IKEv2 failure here.
     private fun snapshotOf(manager: Any, vpn: Any): VpnAutoSwitchPolicy.Snapshot {
-        val pkg = owner.get(vpn) as String
-        val token = runner.get(vpn) ?: connection.get(vpn)
-        val target = if (pkg == Settings.LEGACY) Settings.Target("system", config.get(vpn)?.let { configUser.get(it) as? String } ?: "")
-            else Settings.Target("app", pkg)
-        return VpnAutoSwitchPolicy.Snapshot(true, managerLockdown.getBoolean(manager) || alwaysOn.getBoolean(vpn) || lockdown.getBoolean(vpn),
-            token?.let { VpnAutoSwitchPolicy.Session(target, it) }, (networkInfo.get(vpn) as NetworkInfo).isConnected)
+        val session = (runner.get(vpn) ?: connection.get(vpn))?.let { token ->
+            val pkg = owner.get(vpn) as String
+            val target = if (pkg == Settings.LEGACY) Settings.Target("system", config.get(vpn)?.let { configUser.get(it) as? String } ?: "")
+                else Settings.Target("app", pkg)
+            VpnAutoSwitchPolicy.Session(target, token)
+        }
+        val state = when ((networkInfo.get(vpn) as NetworkInfo).detailedState) {
+            NetworkInfo.DetailedState.CONNECTED -> Connection.CONNECTED
+            NetworkInfo.DetailedState.FAILED -> Connection.FAILED
+            else -> Connection.CONNECTING
+        }
+        val protected = managerLockdown.getBoolean(manager) || alwaysOn.getBoolean(vpn) || lockdown.getBoolean(vpn)
+        return VpnAutoSwitchPolicy.Snapshot(true, protected, session, state)
     }
 
     override fun stop(expected: VpnAutoSwitchPolicy.Session): Boolean = ModuleHelper.guarded(false) { identity {
@@ -70,7 +75,8 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
         if (target.kind == "system") {
             val manager = serviceManager.invoke(null, "vpn_management")?.takeIf(managerClass::isInstance) ?: return@identity false
             // Store I/O and network Binder calls must finish before taking native VPN locks.
-            val profile = loadProfile(manager, target.id) ?: return@identity false
+            val profile = profiles.load(manager, target.id) ?: return@identity false
+            val start = startLegacy
             val connectivity = context.getSystemService(ConnectivityManager::class.java)
             val network = connectivity.activeNetwork ?: return@identity false
             val egress = connectivity.getLinkProperties(network) ?: return@identity false
@@ -78,17 +84,15 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
                 val state = snapshotOf(manager, vpn)
                 if (state.protected || state.session != null) false
                 else {
-                    startLegacy.invoke(vpn, profile, null, egress)
+                    start.invoke(vpn, profile, null, egress)
                     true
                 }
             } ?: false
         } else {
-            val state = snapshot()
-            if (!state.known || state.protected || state.session != null) return@identity false
             val pm = context.packageManager
             val uid = pm.getApplicationInfo(target.id, 0).uid
             if (uid / 100000 != 0 || context.getSystemService(AppOpsManager::class.java)
-                    .unsafeCheckOpNoThrow("android:activate_vpn", uid, target.id) != AppOpsManager.MODE_ALLOWED) return@identity false
+                    .checkOpNoThrow("android:activate_vpn", uid, target.id) != AppOpsManager.MODE_ALLOWED) return@identity false
             val intent = Intent("${target.id}.action.START_CLASH").setPackage(target.id).addCategory(Intent.CATEGORY_DEFAULT)
             val activity = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
             if (activity != null && activity.exported && activity.enabled && activity.packageName == target.id) {
@@ -112,20 +116,35 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
     /** Only profile identifiers and labels cross IPC. Credentials remain in the system store. */
     fun profiles(): List<Pair<String, String>> = identity {
         val manager = serviceManager.invoke(null, "vpn_management")?.takeIf(managerClass::isInstance) ?: return@identity emptyList()
-        val keys = storeList.invoke(store.get(manager), "VPN_") as? Array<*> ?: return@identity emptyList()
-        keys.take(128).mapNotNull { raw ->
-            val key = raw as? String ?: return@mapNotNull null
-            val profile = loadProfile(manager, key) ?: return@mapNotNull null
-            key to (profileName.get(profile) as String).take(120)
-        }
+        profiles.list(manager)
     }
 
-    private fun loadProfile(manager: Any, key: String): Any? {
-        if (key.isBlank() || key.length > 256) return null
-        val bytes = storeGet.invoke(store.get(manager), "VPN_$key") as? ByteArray ?: return null
-        val profile = decode.invoke(null, key, bytes) ?: return null
-        // Android 14's supported system profiles are IKEv2. Do not revive retired protocols.
-        return profile.takeIf { profileType.getInt(it) in 6..9 }
+    private class Profiles(loader: ClassLoader, managerClass: Class<*>) {
+        val profileClass = Class.forName("com.android.internal.net.VpnProfile", false, loader)
+        private val storeClass = Class.forName("com.android.server.connectivity.VpnProfileStore", false, loader)
+        private val store = field(managerClass, "mVpnProfileStore")
+        private val get = storeClass.getDeclaredMethod("get", String::class.java)
+        private val decode = profileClass.getDeclaredMethod("decode", String::class.java, ByteArray::class.java)
+        private val type = field(profileClass, "type")
+
+        fun load(manager: Any, key: String): Any? {
+            if (key.isBlank() || key.length > 256) return null
+            val bytes = get.invoke(store.get(manager), "VPN_$key") as? ByteArray ?: return null
+            val profile = decode.invoke(null, key, bytes) ?: return null
+            // Android 14's supported system profiles are IKEv2. Do not revive retired protocols.
+            return profile.takeIf { type.getInt(it) in 6..9 }
+        }
+
+        fun list(manager: Any): List<Pair<String, String>> {
+            val list = storeClass.getDeclaredMethod("list", String::class.java)
+            val keys = list.invoke(store.get(manager), "VPN_") as? Array<*> ?: return emptyList()
+            val name = field(profileClass, "name")
+            return keys.take(128).mapNotNull { raw ->
+                val key = raw as? String ?: return@mapNotNull null
+                val profile = load(manager, key) ?: return@mapNotNull null
+                key to (name.get(profile) as String).take(120)
+            }
+        }
     }
 
     private fun <T> withVpn(block: (Any, Any) -> T): T? {

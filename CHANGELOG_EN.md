@@ -4,6 +4,52 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.6 — 2026-12-17
+
+versionCode 705. Changes since r2612.5:
+
+### Release summary
+
+- Added “Remove extra wallpaper dimming” for still wallpapers on the Home and Lock screens. Include Xiaomi Wallpaper in the module scope and reboot after enabling the option.
+- Fixed the portrait status bar appearing beside landscape iOS Deck cards. The bar returns when you leave Recents or rotate back to portrait.
+- Auto VPN can retry a failed connection when you return to an app. Manual disconnections still pause automation.
+- Fixed backups failing to restore immediately after an overwrite. Only CUI2 backups from A14 are supported.
+- Fixed options that could keep affecting wallpaper zoom, blur, brightness and app choosers after being turned off.
+
+### User changes
+
+- iOS Deck temporarily hides the status bar only when landscape cards appear inside a portrait window. A bar that was already hidden stays hidden. Card layout and gestures are unchanged.
+- Saving a shorter backup over an existing file now removes leftover bytes. Complete CUI2 backups still work. Imports of upstream Java serialization files have been removed. A separate warning now identifies launcher icon failures after a successful restore.
+- Fixed wallpaper zoom staying disabled on unlock after turning off the launcher option. POCO Launcher now supports wallpaper zoom controls too. Restart your phone after first enabling the launcher option. For the Recents option alone, restart the launcher.
+- Added “Remove extra wallpaper dimming” in Launcher settings. Enable it and restart your phone to preserve highlights in still wallpapers on the Home and Lock screens. The system’s dark mode dimming setting still applies.
+- Fixed “Disable window-level blur” sometimes failing to apply at startup or staying active after a change in Developer options. Turning the switch off lets the system recalculate blur using its current settings and device state.
+- Fixed background blur reverting to the system level when switching between the notification shade and Control center. Choose 0% to remove blur or Default to restore the system level on the next draw. Notification pop-ups keep their own blur.
+- Resetting wallpaper zoom restores the system scale on the next zoom. Reopening Dark mode after toggling the user app controls refreshes the list and preserves your per-app choices.
+- Fixed screen-off animation timing and the percentage of the timeout spent dimmed. Selecting the default restores system timing on the next animation or timeout calculation.
+- Brightness limits now apply only to automatic suggestions. Manual brightness, doze and thermal limits stay under system control. Turning the feature off also restores native response times. The separate reset option waits for the screen to turn off.
+- Hiding the charging animation preserves unplug and sleep cleanup. Choosing the default duration restores the timeout the system selects for each charging session.
+- Turning off either menu filter restores the system results the next time you open that menu. Explicit app targets and work profile queries are left alone.
+- The Dual Apps chooser now supports the main Xiaomi Security Core process (`com.miui.securitycore`). Enable this scope in your framework to use it. The chooser keeps the remaining option available for confirmation and never automatically opens the clone if both copies are hidden.
+- Cancelling the file type dialog in Open with no longer adds the app to the hidden list.
+- After the initial restart, editing per-app rotation or brightness lists or disabling a rule refreshes the current window. Turning off the rotation allowlist lets Android read the foreground app’s requested orientation again.
+- When an app requests its own brightness, a per-app level or cap now respects manual brightness adjustments that HyperOS remembers for the task.
+- The brightness editor and Android now use the same list of up to 256 apps. When all slots are full, saving a new level replaces one entry for an app outside the current list.
+- Switching audio outputs during a player handoff preserves the new output’s volume. Disabling volume memory or removing the app from its list cancels pending restores.
+- If Auto VPN cannot read the connection state, the client rejects a start, or the request times out, switching back to the same trigger app retries the connection. A manual disconnect still pauses automation until you remove all trigger apps from Recents and reopen one.
+- A temporary failure to read VPN state preserves the existing connection and disconnection deadlines. Client mode keeps working if the system VPN profile store is unavailable.
+- When Android reports an IKEv2 failure, Auto VPN releases its own failed session. Return to a trigger app to retry. Changing targets after a manual disconnect keeps automation paused.
+- After you disable Auto VPN, a different session, a protected VPN or turning off automatic disconnection cancels pending cleanup. Wi-Fi rules leave pre-existing failed sessions alone on both entry and exit.
+- Wi-Fi rules recognize manual VPN disconnections and switches on the same network. If the first state check fails, a VPN notification alone cannot trigger a reconnect.
+- Auto Location counts time already elapsed when you change a pending delay. Leaving a blocklisted app or disabling automation cancels a pending location shutdown.
+- The Launcher page now groups Compatibility & fixes under a heading with consistent spacing. Turning off the animation or app info fix restores normal launcher handling. The launcher also handles the click if both app info screens fail to open.
+- Disable analytics now follows its displayed default on Xiaomi Launcher. Restart the launcher after changing it. POCO Launcher users can opt into the animation and app info fixes independently.
+
+### Engineering notes
+
+- Added DexSQL queries for foreground transitions, task removal, VPN sessions, location settings, network callbacks and launcher call sites. Auto VPN releases its runtime listener once there are no tasks or sessions to manage.
+- Aligned the Kotlin language and API levels with 2.5. Updated Gradle to 9.9.4, Python to 3.15.3 and PyYAML to 6.0.5. Fixed Windows tests dropping empty Git environment variables during cleanup.
+- Updated Fragment and Fragment KTX to 1.9.2 for fixes to crashes and lingering views after interrupted predictive back transitions.
+
 ## r2612.5 — 2026-12-15
 
 versionCode 704. Changes since r2612.4:

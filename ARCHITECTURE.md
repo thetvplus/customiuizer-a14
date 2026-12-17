@@ -28,9 +28,10 @@
 进程矩阵只生成 [JSON](docs/rom-intelligence/A14_PROCESS_MATRIX.json) / [CSV](docs/rom-intelligence/A14_PROCESS_MATRIX.csv)，来源是 catalog、路由和 scope。以下非表格化边界由源码和回归维护：
 
 - SystemUI、Settings、PermissionController 只接受各自主进程。SecurityCenter 的常规功能也只在主进程安装；精确的 `com.miui.securitycenter.remote` 电源进程只安装已有低电量策略，提前返回，不安装主进程 UI 或 GenericApp 功能；其它 secondary / bootaware 继续拒绝。fused location 与 networkstack 进程拒绝。
+- `com.miui.securitycore` 只在主进程接入分享和打开方式的分身选择页，随后返回。两个开关在各自宿主共用一次方法安装。系统查询使用八参数实现，分身选择页按宿主区分安全组件的对话框与 Android 的旧版选择器。
 - `miui.systemui.plugin` 不单独加入 scope；SystemUI 从 `PluginFactory.createPlugin` 取得插件 ClassLoader，安装 / 释放由插件 runtime 持有。
 - 键盘包必须在静态 scope；`ProcessRouter` 交给 InputMethodInstaller，scope 外无回调。Launcher 还可按用户选择安装 GenericApp 的 post-attach 功能。
-- POCO 的 `com.mi.android.globallauncher` 走 GENERIC_APP。主进程的文件夹图标模糊和 DECK 按开关在 `Application.attach` 安装，iOS 手势指示条在 PACKAGE_READY 单独安装。完整 Launcher catalog 仍由 MIUI Launcher 路由持有。
+- POCO 的 `com.mi.android.globallauncher` 走 GENERIC_APP。主进程的文件夹图标模糊、DECK、壁纸缩放、弹簧动画时长和应用信息修复按开关在 `Application.attach` 安装，iOS 手势指示条在 PACKAGE_READY 单独安装。完整 Launcher catalog 仍由 MIUI Launcher 路由持有。
 - `StatusBarHeightFeature` 虽为 ANY，仍限资源包集合和高度开关；窗口几何归 system_server 的 Insets Feature。`AlarmCompatFeature` 另受应用名单控制。
 - SystemUI bootstrap 与 Launcher 在安装派发前维护 ReflectionCache 安全生命周期；GuardProvider / Media 按需加载并关闭 DexKit，目标始终用实际加载器解析。
 
@@ -95,7 +96,7 @@ AndroidX Preference 只承载已有持久化、依赖与控制器行为，Compos
 
 设置行的名称、底部说明和右侧当前值各有职责：说明不被当前值或数量替换，复用时分别绑定 / 清空；没有右侧值的行不创建隐藏值控件。分隔线只能位于完整功能之间，不能拆开功能与其说明；组前说明不单独画线。分组语义在模型可见序列变化时生成，绘制不遍历偏好树。公共显示选项独立于单一内容来源，入口移动须同步普通导航、搜索、依赖与功能地图。
 
-备份 V2 使用大小限制、严格解码与 CRC；受限旧格式解码保留既有用户兼容。维护恢复记录使用精确原状态和可恢复事务，不进入备份传输。语义约束见[遗留合同](docs/maintenance/LEGACY_SEMANTIC_CALIBRATION.md)。目录重排不能改变偏好键或稳定 Feature ID。
+备份只读写 CUI2。写入前完成编码并明确截断旧文档，恢复前校验大小、类型和 CRC。维护恢复记录使用精确原状态和可恢复事务，不进入备份传输。语义约束见[遗留合同](docs/maintenance/LEGACY_SEMANTIC_CALIBRATION.md)。目录重排不能改变偏好键或稳定 Feature ID。
 
 ### 自动化所有权
 

@@ -1057,6 +1057,12 @@ class PreferenceNavigationUiTest {
         assertEquals(45, level.getValue())
         assertTrue(level.callChangeListener(0))
         assertEquals("app.b=70", AppHelper.appPrefs!!.getString(prefix + "brightness_values", ""))
+        val full = (1..255).joinToString(";") { "previous.app$it=30" } + ";app.b=70"
+        AppHelper.appPrefs!!.edit().putString(prefix + "brightness_values", full).apply()
+        assertTrue(level.callChangeListener(45))
+        val saved = AppHelper.appPrefs!!.getString(prefix + "brightness_values", "").orEmpty().split(';')
+        assertEquals(256, saved.size)
+        assertTrue("app.a=45" in saved && "app.b=70" in saved)
         requireNotNull(page.findPreference<Preference>(prefix + "rotation_apps")).performClick()
         settleNavigation()
         val picker = currentPage() as tv.withaibuild.customiuizer.subs.AppSelector

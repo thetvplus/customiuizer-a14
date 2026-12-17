@@ -367,7 +367,7 @@
     <string name="system_mods_recents">قائمة التطبيقات الحديثة</string>
     <string name="system_removecleaner_title">أزل زر التنظيف</string>
     <string name="launcher_disable_wallpaperscale_title">عطّل حجم الجدار</string>
-    <string name="launcher_disable_wallpaperscale_summ">حافظ على ورق الحائط من التكبير في التطبيقات الحديثة المفتوحة/المغلقة، و عطّل الرسوم المتحركة لمقياس ورق الجدار. أوقف القاذفة بعد تغييرها.</string>
+    <string name="launcher_disable_wallpaperscale_summ">يعطّل تكبير الخلفية في التطبيقات الأخيرة وعند فتح التطبيقات وإغلاقها وعند فتح قفل الشاشة. أعد تشغيل الهاتف بعد التفعيل.</string>
     <string name="system_recents_disable_wallpaperscale_title">عطّل جدول الجدار في الآونة الأخيرة</string>
     <string name="system_recents_disable_wallpaperscale_summ">يتشارك لوحة جدار الشاشة المنزلية، باستثناء فتح. إعادة تشغيل المنزل بعد التغييرات.</string>
     <string name="system_recents_card_style_hide_title">إخفاء تطبيق الاسم</string>
@@ -444,7 +444,8 @@
     <string name="launcher_folder_cols_title">عدد الأعمدة في المجلدات</string>
     <string name="launcher_folderwidth_title">استخدم عرض المجلد بأكمله</string>
     <string name="launcher_folderspace_title">خفض الحشو الجانبي</string>
-    <string name="launcher_disable_log_title">عطّل</string>
+    <string name="launcher_disable_log_title">تعطيل إحصاءات استخدام الشاشة الرئيسية</string>
+    <string name="launcher_disable_log_summ">أعد تشغيل مشغّل الشاشة الرئيسية بعد تغيير هذا الخيار. عند إيقافه، تعود إعدادات إحصاءات الاستخدام الأصلية للمشغّل.</string>
     <string name="launcher_fixanim_title">إصلاح الرسوم المتحركة</string>
     <string name="launcher_fixanim_summ">اجعل الرسوم المتحركة الربيعية المدعومة تتبع مقياس مدة النظام. أعد تشغيل القاذفة بعد تغيير هذا الخيار.</string>
     <string name="launcher_fixlaunch_title">اضبط معلومات التطبيق</string>
@@ -481,6 +482,8 @@
     <string name="launcher_pinch_title">قرصة ذات ضلعين</string>
     <string name="launcher_spread_title">انتشرت ذقنين</string>
     <string name="launcher_bugfixes">التوافق و التثبيت</string>
+    <string name="launcher_disable_wallpaper_dimming_title">إلغاء التعتيم الإضافي للخلفية</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">يلغي التعتيم الإضافي للخلفيات الثابتة على الشاشة الرئيسية وشاشة القفل. يبقى تعتيم الوضع الداكن كما هو. أعد تشغيل الهاتف بعد التفعيل.</string>
     <string name="launcher_wallpaper_colormode_title">أجبر نمط ألوان ورق الجدران على الشاشة المنزلية</string>
     <string name="system_resizablewidgets_title">تحجيم الودجة الحرة</string>
     <string name="controls_mods">عناصر التحكم</string>
@@ -775,7 +778,8 @@
     <string name="do_restore">استعادة</string>
     <string name="storage_unavailable">تعذّر الوصول إلى مساحة تخزين مناسبة</string>
     <string name="storage_cannot_backup">تعذّر إنشاء ملف النسخة الاحتياطية</string>
-    <string name="storage_cannot_restore">لم يتم العثور على نسخة احتياطية من الإعدادات</string>
+    <string name="storage_cannot_restore">تعذرت استعادة الإعدادات. اختر نسخة احتياطية كاملة بتنسيق CUI2 أنشأها CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">تمت استعادة الإعدادات، لكن تعذر تحديث أيقونة المشغّل. أعد ضبط الأيقونة.</string>
     <string name="backup_ok">تم إنشاء نسخة احتياطية من الإعدادات</string>
     <string name="restore_ok">تمت استعادة الإعدادات</string>
     <string name="select_app">اختر تطبيقًا</string>

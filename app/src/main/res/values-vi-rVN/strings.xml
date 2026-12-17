@@ -351,7 +351,7 @@
     <string name="system_mods_recents">Danh sách ứng dụng gần đây</string>
     <string name="system_removecleaner_title">Xóa nút dọn dẹp</string>
     <string name="launcher_disable_wallpaperscale_title">Tắt thu phóng hình nền</string>
-    <string name="launcher_disable_wallpaperscale_summ">Tắt thu phóng hình nền khi vào đa nhiệm và khi mở/đóng ứng dụng, đồng thời tắt hiệu ứng thu phóng khi mở khóa. Sau khi đổi, hãy buộc dừng trình khởi chạy.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Tắt thu phóng hình nền trong màn hình đa nhiệm, khi mở hoặc đóng ứng dụng và khi mở khóa. Hãy khởi động lại điện thoại sau khi bật.</string>
     <string name="system_recents_disable_wallpaperscale_title">Tắt thu phóng hình nền trong đa nhiệm</string>
     <string name="system_recents_disable_wallpaperscale_summ">Dùng chung cài đặt hình nền màn hình chính, trừ mở khóa. Khởi động lại màn hình chính sau khi đổi.</string>
     <string name="system_clearalltasks_title">Dọn sạch tất cả</string>
@@ -426,6 +426,7 @@
     <string name="launcher_folderwidth_title">Sử dụng toàn bộ chiều rộng của thư mục</string>
     <string name="launcher_folderspace_title">Giảm khoảng cách cạnh</string>
     <string name="launcher_disable_log_title">Chặn thu thập dữ liệu</string>
+    <string name="launcher_disable_log_summ">Khởi động lại trình khởi chạy sau khi thay đổi tùy chọn này. Khi tắt, trình khởi chạy sẽ dùng lại cài đặt thống kê ban đầu.</string>
     <string name="launcher_fixanim_title">Sửa hoạt ảnh</string>
     <string name="launcher_fixanim_summ">Áp dụng tỷ lệ thời lượng giá trị hoạt ảnh cho một số hoạt ảnh của trình khởi chạy</string>
     <string name="launcher_fixlaunch_title">Sửa thông tin ứng dụng</string>
@@ -458,6 +459,8 @@
     <string name="launcher_pinch_title">Chụm hai ngón tay</string>
     <string name="launcher_spread_title">Mở rộng hai ngón tay</string>
     <string name="launcher_bugfixes">Tương thích và sửa lỗi</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Bỏ lớp làm tối bổ sung trên hình nền</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Áp dụng cho hình nền tĩnh trên màn hình chính và màn hình khóa. Giữ nguyên tùy chọn làm tối của chế độ tối. Hãy khởi động lại điện thoại sau khi bật.</string>
     <string name="launcher_wallpaper_colormode_title">Buộc chế độ ảnh nền có màu ở màn hình chính</string>
     <string name="system_resizablewidgets_title">Tự do điều chỉnh tiện ích</string>
     <string name="controls_mods">Âm thanh và thao tác</string>
@@ -734,7 +737,8 @@
     <string name="do_restore">Khôi phục</string>
     <string name="storage_unavailable">Không thể truy cập bất kỳ bộ nhớ phù hợp nào</string>
     <string name="storage_cannot_backup">Không thể tạo tệp sao lưu</string>
-    <string name="storage_cannot_restore">Không tìm thấy bản sao lưu cài đặt nào</string>
+    <string name="storage_cannot_restore">Không thể khôi phục cài đặt. Hãy chọn bản sao lưu CUI2 đầy đủ được tạo bằng CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">Đã khôi phục cài đặt nhưng không thể cập nhật biểu tượng trình khởi chạy. Hãy đặt lại biểu tượng.</string>
     <string name="backup_ok">Sao lưu cài đặt thành công!</string>
     <string name="restore_ok">Khôi phục cài đặt thành công!</string>
     <string name="select_app">Chọn ứng dụng</string>

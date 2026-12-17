@@ -9,7 +9,7 @@ import android.os.Binder
 import tv.withaibuild.customiuizer.PrefsProvider
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.DualStatusBarHeight
-import tv.withaibuild.customiuizer.utils.CommittedAutomationPreferences
+import tv.withaibuild.customiuizer.utils.CommittedSystemPreferences
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResources
 
@@ -25,9 +25,8 @@ import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResources
  * - Single-key: Intent carries the changed storage key only, never a value.
  * - Bulk: Intent carries no values, only a bulk marker.
  * - Only trusted sender (module app) is accepted.
- * - system_server reads its RemotePreferences; installed height resources can additionally
- *   read confirmed height settings from the non-exported, system-only settings provider. This
- *   avoids frameworks that acknowledge changes but retain a stale hook-side cache.
+ * - A fixed set of display and automation settings also reads the acknowledged mirror
+ *   through the non-exported, system-only provider when the hook-side cache can stay stale.
  * - system_server never writes back to RemotePreferences (one-way, no feedback loop).
  * - Installed once per process lifetime; no polling and no timers.
  */
@@ -65,8 +64,8 @@ object SystemServerPreferenceInvalidation {
                 if (!ModuleHelper.isTrustedBroadcast(this, Helpers.modulePkg)) return@guarded
 
                 if (intent.getBooleanExtra(EXTRA_BULK, false)) {
-                    val automation = committedAutomation(context, null) ?: return@guarded
-                    bootstrap.refreshRemoteKey(null, StatusBarHeightResources.committedPreference(context) + automation +
+                    val committed = committedSystem(context, null) ?: return@guarded
+                    bootstrap.refreshRemoteKey(null, StatusBarHeightResources.committedPreference(context) + committed +
                         committedWindowBlur(context, null))
                     SystemServerInstaller.scheduleCatchUp(context)
                     return@guarded
@@ -77,8 +76,8 @@ object SystemServerPreferenceInvalidation {
                 val height = if (key == "pref_key_" + StatusBarHeightConfig.PREF_KEY ||
                     key == "pref_key_" + DualStatusBarHeight.DIMENSIONS_PREF)
                     StatusBarHeightResources.committedPreference(context) else emptyMap()
-                val automation = committedAutomation(context, key) ?: return@guarded
-                bootstrap.refreshRemoteKey(key, height + automation + committedWindowBlur(context, key))
+                val committed = committedSystem(context, key) ?: return@guarded
+                bootstrap.refreshRemoteKey(key, height + committed + committedWindowBlur(context, key))
                 SystemServerInstaller.scheduleCatchUp(context)
             }
         }
@@ -99,14 +98,14 @@ object SystemServerPreferenceInvalidation {
         return mapOf(storageKey to (value ?: MainModule.mPrefs.getBoolean("system_disable_window_blurs")))
     }
 
-    private fun committedAutomation(context: Context, key: String?): Map<String, Any>? {
-        if (key != null && !CommittedAutomationPreferences.owns(key)) return emptyMap()
+    private fun committedSystem(context: Context, key: String?): Map<String, Any>? {
+        if (key != null && !CommittedSystemPreferences.owns(key)) return emptyMap()
         val token = Binder.clearCallingIdentity()
         try {
             // An unavailable acknowledged mirror must not replay the framework's stale cache.
             return ModuleHelper.guarded<Map<String, Any>?>(null) {
                 context.contentResolver.call(Uri.parse("content://" + PrefsProvider.AUTHORITY),
-                    PrefsProvider.COMMITTED_AUTOMATION, key, null)?.let(CommittedAutomationPreferences::values)
+                    PrefsProvider.COMMITTED_SYSTEM, key, null)?.let(CommittedSystemPreferences::values)
             }
         } finally { Binder.restoreCallingIdentity(token) }
     }

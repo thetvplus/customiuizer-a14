@@ -61,7 +61,7 @@
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
       "installHook": "SystemDisplayHooks.ScreenAnimHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_screenanim_duration\", 0) > 0",
+      "enableCondition": "prefs.getInt(\"system_screenanim_duration\", 0) in 1..1500",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },
@@ -87,7 +87,7 @@
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
       "installHook": "SystemDisplayHooks.ScreenDimTimeHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_dimtime\", 0) > 0",
+      "enableCondition": "prefs.getInt(\"system_dimtime\", 0) in 1..99",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },
@@ -190,7 +190,7 @@
       "target": "SYSTEM_SERVER",
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
-      "installHook": "SystemShareMenuHooks.CleanShareMenuServiceHook(lpparam)",
+      "installHook": "SystemShareMenuHooks.installQuery(lpparam.classLoader)",
       "enableCondition": "prefs.getBoolean(\"system_cleanshare\")",
       "allowedProcess": "system_server",
       "deniedProcess": ""
@@ -203,7 +203,7 @@
       "target": "SYSTEM_SERVER",
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
-      "installHook": "SystemShareMenuHooks.CleanOpenWithMenuServiceHook(lpparam)",
+      "installHook": "SystemShareMenuHooks.installQuery(lpparam.classLoader)",
       "enableCondition": "prefs.getBoolean(\"system_cleanopenwith\")",
       "allowedProcess": "system_server",
       "deniedProcess": ""
@@ -607,7 +607,7 @@
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
       "installHook": "SystemDisplayHooks.WallpaperScaleLevelHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_other_wallpaper_scale\", 6) > 6",
+      "enableCondition": "prefs.getInt(\"system_other_wallpaper_scale\", 6) in 7..30",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },
@@ -698,7 +698,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemDisplayHooks.DrawerBlurRatioHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_drawer_blur\", 100) < 100",
+      "enableCondition": "prefs.getInt(\"system_drawer_blur\", 100) in 0..99",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -711,7 +711,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemDisplayHooks.ChargeAnimationHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_chargeanimtime\", 20) < 20",
+      "enableCondition": "prefs.getInt(\"system_chargeanimtime\", 20) in 3..19",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -1816,7 +1816,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemUI.NoLightUpOnChargeHook(lpparam)",
-      "enableCondition": "prefs.getStringAsInt(\"system_nolightuponcharges\", 1) > 1",
+      "enableCondition": "prefs.getStringAsInt(\"system_nolightuponcharges\", 1) in 2..3",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -1933,7 +1933,7 @@
       "phase": "PACKAGE_READY",
       "installer": "LauncherPackageReadyFeatures",
       "installHook": "Launcher.DisableLauncherLogHook(lpparam)",
-      "enableCondition": "prefs.getBoolean(\"launcher_disable_log\")",
+      "enableCondition": "prefs.getBoolean(\"launcher_disable_log\", true)",
       "allowedProcess": "com.miui.home",
       "deniedProcess": "third-party launchers (unless selected app sets)"
     },
@@ -2207,8 +2207,8 @@
       "installer": "LauncherPostAttachFeatures",
       "installHook": "Launcher.FixAppInfoLaunchHook(lpparam)",
       "enableCondition": "prefs.getBoolean(\"launcher_fixlaunch\")",
-      "allowedProcess": "com.miui.home",
-      "deniedProcess": "third-party launchers (unless selected app sets)"
+      "allowedProcess": "com.miui.home; com.mi.android.globallauncher",
+      "deniedProcess": "secondary processes; other launchers"
     },
     {
       "featureIdInt": 176,
@@ -2337,8 +2337,8 @@
       "installer": "LauncherPostAttachFeatures",
       "installHook": "LauncherAnimationHooks.DisableLauncherWallpaperScale(lpparam)",
       "enableCondition": "prefs.getBoolean(\"system_recents_disable_wallpaperscale\") || prefs.getBoolean(\"launcher_disable_wallpaperscale\")",
-      "allowedProcess": "com.miui.home",
-      "deniedProcess": "third-party launchers (unless selected app sets)"
+      "allowedProcess": "com.miui.home; com.mi.android.globallauncher",
+      "deniedProcess": "secondary processes; other launchers"
     },
     {
       "featureIdInt": 186,
@@ -2376,8 +2376,8 @@
       "installer": "LauncherPostAttachFeatures",
       "installHook": "LauncherAnimationHooks.FixAnimHook(lpparam)",
       "enableCondition": "prefs.getBoolean(\"launcher_fixanim\")",
-      "allowedProcess": "com.miui.home",
-      "deniedProcess": "third-party launchers (unless selected app sets)"
+      "allowedProcess": "com.miui.home; com.mi.android.globallauncher",
+      "deniedProcess": "secondary processes; other launchers"
     },
     {
       "featureIdInt": 189,
@@ -3011,10 +3011,10 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "AndroidPackageFeatures",
-      "installHook": "SystemShareMenuHooks.CleanShareMenuHook(lpparam)",
+      "installHook": "SystemShareMenuHooks.installResolver(lpparam)",
       "enableCondition": "prefs.getBoolean(\"system_cleanshare\")",
-      "allowedProcess": "android",
-      "deniedProcess": ""
+      "allowedProcess": "android; com.miui.securitycore",
+      "deniedProcess": "com.miui.securitycore secondary processes"
     },
     {
       "featureIdInt": 239,
@@ -3024,10 +3024,10 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "AndroidPackageFeatures",
-      "installHook": "SystemShareMenuHooks.CleanOpenWithMenuHook(lpparam)",
+      "installHook": "SystemShareMenuHooks.installResolver(lpparam)",
       "enableCondition": "prefs.getBoolean(\"system_cleanopenwith\")",
-      "allowedProcess": "android",
-      "deniedProcess": ""
+      "allowedProcess": "android; com.miui.securitycore",
+      "deniedProcess": "com.miui.securitycore secondary processes"
     },
     {
       "featureIdInt": 240,
@@ -3311,7 +3311,7 @@
       "phase": "APPLICATION_ATTACHED",
       "installer": "GenericAppFeatures",
       "installHook": "LauncherFolderIconBlur.installPoco(lpparam.classLoader, attachedVersion(), checkNotNull(applicationContext))",
-      "enableCondition": "packageName == \"com.mi.android.globallauncher\" && prefs.getBoolean(\"launcher_folder_icon_blur\")",
+      "enableCondition": "packageName == POCO_LAUNCHER && prefs.getBoolean(\"launcher_folder_icon_blur\")",
       "allowedProcess": "com.mi.android.globallauncher",
       "deniedProcess": "secondary processes; other Launcher features"
     },
@@ -3402,9 +3402,9 @@
       "phase": "APPLICATION_ATTACHED",
       "installer": "GenericAppFeatures",
       "installHook": "tv.withaibuild.customiuizer.mods.recents.IosRecentsDeckHooks.install(lpparam, mPrefs)",
-      "enableCondition": "packageName == \"com.mi.android.globallauncher\" && prefs.getBoolean(\"system_recents_ios18_deck\")",
-      "allowedProcess": "com.miui.home + selected packages",
-      "deniedProcess": ""
+      "enableCondition": "packageName == POCO_LAUNCHER && prefs.getBoolean(\"system_recents_ios18_deck\")",
+      "allowedProcess": "com.mi.android.globallauncher",
+      "deniedProcess": "secondary processes; other Launcher features"
     },
     {
       "featureIdInt": 270,
@@ -3470,6 +3470,19 @@
       "enableCondition": "{ prefs -> QsToggleToastFeature.evaluateEnabled(prefs) }",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
+    },
+    {
+      "featureIdInt": 275,
+      "featureIdName": "media_wallpaper_dimming",
+      "name": "Media Wallpaper Dimming",
+      "preferenceKey": "launcher_disable_wallpaper_dimming",
+      "target": "SYSTEM_PACKAGE",
+      "phase": "PACKAGE_READY",
+      "installer": "MediaFeatures",
+      "installHook": "WallpaperDimming.install(lpparam.classLoader, mPrefs)",
+      "enableCondition": "packageName == \"com.miui.miwallpaper\" && prefs.getBoolean(\"launcher_disable_wallpaper_dimming\")",
+      "allowedProcess": "com.miui.miwallpaper",
+      "deniedProcess": ""
     }
   ],
   "scope": [
@@ -3495,6 +3508,7 @@
     "com.miui.powerkeeper",
     "com.miui.screenshot",
     "com.miui.securitycenter",
+    "com.miui.securitycore",
     "com.sohu.inputmethod.sogou",
     "com.sohu.inputmethod.sogou.xiaomi",
     "com.tencent.wetype",
@@ -3519,6 +3533,7 @@
     "com.miui.guardprovider": "GuardProviderInstaller",
     "com.android.incallui": "PhoneInstaller",
     "com.miui.securitycenter": "SecurityCenterInstaller",
+    "com.miui.securitycore": "AndroidPackageInstaller",
     "com.miui.powerkeeper": "PowerKeeperInstaller",
     "com.android.settings": "SettingsInstaller",
     "com.miui.packageinstaller": "PackageInstallerRouter",

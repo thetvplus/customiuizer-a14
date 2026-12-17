@@ -39,6 +39,7 @@ object GenericAppInstaller {
         controlMedia: Boolean,
         pocoFolderIconBlur: Boolean = false,
         pocoRecentsDeck: Boolean = false,
+        pocoCompatibility: Boolean = false,
     ) {
         attachHook.install {
             ModuleHelper.findAndHookMethodWithId(
@@ -60,15 +61,15 @@ object GenericAppInstaller {
                             pocoFolderIconBlur,
                             callback.getArg(0) as? Context,
                             pocoRecentsDeck,
+                            pocoCompatibility,
                         )) {
                             registry.register(feature)
                         }
 
-                        if (isLauncherPkg) {
+                        // installAll includes ANY features for a concrete target.
+                        if (isLauncherPkg || pocoCompatibility) {
                             registry.installAll(FeatureTarget.LAUNCHER, InstallPhase.APPLICATION_ATTACHED, mPrefs)
-                        }
-
-                        if (isStatusBarColor || isNoOverscroll || controlMedia || pocoFolderIconBlur || pocoRecentsDeck) {
+                        } else {
                             registry.installAll(FeatureTarget.ANY, InstallPhase.APPLICATION_ATTACHED, mPrefs)
                         }
 

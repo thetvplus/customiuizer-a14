@@ -1,8 +1,7 @@
 package tv.withaibuild.customiuizer.mods.wifiauto
 
-import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchCoordinator.Backend
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.Connection
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.Session
-import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.Target
 
 /** VPN ownership uses the native runner/connection token, never only package or connected=true. */
 internal class WifiVpnLease {
@@ -12,13 +11,19 @@ internal class WifiVpnLease {
     private var owned = false
     private var overridden = false
 
-    fun reconcile(action: Int?, target: Target, busy: Boolean, backend: Backend) {
-        if (!tracked && action == null) return
-        if (busy) { abandon(true); return } // Application automation has priority; do not stop its session.
+    fun reconcile(action: Int?, access: WifiAutomationCoordinator.Backend, observeOnly: Boolean) {
+        if (overridden || (!tracked && action == null)) return
+        // A VPN-only event can revoke ownership, but must never undo a manual connect or disconnect.
+        if (observeOnly && !tracked) { abandon(true); return }
+        if (access.vpnBusy()) { abandon(true); return } // Application automation has priority.
+        val backend = access.vpn() ?: return
         val state = backend.snapshot()
+        // Only retry an initial connect on a later signal. Never defer a stop or guess ownership.
+        if (!state.known && !tracked && action == 1) return
         if (!state.known || state.protected) { abandon(true); return }
+        if (!owned && state.session != null && state.connection == Connection.FAILED) { abandon(true); return }
         if (tracked && !same(last, state.session)) { abandon(true); return }
-        if (overridden) return
+        if (observeOnly) return
         if (action == null) {
             if (owned && !same(original, state.session)) {
                 if (original == null) state.session?.let(backend::stop)
@@ -27,6 +32,7 @@ internal class WifiVpnLease {
             abandon(false)
             return
         }
+        val target = access.vpnTarget()
         if (!target.valid || (state.session != null && state.session.target != target)) { abandon(true); return }
         if (!tracked) { original = state.session; last = state.session; tracked = true }
         if ((action == 1) == (state.session != null)) return

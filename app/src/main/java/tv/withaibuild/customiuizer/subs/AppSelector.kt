@@ -256,9 +256,10 @@ class AppSelector : SubFragmentWithSearch() {
     }
 
     private fun handleMultiSelect(app: AppData) {
-        val selectedApps = LinkedHashSet(AppHelper.getStringSetOfAppPrefs(key, LinkedHashSet()))
+        val key = key ?: return
+        val selectedApps = AppHelper.getStringSetOfAppPrefs(key, emptySet())
         if (bwlist) {
-            val selectedAppsBlack = LinkedHashSet(AppHelper.getStringSetOfAppPrefs(key + "_black", LinkedHashSet()))
+            val selectedAppsBlack = AppHelper.getStringSetOfAppPrefs(key + "_black", emptySet())
             when {
                 selectedApps.contains(app.pkgName) -> {
                     selectedApps.remove(app.pkgName)
@@ -276,22 +277,11 @@ class AppSelector : SubFragmentWithSearch() {
             AppHelper.appPrefs!!.edit().putStringSet(key + "_black", selectedAppsBlack).apply()
         } else {
             val identifier = if (share || openwith) app.pkgName + "|" + app.user else app.pkgName
-            if (selectedApps.contains(identifier)) {
-                selectedApps.remove(identifier)
-            } else {
-                selectedApps.add(identifier)
+            if (!selectedApps.remove(identifier)) {
                 if (openwith) {
-                    val mimeKey = key + "_" + app.pkgName + "|" + app.user
+                    val mimeKey = "${key}_$identifier"
                     val mimeFlags = AppHelper.getIntOfAppPrefs(mimeKey, Helpers.MimeType.ALL)
-                    val checkedTypes = booleanArrayOf(
-                        (mimeFlags and Helpers.MimeType.IMAGE) == Helpers.MimeType.IMAGE,
-                        (mimeFlags and Helpers.MimeType.AUDIO) == Helpers.MimeType.AUDIO,
-                        (mimeFlags and Helpers.MimeType.VIDEO) == Helpers.MimeType.VIDEO,
-                        (mimeFlags and Helpers.MimeType.DOCUMENT) == Helpers.MimeType.DOCUMENT,
-                        (mimeFlags and Helpers.MimeType.ARCHIVE) == Helpers.MimeType.ARCHIVE,
-                        (mimeFlags and Helpers.MimeType.LINK) == Helpers.MimeType.LINK,
-                        (mimeFlags and Helpers.MimeType.OTHERS) == Helpers.MimeType.OTHERS
-                    )
+                    val checkedTypes = BooleanArray(Helpers.MimeType.ALL.countOneBits()) { mimeFlags and (1 shl it) != 0 }
                     val builder = AlertDialog.Builder(requireActivity())
                     builder.setTitle(R.string.system_cleanopenwith_datatype)
                     builder.setMultiChoiceItems(R.array.mimetypes, checkedTypes) { _, which, isChecked ->
@@ -300,15 +290,16 @@ class AppSelector : SubFragmentWithSearch() {
                     builder.setCancelable(true)
                     builder.setPositiveButton(android.R.string.ok) { _, _ ->
                         var sum = 0
-                        var order = 0
-                        for (checkedType in checkedTypes) {
-                            if (checkedType) sum += 1 shl order
-                            order++
-                        }
-                        AppHelper.appPrefs!!.edit().putInt(mimeKey, sum).apply()
+                        for (i in checkedTypes.indices) if (checkedTypes[i]) sum = sum or (1 shl i)
+                        if (sum == 0 || !isAdded) return@setPositiveButton
+                        selectedApps.add(identifier)
+                        AppHelper.appPrefs?.edit()?.putInt(mimeKey, sum)?.putStringSet(key, selectedApps)?.apply()
+                        refreshRows()
                     }
                     builder.show()
+                    return
                 }
+                selectedApps.add(identifier)
             }
         }
         AppHelper.appPrefs!!.edit().putStringSet(key, selectedApps).apply()

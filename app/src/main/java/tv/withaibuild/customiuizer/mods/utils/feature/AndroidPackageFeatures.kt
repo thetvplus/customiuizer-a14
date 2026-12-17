@@ -8,12 +8,13 @@ import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
 import tv.withaibuild.customiuizer.mods.utils.FeatureSpec
 import tv.withaibuild.customiuizer.mods.utils.LazyFeatureSpec
+import tv.withaibuild.customiuizer.mods.utils.ProcessRouter
 import tv.withaibuild.customiuizer.utils.PrefMap
 
 object AndroidPackageFeatures {
     @JvmStatic
-    fun all(lpparam: PackageReadyParam, mPrefs: PrefMap): List<FeatureSpec> = listOf(
-        LazyFeatureSpec(
+    fun all(lpparam: PackageReadyParam, mPrefs: PrefMap): List<FeatureSpec> = buildList {
+        add(LazyFeatureSpec(
             id = AndroidCleanShareMenuFeatureId,
             name = "Android Clean Share Menu",
             preferenceKey = "system_cleanshare",
@@ -21,8 +22,8 @@ object AndroidPackageFeatures {
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> AndroidCleanShareMenuFeature.evaluateEnabled(prefs) },
             factory = { AndroidCleanShareMenuFeature(lpparam, mPrefs) },
-        ),
-        LazyFeatureSpec(
+        ))
+        add(LazyFeatureSpec(
             id = AndroidCleanOpenWithMenuFeatureId,
             name = "Android Clean Open With Menu",
             preferenceKey = "system_cleanopenwith",
@@ -30,8 +31,9 @@ object AndroidPackageFeatures {
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> AndroidCleanOpenWithMenuFeature.evaluateEnabled(prefs) },
             factory = { AndroidCleanOpenWithMenuFeature(lpparam, mPrefs) },
-        ),
-        LazyFeatureSpec(
+        ))
+        if (lpparam.packageName == ProcessRouter.SECURITY_CORE_PACKAGE) return@buildList
+        add(LazyFeatureSpec(
             id = AndroidAllRotationsFeatureId,
             name = "Android All Rotations",
             preferenceKey = "system_allrotations2",
@@ -39,8 +41,8 @@ object AndroidPackageFeatures {
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> AndroidAllRotationsFeature.evaluateEnabled(prefs) },
             factory = { AndroidAllRotationsFeature(lpparam, mPrefs) },
-        ),
-    )
+        ))
+    }
 }
 
 internal class AndroidCleanShareMenuFeature(
@@ -60,7 +62,7 @@ internal class AndroidCleanShareMenuFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemShareMenuHooks.CleanShareMenuHook(lpparam)
+    override fun installHook() = SystemShareMenuHooks.installResolver(lpparam)
 }
 
 internal class AndroidCleanOpenWithMenuFeature(
@@ -80,7 +82,7 @@ internal class AndroidCleanOpenWithMenuFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemShareMenuHooks.CleanOpenWithMenuHook(lpparam)
+    override fun installHook() = SystemShareMenuHooks.installResolver(lpparam)
 }
 
 internal class AndroidAllRotationsFeature(

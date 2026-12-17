@@ -119,6 +119,7 @@ class ScopeListTest {
             "com.android.settings",
             "com.miui.home",
             "com.miui.securitycenter",
+            "com.miui.securitycore",
             "com.miui.powerkeeper",
             "com.miui.guardprovider",
             "com.miui.miwallpaper",

@@ -133,7 +133,7 @@ internal class ScreenAnimFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_screenanim_duration", 0) > 0
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_screenanim_duration", 0) in 1..1500
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
@@ -167,7 +167,7 @@ internal class ScreenDimTimeFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_dimtime", 0) > 0
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_dimtime", 0) in 1..99
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
@@ -307,7 +307,7 @@ internal class CleanShareMenuServiceFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemShareMenuHooks.CleanShareMenuServiceHook(lpparam)
+    override fun installHook() = SystemShareMenuHooks.installQuery(lpparam.classLoader)
 }
 
 internal class CleanOpenWithMenuServiceFeature(
@@ -324,7 +324,7 @@ internal class CleanOpenWithMenuServiceFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemShareMenuHooks.CleanOpenWithMenuServiceHook(lpparam)
+    override fun installHook() = SystemShareMenuHooks.installQuery(lpparam.classLoader)
 }
 
 internal class AutoBrightnessRangeFeature(
@@ -849,7 +849,7 @@ internal class WallpaperScaleLevelFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_other_wallpaper_scale", 6) > 6
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_other_wallpaper_scale", 6) in 7..30
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)

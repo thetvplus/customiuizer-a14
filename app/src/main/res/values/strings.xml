@@ -395,7 +395,7 @@
     <string name="system_mods_recents">Recent apps list</string>
     <string name="system_removecleaner_title">Remove cleaner button</string>
     <string name="launcher_disable_wallpaperscale_title">Disable wallpaper scale</string>
-    <string name="launcher_disable_wallpaperscale_summ">Keep wallpaper from zooming in recents and app open/close, and disable the unlock wallpaper scale animation. Force-stop the launcher after changing.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Disable wallpaper zoom in Recents, when opening or closing apps, and on unlock. Restart your phone after enabling.</string>
     <string name="system_recents_disable_wallpaperscale_title">Disable wallpaper scale in recents</string>
     <string name="system_recents_disable_wallpaperscale_summ">Shares the home screen wallpaper setting, excluding unlock. Restart Home after changes.</string>
     <string name="system_recents_card_style_hide_title">Hide app name</string>
@@ -474,6 +474,7 @@
     <string name="launcher_folderwidth_title">Use entire folder\'s width</string>
     <string name="launcher_folderspace_title">Reduce side padding</string>
     <string name="launcher_disable_log_title">Disable analytics</string>
+    <string name="launcher_disable_log_summ">Restart the launcher after changing this option. Turning it off restores the launcher’s own analytics settings.</string>
     <string name="launcher_fixanim_title">Fix animation</string>
     <string name="launcher_fixanim_summ">Make supported launcher spring animations follow the system Animator duration scale. Restart the launcher after changing this option.</string>
     <string name="launcher_fixlaunch_title">Fix app info</string>
@@ -510,6 +511,8 @@
     <string name="launcher_pinch_title">Two-finger pinch</string>
     <string name="launcher_spread_title">Two-finger spread</string>
     <string name="launcher_bugfixes">Compatibility &amp; fixes</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Remove extra wallpaper dimming</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Keeps bright areas of still wallpapers on the Home and Lock screens from being darkened. Dark mode dimming still applies. Restart your phone after enabling.</string>
     <string name="launcher_wallpaper_colormode_title">Force homescreen wallpaper color mode</string>
     <string name="system_resizablewidgets_title">Free widget resize</string>
 
@@ -820,7 +823,8 @@
     <string name="do_restore">Restore</string>
     <string name="storage_unavailable">Unable to get access to any suitable storage</string>
     <string name="storage_cannot_backup">Failed to create backup file</string>
-    <string name="storage_cannot_restore">No settings backup found</string>
+    <string name="storage_cannot_restore">Could not restore settings. Choose a complete CUI2 backup created by CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">Settings were restored, but the launcher icon could not be updated. Set the icon again.</string>
     <string name="backup_ok">Settings were backed up successfully!</string>
     <string name="restore_ok">Settings were successfully restored!</string>
     <string name="select_app">Select app</string>

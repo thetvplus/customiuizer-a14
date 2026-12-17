@@ -49,27 +49,18 @@ class DarkTintRegistrationStateTest {
     }
 
     @Test
-    fun registerAppliesInitialTintOnlyOnSuccess() {
+    fun failedRegistrationCanRetryWithoutDetach() {
         val state = DarkTintRegistrationState("owner", "test")
-        var tintCalls = 0
         var registerCalls = 0
 
-        val first = state.register(
-            registerFn = { registerCalls++; false },
-            applyInitialTint = { tintCalls++; true }
-        )
+        val first = state.register { registerCalls++; false }
         assertFalse(first)
         assertEquals(1, registerCalls)
-        assertEquals(0, tintCalls)
         assertFalse(state.isActive)
 
-        val second = state.register(
-            registerFn = { registerCalls++; true },
-            applyInitialTint = { tintCalls++; true }
-        )
+        val second = state.register { registerCalls++; true }
         assertTrue(second)
         assertEquals(2, registerCalls)
-        assertEquals(1, tintCalls)
         assertTrue(state.isActive)
     }
 

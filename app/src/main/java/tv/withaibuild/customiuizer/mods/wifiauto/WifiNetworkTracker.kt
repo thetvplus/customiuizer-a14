@@ -25,8 +25,17 @@ internal class WifiNetworkTracker {
     }
     fun available(key: Any) { if (accepts(key) && key !in wifi && key !in vpn) pending.add(key) }
     fun wifi(key: Any, identity: Identity?) { if (!accepts(key)) return; pending.remove(key); vpn.remove(key); wifi[key] = identity }
-    fun vpn(key: Any) { if (!accepts(key)) return; pending.remove(key); wifi.remove(key); vpn.add(key) }
-    fun lost(key: Any) { pending.remove(key); wifi.remove(key); vpn.remove(key) }
+    fun vpn(key: Any): Boolean {
+        if (!accepts(key)) return false
+        pending.remove(key)
+        wifi.remove(key)
+        return vpn.add(key)
+    }
+    fun lost(key: Any): Boolean {
+        pending.remove(key)
+        wifi.remove(key)
+        return vpn.remove(key)
+    }
     fun state(): State {
         if (!initialized || overflow || pending.isNotEmpty() || wifi.values.any { it == null }) return State(false)
         var identity: Identity? = null

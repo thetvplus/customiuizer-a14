@@ -30,9 +30,8 @@ abstract class WriteBuildProvenance : WriteProperties() {
 
 kotlin {
     compilerOptions {
-        // Align stable language/API with compiler and stdlib 2.4.
-        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_4)
-        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_4)
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_5)
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_5)
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_26)
     }
 }
@@ -65,8 +64,8 @@ if (officialRelease) {
     }
 }
 
-val lastVersion = 704
-val lastVersionName = "r2612.5"
+val lastVersion = 705
+val lastVersionName = "r2612.6"
 
 val releaseSourceCommit = providers.exec {
     workingDir(rootDir)

@@ -5,6 +5,9 @@ import android.graphics.Matrix
 import android.graphics.Point
 import android.graphics.Rect
 import android.view.View
+import android.view.Surface
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.widget.TextView
 import io.github.libxposed.api.XposedInterface
@@ -19,6 +22,7 @@ import org.robolectric.util.ReflectionHelpers.setField
 import org.robolectric.util.ReflectionHelpers.getField
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.reflect.Method
+import java.lang.reflect.Proxy
 import java.util.IdentityHashMap
 
 @RunWith(RobolectricTestRunner::class)
@@ -148,6 +152,39 @@ class DeckContinuityTest {
         setField(owner,"baseAllowed",true);setField(owner,"tasksAllowed",true)
         setField(owner,"geometryReady",true);setField(owner,"transition",1L)
         return Fixture(owner,handler,stack,cards)
+    }
+    @Test fun onlyMisalignedLandscapeOwnsTheVisibleStatusBarUntilExit() {
+        val bars=WindowInsets.Type.statusBars()
+        for(rotation in intArrayOf(Surface.ROTATION_90,Surface.ROTATION_270)) {
+            val owner=fixture().owner
+            setField(owner.api,"visualLandscape",Visual::class.java.getMethod("isLandscapeVisually"))
+            setField(owner,"current",owner.Scope(Visual()))
+            val requests=mutableListOf<Pair<String,Int>>()
+            val controller=Proxy.newProxyInstance(javaClass.classLoader,arrayOf(WindowInsetsController::class.java)) {
+                _,method,args -> requests.add(method.name to args[0] as Int);null
+            } as WindowInsetsController
+            val root=object: FrameLayout(owner.stack.context) {
+                var shown=true
+                override fun getWindowInsetsController()=controller
+                override fun getRootWindowInsets()=WindowInsets.Builder().setVisible(bars,shown).build()
+            }
+            setField(owner,"container",root)
+            root.layout(0,0,1080,2400)
+            owner.hideMisalignedStatusBar()
+            setField(owner,"rotation",rotation)
+            root.layout(0,0,2400,1080)
+            owner.hideMisalignedStatusBar()
+            root.layout(0,0,1080,2400)
+            root.shown=false
+            owner.hideMisalignedStatusBar()
+            owner.restoreStatusBar()
+            assertTrue(requests.isEmpty())
+            root.shown=true
+            repeat(2) { owner.hideMisalignedStatusBar() }
+            assertEquals(listOf("hide" to bars),requests)
+            repeat(2) { owner.restoreStatusBar() }
+            assertEquals(listOf("hide" to bars,"show" to bars),requests)
+        }
     }
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun legacyOpeningHandsTheSettlingCardSpringsOverOnceBeforeCapturingTheirPose() {

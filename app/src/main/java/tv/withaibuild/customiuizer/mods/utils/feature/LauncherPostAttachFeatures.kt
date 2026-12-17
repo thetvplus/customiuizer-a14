@@ -955,7 +955,7 @@ internal class LauncherDisableWallpaperScaleFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherAnimationHooks.DisableLauncherWallpaperScale(lpparam)
+    override fun install() = LauncherAnimationHooks.DisableLauncherWallpaperScale(lpparam)
 }
 
 internal class LauncherHideStatusBarInRecentsFeature(

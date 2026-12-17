@@ -2,7 +2,6 @@
 
 import io
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -13,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools import brutal_test_runner
+from tools.tests import temporary_env
 
 
 class BehaviorMutationTest(unittest.TestCase):
@@ -238,7 +238,7 @@ class HermeticityTest(unittest.TestCase):
                        f"keys={keys!r}; "
                        "[Path(os.environ[k]).write_text('simulated release') for k in keys if os.environ.get(k)]; "
                        "assert all(not os.environ.get(k) for k in keys); print('isolated file commands')"]
-            with patch.dict(os.environ, destinations):
+            with temporary_env(**destinations):
                 code, output = self._run_hermeticity(root, command=command)
             self.assertEqual(0, code, output)
             for path in destinations.values():

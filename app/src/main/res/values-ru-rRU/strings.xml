@@ -341,7 +341,7 @@
     <string name="system_mods_recents">Список последних приложений</string>
     <string name="system_removecleaner_title">Убрать кнопку очистки</string>
     <string name="launcher_disable_wallpaperscale_title">Отключить масштаб обоев</string>
-    <string name="launcher_disable_wallpaperscale_summ">Отключает масштаб обоев в недавних задачах и при открытии/закрытии приложений, а также анимацию масштаба при разблокировке. После изменения принудительно остановите рабочий стол.</string>
+    <string name="launcher_disable_wallpaperscale_summ">Отключает масштабирование обоев в списке недавних приложений, при открытии и закрытии приложений и при разблокировке. После включения перезагрузите телефон.</string>
     <string name="system_recents_disable_wallpaperscale_title">Отключить масштаб обоев в недавних</string>
     <string name="system_recents_disable_wallpaperscale_summ">Общая настройка обоев рабочего стола, кроме разблокировки. После изменения перезапустите рабочий стол.</string>
     <string name="system_clearalltasks_title">Очистить все</string>
@@ -415,6 +415,7 @@
     <string name="launcher_folderwidth_title">Использовать всю ширину папки</string>
     <string name="launcher_folderspace_title">Уменьшить боковые отступы</string>
     <string name="launcher_disable_log_title">Отключить аналитику</string>
+    <string name="launcher_disable_log_summ">После изменения перезапустите рабочий стол. Если выключить эту опцию, восстановятся исходные настройки сбора статистики.</string>
     <string name="launcher_fixanim_title">Исправить анимацию</string>
     <string name="launcher_fixanim_summ">Применяет масштабирование продолжительности аниматоров значений к некоторым анимациям ланчера</string>
     <string name="launcher_fixlaunch_title">Исправить данные о приложении</string>
@@ -716,7 +717,8 @@
     <string name="do_restore">Восстановить</string>
     <string name="storage_unavailable">Не удалось получить доступ к подходящему хранилищу</string>
     <string name="storage_cannot_backup">Ошибка при создании файла</string>
-    <string name="storage_cannot_restore">Не найдено сохранённых настроек</string>
+    <string name="storage_cannot_restore">Не удалось восстановить настройки. Выберите полную резервную копию CUI2, созданную в CustoMIUIzer A14.</string>
+    <string name="restore_icon_failed">Настройки восстановлены, но значок в лаунчере не обновился. Настройте его заново.</string>
     <string name="backup_ok">Настройки успешно сохранены!</string>
     <string name="restore_ok">Настройки успешно восстановлены!</string>
     <string name="select_app">Выбрать приложение</string>
@@ -910,6 +912,8 @@
     <string name="dialog_change_locale_save_failed">Не удалось сохранить настройки языка. Повторите попытку.</string>
     <string name="dialog_change_locale_title">Изменение языка интерфейса</string>
     <string name="launcher_dock_height_title">Высота дока</string>
+    <string name="launcher_disable_wallpaper_dimming_title">Убрать дополнительное затемнение обоев</string>
+    <string name="launcher_disable_wallpaper_dimming_summ">Действует на статичные обои рабочего стола и экрана блокировки. Затемнение в тёмном режиме задаётся в настройках системы. После включения перезагрузите телефон.</string>
     <string name="launcher_wallpaper_colormode_title">Форсировать цветовой режим обоев рабочего стола</string>
     <string name="restart_no_root">Root-права недоступны</string>
     <string name="restart_target_not_running">Целевой процесс не запущен</string>

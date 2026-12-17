@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
@@ -29,13 +30,18 @@ class AppWindowAccessIsolationTest {
         val directory = temporary.newFolder()
         val common = "public String packageName; public int mUserId; public boolean inMultiWindowMode(){return false;} public int getDisplayId(){return 0;}"
         val sources = linkedMapOf(
-            "ActivityRecord" to (common + if (rotationOnly) "public Object mWmService; public int getOrientation(int x){return x;}" else "public Object info;"),
-            "WindowManagerService" to ("public Object mGlobalLock = new Object(); public void requestTraversal(){}" +
-                if (rotationOnly) "public void updateRotation(boolean a, boolean b){}" else ""),
+            "ActivityRecord" to (common + if (rotationOnly) "public int getOrientation(int x){return x;}" else "public Object info;"),
+            "WindowManagerService" to ("public Object mGlobalLock = new Object(); public int traversals;" +
+                "public void requestTraversal(){ if (!Thread.holdsLock(mGlobalLock)) throw new AssertionError(); traversals++; }" +
+                if (rotationOnly) "public DisplayContent display = new DisplayContent();" +
+                    "public DisplayContent getDefaultDisplayContentLocked(){return display;}" else ""),
         )
-        if (!rotationOnly) {
+        if (rotationOnly) {
+            sources["DisplayContent"] = "public int pendingLayoutChanges = 4;"
+        } else {
             sources["WindowState"] = "public Object mActivityRecord; public Object mAttrs;"
-            sources["RootWindowContainer"] = "public Object mWmService; public boolean handleNotObscuredLocked(WindowState w, boolean a, boolean b){return true;}"
+            sources["RootWindowContainer"] = "public float mScreenBrightnessOverride = Float.NaN;" +
+                "public boolean handleNotObscuredLocked(WindowState w, boolean a, boolean b){return true;}"
         }
         val files = sources.map { (name, body) ->
             directory.resolve("$name.java").apply {
@@ -43,13 +49,20 @@ class AppWindowAccessIsolationTest {
             }
         } + directory.resolve("BackgroundThread.java").apply {
             writeText("package com.android.internal.os; public class BackgroundThread { public static Object handler; public static Object getHandler(){return handler;} }")
+        } + directory.resolve("ServiceManager.java").apply {
+            writeText("""package android.os;
+                public class ServiceManager {
+                    public static final com.android.server.wm.WindowManagerService wm = new com.android.server.wm.WindowManagerService();
+                    public static Object getService(String name){ return "window".equals(name) ? wm : null; }
+                }""")
         }
         val compiler = checkNotNull(ToolProvider.getSystemJavaCompiler())
         assertEquals(0, compiler.run(null, null, null, "-proc:none", "-d", directory.path,
             *files.map { it.path }.toTypedArray()))
         object : URLClassLoader(arrayOf(directory.toURI().toURL()), javaClass.classLoader) {
             override fun loadClass(name: String, resolve: Boolean): Class<*> {
-                if (!name.startsWith("com.android.server.wm.") && name != "com.android.internal.os.BackgroundThread")
+                if (!name.startsWith("com.android.server.wm.") && name != "com.android.internal.os.BackgroundThread" &&
+                    name != "android.os.ServiceManager")
                     return super.loadClass(name, resolve)
                 synchronized(this) {
                     val loaded = findLoadedClass(name) ?: findClass(name)
@@ -70,9 +83,8 @@ class AppWindowAccessIsolationTest {
         val constructor = type.getDeclaredConstructor(ClassLoader::class.java, Boolean::class.javaPrimitiveType, commonType)
             .apply { isAccessible = true }
         val access = constructor.newInstance(loader, rotationOnly, common)
-        for (name in listOf("orientation", "recordWm"))
-            assertEquals(rotationOnly, type.getDeclaredField(name).apply { isAccessible = true }.get(access) != null)
-        for (name in listOf("activity", "attrs", "handleWindow", "info"))
+        assertEquals(rotationOnly, type.getDeclaredField("orientation").apply { isAccessible = true }.get(access) != null)
+        for (name in listOf("activity", "attrs", "handleWindow", "info", "brightnessOverride"))
             assertEquals(!rotationOnly, type.getDeclaredField(name).apply { isAccessible = true }.get(access) != null)
         val failure = assertThrows(InvocationTargetException::class.java) { constructor.newInstance(loader, !rotationOnly, common) }
         assertTrue(failure.cause is ReflectiveOperationException)
@@ -113,7 +125,32 @@ class AppWindowAccessIsolationTest {
             } as XposedInterface
             AppWindowBehaviorHooks.install(loader)
             assertEquals(listOf(if (rotationOnly) "getOrientation" else "handleNotObscuredLocked"), installed.map { it.name })
-            assertEquals(1, (PreferenceObserverRegistry.observers - observers).size)
+            val observer = (PreferenceObserverRegistry.observers - observers).single()
+            val wm = loader.loadClass("android.os.ServiceManager").getField("wm").get(null)
+            val traversals = wm.javaClass.getField("traversals")
+            val key = AppBehaviorPolicy.PREFIX + if (rotationOnly) "rotation" else "brightness"
+            fun change(name: String, value: Any) {
+                MainModule.mPrefs.put(name, value)
+                observer.onChange(name)
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+            // No selected window has run through the hook yet. The first selection must still refresh.
+            change(key + "_apps", setOf("app"))
+            assertEquals(1, traversals.getInt(wm))
+            val display = if (rotationOnly) wm.javaClass.getField("display").get(wm) else null
+            if (display != null) {
+                val changes = display.javaClass.getField("pendingLayoutChanges")
+                assertEquals(6, changes.getInt(display))
+                changes.setInt(display, 0)
+            }
+            change(key + "_apps", setOf("app"))
+            assertEquals(1, traversals.getInt(wm))
+            change(key, false)
+            assertEquals(2, traversals.getInt(wm))
+            if (display != null) assertEquals(2, display.javaClass.getField("pendingLayoutChanges").getInt(display))
+            change(AppBehaviorPolicy.PREFIX + "brightness_values", "app=30")
+            change(AppBehaviorPolicy.PREFIX + (if (rotationOnly) "brightness_apps" else "rotation_apps"), setOf("app"))
+            assertEquals(2, traversals.getInt(wm))
         } finally {
             PreferenceObserverRegistry.observers.retainAll(observers)
             MainModule.mPrefs.replaceSnapshot(prefs)

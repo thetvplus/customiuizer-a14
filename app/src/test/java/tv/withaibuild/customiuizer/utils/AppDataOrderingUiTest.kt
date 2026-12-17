@@ -2,7 +2,9 @@ package tv.withaibuild.customiuizer.utils
 
 import android.app.Application
 import android.os.Bundle
+import android.os.Looper
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
 import androidx.compose.runtime.MutableState
 import org.robolectric.Robolectric
 import org.robolectric.util.ReflectionHelpers
@@ -17,7 +19,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -42,8 +46,10 @@ class AppDataOrderingUiTest {
             putInt("contentResId", R.id.prefs_app_selector)
             putString("key", key); putBoolean("multi", multi); putBoolean("standalone", !multi)
             putBoolean("bw", blackWhite); putBoolean("share", key == "pref_key_system_cleanshare_apps")
+            putBoolean("openwith", key == "pref_key_system_cleanopenwith_apps")
         } }
         if (key == "pref_key_system_cleanshare_apps") Helpers.shareAppsList = rows
+        if (key == "pref_key_system_cleanopenwith_apps") Helpers.openWithAppsList = rows
         activity.supportFragmentManager.beginTransaction().replace(android.R.id.content, page).commitNow()
         ReflectionHelpers.callInstanceMethod<Unit>(page, "setupList")
         return page
@@ -56,6 +62,29 @@ class AppDataOrderingUiTest {
         controller.pause().stop().destroy()
         AppHelper.appPrefs = null; AppHelper.installedAppsList = null
         Helpers.launchableAppsList = null; Helpers.shareAppsList = null
+        Helpers.openWithAppsList = null
+    }
+
+    @Test fun openWithSelectionIsCommittedOnlyAfterConfirmingTheMimeDialog() {
+        val key = "pref_key_system_cleanopenwith_apps"
+        val mime = "${key}_app.0|999"
+        val prefs = context.getSharedPreferences("openWith", 0)
+        AppHelper.appPrefs = prefs
+        val page = selector(apps(), true, key)
+        val dual = items(page).first { it.pkgName == "app.0" && it.user == 999 }
+        fun selectDual() = ReflectionHelpers.callInstanceMethod<Unit>(page, "handleMultiSelect",
+            ReflectionHelpers.ClassParameter.from(AppData::class.java, dual))
+        selectDual()
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        dialog.cancel()
+        assertTrue(prefs.getStringSet(key, emptySet()).isNullOrEmpty())
+        assertFalse(prefs.contains(mime))
+
+        selectDual()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(setOf("app.0|999"), prefs.getStringSet(key, null))
+        assertEquals(Helpers.MimeType.ALL, prefs.getInt(mime, -1))
     }
 
     @Test fun positiveNegativeAndUserSelectionsKeepStableGroupsAcrossFiltering() {

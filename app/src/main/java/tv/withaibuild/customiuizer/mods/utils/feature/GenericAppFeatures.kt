@@ -14,6 +14,8 @@ import tv.withaibuild.customiuizer.mods.utils.FeatureSpec
 import tv.withaibuild.customiuizer.mods.utils.LazyFeatureSpec
 import tv.withaibuild.customiuizer.utils.PrefMap
 
+private const val POCO_LAUNCHER = "com.mi.android.globallauncher"
+
 object GenericAppFeatures {
     @JvmStatic
     fun all(lpparam: PackageReadyParam, mPrefs: PrefMap): List<FeatureSpec> =
@@ -29,6 +31,12 @@ object GenericAppFeatures {
         packageName == processName && PocoRecentsDeckFeature.evaluateEnabled(prefs, packageName)
 
     @JvmStatic
+    fun shouldInstallPocoCompatibility(prefs: PrefMap, packageName: String, processName: String?): Boolean =
+        packageName == POCO_LAUNCHER && packageName == processName &&
+            (LauncherFixAnimFeature.evaluateEnabled(prefs) || LauncherFixAppInfoLaunchFeature.evaluateEnabled(prefs) ||
+                LauncherDisableWallpaperScaleFeature.evaluateEnabled(prefs))
+
+    @JvmStatic
     @JvmOverloads
     fun selected(
         lpparam: PackageReadyParam,
@@ -40,8 +48,11 @@ object GenericAppFeatures {
         includePocoFolderIconBlur: Boolean = false,
         applicationContext: Context? = null,
         includePocoRecentsDeck: Boolean = false,
+        includePocoCompatibility: Boolean = false,
     ): List<FeatureSpec> {
+        val pocoFixes = includePocoCompatibility && !includeLauncher && lpparam.packageName == POCO_LAUNCHER
         val count = (if (includeLauncher) 1 else 0) +
+            (if (pocoFixes) 3 else 0) +
             (if (includeStatusBarBackground) 1 else 0) +
             (if (includeNoOverscroll) 1 else 0) +
             (if (includeVolumeMediaPlayer) 1 else 0) +
@@ -49,6 +60,11 @@ object GenericAppFeatures {
         if (count == 0) return emptyList()
 
         val features = ArrayList<FeatureSpec>(count)
+        if (pocoFixes) {
+            features.add(LauncherFixAnimFeature(lpparam, mPrefs))
+            features.add(LauncherFixAppInfoLaunchFeature(lpparam, mPrefs))
+            features.add(LauncherDisableWallpaperScaleFeature(lpparam, mPrefs))
+        }
         if (includePocoRecentsDeck) {
             features.add(LazyFeatureSpec(
                 id = PocoRecentsDeckFeatureId,
@@ -135,7 +151,7 @@ internal class PocoRecentsDeckFeature(lpparam: PackageReadyParam, mPrefs: PrefMa
 ) {
     companion object {
         fun evaluateEnabled(prefs: PrefMap, packageName: String): Boolean =
-            packageName == "com.mi.android.globallauncher" && prefs.getBoolean("system_recents_ios18_deck")
+            packageName == POCO_LAUNCHER && prefs.getBoolean("system_recents_ios18_deck")
     }
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs, packageName)
     override fun install() = tv.withaibuild.customiuizer.mods.recents.IosRecentsDeckHooks.install(lpparam, mPrefs)
@@ -148,7 +164,7 @@ internal class PocoFolderIconBlurFeature(lpparam: PackageReadyParam, mPrefs: Pre
 ) {
     companion object {
         fun evaluateEnabled(prefs: PrefMap, packageName: String): Boolean =
-            packageName == "com.mi.android.globallauncher" && prefs.getBoolean("launcher_folder_icon_blur")
+            packageName == POCO_LAUNCHER && prefs.getBoolean("launcher_folder_icon_blur")
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs, packageName)

@@ -1,24 +1,26 @@
 package tv.withaibuild.customiuizer.mods
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
-import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.content.res.Resources
 import android.os.Handler
-import android.provider.Settings
+import android.view.Display
 import android.view.View
 import io.github.libxposed.api.XposedInterface
-import miui.os.Build
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 import tv.withaibuild.customiuizer.MainModule
-import tv.withaibuild.customiuizer.mods.utils.FatalErrors
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.HookUtils
+import java.lang.invoke.MethodHandles
 import java.lang.ref.WeakReference
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
 /**
  * Screen, brightness and wallpaper hooks.
@@ -27,689 +29,438 @@ import java.lang.ref.WeakReference
  */
 object SystemDisplayHooks {
 
+    private const val RESET_ON_OFF = "system_autobrightness_reset_when_screenoff"
     private const val PREF_DISABLE_WINDOW_BLURS = "system_disable_window_blurs"
-    private const val DISABLE_WINDOW_BLURS_SETTING = "disable_window_blurs"
 
-    @Volatile
-    private var forceWindowBlursDisabled = false
-
-    @Volatile
-    private var screenAnimDurationMs = 250
-
-    @Volatile
-    private var noLightUpOnCharge = 1
-
-    @Volatile
-    private var dimTimeRatio = 0f
-
-    @Volatile
-    private var wallpaperScale = 0.6f
-
-    private var displayObserverRegistered = false
-
-    private val DISPLAY_PREF_KEYS = setOf(
-        PREF_DISABLE_WINDOW_BLURS,
-        "system_screenanim_duration",
-        "system_nolightuponcharges",
-        "system_dimtime",
-        "system_other_wallpaper_scale",
-    )
-
-    private fun refreshDisplaySnapshot() {
-        forceWindowBlursDisabled = MainModule.mPrefs.getBoolean(PREF_DISABLE_WINDOW_BLURS)
-        var anim = MainModule.mPrefs.getInt("system_screenanim_duration", 0)
-        if (anim == 0) anim = 250
-        screenAnimDurationMs = anim
-        noLightUpOnCharge = MainModule.mPrefs.getStringAsInt("system_nolightuponcharges", 1)
-        dimTimeRatio = MainModule.mPrefs.getInt("system_dimtime", 0).coerceIn(0, 99) / 100f
-        wallpaperScale = MainModule.mPrefs.getInt("system_other_wallpaper_scale", 6) / 10.0f
-    }
-
-    private fun installDisplaySnapshot() {
-        refreshDisplaySnapshot()
-        if (displayObserverRegistered) return
-        displayObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null || key in DISPLAY_PREF_KEYS) refreshDisplaySnapshot()
-            }
-        })
-    }
-
-    @JvmStatic
-    internal fun resolveWindowBlursDisabled(moduleDisabled: Boolean, systemDisabled: Boolean): Boolean =
-        moduleDisabled || systemDisabled
-
-    private fun applyWindowBlurPolicy(controller: Any) {
-        val context = XposedHelpers.getObjectField(controller, "mContext") as? Context ?: return
-        val lock = XposedHelpers.getObjectField(controller, "mLock") ?: return
-        synchronized(lock) {
-            val systemDisabled = Settings.Global.getInt(
-                context.contentResolver,
-                DISABLE_WINDOW_BLURS_SETTING,
-                0
-            ) == 1
-            val disabled = resolveWindowBlursDisabled(forceWindowBlursDisabled, systemDisabled)
-            if (XposedHelpers.getBooleanField(controller, "mBlurDisabledSetting") == disabled) return
-            XposedHelpers.setBooleanField(controller, "mBlurDisabledSetting", disabled)
-            XposedHelpers.callMethod(controller, "updateBlurEnabled")
+    private class DisplaySnapshot(prefs: Map<String, Any>) {
+        val showUserDarkModeApps = prefs["system_force_darken_allapps"] == true
+        val drawerBlurPct = (prefs["system_drawer_blur"] as? Int)?.takeIf { it in 0..99 } ?: 100
+        val wallpaperScale = ((prefs["system_other_wallpaper_scale"] as? Int)?.takeIf { it in 7..30 } ?: 0) / 10f
+        val screenAnimDurationMs = (prefs["system_screenanim_duration"] as? Int)?.takeIf { it in 1..1500 }?.toLong() ?: 0L
+        val dimPercent = (prefs["system_dimtime"] as? Int)?.takeIf { it in 1..99 } ?: 0
+        val resetOnScreenOff = prefs[RESET_ON_OFF] == true
+        val chargeDurationMs = ((prefs["system_chargeanimtime"] as? Int)?.takeIf { it in 3..19 } ?: 0) * 1000
+        val chargeOption = when (val option = prefs["system_nolightuponcharges"]) {
+            is Number -> option.toInt()
+            is String -> option.toIntOrNull() ?: 1
+            else -> 1
         }
     }
 
-    /**
-     * Adds a module policy layer to Android 14's existing BlurController.
-     *
-     * The platform keeps ownership of power-save, thermal, tunnel-mode and developer-setting
-     * state. This hook only ORs the module switch into the native disabled state, so turning the
-     * module switch off returns control to Android after the preference reaches system_server.
-     * Preference changes reuse the project's existing remote-preference channel; no thread,
-     * poller or ContentObserver is added.
-     */
+    @Volatile private var display = DisplaySnapshot(emptyMap())
+    internal val showUserDarkModeApps: Boolean get() = display.showUserDarkModeApps
+    internal val hideChargeAnimation: Boolean get() = display.chargeOption in 2..3
+
+    private object DisplayObserver : ModuleHelper.PreferenceObserver {
+        override fun onChange(key: String?) = ModuleHelper.guarded {
+            when (key) {
+                null, "system_screenanim_duration", "system_dimtime", RESET_ON_OFF,
+                "system_nolightuponcharges", "system_chargeanimtime", "system_other_wallpaper_scale",
+                "system_force_darken_allapps", "system_drawer_blur" -> refreshDisplaySnapshot()
+            }
+        }
+    }
+
+    internal fun refreshDisplaySnapshot() {
+        display = DisplaySnapshot(MainModule.mPrefs.getAll())
+    }
+
+    internal fun installDisplaySnapshot() {
+        ModuleHelper.observePreferenceChange(DisplayObserver)
+        refreshDisplaySnapshot()
+    }
+
+    // WMS owns one BlurController. Its constructor and every system policy change end here.
+    // The settings observer writes mBlurDisabledSetting outside mLock, so never mix our
+    // switch into that input. Restrict only the published result while the switch is on.
+    internal class WindowBlurPolicy(owner: Class<*>) : MethodHook(), ModuleHelper.PreferenceObserver {
+        val update = owner.getDeclaredMethod("updateBlurEnabled").instanceReturning(Void.TYPE).apply { isAccessible = true }
+        private val lock = owner.instanceField("mLock", Any::class.java).also { require(Modifier.isFinal(it.modifiers)) }
+        private val enabled = owner.instanceField("mBlurEnabled", java.lang.Boolean.TYPE).also {
+            require(Modifier.isVolatile(it.modifiers))
+        }
+        private val notifyChanged = owner.getDeclaredMethod("notifyBlurEnabledChangedLocked", java.lang.Boolean.TYPE)
+            .instanceReturning(Void.TYPE).apply { isAccessible = true }
+
+        private class Binding(controller: Any) : WeakReference<Any>(controller) {
+            var forced = false // guarded by the controller's mLock
+        }
+
+        @Volatile private var current: Binding? = null
+
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val controller = chain.thisObject ?: return chain.proceed()
+            val monitor = ModuleHelper.guarded(null) { lock.get(controller) } ?: return chain.proceed()
+            synchronized(monitor) {
+                val binding = current?.takeIf { it.get() === controller } ?: Binding(controller).also {
+                    current = it
+                    it.forced = MainModule.mPrefs.getBoolean(PREF_DISABLE_WINDOW_BLURS)
+                }
+                if (!binding.forced) return chain.proceed()
+                ModuleHelper.guarded { disableLocked(controller) }
+                return null
+            }
+        }
+
+        private fun disableLocked(controller: Any) {
+            if (!enabled.getBoolean(controller)) return
+            enabled.setBoolean(controller, false)
+            notifyChanged.invoke(controller, false)
+        }
+
+        override fun onChange(key: String?) {
+            if (key != null && key != PREF_DISABLE_WINDOW_BLURS) return
+            val binding = current ?: return
+            val controller = binding.get() ?: return
+            ModuleHelper.guarded {
+                val monitor = lock.get(controller) ?: return@guarded
+                synchronized(monitor) {
+                    if (current !== binding) return@guarded
+                    val forced = MainModule.mPrefs.getBoolean(PREF_DISABLE_WINDOW_BLURS)
+                    if (binding.forced == forced) return@guarded
+                    binding.forced = forced
+                    if (forced) disableLocked(controller) else update.invoke(controller)
+                }
+            }
+        }
+    }
+
     @JvmStatic
     fun DisableWindowBlursHook(lpparam: SystemServerStartingParam) {
-        installDisplaySnapshot()
+        val owner = XposedHelpers.findClass("com.android.server.wm.BlurController", lpparam.classLoader)
+        val policy = WindowBlurPolicy(owner)
+        checkNotNull(ModuleHelper.hookMethod(policy.update, policy))
+        ModuleHelper.observePreferenceChange(policy)
+    }
 
-        ModuleHelper.findAndHookMethod(
-            "com.android.server.wm.BlurController",
-            lpparam.classLoader,
-            "getBlurDisabledSetting",
-            object : MethodHook() {
-                override fun after(callback: HookerClassHelper.AfterHookCallback) {
-                    val systemDisabled = callback.getResult() as? Boolean ?: return
-                    callback.setResult(resolveWindowBlursDisabled(forceWindowBlursDisabled, systemDisabled))
-                }
-            }
-        )
+    private const val DISPLAY_CONTROLLER = "com.android.server.display.DisplayPowerController"
+    private const val POWER_SERVICE = "com.android.server.power.PowerManagerService"
 
-        ModuleHelper.hookAllConstructors(
-            "com.android.server.wm.BlurController",
-            lpparam.classLoader,
-            object : MethodHook() {
-                override fun after(callback: HookerClassHelper.AfterHookCallback) {
-                    val controller = callback.getThisObject() ?: return
-                    // The native constructor already reads our hooked setting and updates
-                    // blur after initializing power/thermal/tunnel state. Do not initialize twice.
-                    val controllerRef = WeakReference(controller)
-                    ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-                        override fun onChange(key: String?) = ModuleHelper.guarded {
-                            if (key != null && key != PREF_DISABLE_WINDOW_BLURS) return@guarded
-                            refreshDisplaySnapshot()
-                            controllerRef.get()?.let(::applyWindowBlurPolicy)
-                        }
-                    }, controller)
-                }
-            }
-        )
+    private fun Method.instanceReturning(type: Class<*>) = apply {
+        require(!Modifier.isStatic(modifiers) && returnType == type) { toString() }
+    }
+
+    private fun Method.install(result: Class<*>, hook: MethodHook) {
+        checkNotNull(ModuleHelper.hookMethod(instanceReturning(result), hook))
     }
 
     @JvmStatic
     fun ScreenAnimHook(lpparam: SystemServerStartingParam) {
         installDisplaySnapshot()
-        ModuleHelper.findAndHookMethod("com.android.server.display.DisplayPowerController", lpparam.classLoader, "initialize", object : MethodHook() {
+        val owner = XposedHelpers.findClass(DISPLAY_CONTROLLER, lpparam.classLoader)
+        val animator = owner.instanceField("mColorFadeOffAnimator", ObjectAnimator::class.java)
+        owner.getDeclaredMethod("initialize", Integer.TYPE).install(Void.TYPE, object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val thisObject = chain.thisObject
-                try {
-
-                    try {
-                        XposedHelpers.setObjectField(thisObject, "mColorFadeEnabled", true)
-                        XposedHelpers.setObjectField(thisObject, "mColorFadeFadesConfig", true)
-                    } catch (ignore: Throwable) { FatalErrors.unwrapAndRethrowIfFatal(ignore) }
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
+                val result = chain.proceed()
+                ModuleHelper.guarded {
+                    (animator.get(chain.thisObject) as? ObjectAnimator)?.addListener(ScreenOffDuration())
                 }
-
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                try {
-
-                    val mColorFadeOffAnimator = XposedHelpers.getObjectField(thisObject, "mColorFadeOffAnimator") as ObjectAnimator?
-                    if (mColorFadeOffAnimator != null) {
-                        var value = screenAnimDurationMs
-                        mColorFadeOffAnimator.duration = value.toLong()
-                    }
-                    ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-                        override fun onChange(key: String?): Unit = ModuleHelper.guarded {
-                            if (key == "system_screenanim_duration") {
-                                if (mColorFadeOffAnimator == null) return
-                                refreshDisplaySnapshot()
-                                mColorFadeOffAnimator.duration = screenAnimDurationMs.toLong()
-                            }
-                        }
-                    }, thisObject)
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                return result
             }
         })
+    }
+
+    // Owned by the off animator. Both callbacks run on the display thread.
+    internal class ScreenOffDuration : AnimatorListenerAdapter() {
+        private var original = 0L
+        private var applied = 0L
+
+        override fun onAnimationStart(animation: Animator) = ModuleHelper.guarded {
+            val ms = display.screenAnimDurationMs
+            if (ms == 0L || ms == animation.duration) return@guarded
+            original = animation.duration
+            animation.duration = ms
+            applied = ms
+        }
+
+        override fun onAnimationEnd(animation: Animator) = ModuleHelper.guarded {
+            val ms = applied
+            applied = 0L
+            if (ms != 0L && animation.duration == ms) animation.duration = original
+        }
     }
 
     @JvmStatic
     fun NoLightUpOnChargeHook(lpparam: SystemServerStartingParam) {
         installDisplaySnapshot()
-        ModuleHelper.hookAllMethods("com.android.server.power.PowerManagerService", lpparam.classLoader, "wakePowerGroupLocked", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    val reason = chain.getArg(3) as String?
-                    if (reason == null) { return XposedHelpers.proceedOrThrow(chain, throwable) }
-                    val option = noLightUpOnCharge
-                    if (shouldSkipChargeWake(option, reason)) {
-                        skipped = true
-                        result = null
-                        throwable = null
-                    }
-
-                    if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-    }
-
-    /**
-     * A14 product contract, not upstream option-3 restoration:
-     * - 1 = stock wake
-     * - 2 = suppress charging wake reasons
-     * - 3 = native wake; SystemUI still hides the charge animation
-     *
-     * Option is read on each callback so a live change from 2 to 3 stops blocking wake
-     * without reinstalling the hook.
-     */
-    @JvmStatic
-    internal fun shouldSkipChargeWake(option: Int, reason: String): Boolean {
-        if (option != 2) return false
-        return reason == "android.server.power:POWER" ||
-            reason.startsWith("android.server.power:PLUGGED") ||
-            reason == "com.android.systemui:RAPID_CHARGE" ||
-            reason == "com.android.systemui:WIRELESS_CHARGE" ||
-            reason == "com.android.systemui:WIRELESS_RAPID_CHARGE"
-    }
-
-    /**
-     * Per-thread bounded scope for the drawer blur ratio adjustment.
-     *
-     * [doFrame] enters the scope with the current modifier percentage and the cached
-     * [WeakReference] of the target [BlurUtilsExt]; [applyBlur] only adjusts the ratio when
-     * it is called on exactly that target instance.  Nested and cross-thread calls are
-     * isolated, and [exit] is always called in a `finally` block so the scope (including the
-     * target reference) cannot leak after an exception.
-     *
-     * The State is reused per-thread: exit only resets fields, it does not remove the
-     * ThreadLocal entry.  This keeps steady-state doFrame calls allocation-free.
-     */
-    internal object DrawerBlurScope {
-        internal class State(
-            var depth: Int = 0,
-            var modifier: Int = 100,
-            var targetRef: WeakReference<Any>? = null
+        val wake = XposedHelpers.findMethodExact(
+            POWER_SERVICE, lpparam.classLoader, "wakePowerGroupLocked",
+            "com.android.server.power.PowerGroup", java.lang.Long.TYPE, Integer.TYPE,
+            String::class.java, Integer.TYPE, String::class.java, Integer.TYPE
         )
+        wake.install(Void.TYPE, chargeWakeHook())
+    }
 
-        private val scope = ThreadLocal.withInitial { State() }
-
-        internal val current: State
-            get() = scope.get()!!
-
-        fun enter(modifierPct: Int, targetRef: WeakReference<Any>?): WeakReference<Any>? {
-            val s = current
-            val previous = s.targetRef
-            if (s.depth == 0) s.modifier = modifierPct
-            s.targetRef = targetRef
-            s.depth++
-            return previous
+    internal fun chargeWakeHook() = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            if (display.chargeOption == 2) {
+                val reason = chain.getArg(2)
+                val detail = chain.getArg(3)
+                // Plug transitions use WAKE_REASON_PLUGGED_IN. SystemUI uses wakeUp(time, tag).
+                if (detail is String && isChargingWake(reason, detail)) return null
+            }
+            return chain.proceed()
         }
+    }
 
-        fun exit(previous: WeakReference<Any>? = current.targetRef) {
-            val s = current
-            s.depth--
-            if (s.depth <= 0) {
-                s.depth = 0
-                s.modifier = 100
-                s.targetRef = null
-            } else {
-                s.targetRef = previous
+    private fun isChargingWake(reason: Any?, detail: String): Boolean = when (reason) {
+        3 -> detail == "android.server.power:POWER" ||
+            detail == "android.server.power:PLUGGED" || detail.startsWith("android.server.power:PLUGGED:")
+        0 -> detail == "android.server.power:POWER" ||
+            detail == "com.android.systemui:RAPID_CHARGE" ||
+            detail == "com.android.systemui:WIRELESS_CHARGE" ||
+            detail == "com.android.systemui:WIRELESS_RAPID_CHARGE"
+        else -> false
+    }
+
+    // These three native calls may nest. Keep the innermost owner only for the
+    // duration of proceed(), including when SystemUI throws or rebuilds a window.
+    internal fun drawerBlurHooks(resolve: (String) -> Class<*>?): List<Pair<Method, MethodHook>> {
+        fun required(name: String) = checkNotNull(resolve(name)) { name }
+        val depth = required("com.android.systemui.statusbar.NotificationShadeDepthController")
+        val frame = required("com.android.systemui.statusbar.NotificationShadeDepthController\$updateBlurCallback\$1")
+        val switch = resolve("com.android.systemui.controlcenter.policy.NCSwitchController")
+        val panel = required("com.android.systemui.controlcenter.phone.ControlPanelWindowManager")
+        val window = required("com.android.systemui.plugins.miui.controlcenter.ControlCenterWindowView")
+        val blur = required("com.android.systemui.statusbar.policy.BlurUtilsExt")
+
+        val frameDepth = frame.instanceField("this\$0", depth)
+        val switchDepth = switch?.instanceField("depthController", depth)
+        val shadeBlur = depth.instanceField("blurUtilsExt", blur)
+        val shadeRoot = depth.instanceField("root", View::class.java)
+        val panelBlur = panel.instanceField("blurUtils", blur)
+        val panelWindow = panel.instanceField("windowView", window)
+        // Resolve the plugin's View through the host interface, without loading plugin classes.
+        val asView = MethodHandles.lookup().unreflect(window.getDeclaredMethod("asView").instanceReturning(View::class.java))
+
+        val source = ThreadLocal<Any>()
+        val drawerScope = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                if (display.drawerBlurPct == 100) return chain.proceed()
+                val previous = source.get()
+                source.set(chain.thisObject)
+                return try {
+                    chain.proceed()
+                } finally {
+                    source.set(previous)
+                }
             }
         }
 
-        fun isActive(): Boolean = current.depth > 0
-        fun getModifier(): Int = current.modifier
-        fun getTargetRef(): WeakReference<Any>? = current.targetRef
-    }
-
-    internal const val DRAWER_BLUR_TARGET_KEY = "customiuizer_drawer_blur_target"
-
-    private const val PREF_SYSTEM_DRAWER_BLUR = "system_drawer_blur"
-
-    @Volatile
-    private var drawerBlurModifierPct = 100
-
-    private var drawerBlurSnapshotInstalled = false
-
-    internal fun refreshDrawerBlurSnapshot() {
-        drawerBlurModifierPct = MainModule.mPrefs.getInt(PREF_SYSTEM_DRAWER_BLUR, 100)
-    }
-
-    internal fun onDrawerBlurPreferenceChanged(key: String?) {
-        if (key == null || key == PREF_SYSTEM_DRAWER_BLUR) {
-            refreshDrawerBlurSnapshot()
-        }
-    }
-
-    private fun installDrawerBlurSnapshot() {
-        if (drawerBlurSnapshotInstalled) return
-        drawerBlurSnapshotInstalled = true
-        refreshDrawerBlurSnapshot()
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                onDrawerBlurPreferenceChanged(key)
+        val applyBlur = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val pct = display.drawerBlurPct
+                if (pct == 100) return chain.proceed()
+                val owner = source.get() ?: return chain.proceed()
+                val ratio = chain.getArg(1) as? Float ?: return chain.proceed()
+                val adjusted = ratio * pct / 100f
+                if (adjusted == ratio || !adjusted.isFinite()) return chain.proceed()
+                val view = chain.getArg(0) as? View ?: return chain.proceed()
+                val target = chain.thisObject ?: return chain.proceed()
+                if (!ModuleHelper.guarded(false) { matches(owner, target, view) }) return chain.proceed()
+                return chain.proceed(arrayOf(view, adjusted, chain.getArg(2)))
             }
-        })
-    }
 
-    internal fun onDoFrame(chain: XposedInterface.Chain): Any? {
-        val targetRef = resolveDrawerBlurTargetRef(chain.getThisObject(), frameCallback = true)
-        return proceedWithDrawerBlurTarget(chain, targetRef)
-    }
-
-    private fun proceedWithDrawerBlurTarget(chain: XposedInterface.Chain, targetRef: WeakReference<Any>?): Any? {
-        val previous = DrawerBlurScope.enter(drawerBlurModifierPct, targetRef)
-        return try {
-            chain.proceed()
-        } finally {
-            DrawerBlurScope.exit(previous)
-        }
-    }
-
-    internal fun onApplyBlur(chain: XposedInterface.Chain): Any? {
-        val state = DrawerBlurScope.current
-        if (state.depth > 0 && state.targetRef?.get() === chain.getThisObject()) {
-            val args = XposedHelpers.getArgsArray(chain)
-            val ratio = args[1] as Float
-            args[1] = ratio * state.modifier / 100f
-            return chain.proceed(args)
-        }
-        return chain.proceed()
-    }
-
-    private fun resolveDrawerBlurTargetRef(callback: Any?, frameCallback: Boolean): WeakReference<Any>? {
-        if (callback == null) return null
-
-        val cached = XposedHelpers.getAdditionalInstanceField(callback, DRAWER_BLUR_TARGET_KEY) as? WeakReference<*>
-        if (cached != null) {
-            @Suppress("UNCHECKED_CAST")
-            return if (cached.get() != null) cached as WeakReference<Any> else null
-        }
-
-        return try {
-            val controller = if (frameCallback) XposedHelpers.getSurroundingThis(callback) else callback
-            val target = findBlurUtilsExt(controller)
-            if (target != null) {
-                val ref = WeakReference<Any>(target)
-                XposedHelpers.setAdditionalInstanceField(callback, DRAWER_BLUR_TARGET_KEY, ref)
-                ref
-            } else {
-                null
-            }
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            XposedHelpers.log(t)
-            null
-        }
-    }
-
-    private fun findBlurUtilsExt(controller: Any?): Any? {
-        if (controller == null) return null
-
-        // Hot path: common field names used by HyperOS SystemUI.
-        for (name in arrayOf("mBlurUtilsExt", "blurUtilsExt", "mBlurUtils", "blurUtils", "mBlur", "blur")) {
-            try {
-                val value = XposedHelpers.getObjectField(controller, name)
-                if (value != null && isBlurUtilsExt(value)) return value
-            } catch (ignored: Throwable) {
-                FatalErrors.unwrapAndRethrowIfFatal(ignored)
+            // Modal notifications can use the same BlurUtilsExt. Check the live window too.
+            private fun matches(owner: Any, target: Any, view: View): Boolean {
+                if (panel.isInstance(owner)) {
+                    if (panelBlur.get(owner) !== target) return false
+                    val current = panelWindow.get(owner) ?: return false
+                    return asView.invoke(current) === view
+                }
+                val controller = if (frame.isInstance(owner)) frameDepth.get(owner) else switchDepth?.get(owner)
+                return controller != null && shadeBlur.get(controller) === target && shadeRoot.get(controller) === view
             }
         }
 
-        // Cold path: search for a field whose declared type is BlurUtilsExt.
-        val controllerClass = controller.javaClass
-        for (field in controllerClass.declaredFields) {
-            if (field.type.name == "com.android.systemui.statusbar.policy.BlurUtilsExt") {
-                try {
-                    field.isAccessible = true
-                    val value = field.get(controller)
-                    if (value != null) return value
-                } catch (ignored: Throwable) {
-                FatalErrors.unwrapAndRethrowIfFatal(ignored)
+        val float = java.lang.Float.TYPE
+        val bool = java.lang.Boolean.TYPE
+        return buildList {
+            add(frame.getDeclaredMethod("doFrame", java.lang.Long.TYPE).instanceReturning(Void.TYPE) to drawerScope)
+            if (switch != null) {
+                add(switch.getDeclaredMethod("changePanelState", float).instanceReturning(Void.TYPE) to drawerScope)
             }
-            }
+            add(panel.getDeclaredMethod("setBlurRatio", float, bool).instanceReturning(Void.TYPE) to drawerScope)
+            add(blur.getDeclaredMethod("applyBlur", View::class.java, float, bool).instanceReturning(Void.TYPE) to applyBlur)
         }
-
-        // Final fallback: search assignable subclasses in the whole hierarchy.
-        var searchClass: Class<*>? = controllerClass
-        while (searchClass != null) {
-            for (field in searchClass.declaredFields) {
-                val value = try {
-                    field.isAccessible = true
-                    field.get(controller)
-                } catch (ignored: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(ignored)
-                    null
-                } ?: continue
-                if (isBlurUtilsExt(value)) return value
-            }
-            searchClass = searchClass.superclass
-        }
-        return null
-    }
-
-    private fun isBlurUtilsExt(value: Any): Boolean {
-        return value.javaClass.name == "com.android.systemui.statusbar.policy.BlurUtilsExt" ||
-            value.javaClass.name.startsWith("com.android.systemui.statusbar.policy.BlurUtils")
-    }
-
-    internal fun onControlPanelSetBlurRatio(chain: XposedInterface.Chain): Any? {
-        // SystemUI also uses this progress for theme opacity and panel-switch completion.
-        val targetRef = resolveDrawerBlurTargetRef(chain.getThisObject(), frameCallback = false)
-        return proceedWithDrawerBlurTarget(chain, targetRef)
     }
 
     @JvmStatic
-    fun DrawerBlurRatioHook(lpparam: PackageReadyParam) {
-        installDrawerBlurSnapshot()
-
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.NotificationShadeDepthController\$updateBlurCallback\$1", lpparam.classLoader, "doFrame", Long::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                return onDoFrame(chain)
-            }
-        })
-
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.policy.BlurUtilsExt", lpparam.classLoader, "applyBlur", View::class.java, Float::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                return onApplyBlur(chain)
-            }
-        })
-
-        ModuleHelper.findAndHookMethod("com.android.systemui.controlcenter.phone.ControlPanelWindowManager", lpparam.classLoader, "setBlurRatio", Float::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                return onControlPanelSetBlurRatio(chain)
-            }
-        })
+    fun DrawerBlurRatioHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val loader = lpparam.classLoader
+        val hooks = ModuleHelper.guarded(null) {
+            drawerBlurHooks { XposedHelpers.findClassIfExists(it, loader) }
+        } ?: return FeatureInstallResult.FAILED_PERMANENT
+        val result = PreparedHookBatch().install(hooks)
+        if (result.isActive) installDisplaySnapshot()
+        return result
     }
 
     @JvmStatic
     fun ChargeAnimationHook(lpparam: PackageReadyParam) {
-        val timeout = MainModule.mPrefs.getInt("system_chargeanimtime", 20) * 1000
-        ModuleHelper.findAndHookMethod("com.miui.charge.container.MiuiChargeAnimationView", lpparam.classLoader, "getAnimationDuration", HookerClassHelper.returnConstant(timeout))
+        installDisplaySnapshot()
+        XposedHelpers.findMethodExact(
+            "com.miui.charge.container.MiuiChargeAnimationView", lpparam.classLoader, "getAnimationDuration"
+        ).install(Integer.TYPE, chargeDurationHook())
     }
 
-    internal var mMaximumBacklight = 0f
+    internal fun chargeDurationHook() = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            val ms = display.chargeDurationMs
+            return if (ms > 0 && result is Int && result > 0) ms else result
+        }
+    }
 
-    internal var mMinimumBacklight = 0f
+    private const val AUTO_BRIGHTNESS = "system_autobrightness"
 
-    internal var backlightMaxLevel = 0
+    internal class AutoBrightnessRange(
+        val enabled: Boolean = false,
+        private val min: Float = 0f,
+        private val max: Float = 1f,
+    ) {
+        val hasLimits = min > 0f || max < 1f
 
-    private data class AutoBrightnessRangeSnapshot(
-        val limitMin: Boolean = false,
-        val limitMax: Boolean = false,
-        val minValue: Float = 0f,
-        val maxValue: Float = 1f,
-        val initialized: Boolean = false
-    )
+        fun constrain(value: Float, low: Float = 0f, high: Float = 1f): Float {
+            if (!hasLimits || value !in 0f..1f || low !in 0f..1f || high !in 0f..1f || low >= high) return value
+            val span = high - low
+            if (min > 0f && value < low + span * min) return low + span * min
+            if (max < 1f && value > low + span * max) return low + span * max
+            return value
+        }
+    }
 
     @Volatile
-    private var autoBrightnessRangeSnapshot = AutoBrightnessRangeSnapshot()
-
-    private var autoBrightnessRangeObserverInstalled = false
+    internal var brightnessRange = AutoBrightnessRange()
+        private set
 
     internal fun refreshAutoBrightnessRangeSnapshot() {
-        val limitMin = MainModule.mPrefs.getBoolean("system_autobrightness_limitmin")
-        val limitMax = MainModule.mPrefs.getBoolean("system_autobrightness_limitmax")
-        val minPct = MainModule.mPrefs.getInt("system_autobrightness_min", 25).coerceIn(0, 100)
-        val maxPct = MainModule.mPrefs.getInt("system_autobrightness_max", 75).coerceIn(0, 100)
-
-        if (backlightMaxLevel <= 0 || mMaximumBacklight <= mMinimumBacklight || (limitMin && limitMax && minPct >= maxPct)) {
-            autoBrightnessRangeSnapshot = AutoBrightnessRangeSnapshot(
-                limitMin = limitMin,
-                limitMax = limitMax,
-                initialized = false
-            )
+        val prefs = MainModule.mPrefs.getAll()
+        if (prefs[AUTO_BRIGHTNESS] != true) {
+            brightnessRange = AutoBrightnessRange()
             return
         }
-
-        val min = HookUtils.convertGammaToLinearFloat(minPct / 100f * backlightMaxLevel, backlightMaxLevel, mMinimumBacklight, mMaximumBacklight)
-        val max = HookUtils.convertGammaToLinearFloat(maxPct / 100f * backlightMaxLevel, backlightMaxLevel, mMinimumBacklight, mMaximumBacklight)
-
-        if (!min.isFinite() || !max.isFinite() || (limitMin && limitMax && min >= max)) {
-            autoBrightnessRangeSnapshot = AutoBrightnessRangeSnapshot(
-                limitMin = limitMin,
-                limitMax = limitMax,
-                initialized = false
-            )
+        val min = if (prefs["system_autobrightness_limitmin"] == true)
+            (prefs["system_autobrightness_min"] as? Int ?: 25).coerceIn(0, 100) else null
+        val max = if (prefs["system_autobrightness_limitmax"] == true)
+            (prefs["system_autobrightness_max"] as? Int ?: 75).coerceIn(0, 100) else null
+        // Gamma is a fraction of the controller's own linear range, independent of panel bit depth.
+        if (min != null && max != null && min >= max) {
+            brightnessRange = AutoBrightnessRange(enabled = true)
             return
         }
-
-        autoBrightnessRangeSnapshot = AutoBrightnessRangeSnapshot(
-            limitMin = limitMin,
-            limitMax = limitMax,
-            minValue = min,
-            maxValue = max,
-            initialized = true
+        brightnessRange = AutoBrightnessRange(
+            enabled = true,
+            min = if (min == null) 0f else HookUtils.convertGammaToLinearFloat(min.toFloat(), 100, 0f, 1f),
+            max = if (max == null || max == 100) 1f else HookUtils.convertGammaToLinearFloat(max.toFloat(), 100, 0f, 1f)
         )
     }
 
     internal fun onAutoBrightnessRangePreferenceChanged(key: String?) {
-        if (key == null ||
-            key == "system_autobrightness_limitmin" ||
-            key == "system_autobrightness_limitmax" ||
-            key == "system_autobrightness_min" ||
-            key == "system_autobrightness_max") {
-            refreshAutoBrightnessRangeSnapshot()
+        when (key) {
+            null, AUTO_BRIGHTNESS, "system_autobrightness_limitmin", "system_autobrightness_limitmax",
+            "system_autobrightness_min", "system_autobrightness_max" -> refreshAutoBrightnessRangeSnapshot()
         }
     }
 
-    private fun installAutoBrightnessRangeSnapshot() {
-        if (autoBrightnessRangeObserverInstalled) return
-        autoBrightnessRangeObserverInstalled = true
-        refreshAutoBrightnessRangeSnapshot()
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                onAutoBrightnessRangePreferenceChanged(key)
+    private fun Class<*>.instanceField(name: String, type: Class<*>) =
+        XposedHelpers.findField(this, name).also { require(it.type == type && !Modifier.isStatic(it.modifiers)) }
+
+    // The controller's no-arg status query delegates with a null event. The separate
+    // screen-off sensor supplies a normalized estimate until the light sensor is ready.
+    internal class AutoBrightnessHook(controller: Class<*>? = null) : MethodHook() {
+        private val policy = controller?.instanceField("mDisplayPolicy", Integer.TYPE)
+        private val minimum = controller?.instanceField("mScreenBrightnessRangeMinimum", java.lang.Float.TYPE)
+        private val maximum = controller?.instanceField("mScreenBrightnessRangeMaximum", java.lang.Float.TYPE)
+
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            val range = brightnessRange
+            if (!range.hasLimits || result !is Float || result !in 0f..1f) return result
+            val value = if (policy == null) range.constrain(result) else {
+                if (chain.getArg(0) == null) return result
+                val owner = chain.thisObject
+                ModuleHelper.guarded(result) {
+                    if (policy.getInt(owner) == 1) result // POLICY_DOZE
+                    else range.constrain(result, minimum!!.getFloat(owner), maximum!!.getFloat(owner))
+                }
             }
-        })
+            return if (value == result) result else value
+        }
     }
 
-    internal fun constrainValue(value: Float): Float {
-        val snap = autoBrightnessRangeSnapshot
-        if (!snap.initialized || value < 0) return value
+    internal class AmbientTransitionHook(controller: Class<*>, field: String, private val delay: Long) : MethodHook() {
+        private val debounce = controller.instanceField(field, java.lang.Long.TYPE)
 
-        var newVal = value
-        if (newVal < 0) newVal = 0f
-        if (newVal > 1) newVal = 1f
-
-        if (snap.limitMin && newVal < snap.minValue) newVal = snap.minValue
-        if (snap.limitMax && newVal > snap.maxValue) newVal = snap.maxValue
-        return newVal
-    }
-
-    internal fun interceptClampScreenBrightness(chain: XposedInterface.Chain): Any? {
-        var result: Any? = null
-        var throwable: Throwable? = null
-        try {
-            result = chain.proceed()
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            throwable = t
-            result = null
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            if (!brightnessRange.enabled || result !is Long || result < 0L || result == Long.MAX_VALUE) return result
+            // The host returns the start of the uninterrupted lux crossing plus its debounce.
+            val native = ModuleHelper.guarded(-1L) { debounce.getLong(chain.thisObject) }
+            if (native < 0L || native == delay || native > result || result - native > Long.MAX_VALUE - delay) return result
+            return result - native + delay
         }
-        try {
-            val value = result as Float
-            if (value >= 0) {
-                result = constrainValue(value)
-                throwable = null
-            }
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            XposedHelpers.log(t)
-        }
-        return XposedHelpers.throwOrReturn(throwable, result)
-    }
-
-    internal fun interceptGetDarkModeAppList(chain: XposedInterface.Chain): Any? {
-        return withTemporaryStaticBoolean(Build::class.java, "IS_INTERNATIONAL_BUILD", true, chain)
-    }
-
-    internal fun withTemporaryStaticBoolean(
-        clazz: Class<*>,
-        fieldName: String,
-        temporaryValue: Boolean,
-        chain: XposedInterface.Chain
-    ): Any? {
-        var result: Any? = null
-        var throwable: Throwable? = null
-
-        try {
-            XposedHelpers.setStaticBooleanField(clazz, fieldName, temporaryValue)
-        } catch (t: Throwable) {
-            throwable = t
-        }
-
-        if (throwable == null) {
-            try {
-                result = chain.proceed()
-            } catch (t: Throwable) {
-                throwable = t
-                result = null
-            }
-        }
-
-        try {
-            XposedHelpers.setStaticBooleanField(clazz, fieldName, !temporaryValue)
-        } catch (t: Throwable) {
-            if (throwable == null) {
-                throwable = t
-                result = null
-            } else {
-                throwable.addSuppressed(t)
-            }
-        }
-
-        return XposedHelpers.throwOrReturn(throwable, result)
     }
 
     @JvmStatic
     fun AutoBrightnessRangeHook(lpparam: SystemServerStartingParam) {
-        installAutoBrightnessRangeSnapshot()
-
-        ModuleHelper.findAndHookMethod("com.android.server.display.AutomaticBrightnessController", lpparam.classLoader, "clampScreenBrightness", Float::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? = interceptClampScreenBrightness(chain)
+        val loader = lpparam.classLoader
+        val owner = XposedHelpers.findClass("com.android.server.display.AutomaticBrightnessController", loader)
+        val event = XposedHelpers.findClass("com.android.server.display.brightness.BrightnessEvent", loader)
+        val output = owner.getDeclaredMethod("getAutomaticScreenBrightness", event)
+        val brighten = owner.getDeclaredMethod("nextAmbientLightBrighteningTransition", java.lang.Long.TYPE)
+        val darken = owner.getDeclaredMethod("nextAmbientLightDarkeningTransition", java.lang.Long.TYPE)
+        val sensor = XposedHelpers.findMethodExactIfExists(
+            "com.android.server.display.ScreenOffBrightnessSensorController", loader, "getAutomaticScreenBrightness"
+        )
+        val hooks = buildList {
+            add(output.instanceReturning(java.lang.Float.TYPE) to AutoBrightnessHook(owner))
+            if (sensor != null) add(sensor.instanceReturning(java.lang.Float.TYPE) to AutoBrightnessHook())
+            add(brighten.instanceReturning(java.lang.Long.TYPE) to AmbientTransitionHook(owner, "mBrighteningLightDebounceConfig", 1000L))
+            add(darken.instanceReturning(java.lang.Long.TYPE) to AmbientTransitionHook(owner, "mDarkeningLightDebounceConfig", 1200L))
+        }
+        check(PreparedHookBatch().install(hooks).isActive)
+        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
+            override fun onChange(key: String?) = ModuleHelper.guarded { onAutoBrightnessRangePreferenceChanged(key) }
         })
-
-        ModuleHelper.hookAllConstructors("com.android.server.display.AutomaticBrightnessController", lpparam.classLoader, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
-
-                    XposedHelpers.setLongField(thisObject, "mBrighteningLightDebounceConfig", 1000L)
-                    XposedHelpers.setLongField(thisObject, "mDarkeningLightDebounceConfig", 1200L)
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-
-        ModuleHelper.findAndHookMethod("com.android.server.display.DisplayPowerController", lpparam.classLoader, "clampScreenBrightness", Float::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? = interceptClampScreenBrightness(chain)
-        })
-
-        ModuleHelper.hookAllConstructors("com.android.server.display.DisplayPowerController", lpparam.classLoader, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    val res = Resources.getSystem()
-                    val minBrightnessLevel = res.getInteger(HookUtils.getResId(res, "config_screenBrightnessSettingMinimum", "integer", "android"))
-                    val maxBrightnessLevel = res.getInteger(HookUtils.getResId(res, "config_screenBrightnessSettingMaximum", "integer", "android"))
-                    val backlightBit = res.getInteger(HookUtils.getResId(res, "config_backlightBit", "integer", "android.miui"))
-                    backlightMaxLevel = (1 shl backlightBit) - 1
-                    mMinimumBacklight = (minBrightnessLevel - 1) * 1.0f / (backlightMaxLevel - 1)
-                    mMaximumBacklight = (maxBrightnessLevel - 1) * 1.0f / (backlightMaxLevel - 1)
-                    refreshAutoBrightnessRangeSnapshot()
-
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+        refreshAutoBrightnessRangeSnapshot()
     }
 
     @JvmStatic
     fun AutoBrightnessAfterScreenOffHook(lpparam: SystemServerStartingParam) {
-        ModuleHelper.findAndHookMethod("com.android.server.display.DisplayPowerController", lpparam.classLoader, "setScreenState", Int::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, autoBrightnessScreenOffHook())
+        installDisplaySnapshot()
+        val owner = XposedHelpers.findClass(DISPLAY_CONTROLLER, lpparam.classLoader)
+        owner.getDeclaredMethod("setScreenState", Integer.TYPE, java.lang.Boolean.TYPE)
+            .install(java.lang.Boolean.TYPE, ScreenOffReset(owner))
     }
 
-    internal fun autoBrightnessScreenOffHook() = object : MethodHook() {
+    internal class ScreenOffReset(controller: Class<*>) : MethodHook() {
+        private val reset = XposedHelpers.getStaticIntField(controller, "MSG_RESET_SHORT_MODEL")
+        private val automatic = controller.instanceField("mUseAutoBrightness", java.lang.Boolean.TYPE)
+        private val power = XposedHelpers.findField(controller, "mPowerState")
+        private val screen = power.type.instanceField("mScreenState", Integer.TYPE)
+        private val handler = XposedHelpers.findField(controller, "mHandler")
+
+        init {
+            require(!Modifier.isStatic(power.modifiers) && !Modifier.isStatic(handler.modifiers))
+            require(Handler::class.java.isAssignableFrom(handler.type))
+        }
+
         override fun intercept(chain: XposedInterface.Chain): Any? {
-            // Eligibility belongs to this call: another controller or a nested call must not overwrite it.
-            var changed = false
-            if (chain.getArg(0) == 1 && chain.getArg(1) == false) {
-                try {
-                    val owner = chain.thisObject
-                    if (XposedHelpers.getBooleanField(owner, "mUseAutoBrightness")) {
-                        val powerState = XposedHelpers.getObjectField(owner, "mPowerState")
-                        changed = XposedHelpers.getIntField(powerState, "mScreenState") != 1
-                    }
-                } catch (t: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
+            if (!display.resetOnScreenOff || chain.getArg(0) != Display.STATE_OFF || chain.getArg(1) != false) {
+                return chain.proceed()
+            }
+            val owner = chain.thisObject
+            val previous = ModuleHelper.guarded<Any?>(null) {
+                if (!automatic.getBoolean(owner)) null
+                else power.get(owner)?.takeIf { screen.getInt(it) != Display.STATE_OFF }
             }
             val result = chain.proceed()
-            if (changed) {
-                try {
-                    val owner = chain.thisObject
-                    if (XposedHelpers.callMethod(owner, "readyToUpdateDisplayState") == true) {
-                        val handler = XposedHelpers.getObjectField(owner, "mHandler") as Handler
-                        handler.sendEmptyMessage(255)
-                    }
-                } catch (t: Throwable) {
-                    FatalErrors.unwrapAndRethrowIfFatal(t)
-                    XposedHelpers.log(t)
+            // The host may defer a request. Only a completed transition on the same display owns the reset.
+            if (previous != null && display.resetOnScreenOff) ModuleHelper.guarded {
+                if (power.get(owner) === previous && screen.getInt(previous) == Display.STATE_OFF) {
+                    val target = handler.get(owner) as Handler
+                    if (!target.hasMessages(reset)) target.sendEmptyMessage(reset)
                 }
             }
             return result
@@ -719,121 +470,47 @@ object SystemDisplayHooks {
     @JvmStatic
     fun ScreenDimTimeHook(lpparam: SystemServerStartingParam) {
         installDisplaySnapshot()
-        ModuleHelper.findAndHookMethod("com.android.server.power.PowerManagerService", lpparam.classLoader, "readConfigurationLocked", screenDimConfigurationHook())
+        XposedHelpers.findMethodExact(POWER_SERVICE, lpparam.classLoader, "getScreenDimDurationLocked", java.lang.Long.TYPE)
+            .install(java.lang.Long.TYPE, screenDimDurationHook())
     }
 
-    internal fun screenDimConfigurationHook() = object : MethodHook() {
+    internal fun screenDimDurationHook() = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
             val result = chain.proceed()
-            val ratio = dimTimeRatio
-            if (ratio <= 0f) return result
-            try {
-                val owner = chain.thisObject
-                // Resolve both fields before touching either native value.
-                val duration = XposedHelpers.findField(owner.javaClass, "mMaximumScreenDimDurationConfig")
-                val fraction = XposedHelpers.findField(owner.javaClass, "mMaximumScreenDimRatioConfig")
-                if (duration.type != Int::class.javaPrimitiveType || fraction.type != Float::class.javaPrimitiveType) return result
-                duration.setInt(owner, 600000)
-                fraction.setFloat(owner, ratio)
-            } catch (t: Throwable) {
-                FatalErrors.unwrapAndRethrowIfFatal(t)
-                XposedHelpers.log(t)
-            }
-            return result
+            val percent = display.dimPercent
+            if (percent == 0 || result !is Long || result < 0L) return result
+            val timeout = chain.getArg(0) as? Long ?: return result
+            if (timeout <= 0L) return result
+            // Ten-minute cap. Bound before multiplying even for an unbounded timeout.
+            val cap = 600_000L
+            return minOf(cap, timeout.coerceAtMost(cap * 100) * percent / 100)
         }
     }
 
     @JvmStatic
     fun ForceDarkAllAppsHook(lpparam: SystemServerStartingParam) {
-        ModuleHelper.hookAllMethods("com.android.server.ForceDarkAppListProvider", lpparam.classLoader, "fillDarkModeAppSettingsInfo", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                try {
-
-                    XposedHelpers.callMethod(chain.getArg(0), "setShowInSettings", true)
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        if (!Build.IS_INTERNATIONAL_BUILD) {
-            ModuleHelper.findAndHookMethod("com.android.server.ForceDarkAppListManager", lpparam.classLoader, "getDarkModeAppList", Long::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!, object : MethodHook() {
-                override fun intercept(chain: XposedInterface.Chain): Any? = interceptGetDarkModeAppList(chain)
-            })
-        }
-        ModuleHelper.findAndHookMethod("com.android.server.ForceDarkAppListManager", lpparam.classLoader, "shouldShowInSettings", ApplicationInfo::class.java, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    if (chain.getArg(0) == null) {
-                        return XposedHelpers.throwOrReturn(null, false)
-                    }
-                    val applicationInfo = chain.getArg(0) as ApplicationInfo
-                    val flags = applicationInfo.flags
-                    val systemApp = (flags and 1) != 0 || (flags and 128) != 0 || applicationInfo.uid < 10000
-                    skipped = true; result = !systemApp; throwable = null
-
-                    if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+        installDisplaySnapshot()
+        ForceDarkAppHooks.install(lpparam.classLoader)
     }
 
     @JvmStatic
     fun WallpaperScaleLevelHook(lpparam: SystemServerStartingParam) {
         installDisplaySnapshot()
-        ModuleHelper.hookAllConstructors("com.android.server.wm.WallpaperController", lpparam.classLoader, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
-
-                    val scale = wallpaperScale
-                    XposedHelpers.setObjectField(thisObject, "mMaxWallpaperScale", scale)
-                    ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-                        override fun onChange(key: String?) = ModuleHelper.guarded {
-                            if (key == "system_other_wallpaper_scale") {
-                                refreshDisplaySnapshot()
-                                XposedHelpers.setObjectField(thisObject, "mMaxWallpaperScale", wallpaperScale)
-                            }
-                        }
-                    }, thisObject)
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+        XposedHelpers.findMethodExact(
+            "com.android.server.wm.WallpaperController", lpparam.classLoader, "zoomOutToScale", java.lang.Float.TYPE
+        ).install(java.lang.Float.TYPE, wallpaperScaleHook())
     }
 
+    internal fun wallpaperScaleHook() = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            val scale = display.wallpaperScale
+            if (scale == 0f || result !is Float || !result.isFinite()) return result
+            val zoom = chain.getArg(0) as? Float ?: return result
+            if (zoom !in 0f..1f) return result
+            // Keep the host's lerp and unscaled endpoint. Never overwrite the controller's ROM default.
+            val value = 1f + (scale - 1f) * (1f - zoom)
+            return if (value == result) result else value
+        }
+    }
 }

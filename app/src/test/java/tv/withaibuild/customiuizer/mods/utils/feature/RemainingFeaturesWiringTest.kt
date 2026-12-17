@@ -5,6 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.LauncherCompatibility
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
 import tv.withaibuild.customiuizer.utils.PrefMap
@@ -88,6 +90,49 @@ class RemainingFeaturesWiringTest {
             GenericAppFeatures.all(fakePackageReadyParam(), PrefMap())
         val ids = all.map { it.id }
         assertEquals("All remaining features should have unique FeatureIds", ids.size, ids.toSet().size)
+    }
+
+    @Test
+    fun wallpaperDimmingIsIndependentAndLimitedToTheWallpaperHost() {
+        val prefs = PrefMap()
+        fun spec(pkg: String) = MediaFeatures.all(fakePackageReadyParam(pkg), prefs)
+            .single { it.id == MediaWallpaperDimmingFeatureId }
+        val wallpaper = spec("com.miui.miwallpaper")
+        assertFalse(wallpaper.isEnabled(prefs))
+        prefs.put("launcher_disable_wallpaperscale", true)
+        assertFalse(wallpaper.isEnabled(prefs))
+        prefs.put("launcher_disable_wallpaper_dimming", true)
+        assertTrue(wallpaper.isEnabled(prefs))
+        assertTrue(wallpaper.create().isEnabled(prefs))
+        for (pkg in listOf("com.miui.home", "com.android.systemui", "com.miui.gallery", "com.miui.screenshot")) {
+            assertFalse(spec(pkg).isEnabled(prefs))
+        }
+    }
+
+    @Test
+    fun launcherCompatibilityHonorsDefaultsIndividualChangesAndBulkDisable() {
+        val prefs = MainModule.mPrefs
+        val saved = prefs.getAll()
+        val feature = LauncherPackageReadyFeatures.all(fakePackageReadyParam(), prefs)
+            .single { it.id == LauncherDisableLogFeatureId }
+        try {
+            prefs.replaceSnapshot(mapOf("launcher_fixanim" to true, "launcher_fixlaunch" to true))
+            LauncherCompatibility.onChange(null)
+            assertTrue(feature.isEnabled(prefs) && LauncherCompatibility.disableLog)
+            assertTrue(LauncherCompatibility.fixAnim && LauncherCompatibility.fixLaunch)
+            prefs.put("launcher_fixanim", false)
+            LauncherCompatibility.onChange("launcher_fixanim")
+            assertFalse(LauncherCompatibility.fixAnim)
+            assertTrue(LauncherCompatibility.fixLaunch)
+
+            prefs.replaceSnapshot(mapOf("launcher_disable_log" to false))
+            LauncherCompatibility.onChange(null)
+            assertFalse(feature.isEnabled(prefs))
+            assertFalse(LauncherCompatibility.disableLog || LauncherCompatibility.fixAnim || LauncherCompatibility.fixLaunch)
+        } finally {
+            prefs.replaceSnapshot(saved)
+            LauncherCompatibility.onChange(null)
+        }
     }
 
     @Test
@@ -202,13 +247,18 @@ class RemainingFeaturesWiringTest {
         assertEquals("system_statusbarcolor", generic.preferenceKey)
     }
 
-    private fun fakePackageReadyParam(): XposedModuleInterface.PackageReadyParam {
+    @Test fun securityCoreGetsOnlyTheTwoMenuRules() {
+        val specs = AndroidPackageFeatures.all(fakePackageReadyParam("com.miui.securitycore"), PrefMap())
+        assertEquals(listOf("system_cleanshare", "system_cleanopenwith"), specs.map { it.preferenceKey })
+    }
+
+    private fun fakePackageReadyParam(pkg: String = "com.example.test"): XposedModuleInterface.PackageReadyParam {
         return Proxy.newProxyInstance(
             XposedModuleInterface.PackageReadyParam::class.java.classLoader,
             arrayOf(XposedModuleInterface.PackageReadyParam::class.java)
         ) { _, method, _ ->
             when (method.name) {
-                "getPackageName" -> "com.example.test"
+                "getPackageName" -> pkg
                 "getClassLoader" -> ClassLoader.getSystemClassLoader()
                 "toString" -> "FakePackageReadyParam"
                 "equals" -> false

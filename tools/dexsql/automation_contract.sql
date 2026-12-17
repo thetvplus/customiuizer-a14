@@ -1,0 +1,48 @@
+-- Query services.jar, framework.jar, SettingsProvider.apk and the active
+-- framework-connectivity.jar separately. Keep each file_id for decode.
+-- Verify setState's no-op branch, settings row IDs and callback order in the method bodies.
+-- Compare IKEv2 failure with normal exit. FAILED can precede runner removal.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor='Lcom/android/server/wm/ActivityRecord;' AND method_name IN ('getTask','setState','completeResumeLocked'))
+OR (class_descriptor='Lcom/android/server/wm/Task;' AND method_name IN ('removedFromRecents','getBaseIntent'))
+OR (class_descriptor='Lcom/android/server/connectivity/Vpn;' AND method_name IN ('updateState','prepare','startLegacyVpn','startLegacyVpnPrivileged','establish','prepareInternal','startVpnProfilePrivileged',
+    'cleanupVpnStateLocked','stopVpnRunnerAndNotifyAppLocked','agentDisconnect'))
+OR (class_descriptor='Lcom/android/server/connectivity/Vpn$IkeV2VpnRunner;'
+    AND method_name IN ('markFailedAndDisconnect','disconnectVpnRunner','exitVpnRunner'))
+OR (class_descriptor='Lcom/android/server/connectivity/Vpn$VpnRunner;' AND method_name='exit')
+OR (class_descriptor='Lcom/android/server/connectivity/VpnProfileStore;' AND method_name IN ('get','list'))
+OR (class_descriptor='Lcom/android/server/VpnManagerService;' AND method_name IN ('getVpnConfig','startLegacyVpn'))
+OR (class_descriptor='Lcom/android/internal/net/VpnProfile;' AND method_name = 'decode')
+OR (class_descriptor='Lcom/android/internal/os/BackgroundThread;' AND method_name = 'getHandler')
+OR (class_descriptor='Landroid/app/ActivityManager;' AND method_name IN ('getCurrentUser','getRecentTasks'))
+OR (class_descriptor='Landroid/app/AppOpsManager;' AND method_name IN ('checkOpNoThrow','unsafeCheckOpNoThrow')
+    AND method_descriptor LIKE '%(Ljava/lang/String;ILjava/lang/String;)I')
+OR (class_descriptor='Landroid/location/LocationManager;' AND method_name IN ('isLocationEnabled','isLocationEnabledForUser','setLocationEnabledForUser'))
+OR (class_descriptor='Lcom/android/server/location/LocationManagerService;' AND method_name IN ('isLocationEnabledForUser','setLocationEnabledForUser'))
+OR (class_descriptor='Lcom/android/providers/settings/SettingsState$Setting;' AND method_name IN ('getId','update'))
+OR (class_descriptor='Lcom/android/providers/settings/SettingsProvider;' AND method_name='query')
+OR (class_descriptor='Landroid/net/ConnectivityManager$NetworkCallback;' AND method_name IN ('onAvailable','onCapabilitiesChanged','onLost'))
+OR (class_descriptor='Landroid/net/ConnectivityManager$CallbackHandler;' AND method_name='handleMessage')
+OR (class_descriptor='Landroid/os/ServiceManager;' AND method_name='getService')
+ORDER BY method_descriptor;
+
+SELECT file_id, field_descriptor FROM class_fields
+WHERE (class_descriptor='Lcom/android/server/wm/ActivityRecord;' AND field_name IN ('packageName','mUserId','mState'))
+OR (class_descriptor='Lcom/android/server/wm/Task;' AND field_name IN ('mUserId','mTaskId'))
+OR (class_descriptor='Lcom/android/server/connectivity/Vpn;' AND field_name IN ('mPackage','mConnection','mVpnRunner','mNetworkInfo','mLockdown','mAlwaysOn','mConfig','mUserId'))
+OR (class_descriptor='Lcom/android/server/VpnManagerService;' AND field_name IN ('mVpns','mVpnProfileStore','mLockdownEnabled'))
+OR (class_descriptor='Lcom/android/internal/net/VpnProfile;' AND field_name IN ('name','type'))
+OR (class_descriptor='Lcom/android/internal/net/VpnConfig;' AND field_name IN ('user'))
+OR (class_descriptor='Lcom/android/server/wm/ActivityRecord$State;' AND field_name='RESUMED')
+OR (class_descriptor='Lcom/android/server/audio/AudioService;' AND field_name='mVolumePolicy')
+OR (class_descriptor='Landroid/media/VolumePolicy;' AND field_name='doNotDisturbWhenSilent')
+ORDER BY field_descriptor;
+
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method_class='Lcom/android/server/VpnManagerService;' AND callee LIKE 'Lcom/android/server/connectivity/Vpn;->startLegacyVpn(%')
+   OR callee='Lcom/android/server/wm/Task;->removedFromRecents()V'
+   OR (method_class IN ('Lcom/android/server/connectivity/Vpn;', 'Lcom/android/server/connectivity/Vpn$IkeV2VpnRunner;')
+       AND callee LIKE 'Lcom/android/server/connectivity/Vpn;->updateState(%')
+   OR (method_class IN ('Landroid/net/ConnectivityManager$NetworkCallback;','Landroid/net/ConnectivityManager$CallbackHandler;')
+       AND callee LIKE 'Landroid/net/ConnectivityManager$NetworkCallback;->on%')
+ORDER BY file_id, method, callee;
