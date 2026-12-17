@@ -242,6 +242,22 @@ class WifiAutomationCoordinatorTest {
         assertEquals(0, b.starts)
         assertEquals(0, b.stops)
     }
+    @Test fun failedPreexistingRunnerIsNotStoppedAndReconnectedOnWifiExit() {
+        val b = Backend().apply { state = Snapshot(true, session = Session(target, Any()), connection = Connection.FAILED) }
+        val c = WifiAutomationCoordinator(b)
+        c.network(home.copy(vpn = 0), true)
+        c.network(null, true)
+        assertEquals(0, b.stops)
+        assertEquals(0, b.starts)
+    }
+    @Test fun previousFailureWithNoSessionDoesNotBlockANewWifiTrigger() {
+        val b = Backend().apply { state = Snapshot(true, connection = Connection.FAILED) }
+        val c = WifiAutomationCoordinator(b)
+        c.network(home.copy(vpn = 1), true)
+        assertEquals(1, b.starts)
+        c.network(null, true)
+        assertEquals(1, b.stops)
+    }
     @Test fun vpnAlreadyOnIsNotStartedOrStoppedWhenLeaving() {
         val b = Backend().apply { state = Snapshot(true, session = Session(target, Any())) }; val c = WifiAutomationCoordinator(b)
         c.network(home.copy(vpn = 1), true); c.sync(); c.network(null, true)

@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods.wifiauto
 
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.Connection
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.Session
 
 /** VPN ownership uses the native runner/connection token, never only package or connected=true. */
@@ -20,6 +21,7 @@ internal class WifiVpnLease {
         // Only retry an initial connect on a later signal. Never defer a stop or guess ownership.
         if (!state.known && !tracked && action == 1) return
         if (!state.known || state.protected) { abandon(true); return }
+        if (!owned && state.session != null && state.connection == Connection.FAILED) { abandon(true); return }
         if (tracked && !same(last, state.session)) { abandon(true); return }
         if (observeOnly) return
         if (action == null) {

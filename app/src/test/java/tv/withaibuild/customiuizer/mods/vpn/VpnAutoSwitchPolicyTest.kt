@@ -252,11 +252,11 @@ class VpnAutoSwitchPolicyTest {
     @Test fun connectingNativeRunnerIsOwnedButDoesNotClaimConnected() {
         val p = policy(); opened(p)
         assertEquals(START, p.evaluate(down, 100))
-        val connecting = Snapshot(true, session = Session(target, Any()), connected = false)
+        val connecting = Snapshot(true, session = Session(target, Any()), connection = VpnAutoSwitchPolicy.Connection.CONNECTING)
         assertEquals(NONE, p.evaluate(connecting, 200))
         assertEquals(VpnAutoSwitchPolicy.Status.CONNECTING, p.status)
         assertNotNull(p.owned)
-        assertEquals(NONE, p.evaluate(connecting.copy(connected = true), 300))
+        assertEquals(NONE, p.evaluate(connecting.copy(connection = VpnAutoSwitchPolicy.Connection.CONNECTED), 300))
         assertEquals(VpnAutoSwitchPolicy.Status.OWNED, p.status)
     }
 

@@ -9,7 +9,13 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
     data class Session(val target: Settings.Target, val token: Any) {
         fun same(other: Session?): Boolean = other != null && target == other.target && token === other.token
     }
-    data class Snapshot(val known: Boolean, val protected: Boolean = false, val session: Session? = null, val connected: Boolean = true)
+    enum class Connection { CONNECTING, CONNECTED, FAILED }
+    data class Snapshot(
+        val known: Boolean,
+        val protected: Boolean = false,
+        val session: Session? = null,
+        val connection: Connection = Connection.CONNECTED,
+    )
     enum class Action { NONE, START, STOP }
     enum class Status { READY, CONNECTING, OWNED, EXISTING, PROTECTED, PAUSED, FAILED, UNAVAILABLE }
     private data class TaskKey(val id: Int, val pkg: String)
@@ -31,6 +37,7 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         if (options.configured && updated.configured) {
             tasks.forEach { (key, owner) -> if (key.pkg in updated.apps) next.tasks[key] = owner }
             next.overflow = overflow
+            if (next.hasTasks && blocked == Status.PAUSED) next.blocked = Status.PAUSED
         }
     }
 
@@ -108,32 +115,37 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
             owned = null
             if (hasTasks) blocked = Status.PAUSED
         }
+        val systemFailure = snapshot.connection == Connection.FAILED && options.target.kind == "system"
         if (pendingUntil > 0) {
             if (snapshot.session != null) {
                 if (now <= pendingUntil && snapshot.session.target == options.target) owned = snapshot.session
                 else if (hasTasks) blocked = Status.PAUSED
                 pendingUntil = 0
-            } else if (now >= pendingUntil) {
+            } else if (now >= pendingUntil || systemFailure) {
                 startFailed()
                 return Action.NONE
             }
         }
-        if (tasks.isEmpty() && !overflow) {
-            if (owned != null && options.autoClose && now >= (idleSince ?: now) + options.closeDelayMs) {
+        if (owned != null) {
+            // IKEv2 can publish FAILED and shut down its executor while mVpnRunner is still set.
+            if (systemFailure) {
+                startFailed()
+                return Action.STOP
+            }
+            if (tasks.isEmpty() && !overflow && options.autoClose && now >= (idleSince ?: now) + options.closeDelayMs) {
                 status = Status.READY
                 return Action.STOP
             }
-            status = when {
-                owned != null && snapshot.connected -> Status.OWNED
-                owned != null || pendingUntil > 0 -> Status.CONNECTING
-                else -> Status.READY
-            }
+            status = if (snapshot.connection == Connection.CONNECTED) Status.OWNED else Status.CONNECTING
             return Action.NONE
         }
-        if (owned != null) { status = if (snapshot.connected) Status.OWNED else Status.CONNECTING; return Action.NONE }
+        if (tasks.isEmpty() && !overflow) {
+            status = if (pendingUntil > 0) Status.CONNECTING else Status.READY
+            return Action.NONE
+        }
         if (snapshot.session != null) {
             blocked = Status.PAUSED
-            status = Status.EXISTING
+            status = if (snapshot.connection == Connection.FAILED) Status.FAILED else Status.EXISTING
             return Action.NONE
         }
         blocked?.let { status = it; return Action.NONE }

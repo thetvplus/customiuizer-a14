@@ -8,6 +8,8 @@ English | [简体中文](CHANGELOG.md)
 
 - If Auto VPN cannot read the connection state, the client rejects a start, or the request times out, switching back to the same trigger app retries the connection. A manual disconnect still pauses automation until you remove all trigger apps from Recents and reopen one.
 - A temporary failure to read VPN state preserves the existing connection and disconnection deadlines. Client mode keeps working if the system VPN profile store is unavailable.
+- When Android reports an IKEv2 failure, Auto VPN releases its own failed session. Return to a trigger app to retry. Changing targets after a manual disconnect keeps automation paused.
+- After you disable Auto VPN, a different session, a protected VPN or turning off automatic disconnection cancels pending cleanup. Wi-Fi rules leave pre-existing failed sessions alone on both entry and exit.
 - Wi-Fi rules recognize manual VPN disconnections and switches on the same network. If the first state check fails, a VPN notification alone cannot trigger a reconnect.
 - Auto Location counts time already elapsed when you change a pending delay. Leaving a blocklisted app or disabling automation cancels a pending location shutdown.
 - The Launcher page now groups Compatibility & fixes under a heading with consistent spacing. Turning off the animation or app info fix restores normal launcher handling. The launcher also handles the click if both app info screens fail to open.

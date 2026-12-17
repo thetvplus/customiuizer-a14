@@ -12,6 +12,7 @@ import android.net.Network
 import android.net.LinkProperties
 import android.os.Binder
 import android.util.SparseArray
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.Connection
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings as Settings
 import java.lang.reflect.Field
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -40,17 +41,25 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
     }
     private val prepare = vpnClass.getDeclaredMethod("prepare", String::class.java, String::class.java, Int::class.javaPrimitiveType)
 
-    override fun snapshot(): VpnAutoSwitchPolicy.Snapshot = ModuleHelper.guarded(VpnAutoSwitchPolicy.Snapshot(false)) {
-        withVpn { manager, vpn -> snapshotOf(manager, vpn) } ?: VpnAutoSwitchPolicy.Snapshot(false)
-    }
+    override fun snapshot(): VpnAutoSwitchPolicy.Snapshot = ModuleHelper.guarded(null) {
+        withVpn { manager, vpn -> snapshotOf(manager, vpn) }
+    } ?: VpnAutoSwitchPolicy.Snapshot(false)
 
+    @Suppress("DEPRECATION") // Android 14's Vpn.updateState publishes terminal IKEv2 failure here.
     private fun snapshotOf(manager: Any, vpn: Any): VpnAutoSwitchPolicy.Snapshot {
-        val pkg = owner.get(vpn) as String
-        val token = runner.get(vpn) ?: connection.get(vpn)
-        val target = if (pkg == Settings.LEGACY) Settings.Target("system", config.get(vpn)?.let { configUser.get(it) as? String } ?: "")
-            else Settings.Target("app", pkg)
-        return VpnAutoSwitchPolicy.Snapshot(true, managerLockdown.getBoolean(manager) || alwaysOn.getBoolean(vpn) || lockdown.getBoolean(vpn),
-            token?.let { VpnAutoSwitchPolicy.Session(target, it) }, (networkInfo.get(vpn) as NetworkInfo).isConnected)
+        val session = (runner.get(vpn) ?: connection.get(vpn))?.let { token ->
+            val pkg = owner.get(vpn) as String
+            val target = if (pkg == Settings.LEGACY) Settings.Target("system", config.get(vpn)?.let { configUser.get(it) as? String } ?: "")
+                else Settings.Target("app", pkg)
+            VpnAutoSwitchPolicy.Session(target, token)
+        }
+        val state = when ((networkInfo.get(vpn) as NetworkInfo).detailedState) {
+            NetworkInfo.DetailedState.CONNECTED -> Connection.CONNECTED
+            NetworkInfo.DetailedState.FAILED -> Connection.FAILED
+            else -> Connection.CONNECTING
+        }
+        val protected = managerLockdown.getBoolean(manager) || alwaysOn.getBoolean(vpn) || lockdown.getBoolean(vpn)
+        return VpnAutoSwitchPolicy.Snapshot(true, protected, session, state)
     }
 
     override fun stop(expected: VpnAutoSwitchPolicy.Session): Boolean = ModuleHelper.guarded(false) { identity {
@@ -83,7 +92,7 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
             val pm = context.packageManager
             val uid = pm.getApplicationInfo(target.id, 0).uid
             if (uid / 100000 != 0 || context.getSystemService(AppOpsManager::class.java)
-                    .unsafeCheckOpNoThrow("android:activate_vpn", uid, target.id) != AppOpsManager.MODE_ALLOWED) return@identity false
+                    .checkOpNoThrow("android:activate_vpn", uid, target.id) != AppOpsManager.MODE_ALLOWED) return@identity false
             val intent = Intent("${target.id}.action.START_CLASH").setPackage(target.id).addCategory(Intent.CATEGORY_DEFAULT)
             val activity = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
             if (activity != null && activity.exported && activity.enabled && activity.packageName == target.id) {
