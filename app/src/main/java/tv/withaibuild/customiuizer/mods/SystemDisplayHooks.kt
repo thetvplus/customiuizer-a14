@@ -3,9 +3,7 @@ package tv.withaibuild.customiuizer.mods
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
-import android.content.Context
 import android.os.Handler
-import android.provider.Settings
 import android.view.Display
 import android.view.View
 import io.github.libxposed.api.XposedInterface
@@ -33,12 +31,10 @@ object SystemDisplayHooks {
 
     private const val RESET_ON_OFF = "system_autobrightness_reset_when_screenoff"
     private const val PREF_DISABLE_WINDOW_BLURS = "system_disable_window_blurs"
-    private const val DISABLE_WINDOW_BLURS_SETTING = "disable_window_blurs"
 
     private class DisplaySnapshot(prefs: Map<String, Any>) {
         val showUserDarkModeApps = prefs["system_force_darken_allapps"] == true
         val drawerBlurPct = (prefs["system_drawer_blur"] as? Int)?.takeIf { it in 0..99 } ?: 100
-        val forceWindowBlursDisabled = prefs[PREF_DISABLE_WINDOW_BLURS] == true
         val wallpaperScale = ((prefs["system_other_wallpaper_scale"] as? Int)?.takeIf { it in 7..30 } ?: 0) / 10f
         val screenAnimDurationMs = (prefs["system_screenanim_duration"] as? Int)?.takeIf { it in 1..1500 }?.toLong() ?: 0L
         val dimPercent = (prefs["system_dimtime"] as? Int)?.takeIf { it in 1..99 } ?: 0
@@ -58,7 +54,7 @@ object SystemDisplayHooks {
     private object DisplayObserver : ModuleHelper.PreferenceObserver {
         override fun onChange(key: String?) = ModuleHelper.guarded {
             when (key) {
-                null, PREF_DISABLE_WINDOW_BLURS, "system_screenanim_duration", "system_dimtime", RESET_ON_OFF,
+                null, "system_screenanim_duration", "system_dimtime", RESET_ON_OFF,
                 "system_nolightuponcharges", "system_chargeanimtime", "system_other_wallpaper_scale",
                 "system_force_darken_allapps", "system_drawer_blur" -> refreshDisplaySnapshot()
             }
@@ -74,70 +70,67 @@ object SystemDisplayHooks {
         refreshDisplaySnapshot()
     }
 
-    @JvmStatic
-    internal fun resolveWindowBlursDisabled(moduleDisabled: Boolean, systemDisabled: Boolean): Boolean =
-        moduleDisabled || systemDisabled
+    // WMS owns one BlurController. Its constructor and every system policy change end here.
+    // The settings observer writes mBlurDisabledSetting outside mLock, so never mix our
+    // switch into that input. Restrict only the published result while the switch is on.
+    internal class WindowBlurPolicy(owner: Class<*>) : MethodHook(), ModuleHelper.PreferenceObserver {
+        val update = owner.getDeclaredMethod("updateBlurEnabled").instanceReturning(Void.TYPE).apply { isAccessible = true }
+        private val lock = owner.instanceField("mLock", Any::class.java).also { require(Modifier.isFinal(it.modifiers)) }
+        private val enabled = owner.instanceField("mBlurEnabled", java.lang.Boolean.TYPE).also {
+            require(Modifier.isVolatile(it.modifiers))
+        }
+        private val notifyChanged = owner.getDeclaredMethod("notifyBlurEnabledChangedLocked", java.lang.Boolean.TYPE)
+            .instanceReturning(Void.TYPE).apply { isAccessible = true }
 
-    private fun applyWindowBlurPolicy(controller: Any) {
-        val context = XposedHelpers.getObjectField(controller, "mContext") as? Context ?: return
-        val lock = XposedHelpers.getObjectField(controller, "mLock") ?: return
-        synchronized(lock) {
-            val systemDisabled = Settings.Global.getInt(
-                context.contentResolver,
-                DISABLE_WINDOW_BLURS_SETTING,
-                0
-            ) == 1
-            val disabled = resolveWindowBlursDisabled(display.forceWindowBlursDisabled, systemDisabled)
-            if (XposedHelpers.getBooleanField(controller, "mBlurDisabledSetting") == disabled) return
-            XposedHelpers.setBooleanField(controller, "mBlurDisabledSetting", disabled)
-            XposedHelpers.callMethod(controller, "updateBlurEnabled")
+        private class Binding(controller: Any) : WeakReference<Any>(controller) {
+            var forced = false // guarded by the controller's mLock
+        }
+
+        @Volatile private var current: Binding? = null
+
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val controller = chain.thisObject ?: return chain.proceed()
+            val monitor = ModuleHelper.guarded(null) { lock.get(controller) } ?: return chain.proceed()
+            synchronized(monitor) {
+                val binding = current?.takeIf { it.get() === controller } ?: Binding(controller).also {
+                    current = it
+                    it.forced = MainModule.mPrefs.getBoolean(PREF_DISABLE_WINDOW_BLURS)
+                }
+                if (!binding.forced) return chain.proceed()
+                ModuleHelper.guarded { disableLocked(controller) }
+                return null
+            }
+        }
+
+        private fun disableLocked(controller: Any) {
+            if (!enabled.getBoolean(controller)) return
+            enabled.setBoolean(controller, false)
+            notifyChanged.invoke(controller, false)
+        }
+
+        override fun onChange(key: String?) {
+            if (key != null && key != PREF_DISABLE_WINDOW_BLURS) return
+            val binding = current ?: return
+            val controller = binding.get() ?: return
+            ModuleHelper.guarded {
+                val monitor = lock.get(controller) ?: return@guarded
+                synchronized(monitor) {
+                    if (current !== binding) return@guarded
+                    val forced = MainModule.mPrefs.getBoolean(PREF_DISABLE_WINDOW_BLURS)
+                    if (binding.forced == forced) return@guarded
+                    binding.forced = forced
+                    if (forced) disableLocked(controller) else update.invoke(controller)
+                }
+            }
         }
     }
 
-    /**
-     * Adds a module policy layer to Android 14's existing BlurController.
-     *
-     * The platform keeps ownership of power-save, thermal, tunnel-mode and developer-setting
-     * state. This hook only ORs the module switch into the native disabled state, so turning the
-     * module switch off returns control to Android after the preference reaches system_server.
-     * Preference changes reuse the project's existing remote-preference channel; no thread,
-     * poller or ContentObserver is added.
-     */
     @JvmStatic
     fun DisableWindowBlursHook(lpparam: SystemServerStartingParam) {
-        installDisplaySnapshot()
-
-        ModuleHelper.findAndHookMethod(
-            "com.android.server.wm.BlurController",
-            lpparam.classLoader,
-            "getBlurDisabledSetting",
-            object : MethodHook() {
-                override fun after(callback: HookerClassHelper.AfterHookCallback) {
-                    val systemDisabled = callback.getResult() as? Boolean ?: return
-                    callback.setResult(resolveWindowBlursDisabled(display.forceWindowBlursDisabled, systemDisabled))
-                }
-            }
-        )
-
-        ModuleHelper.hookAllConstructors(
-            "com.android.server.wm.BlurController",
-            lpparam.classLoader,
-            object : MethodHook() {
-                override fun after(callback: HookerClassHelper.AfterHookCallback) {
-                    val controller = callback.getThisObject() ?: return
-                    // The native constructor already reads our hooked setting and updates
-                    // blur after initializing power/thermal/tunnel state. Do not initialize twice.
-                    val controllerRef = WeakReference(controller)
-                    ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-                        override fun onChange(key: String?) = ModuleHelper.guarded {
-                            if (key != null && key != PREF_DISABLE_WINDOW_BLURS) return@guarded
-                            refreshDisplaySnapshot()
-                            controllerRef.get()?.let(::applyWindowBlurPolicy)
-                        }
-                    }, controller)
-                }
-            }
-        )
+        val owner = XposedHelpers.findClass("com.android.server.wm.BlurController", lpparam.classLoader)
+        val policy = WindowBlurPolicy(owner)
+        checkNotNull(ModuleHelper.hookMethod(policy.update, policy))
+        ModuleHelper.observePreferenceChange(policy)
     }
 
     private const val DISPLAY_CONTROLLER = "com.android.server.display.DisplayPowerController"

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import io.github.libxposed.api.XposedModuleInterface
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.PrefsProvider
 import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
 import tv.withaibuild.customiuizer.mods.PackagePermissions
 import tv.withaibuild.customiuizer.mods.utils.feature.PackagePermissionsFeatureId
@@ -93,6 +94,9 @@ object SystemServerInstaller {
             )
             catchUpDone = true
         }
+        // WMS can create BlurController before the first successful bootstrap.
+        // That snapshot is silent and installAll skips the existing policy.
+        ModuleHelper.handlePreferenceChanged(PrefsProvider.WINDOW_BLUR_DISABLED)
     }
 
     /**
