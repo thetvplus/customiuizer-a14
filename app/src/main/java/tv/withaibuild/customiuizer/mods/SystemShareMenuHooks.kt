@@ -30,7 +30,7 @@ internal object SystemShareMenuHooks {
     private const val XSPACE = 999
 
     fun installQuery(loader: ClassLoader) {
-        val owner = Class.forName("com.android.server.pm.ComputerEngine", false, loader)
+        val owner = XposedHelpers.findClass("com.android.server.pm.ComputerEngine", loader)
         installOnce(queryMethod(owner), List::class.java) { QueryHook(owner) }
     }
 
@@ -44,10 +44,10 @@ internal object SystemShareMenuHooks {
 
     fun installResolver(param: PackageReadyParam) {
         if (param.packageName == ProcessRouter.SECURITY_CORE_PACKAGE) {
-            val owner = Class.forName("com.miui.xspace.ui.activity.XSpaceResolveActivity", false, param.classLoader)
+            val owner = XposedHelpers.findClass("com.miui.xspace.ui.activity.XSpaceResolveActivity", param.classLoader)
             installOnce(owner.getDeclaredMethod("onCreate", Bundle::class.java)) { CoreChooserHook(owner) }
         } else {
-            val owner = Class.forName("miui.securityspace.XSpaceResolverActivityHelper\$ResolverActivityRunner", false, param.classLoader)
+            val owner = XposedHelpers.findClass("miui.securityspace.XSpaceResolverActivityHelper\$ResolverActivityRunner", param.classLoader)
             installOnce(owner.getDeclaredMethod("run")) { FrameworkChooserHook }
         }
     }
