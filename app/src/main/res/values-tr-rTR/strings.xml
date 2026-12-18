@@ -938,6 +938,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_disable_defraud_apps_detect_title">Sahte uygulama tespitini devre dışı bırak</string>
     <string name="various_disable_reset_recents_privacy_blur_title">Son kullanılanlarda gizlilik bulanıklığı listesinin sıfırlanmasını devre dışı bırak</string>
     <string name="various_gboardpadding_summ">Yalnızca Gboard. 0 varsayılan boşluğu kullanır. Değişiklikten sonra klavyeyi yeniden başlatın.</string>
+    <string name="various_native_clear_data_title">“Alanı yönet” yerine “Tüm verileri temizle” seçeneğini göster</string>
+    <string name="various_native_clear_data_summ">Veri silmeye izin veriliyorsa uygulama bilgileri ve depolama ekranlarında sistem onayı gösterilir. Bu seçeneği açmak verileri silmez. Değişiklikten sonra Güvenlik uygulamasını yeniden başlatın.</string>
     <string name="various_hide_report_ondetails_title">Uygulama ayrıntılarındaki rapor düğmesini gizle</string>
     <string name="various_installer_purify_title">Paket yükleyicisini arındır</string>
     <string name="various_miuiinstaller_summ">Sistem uygulamalarını güncellemesine izin ver</string>

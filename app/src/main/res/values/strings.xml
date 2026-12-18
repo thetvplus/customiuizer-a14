@@ -602,6 +602,8 @@
     <string name="various_calluibright_night_end_title">End</string>
     <string name="various_restrictapp_title">Full restrictions</string>
     <string name="various_restrictapp_summ">Allows to configure battery saver and access to Wi-Fi for system apps</string>
+    <string name="various_native_clear_data_title">Show “Clear all data” instead of “Manage space”</string>
+    <string name="various_native_clear_data_summ">Use the system confirmation in App info and Storage when clearing is allowed. Turning this on does not delete data. Restart Security after changing this setting.</string>
     <string name="various_hide_report_ondetails_title">Hide report button on app details</string>
     <string name="various_disableapp_title">App state control</string>
     <string name="various_disableapp_summ">Allows to disable almost any app from its info page</string>

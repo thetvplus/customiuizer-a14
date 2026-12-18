@@ -936,6 +936,8 @@
     <string name="various_disable_defraud_apps_detect_title">Desactivar detección de apps fraudulentas</string>
     <string name="various_disable_reset_recents_privacy_blur_title">Desactivar el restablecimiento de la lista de desenfoque de privacidad en recientes</string>
     <string name="various_gboardpadding_summ">Solo Gboard. 0 usa el espacio predeterminado. Reinicia el teclado tras los cambios.</string>
+    <string name="various_native_clear_data_title">Mostrar «Borrar todos los datos» en lugar de «Gestionar espacio»</string>
+    <string name="various_native_clear_data_summ">En Información de la aplicación y Almacenamiento, se usará la confirmación del sistema si se permite borrar datos. Activar esta opción no elimina datos. Reinicia Seguridad tras el cambio.</string>
     <string name="various_hide_report_ondetails_title">Ocultar botón de denuncia en los detalles de la app</string>
     <string name="various_installer_purify_title">Purificar el instalador de paquetes</string>
     <string name="various_miuiinstaller_summ">Permitir actualizar apps del sistema</string>

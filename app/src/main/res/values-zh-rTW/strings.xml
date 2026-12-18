@@ -933,6 +933,8 @@
     <string name="various_alarmcompat_summ">讓所選應用程式正確顯示由 HyperOS 時鐘應用設定的下次鬧鐘時間</string>
     <string name="various_disable_defraud_apps_detect_title">停用詐騙應用偵測</string>
     <string name="various_disable_reset_recents_privacy_blur_title">停用最近任務隱私模糊清單的重置</string>
+    <string name="various_native_clear_data_title">用「清除所有資料」取代「管理空間」</string>
+    <string name="various_native_clear_data_summ">在應用程式資訊和儲存空間頁面，對允許清除資料的應用程式顯示系統確認視窗。開啟此選項不會刪除資料。變更後請重新啟動手機管家。</string>
     <string name="various_hide_report_ondetails_title">隱藏應用程式詳情中的檢舉按鈕</string>
     <string name="various_installer_purify_title">淨化套件安裝程式</string>
     <string name="various_miuiinstaller_summ">允許其更新系統應用程式</string>

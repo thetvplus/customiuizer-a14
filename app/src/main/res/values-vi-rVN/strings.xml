@@ -546,6 +546,8 @@
     <string name="various_calluibright_night_end_title">Kết thúc</string>
     <string name="various_restrictapp_title">Đầy đủ giới hạn</string>
     <string name="various_restrictapp_summ">Cho phép cấu hình các chính sách tiết kiệm năng lượng và truy cập Wi-Fi cho các ứng dụng hệ thống</string>
+    <string name="various_native_clear_data_title">Hiện “Xóa tất cả dữ liệu” thay cho “Quản lý dung lượng”</string>
+    <string name="various_native_clear_data_summ">Dùng hộp thoại xác nhận của hệ thống trong phần Thông tin ứng dụng và Bộ nhớ khi được phép xóa dữ liệu. Bật tùy chọn này sẽ không xóa dữ liệu. Hãy khởi động lại ứng dụng Bảo mật sau khi thay đổi.</string>
     <string name="various_hide_report_ondetails_title">Ẩn nút báo cáo về chi tiết ứng dụng</string>
     <string name="various_disableapp_title">Kiểm soát trạng thái ứng dụng</string>
     <string name="various_disableapp_summ">Cho phép tắt bất kỳ ứng dụng nào từ trang tin nhắn ứng dụng</string>

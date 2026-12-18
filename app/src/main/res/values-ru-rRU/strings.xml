@@ -531,6 +531,8 @@
     <string name="various_calluibright_night_end_title">Конец</string>
     <string name="various_restrictapp_title">Полноценные ограничения</string>
     <string name="various_restrictapp_summ">Позволяет настраивать контроль активности и доступ к Wi-Fi для системных приложений</string>
+    <string name="various_native_clear_data_title">Показывать «Очистить все данные» вместо «Управление местом»</string>
+    <string name="various_native_clear_data_summ">В сведениях о приложении и в разделе памяти используется системный диалог подтверждения, если очистка разрешена. Включение настройки не удаляет данные. Перезапустите приложение «Безопасность».</string>
     <string name="various_hide_report_ondetails_title">Скрыть кнопку отчета о подробностях приложения</string>
     <string name="various_disableapp_title">Контроль состояния приложений</string>
     <string name="various_disableapp_summ">Позволяет отключить почти любое приложение с его страницы \"О приложении\"</string>

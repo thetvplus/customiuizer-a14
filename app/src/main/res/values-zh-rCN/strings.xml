@@ -569,6 +569,8 @@
     <string name="various_calluibright_night_summ">晚上的时候不更改亮度</string>
     <string name="various_calluibright_night_start_title">开始</string>
     <string name="various_calluibright_night_end_title">结束</string>
+    <string name="various_native_clear_data_title">用「清除全部数据」替代「管理空间」</string>
+    <string name="various_native_clear_data_summ">在应用详情和存储占用页，对允许清除数据的应用显示系统确认框。开启开关不会删除数据。修改后需重启手机管家。</string>
     <string name="various_hide_report_ondetails_title">隐藏应用信息页面的举报按钮</string>
     <string name="various_disableapp_title">应用状态控制</string>
     <string name="various_disableapp_summ">允许从应用信息页面禁用任何应用</string>

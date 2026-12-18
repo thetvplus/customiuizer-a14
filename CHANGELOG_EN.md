@@ -6,6 +6,7 @@ English | [简体中文](CHANGELOG.md)
 
 ### User changes
 
+- Added an optional switch under App management to replace “Manage space” with “Clear all data”. Restart Security after changing the switch. App info and Storage then use the system confirmation for eligible apps. Turning the switch on does not delete data. Clearing the cache remains a separate action. See [#169](https://github.com/thetvplus/customiuizer-a14/issues/169).
 - Fixed a case where “Disable Xiaomi updater services” stayed on after the original states were lost. Reboot after upgrading the module, then turn off the switch or tap “Open system update”. A valid record restores each service to its previous state. If the record is unavailable, you can review the disabled services and reset them to system defaults. This can undo restrictions set by other tools. Updater data is preserved.
 - A warning now explains that Updater may crash while its services are disabled. After restoring them, check for updates in Updater. There is no need to clear the reminder or reset the app.
 - Hold Power again to turn off Quick flashlight. Waking the screen or disabling the feature only turns off a light started this way. Your raise-to-wake setting stays intact. Double-pressing Volume Down for the flashlight leaves the camera key unchanged.

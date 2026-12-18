@@ -93,6 +93,21 @@ class RemainingFeaturesWiringTest {
     }
 
     @Test
+    fun nativeClearDataIsOptInAndIndependentOfExtraAppInfo() {
+        val prefs = PrefMap().apply { put("various_appdetails", true) }
+        val spec = SecurityCenterFeatures.all(fakePackageReadyParam("com.miui.securitycenter"), prefs)
+            .single { it.id == SecurityCenterNativeClearDataFeatureId }
+        assertEquals("various_native_clear_data", spec.preferenceKey)
+        assertFalse(spec.isEnabled(prefs))
+        prefs.put("various_native_clear_data", true)
+        assertTrue(spec.isEnabled(prefs))
+        val feature = spec.create()
+        assertTrue(feature.isEnabled(prefs))
+        prefs.put("various_native_clear_data", false)
+        assertFalse(feature.isEnabled(prefs))
+    }
+
+    @Test
     fun wallpaperDimmingIsIndependentAndLimitedToTheWallpaperHost() {
         val prefs = PrefMap()
         fun spec(pkg: String) = MediaFeatures.all(fakePackageReadyParam(pkg), prefs)
