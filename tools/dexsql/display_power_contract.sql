@@ -9,6 +9,11 @@ WHERE (class_descriptor='Lcom/android/server/display/DisplayPowerController;'
    OR (class_descriptor='Lcom/android/server/power/PowerManagerService;' AND method_name IN ('getScreenDimDurationLocked','wakePowerGroupLocked'))
    OR (class_descriptor='Lcom/miui/charge/MiuiChargeController;' AND method_name IN ('shouldShowChargeAnim','showChargeAnimation','dismissChargeAnimation'))
    OR (class_descriptor='Lcom/miui/charge/container/MiuiChargeAnimationView;' AND method_name='getAnimationDuration')
+   OR (class_descriptor='Lcom/android/server/BatteryService;' AND method_name IN ('processValuesLocked','sendBatteryChangedIntentLocked'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/policy/NetworkSpeedController;' AND method_name='<init>')
+   OR (class_descriptor='Lcom/android/systemui/statusbar/views/NetworkSpeedView;' AND method_name IN ('setVisibilityByController','setNetworkSpeed'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/phone/StatusBarIconList;' AND method_name='<init>')
+   OR (class_descriptor='Lcom/android/systemui/statusbar/phone/MiuiKeyguardStatusBarView;' AND method_name='miuiOnAttachedToWindow')
 ORDER BY file_id, method_descriptor;
 
 SELECT file_id, field_descriptor, access_flags FROM class_fields
@@ -20,6 +25,11 @@ WHERE (class_descriptor='Lcom/android/server/display/DisplayPowerController;'
                           'mBrighteningLightDebounceConfig','mDarkeningLightDebounceConfig'))
    OR (class_descriptor='Lcom/android/server/power/PowerManagerService;'
        AND field_name IN ('mMaximumScreenDimDurationConfig','mMaximumScreenDimRatioConfig'))
+   OR (class_descriptor='Lcom/android/server/BatteryService;' AND field_name IN ('mLastBatteryVoltage','mLastBatteryTemperature'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/policy/NetworkSpeedController;' AND field_name IN ('mContext','mBgHandler'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/phone/MiuiIconManagerUtils;' AND field_name='RIGHT_BLOCK_LIST')
+   OR (class_descriptor='Lcom/android/systemui/statusbar/phone/StatusBarIconController$IconManager;' AND field_name IN ('mBlockList','mController'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/phone/MiuiKeyguardStatusBarView;' AND field_name='mTintedIconManager')
 ORDER BY file_id, field_descriptor;
 
 -- Decode the update method for ordering. HBM, thermal, dimming and low-power constraints must stay downstream.
@@ -38,6 +48,8 @@ WHERE (method_class='Lcom/android/server/display/DisplayManagerService;' AND met
        AND method_name IN ('updateIsPoweredLocked','updateUserActivitySummaryLocked')
        AND callee_name IN ('getScreenDimDurationLocked','wakePowerGroupLocked'))
    OR (method_class='Landroid/os/PowerManager;' AND method_name='wakeUp' AND callee_name='wakeUp')
+   OR (method_class='Lcom/android/systemui/statusbar/phone/MiuiKeyguardStatusBarView;' AND method_name='miuiOnAttachedToWindow'
+       AND callee_name IN ('clear','addAll','refreshIconGroup','addIconGroup'))
    OR (method_class='Landroid/animation/ValueAnimator;' AND method_name IN ('start','startAnimation')
        AND callee_name IN ('startAnimation','notifyStartListeners','setCurrentPlayTime'))
    OR (callee_class='Lcom/miui/charge/MiuiChargeController;'
@@ -49,4 +61,7 @@ ORDER BY file_id, method, callee;
 SELECT DISTINCT file_id, method, value FROM method_strings
 WHERE (method_class='Lcom/android/server/power/PowerManagerService;' AND value LIKE 'android.server.power:PLUGGED%')
    OR (method_class='Lcom/miui/charge/MiuiChargeController;' AND value LIKE 'com.android.systemui:%CHARGE')
+   -- Decode processValuesLocked to confirm changes in either field trigger this broadcast.
+   OR (method_class='Lcom/android/server/BatteryService;' AND method_name='sendBatteryChangedIntentLocked'
+       AND value IN ('android.intent.action.BATTERY_CHANGED','temperature','voltage'))
 ORDER BY file_id, method, value;

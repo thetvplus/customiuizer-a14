@@ -183,13 +183,15 @@ object SystemDisplayHooks {
     @JvmStatic
     fun NoLightUpOnChargeHook(lpparam: SystemServerStartingParam) {
         installDisplaySnapshot()
-        val wake = XposedHelpers.findMethodExact(
+        checkNotNull(ModuleHelper.hookMethod(wakePowerGroupMethod(lpparam), chargeWakeHook()))
+    }
+
+    internal fun wakePowerGroupMethod(lpparam: SystemServerStartingParam): Method =
+        XposedHelpers.findMethodExact(
             POWER_SERVICE, lpparam.classLoader, "wakePowerGroupLocked",
             "com.android.server.power.PowerGroup", java.lang.Long.TYPE, Integer.TYPE,
             String::class.java, Integer.TYPE, String::class.java, Integer.TYPE
-        )
-        wake.install(Void.TYPE, chargeWakeHook())
-    }
+        ).instanceReturning(Void.TYPE)
 
     internal fun chargeWakeHook() = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {

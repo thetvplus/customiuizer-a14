@@ -8,10 +8,14 @@ English | [简体中文](CHANGELOG.md)
 
 - Fixed a case where “Disable Xiaomi updater services” stayed on after the original states were lost. Reboot after upgrading the module, then turn off the switch or tap “Open system update”. A valid record restores each service to its previous state. If the record is unavailable, you can review the disabled services and reset them to system defaults. This can undo restrictions set by other tools. Updater data is preserved.
 - A warning now explains that Updater may crash while its services are disabled. After restoring them, check for updates in Updater. There is no need to clear the reminder or reset the app.
+- Hold Power again to turn off Quick flashlight. Waking the screen or disabling the feature only turns off a light started this way. Your raise-to-wake setting stays intact. Double-pressing Volume Down for the flashlight leaves the camera key unchanged.
+- Status bar sensors now follow the attached icons, settings and screen state. Re-enabling a reading restores updates, and turning it off preserves the second-row network speed tint. When you only display battery temperature, voltage or both, polling stops if system broadcasts supply the requested values.
+- Fixed icons moved to the left disappearing from the lock screen when the status bar was rebuilt.
 
 ### Engineering notes
 
 - Traced job scheduling at startup and the system service lookup. Recovery checks the current user, system package identity, declared services and disabled states before writing, then verifies the result before removing the record.
+- Checked key dispatch, flashlight control and battery broadcasts in four HyperOS 1 ROMs. Removed the CPU wake lock that Quick flashlight could hold for ten minutes. Battery life impact still needs device measurements.
 
 ## r2612.6 — 2026-12-17
 

@@ -6,6 +6,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.PowerManager
+import android.view.View
+import android.widget.FrameLayout
 import java.time.Duration
 import org.junit.After
 import org.junit.Assert.*
@@ -13,10 +15,13 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.utils.PrefMap
+import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.SystemUIStatusBarHooks
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[34],application=android.app.Application::class)
@@ -27,10 +32,86 @@ class DeviceInfoMonitorLifecycleTest {
     private val monitor=200021
     private val update=100021
 
+    private class Controller(@JvmField val mContext: Context) {
+        @JvmField val mBgHandler = Handler(Looper.getMainLooper())
+    }
+
+    private class Dispatcher {
+        val registered = mutableSetOf<View>()
+        fun addDarkReceiver(view: View) { registered.add(view) }
+        fun removeDarkReceiver(view: View) { registered.remove(view) }
+    }
+
+    @Test fun samplingFollowsTheAttachedReadingAndReusesTheControllerAfterDisable() {
+        val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup()
+        val parent = FrameLayout(activity.get())
+        activity.get().setContentView(parent)
+        val main = shadowOf(Looper.getMainLooper())
+        val prefs = MainModule.mPrefs
+        val saved = prefs.getAll()
+        val key = "system_statusbar_showdevicetemperature"
+        val controller = Controller(context)
+        val icon = FrameLayout(parent.context).apply { setTag(SystemUIStatusBarHooks.textIconTagId, 92) }
+        val network = View(parent.context)
+        val dispatcher = Dispatcher()
+        val loader = requireNotNull(javaClass.classLoader)
+        parent.addView(network)
+        val netTint = CustomTextIconTintRoute.register(network, loader, "network-speed-row2", dispatcher)
+        SystemUIStatusBarHooks.registerStatusbarTextIcon(icon)
+        val tint = CustomTextIconTintRoute.register(icon, loader, "left", dispatcher)
+        try {
+            prefs.put(key, true)
+            prefs.put("system_statusbar_batterytempandcurrent", true)
+            DeviceInfoMonitor.bindController(controller)
+            main.idle()
+            assertNull(field("activeBgHandler").get(null))
+            parent.addView(icon)
+            main.idle()
+            val first = field("activeBgHandler").get(null) as Handler
+            assertTrue(first.hasMessages(monitor))
+            assertFalse((field("config").get(null) as DeviceInfoConfig).showBatteryDetail)
+            call("applyReading", state.activeMainHandlerId, 92, "34°C")
+            assertEquals(View.VISIBLE, icon.visibility)
+            assertTrue(icon in dispatcher.registered)
+            prefs.put(key, false)
+            DeviceInfoMonitor.requestRefresh()
+            main.idle()
+            assertFalse(first.hasMessages(monitor))
+            assertNull(field("activeBgHandler").get(null))
+            assertNull(field("screenReceiver").get(null))
+            assertEquals(View.GONE, icon.visibility)
+            assertEquals(setOf(network), dispatcher.registered)
+            prefs.put(key, true)
+            DeviceInfoMonitor.requestRefresh()
+            main.idle()
+            val second = field("activeBgHandler").get(null) as Handler
+            assertNotSame(first, second)
+            assertTrue(second.hasMessages(monitor))
+            call("applyReading", state.activeMainHandlerId, 92, "35°C")
+            assertTrue(icon in dispatcher.registered)
+            parent.removeView(icon)
+            parent.addView(icon)
+            main.idle()
+            assertSame(second, field("activeBgHandler").get(null))
+            parent.removeView(icon)
+            main.idle()
+            assertNull(field("activeBgHandler").get(null))
+            assertFalse(second.hasMessages(monitor))
+            assertEquals(setOf(network), dispatcher.registered)
+        } finally {
+            tint.release("test-end")
+            netTint.release("test-end")
+            field("controller").set(null, null)
+            prefs.replaceSnapshot(saved)
+            activity.pause().stop().destroy()
+            main.idle()
+        }
+    }
+
     @Before fun setup() {
         call("stopMonitoring")
         configure(true)
-        shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(true)
+        shadowOf(context.getSystemService(PowerManager::class.java)).turnScreenOn(true)
     }
     @After fun cleanup() {
         handlers.forEach { it.removeCallbacksAndMessages(null) }
@@ -106,6 +187,49 @@ class DeviceInfoMonitorLifecycleTest {
         assertTrue(bg.hasMessages(monitor))
     }
 
+    @Test fun batteryTemperatureAndVoltageUseBroadcastsAndPollOnlyWhenValuesAreMissing() {
+        val prefs = PrefMap().apply {
+            put("system_statusbar_showdevicetemperature", true)
+            put("system_statusbar_showdevicetemperature_content", "2")
+            put("system_statusbar_batterytempandcurrent", true)
+            put("system_statusbar_batterytempandcurrent_content", "6")
+        }
+        field("config").set(null, call("buildConfig", prefs))
+        start()
+        val bg = field("activeBgHandler").get(null) as Handler
+        val main = shadowOf(Looper.getMainLooper())
+        fun sample(temp: Int, millivolts: Int?) {
+            receiver().onReceive(context, Intent(Intent.ACTION_BATTERY_CHANGED).apply {
+                putExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, temp)
+                if (millivolts != null) putExtra(android.os.BatteryManager.EXTRA_VOLTAGE, millivolts)
+            })
+        }
+        main.idle()
+        sample(312, 4160)
+        main.idle()
+        assertEquals(true to "4.16V", state.getLastPublished(91))
+        assertEquals(true to "31.2℃", state.getLastPublished(92))
+        assertFalse(bg.hasMessages(monitor))
+        sample(312, 4160)
+        assertFalse(bg.hasMessages(monitor))
+        sample(315, 4160)
+        assertTrue(bg.hasMessages(monitor))
+        main.idle()
+        assertEquals(true to "31.5℃", state.getLastPublished(92))
+        assertFalse(bg.hasMessages(monitor))
+        sample(315, null)
+        main.idle()
+        assertTrue(bg.hasMessages(monitor))
+        receiver().onReceive(context, Intent(Intent.ACTION_SCREEN_OFF))
+        sample(320, 4120)
+        assertFalse(bg.hasMessages(monitor))
+        receiver().onReceive(context, Intent(Intent.ACTION_SCREEN_ON))
+        main.idle()
+        assertEquals(true to "4.12V", state.getLastPublished(91))
+        assertEquals(true to "32.0℃", state.getLastPublished(92))
+        assertFalse(bg.hasMessages(monitor))
+    }
+
     @Test fun latestSampleWinsWhenTheMainHandlerIsBehind() {
         start()
         val bg = field("activeBgHandler").get(null) as Handler
@@ -125,7 +249,7 @@ class DeviceInfoMonitorLifecycleTest {
     }
 
     @Test fun initiallySleepingHostDoesNotScheduleASysfsRead() {
-        shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        shadowOf(context.getSystemService(PowerManager::class.java)).turnScreenOn(false)
         start()
         val bg=field("activeBgHandler").get(null) as Handler
         assertFalse(state.screenOn)

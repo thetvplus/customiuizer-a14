@@ -25,7 +25,7 @@ import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightResources
  * - Single-key: Intent carries the changed storage key only, never a value.
  * - Bulk: Intent carries no values, only a bulk marker.
  * - Only trusted sender (module app) is accepted.
- * - A fixed set of display and automation settings also reads the acknowledged mirror
+ * - A fixed set of display, key and automation settings also reads the acknowledged mirror
  *   through the non-exported, system-only provider when the hook-side cache can stay stale.
  * - system_server never writes back to RemotePreferences (one-way, no feedback loop).
  * - Installed once per process lifetime; no polling and no timers.

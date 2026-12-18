@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
-import android.os.PowerManager
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import miui.util.HapticFeedbackUtil
@@ -22,9 +21,6 @@ import java.util.concurrent.ConcurrentHashMap
  * is empty apart from the resource-id cache that getResId needs.
  */
 object HookUtils {
-
-    @JvmField
-    var mWakeLock: PowerManager.WakeLock? = null
 
     @JvmStatic
     fun getNextStockAlarmTime(context: Context): Long {

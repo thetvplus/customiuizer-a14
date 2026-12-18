@@ -130,6 +130,8 @@ internal class DeviceInfoMonitorState {
         return true
     }
 
+    fun isVisible(type: Int): Boolean = (if (type == 91) lastBattery else lastTemp).get()?.show == true
+
     /**
      * Last published state for diagnostics. Returns the current pair of
      * `(show, text)` for [type].

@@ -83,7 +83,7 @@ object DeviceInfoFormatter {
                 formatMonitorTwoDecimals(value / 1000f) + if (hideElectrical) "" else "A"
             } else value.toString() + if (hideElectrical) "" else "mA"
         }
-        fun voltageText(): String? = voltage?.let { formatMonitorTwoDecimals(it) + if (hideElectrical) "" else "V" }
+        fun voltageText(): String? = voltage?.let { formatVoltage(cfg, it) }
         fun powerText(): String? = if (voltage != null && current != null) {
             formatMonitorTwoDecimals(kotlin.math.abs(voltage * current) / 1000) + if (hideElectrical) "" else "W"
         } else null
@@ -99,6 +99,12 @@ object DeviceInfoFormatter {
             else -> currentText().orEmpty()
         }
     }
+
+    internal fun formatVoltage(cfg: DeviceInfoConfig, volts: Float) =
+        formatMonitorTwoDecimals(volts) + if (cfg.batteryHideUnit == 1 || cfg.batteryHideUnit == 3) "" else "V"
+
+    internal fun formatBatteryTemperature(cfg: DeviceInfoConfig, tenths: Int) =
+        formatMonitorOneDecimal(tenths / 10f) + if (cfg.deviceTempHideUnit) "" else "\u2103"
 
     /**
      * Preference `system_statusbar_showdevicetemperature_content` / `onoff_val`:
@@ -121,7 +127,7 @@ object DeviceInfoFormatter {
         val tempUnit = if (cfg.deviceTempHideUnit) "" else "\u2103"
         val splitChar = if (cfg.deviceTempSingleRow) " " else "\n"
         val batteryPart = if (needsBatteryTemperature(cfg.deviceTempContentOpt)) props?.getProperty("POWER_SUPPLY_TEMP")?.trim()?.toIntOrNull()?.let {
-            formatMonitorOneDecimal(it / 10f) + tempUnit
+            formatBatteryTemperature(cfg, it)
         } else null
         val cpuPart = if (needsCpuTemperature(cfg.deviceTempContentOpt)) cpuProps?.trim()?.toIntOrNull()?.let {
             formatMonitorOneDecimal(it / 1000f) + tempUnit

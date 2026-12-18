@@ -23,6 +23,7 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.util.Properties
 import java.lang.reflect.Field
+import java.lang.ref.WeakReference
 
 /**
  * Battery / device-temperature status bar text icon monitor.
@@ -64,6 +65,7 @@ object DeviceInfoMonitor {
     private var config: DeviceInfoConfig? = null
 
     private var activeContext: Context? = null
+    private var controller: WeakReference<Any>? = null
     private var activeMainHandler: Handler? = null
     private var activeBgHandler: Handler? = null
     private var screenReceiver: BroadcastReceiver? = null
@@ -77,7 +79,7 @@ object DeviceInfoMonitor {
                 key.startsWith("system_statusbar_batterytempandcurrent") ||
                 key.startsWith("system_statusbar_showdevicetemperature")
             ) {
-                onConfigMayHaveChanged()
+                requestRefresh()
             }
         }
     }
@@ -139,6 +141,8 @@ object DeviceInfoMonitor {
 
     internal fun lastPublishedIcon(type: Int): Pair<Boolean, String> = monitorState.getLastPublished(type)
 
+    internal fun isReadingVisible(type: Int) = monitorState.isVisible(type)
+
     private fun buildConfig(mPrefs: PrefMap): DeviceInfoConfig {
         val dualRows = mPrefs.getBoolean("system_statusbar_dualrows")
         return DeviceInfoConfig(
@@ -159,17 +163,52 @@ object DeviceInfoMonitor {
         )
     }
 
+    // The controller can predate its views or outlive all of them. Collapse a row rebuild
+    // into one check against the attached views, after all attach/detach callbacks finish.
+    private val refresh = Runnable { ModuleHelper.guarded { onConfigMayHaveChanged() } }
+
+    internal fun requestRefresh() {
+        val main = SystemUIStatusBarHooks.statusBarMainHandler
+        if (!main.hasCallbacks(refresh)) main.post(refresh)
+    }
+
+    internal fun bindController(owner: Any) {
+        val main = SystemUIStatusBarHooks.statusBarMainHandler
+        if (Looper.myLooper() !== main.looper) {
+            main.post { ModuleHelper.guarded { bindController(owner) } }
+            return
+        }
+        if (controller?.get() === owner) return
+        controller = WeakReference(owner)
+        if (activeBgHandler != null) stopMonitoring()
+        requestRefresh()
+    }
+
     private fun onConfigMayHaveChanged() {
+        val source = controller ?: return
+        val owner = source.get() ?: return stopMonitoring()
         val mPrefs = MainModule.mPrefs ?: return
-        val newConfig = buildConfig(mPrefs)
+        val requested = buildConfig(mPrefs)
+        val newConfig = requested.copy(
+            showBatteryDetail = requested.showBatteryDetail && SystemUIStatusBarHooks.hasStatusbarTextIcon(91),
+            showDeviceTemp = requested.showDeviceTemp && SystemUIStatusBarHooks.hasStatusbarTextIcon(92),
+        )
         synchronized(monitorLock) {
-            if (config == newConfig) return
+            if (config == newConfig && activeBgHandler != null) return
             config = newConfig
-            clearPendingReadingsLocked()
             if (!newConfig.hasDeviceInfoWork) {
-                stopMonitoring()
+                if (activeBgHandler != null) stopMonitoring()
                 return
             }
+            if (activeBgHandler == null) {
+                val context = XposedHelpers.getObjectField(owner, "mContext") as Context
+                val handler = XposedHelpers.getObjectField(owner, "mBgHandler") as Handler
+                startMonitoring(context, handler.looper)
+                return
+            }
+            clearPendingReadingsLocked()
+            if (!newConfig.showBatteryDetail) hideReading(91)
+            if (!newConfig.showDeviceTemp) hideReading(92)
             requestImmediateTickLocked()
         }
     }
@@ -345,9 +384,7 @@ object DeviceInfoMonitor {
         hookNetworkSpeedConstructor(lpparam.classLoader, object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
                 if (callback.getThrowable() != null) return
-                val context = callback.getArg(0) as Context
-                val looper = callback.getArg(1) as Looper
-                startMonitoring(context, looper)
+                bindController(callback.getThisObject() ?: return)
             }
         })
     }
@@ -426,9 +463,10 @@ object DeviceInfoMonitor {
                     if (screenReceiver !== this) return@guarded
                     when (intent.action) {
                         Intent.ACTION_BATTERY_CHANGED -> {
-                            val wasCharging = charging(batteryBroadcast)
+                            val previous = batteryBroadcast
                             batteryBroadcast = intent
-                            if (config?.let { it.showBatteryDetail && it.batteryInCharge } == true && wasCharging != charging(intent)) {
+                            val cfg = config ?: return@guarded
+                            if (monitorState.screenOn && cfg.readingsChanged(previous, intent)) {
                                 requestImmediateTickLocked()
                             }
                         }
@@ -472,6 +510,8 @@ object DeviceInfoMonitor {
 
     private fun stopMonitoring() {
         synchronized(monitorLock) {
+            hideReading(91)
+            hideReading(92)
             monitorState.stop()
             monitorState.resetFailCount()
             activeBgHandler?.removeMessages(MONITOR_MESSAGE)
@@ -481,9 +521,12 @@ object DeviceInfoMonitor {
                 activeMainHandler = null
                 activeBgHandler = null
                 activeContext = null
-                CustomTextIconTintRoute.releaseAll()
             }
         }
+    }
+
+    private fun hideReading(type: Int) {
+        if (monitorState.isVisible(type)) applyReading(monitorState.activeMainHandlerId, type, "")
     }
 
     /**
@@ -525,8 +568,9 @@ object DeviceInfoMonitor {
     private fun applyReading(handlerId: Long, type: Int, text: String) {
         val show = text.isNotEmpty()
         if (!monitorState.shouldPublish(handlerId, type, show, text)) return
+        val visibilityChanged = monitorState.isVisible(type) != show
         monitorState.commitPublished(handlerId, type, show, text)
-        SystemUIStatusBarHooks.updateStatusbarTextIcons(type, show, text)
+        SystemUIStatusBarHooks.updateStatusbarTextIcons(type, show, text, visibilityChanged)
     }
 
     private fun clearPendingReadingsLocked() {
@@ -538,8 +582,7 @@ object DeviceInfoMonitor {
         synchronized(monitorLock) {
             val cfg = config ?: return
             if (!monitorState.screenOn || !monitorState.isActiveBg(handlerId)) return
-            // Charging transitions already request an immediate tick, including the final hide.
-            if (!cfg.showDeviceTemp && !cfg.showsBattery(batteryBroadcast)) return
+            if (!cfg.needsPolling(batteryBroadcast)) return
             val handler = activeBgHandler ?: return
             // A refresh queued during this read wins. Do not delay it or start
             // another recurring chain when the old tick's finally block runs.
@@ -552,6 +595,25 @@ object DeviceInfoMonitor {
     private fun DeviceInfoConfig.showsBattery(battery: Intent?): Boolean =
         showBatteryDetail && (!batteryInCharge || charging(battery))
 
+    private fun Intent?.temperature() = this?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+
+    private fun Intent?.millivolts() = this?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
+        ?.takeIf { it in 1..Int.MAX_VALUE / 1000 } ?: 0
+
+    // BatteryService compares both fields before publishing BATTERY_CHANGED. Only current,
+    // CPU temperature and missing broadcast values require our own sampling interval.
+    private fun DeviceInfoConfig.needsPolling(battery: Intent?): Boolean =
+        (showDeviceTemp && (deviceTempContentOpt != 2 || battery.temperature() == Int.MIN_VALUE)) ||
+            (showsBattery(battery) && (batteryContentOpt != 6 || battery.millivolts() == 0))
+
+    private fun DeviceInfoConfig.readingsChanged(old: Intent?, new: Intent): Boolean {
+        val battery = showsBattery(new)
+        if (battery != showsBattery(old)) return true
+        if ((showDeviceTemp && deviceTempContentOpt != 2) || (battery && batteryContentOpt != 6)) return false
+        return (showDeviceTemp && old.temperature() != new.temperature()) ||
+            (battery && old.millivolts() != new.millivolts())
+    }
+
     private fun readDeviceData(mContext: Context, cfg: DeviceInfoConfig, handlerId: Long): DeviceData? {
         if (!monitorState.isActiveBg(handlerId)) return null
 
@@ -562,6 +624,10 @@ object DeviceInfoMonitor {
         val needCpuTemp = shouldShowTemp && DeviceInfoFormatter.needsCpuTemperature(cfg.deviceTempContentOpt)
 
         if (!shouldShowBattery && !shouldShowTemp) return DeviceData("", "")
+        if (!cfg.needsPolling(battery)) return DeviceData(
+            if (shouldShowBattery) DeviceInfoFormatter.formatVoltage(cfg, battery.millivolts() / 1000f) else "",
+            if (shouldShowTemp) DeviceInfoFormatter.formatBatteryTemperature(cfg, battery.temperature()) else "",
+        )
 
         val props = if (shouldShowBattery || needBatteryTemp) {
             readBatteryProps(mContext, battery, cfg, shouldShowBattery, needBatteryTemp)
@@ -596,14 +662,12 @@ object DeviceInfoMonitor {
         }
         if (showBattery && content in 2..7 && content != 3) {
             fill("POWER_SUPPLY_VOLTAGE_NOW", valid = { it > 0 }) {
-                battery?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
-                    ?.takeIf { it in 1..Int.MAX_VALUE / 1000 }?.times(1000)
+                battery.millivolts().takeIf { it > 0 }?.times(1000)
             }
         }
         if (needDeviceTemp || showBattery && (content == 1 || content == 4)) {
             fill("POWER_SUPPLY_TEMP") {
-                battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
-                    ?.takeUnless { it == Int.MIN_VALUE }
+                battery.temperature().takeUnless { it == Int.MIN_VALUE }
             }
         }
         return props.takeUnless { it.isEmpty }

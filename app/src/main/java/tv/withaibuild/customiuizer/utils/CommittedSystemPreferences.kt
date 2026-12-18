@@ -11,7 +11,17 @@ internal object CommittedSystemPreferences {
     private const val WIFI = "pref_key_system_wifiauto_"
     private const val LOCATION = "pref_key_" + LocationAutomationOptions.PREFIX
     private const val CHARGE_WAKE = "pref_key_system_nolightuponcharges"
+    private const val MEDIA_UP = "pref_key_controls_volumemedia_up"
+    private const val MEDIA_DOWN = "pref_key_controls_volumemedia_down"
+    private fun numericChoice(key: String) = key == CHARGE_WAKE || key == MEDIA_UP || key == MEDIA_DOWN
+
     private val defaults: Map<String, Any> = buildMap {
+        put("pref_key_controls_powerflash", false)
+        put("pref_key_controls_powerflash_delay", false)
+        put("pref_key_controls_powerdt_action", 1)
+        put("pref_key_controls_volumedowndt_torch", false)
+        put(MEDIA_UP, "0")
+        put(MEDIA_DOWN, "0")
         for (name in listOf("rotation", "volume", "brightness", "block")) {
             put(APP + name, false)
             put(APP + name + "_apps", emptySet<String>())
@@ -54,8 +64,8 @@ internal object CommittedSystemPreferences {
                     is String -> try {
                         remote.getString(name, default) ?: default
                     } catch (e: ClassCastException) {
-                        if (name != CHARGE_WAKE) throw e
-                        remote.getInt(name, 1)
+                        if (!numericChoice(name)) throw e
+                        remote.getInt(name, default.toInt())
                     }
                     else -> remote.getStringSet(name, emptySet()) ?: emptySet<String>()
                 }
@@ -63,8 +73,8 @@ internal object CommittedSystemPreferences {
                     is Boolean -> putBoolean(name, value as Boolean)
                     is Int -> putInt(name, value as Int)
                     is String -> {
-                        // Match PrefMap.getStringAsInt for older numeric charge options, including bulk restores.
-                        val text = if (name == CHARGE_WAKE && value is Number) value.toInt().toString() else value as String
+                        // Match PrefMap.getStringAsInt for numeric choices, including bulk restores.
+                        val text = if (value is Number && numericChoice(name)) value.toInt().toString() else value as String
                         putString(name, text.take(if (name == APP + "brightness_values") AppBehaviorPolicy.MAX_LEVEL_CHARS else 65537))
                     }
                     else -> {

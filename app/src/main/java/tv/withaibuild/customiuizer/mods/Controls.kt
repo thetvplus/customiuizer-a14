@@ -1,10 +1,9 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
+import android.database.ContentObserver
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
@@ -39,9 +38,11 @@ import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.Helpers
 import java.lang.reflect.Field
+import java.lang.reflect.Modifier
 import tv.withaibuild.customiuizer.utils.HookUtils
 
 object Controls {
@@ -49,15 +50,15 @@ object Controls {
     private const val NAV_BAR_DARK_STATE_FIELD = "custo_nav_bar_buttons_dark"
 
     @Volatile private var isPowerPressed = false
-    private var isPowerLongPressed = false
     @Volatile private var isVolumePressed = false
     @Volatile private var isVolumeLongPressed = false
     private val powerLongPress = tv.withaibuild.customiuizer.mods.utils.OwnedHandlerCallback()
     @Volatile private var powerPress: KeyPressToken? = null
     @Volatile private var isWaitingForVolumeLongPressed = false
-    private var wasRaise2WakeEnabled = false
+    @Volatile private var quickTorch: QuickTorch? = null
 
     internal data class ControlsSnapshot(
+        val powerFlash: Boolean = false,
         val powerFlashDelay: Boolean = false,
         val volumeMediaUp: Int = 0,
         val volumeMediaDown: Int = 0,
@@ -86,6 +87,7 @@ object Controls {
     private var controlsObserverRegistered = false
 
     private val CONTROLS_PREF_KEYS = setOf(
+        "controls_powerflash",
         "controls_powerflash_delay",
         "controls_volumemedia_up",
         "controls_volumemedia_down",
@@ -110,7 +112,9 @@ object Controls {
 
     internal fun refreshControlsSnapshot() {
         val prefs = MainModule.mPrefs
+        val previous = controlsConfig
         controlsConfig = ControlsSnapshot(
+            powerFlash = prefs.getBoolean("controls_powerflash"),
             powerFlashDelay = prefs.getBoolean("controls_powerflash_delay"),
             volumeMediaUp = prefs.getStringAsInt("controls_volumemedia_up", 0),
             volumeMediaDown = prefs.getStringAsInt("controls_volumemedia_down", 0),
@@ -132,6 +136,7 @@ object Controls {
             volumeDownDtTorch = prefs.getBoolean("controls_volumedowndt_torch"),
             powerDtAction = prefs.getInt("controls_powerdt_action", 1),
         )
+        if (previous.powerFlash && !controlsConfig.powerFlash) cancelQuickTorch()
     }
 
     @JvmStatic
@@ -157,134 +162,171 @@ object Controls {
         }
     }
 
-    private fun isTorchEnabled(mContext: Context): Boolean {
-        return Settings.Global.getInt(mContext.contentResolver, "torch_state", 0) != 0
-    }
+    private const val TORCH_STATE = "torch_state"
 
-    private fun setTorch(context: Context, state: Boolean) {
-        if (state) {
-            val wakeup = Settings.System.getInt(context.contentResolver, "pick_up_gesture_wakeup_mode", 0)
-            wasRaise2WakeEnabled = wakeup == 1
-            if (wasRaise2WakeEnabled) Settings.System.putInt(context.contentResolver, "pick_up_gesture_wakeup_mode", 0)
+    /** Only a light started here belongs to the power key. SystemUI owns the hardware. */
+    private class QuickTorch(private val context: Context, private val handler: Handler) : ContentObserver(handler), Runnable {
+        private val resolver = context.contentResolver
+        @Volatile var lit = false
+            private set
+
+        private fun send(enabled: Boolean) {
+            context.sendBroadcast(Intent("miui.intent.action.TOGGLE_TORCH")
+                .setPackage("com.android.systemui")
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                .putExtra("miui.intent.extra.IS_ENABLE", enabled))
         }
-        val intent = Intent("miui.intent.action.TOGGLE_TORCH")
-        intent.putExtra("miui.intent.extra.IS_ENABLE", state)
-        context.sendBroadcast(intent)
-    }
 
-    private val mScreenOnReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = ModuleHelper.guarded {
-            cancelPowerPress()
-            if (isTorchEnabled(context)) setTorch(context, false)
-            if (HookUtils.mWakeLock != null && HookUtils.mWakeLock!!.isHeld) HookUtils.mWakeLock!!.release()
-            if (wasRaise2WakeEnabled) {
-                wasRaise2WakeEnabled = false
-                Settings.System.putInt(context.contentResolver, "pick_up_gesture_wakeup_mode", 1)
+        fun start(power: PowerManager) {
+            if (Settings.Global.getInt(resolver, TORCH_STATE, 0) != 0) return
+            resolver.registerContentObserver(Settings.Global.getUriFor(TORCH_STATE), false, this)
+            quickTorch = this
+            var requested = false
+            try {
+                if (!controlsConfig.powerFlash || power.isInteractive) return
+                // A denied camera request may never publish a state change.
+                if (!handler.postDelayed(this, 5_000L)) return
+                send(true)
+                requested = true
+            } finally {
+                if (!requested) finish(false)
             }
+        }
+
+        override fun onChange(selfChange: Boolean) = run()
+
+        override fun run() {
+            if (quickTorch !== this) return
+            handler.removeCallbacks(this)
+            lit = ModuleHelper.guarded(false) { Settings.Global.getInt(resolver, TORCH_STATE, 0) == 1 }
+            if (!lit) finish(false)
+        }
+
+        // Wake and preference callbacks can arrive on other threads. Serialize with start and onChange.
+        fun requestStop() {
+            handler.post { finish(true) }
+        }
+
+        fun finish(turnOff: Boolean) {
+            if (quickTorch !== this) return
+            quickTorch = null
+            handler.removeCallbacks(this)
+            ModuleHelper.guarded { resolver.unregisterContentObserver(this) }
+            if (turnOff) ModuleHelper.guarded { send(false) }
         }
     }
 
     @JvmStatic
     fun PowerKeyHook(lpparam: SystemServerStartingParam) {
         installControlsSnapshot()
-        ModuleHelper.hookAllMethods("com.android.server.policy.PhoneWindowManager", lpparam.classLoader, "init", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
-                    val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
-                    ModuleHelper.registerModuleReceiver(mContext, "torchScreenOnReceiver", mScreenOnReceiver, IntentFilter(Intent.ACTION_SCREEN_ON), Context.RECEIVER_NOT_EXPORTED)
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+        val loader = lpparam.classLoader
+        val policy = XposedHelpers.findClass("com.android.server.policy.MiuiPhoneWindowManager", loader)
+        val access = checkNotNull(KeyPolicyAccess.resolve(policy, volume = false))
+        val waking = XposedHelpers.findMethodExact("com.android.server.policy.BaseMiuiPhoneWindowManager",
+            loader, "startedWakingUp", Integer.TYPE, Integer.TYPE)
+        check(waking.returnType == Void.TYPE && !Modifier.isStatic(waking.modifiers))
+        val result = PreparedHookBatch().install(listOf(
+            waking to powerWakingHook(),
+            SystemDisplayHooks.wakePowerGroupMethod(lpparam) to pickupWakeHook(),
+            access.intercept to powerKeyHook(access),
+        ))
+        check(result.isActive)
+    }
 
-        ModuleHelper.findAndHookMethod("com.android.server.policy.MiuiPhoneWindowManager", lpparam.classLoader, "interceptKeyBeforeQueueing", KeyEvent::class.java, Int::class.javaPrimitiveType, powerKeyHook())
+    // KeyguardSensorInjector uses wakeUp(time, "com.android.systemui:PICK_UP").
+    // Leave the user's persistent lift-to-wake preference and every other wake reason alone.
+    internal fun pickupWakeHook() = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            if (quickTorch?.lit == true && controlsConfig.powerFlash && chain.getArg(2) == 0 &&
+                chain.getArg(3) == "com.android.systemui:PICK_UP" && chain.getArg(5) == "com.android.systemui") return null
+            return chain.proceed()
+        }
+    }
+
+    internal fun powerWakingHook() = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            if ((powerPress != null || quickTorch != null) && chain.getArg(0) == 0) {
+                ModuleHelper.guarded { cancelQuickTorch() }
+            }
+            return result
+        }
+    }
+
+    private fun cancelQuickTorch() {
+        cancelPowerPress()
+        quickTorch?.requestStop()
     }
 
     private fun cancelPowerPress() {
         powerLongPress.cancel()
         powerPress = null
         isPowerPressed = false
-        isPowerLongPressed = false
     }
 
-    internal fun powerKeyHook() = object : MethodHook() {
+    internal fun powerKeyHook(access: KeyPolicyAccess) = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
+            val config = controlsConfig
+            if (!config.powerFlash) return chain.proceed()
             val event = chain.getArg(0) as KeyEvent
-            if (event.keyCode != KeyEvent.KEYCODE_POWER ||
-                event.flags and KeyEvent.FLAG_VIRTUAL_HARD_KEY != 0 || event.flags and KeyEvent.FLAG_FROM_SYSTEM == 0)
+            if (event.keyCode != KeyEvent.KEYCODE_POWER) {
+                // The media hook may not be installed. Let it see the chord first if it is.
+                if (!isPowerPressed || event.action != KeyEvent.ACTION_DOWN ||
+                    (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) ||
+                    event.flags and KeyEvent.FLAG_VIRTUAL_HARD_KEY != 0 || event.flags and KeyEvent.FLAG_FROM_SYSTEM == 0)
+                    return chain.proceed()
+                val press = powerPress
+                try {
+                    return chain.proceed()
+                } finally {
+                    if (press != null && powerPress === press) cancelPowerPress()
+                }
+            }
+            if (event.flags and KeyEvent.FLAG_VIRTUAL_HARD_KEY != 0 || event.flags and KeyEvent.FLAG_FROM_SYSTEM == 0)
                 return chain.proceed()
-            // Keep native execution outside the module boundary: native failures
-            // retain their identity, and fallback cannot call the original twice.
             val consumed = try { run {
                 if (isVolumePressed) { cancelPowerPress(); return@run false }
                 val policy = chain.thisObject
-                val context = XposedHelpers.getObjectField(policy, "mContext") as Context
-                val power = XposedHelpers.getObjectField(policy, "mPowerManager") as PowerManager
+                val power = access.power.get(policy) as PowerManager
                 if (power.isInteractive) { cancelPowerPress(); return@run false }
                 if (event.action == KeyEvent.ACTION_DOWN) {
-                    val current = powerPress
-                    if (current?.matches(event) == true) return@run true
-                    if (event.repeatCount != 0) return@run false
+                    if (powerPress?.matches(event) == true) return@run true
+                    if (event.repeatCount != 0 || event.isCanceled) return@run false
                     cancelPowerPress()
-                    val handler = XposedHelpers.getObjectField(policy, "mHandler") as Handler
+                    val context = access.context.get(policy) as Context
+                    val handler = access.handler.get(policy) as Handler
                     val press = KeyPressToken(event.keyCode, event.deviceId, event.downTime)
                     powerPress = press
                     isPowerPressed = true
-                    val delay = (if (controlsConfig.powerFlashDelay) ViewConfiguration.getLongPressTimeout() * 3
-                        else ViewConfiguration.getLongPressTimeout()) + 500
+                    val delay = ViewConfiguration.getLongPressTimeout() * (if (config.powerFlashDelay) 3 else 1) + 500L
                     val task = object : Runnable {
                         override fun run() {
-                            if (!powerLongPress.take(this)) return
-                            try { ModuleHelper.guarded {
-                                if (powerPress !== press || !isPowerPressed || isVolumePressed || power.isInteractive) return@guarded
-                                isPowerLongPressed = true
-                                val wakeLock = HookUtils.mWakeLock
-                                    ?: power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "miuizer:flashlight")
-                                        .also { HookUtils.mWakeLock = it }
-                                if (!isTorchEnabled(context) || !wakeLock.isHeld) {
-                                    setTorch(context, true)
-                                    if (!wakeLock.isHeld) wakeLock.acquire(600000L)
-                                } else {
-                                    setTorch(context, true)
-                                    if (wakeLock.isHeld) wakeLock.release()
-                                }
-                            } } finally {
-                                if (powerPress === press) isPowerPressed = false
+                            if (!powerLongPress.take(this) || powerPress !== press) return
+                            isPowerPressed = false
+                            ModuleHelper.guarded {
+                                if (!controlsConfig.powerFlash || isVolumePressed || power.isInteractive) return@guarded
+                                val active = quickTorch
+                                if (active == null) QuickTorch(context, handler).start(power) else active.finish(true)
                             }
                         }
                     }
-                    if (!powerLongPress.post(handler, task, delay.toLong())) { cancelPowerPress(); return@run false }
+                    if (!powerLongPress.post(handler, task, delay)) { cancelPowerPress(); return@run false }
                     return@run true
                 }
                 if (event.action == KeyEvent.ACTION_UP && powerPress?.matches(event) == true) {
-                    val shortPress = isPowerPressed && !isPowerLongPressed
+                    val shortPress = isPowerPressed
                     cancelPowerPress()
                     if (event.isCanceled) return@run true
                     if (shortPress) {
-                        if (isTorchEnabled(context)) setTorch(context, false)
-                        HookUtils.mWakeLock?.let { if (it.isHeld) it.release() }
+                        quickTorch?.requestStop()
                         XposedHelpers.callMethod(power, "wakeUp", SystemClock.uptimeMillis())
                         return@run true
-                    }
-                    if (wasRaise2WakeEnabled && !isTorchEnabled(context)) {
-                        wasRaise2WakeEnabled = false
-                        Settings.System.putInt(context.contentResolver, "pick_up_gesture_wakeup_mode", 1)
                     }
                 }
                 false
             } } catch (error: Throwable) {
                 cancelPowerPress()
+                FatalErrors.unwrapAndRethrowIfFatal(error)
                 XposedHelpers.log(error)
                 false
             }
@@ -297,7 +339,7 @@ object Controls {
         installControlsSnapshot()
         val owner = XposedHelpers.findClassIfExists("com.android.server.policy.MiuiPhoneWindowManager", lpparam.classLoader)
             ?: return unsupportedControlsContract("VolumeMediaButtonsHook")
-        val access = VolumePolicyAccess.resolve(owner) ?: return unsupportedControlsContract("VolumeMediaButtonsHook")
+        val access = KeyPolicyAccess.resolve(owner, volume = true) ?: return unsupportedControlsContract("VolumeMediaButtonsHook")
         ModuleHelper.hookMethod(access.intercept, volumeMediaButtonsHook(access))
     }
 
@@ -311,7 +353,8 @@ object Controls {
 
     // The callback runs only in PhoneWindowManager, using the system process permissions.
     @SuppressLint("MissingPermission")
-    internal fun volumeMediaButtonsHook(access: VolumePolicyAccess) = object : MethodHook() {
+    internal fun volumeMediaButtonsHook(access: KeyPolicyAccess) = object : MethodHook() {
+        private val wakeLock = requireNotNull(access.wakeLock)
         private val longPress = tv.withaibuild.customiuizer.mods.utils.OwnedHandlerCallback()
         @Volatile private var owned: KeyPressToken? = null
         private fun owns(event: KeyEvent) = owned?.matches(event) == true
@@ -368,7 +411,7 @@ object Controls {
                 }
                 if (action == KeyEvent.ACTION_DOWN) {
                     val volumeHandler = access.handler.get(thisObject) as? Handler ?: return chain.proceed()
-                    if (access.wakeLock.get(thisObject) !is WakeLock) return chain.proceed()
+                    if (wakeLock.get(thisObject) !is WakeLock) return chain.proceed()
                     val press = KeyPressToken(keycode, keyEvent.deviceId, keyEvent.downTime)
                     owned = press
                     isVolumePressed = true
@@ -428,7 +471,7 @@ object Controls {
                     if (!isVolumeLongPressed && !keyEvent.isCanceled) {
                         val am = mContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                         val tm = mContext.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-                        val mBroadcastWakeLock = access.wakeLock.get(thisObject) as? WakeLock ?: return 0
+                        val mBroadcastWakeLock = wakeLock.get(thisObject) as? WakeLock ?: return 0
                         var k = AudioManager.ADJUST_RAISE
                         if (keycode != KeyEvent.KEYCODE_VOLUME_UP) k = AudioManager.ADJUST_LOWER
                         mBroadcastWakeLock.acquire(5000L)
@@ -1146,45 +1189,42 @@ object Controls {
     @JvmStatic
     fun PowerDoubleTapActionHook(lpparam: SystemServerStartingParam) {
         installControlsSnapshot()
-        val doubleTapResons = arrayOf("double_click_power", "power_double_tap", "double_click_power_key")
-        ModuleHelper.findAndHookMethod("com.miui.server.input.util.ShortCutActionsUtils", lpparam.classLoader, "triggerFunction", String::class.java, String::class.java, Bundle::class.java, Boolean::class.javaPrimitiveType, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val args = XposedHelpers.getArgsArray(chain)
-                try {
-                    val thisObject = chain.thisObject
+        val loader = lpparam.classLoader
+        val owner = XposedHelpers.findClass("com.miui.server.input.util.ShortCutActionsUtils", loader)
+        val trigger = XposedHelpers.findMethodExact(owner, "triggerFunction",
+            String::class.java, String::class.java, Bundle::class.java, Boolean::class.javaPrimitiveType)
+        val context = XposedHelpers.findField(owner, "mContext")
+        check(trigger.returnType == java.lang.Boolean.TYPE && !Modifier.isStatic(trigger.modifiers))
+        check(Context::class.java.isAssignableFrom(context.type) && !Modifier.isStatic(context.modifiers))
+        checkNotNull(ModuleHelper.hookMethod(trigger, shortcutTriggerHook(context)))
 
-                    val dtFromVolumeDownNow = controlsConfig.volumeDownDtTorch
-                    if (dtFromVolumeDownNow && args[1] as String == "double_click_volume_down") {
-                        args[0] = "turn_on_torch"
-                    } else if (controlsConfig.powerDtAction > 1 && doubleTapResons.contains(args[1] as String)) {
-                        val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
-                        GlobalActions.handleAction(mContext, "controls_powerdt", true)
-                        skipped = true; result = true; throwable = null
-                    }
-
-                    if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
+        // Only allow the volume rule after its command can be redirected. The shared function
+        // resolver also serves CameraKeyRule, which must keep the native mapping.
+        ModuleHelper.findAndHookMethod("com.android.server.input.shortcut.singlekeyrule.VolumeDownKeyRule", loader,
+            "isEnableLaunchCamera", object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    return if (controlsConfig.volumeDownDtTorch) true else chain.proceed()
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+            })
+    }
 
-        ModuleHelper.findAndHookMethod("com.android.server.policy.MiuiShortcutTriggerHelper", lpparam.classLoader, "getDoubleVolumeDownKeyFunction", String::class.java, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                return if (controlsConfig.volumeDownDtTorch) "launch_camera" else chain.proceed()
+    internal fun shortcutTriggerHook(context: Field) = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val config = controlsConfig
+            if (!config.volumeDownDtTorch && config.powerDtAction <= 1) return chain.proceed()
+            when (val reason = chain.getArg(1)) {
+                "double_click_volume_down" -> if (config.volumeDownDtTorch && chain.getArg(0) != "turn_on_torch") {
+                    return chain.proceed(arrayOf("turn_on_torch", reason, chain.getArg(2), chain.getArg(3)))
+                }
+                "double_click_power", "power_double_tap", "double_click_power_key" -> if (config.powerDtAction > 1) {
+                    val target = ModuleHelper.guarded<Context?>(null) { context.get(chain.thisObject) as? Context }
+                        ?: return chain.proceed()
+                    ModuleHelper.guarded { GlobalActions.handleResolvedAction(target, "controls_powerdt", config.powerDtAction, true) }
+                    return true
+                }
             }
-        })
-        ModuleHelper.findAndHookMethod("com.android.server.input.shortcut.singlekeyrule.VolumeDownKeyRule", lpparam.classLoader, "isEnableLaunchCamera", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                return if (controlsConfig.volumeDownDtTorch) true else chain.proceed()
-            }
-        })
+            return chain.proceed()
+        }
     }
 
     @JvmStatic

@@ -18,14 +18,18 @@ class CustomTextIconTintRouteTest {
     private val context = object : Application() {}
     private val classLoader = FakeView::class.java.classLoader!!
 
+    private fun disposeRegistrations() {
+        CustomTextIconTintRoute.registrations.toList().forEach { it.handle.release("test-end") }
+    }
+
     @Before
     fun setUp() {
-        CustomTextIconTintRoute.releaseAll()
+        disposeRegistrations()
     }
 
     @After
     fun tearDown() {
-        CustomTextIconTintRoute.releaseAll()
+        disposeRegistrations()
     }
 
     @Test
@@ -138,7 +142,7 @@ class CustomTextIconTintRouteTest {
     }
 
     @Test
-    fun releaseAllDisposesAllRegistrations() {
+    fun disposingBothRegistrationsRemovesTheirListeners() {
         val dispatcher = FakeDarkIconDispatcher()
         val view1 = FakeView(context, attached = true)
         val view2 = FakeView(context, attached = true)
@@ -148,7 +152,7 @@ class CustomTextIconTintRouteTest {
 
         assertEquals(2, dispatcher.addCount)
 
-        CustomTextIconTintRoute.releaseAll()
+        disposeRegistrations()
 
         assertTrue(dispatcher.registered.isEmpty())
         assertEquals(2, dispatcher.removeCount)
@@ -157,7 +161,7 @@ class CustomTextIconTintRouteTest {
     }
 
     @Test
-    fun dispatcherNullIsReleasedOnReleaseAll() {
+    fun dispatcherNullIsReleasedOnDispose() {
         val view = FakeView(context, attached = true)
 
         CustomTextIconTintRoute.register(view, classLoader, "test", null)
@@ -166,14 +170,14 @@ class CustomTextIconTintRouteTest {
         view.simulateDetach()
         view.dispatchOnAttachStateChangeListenerDetaches()
 
-        CustomTextIconTintRoute.releaseAll()
+        disposeRegistrations()
 
         assertEquals(0, CustomTextIconTintRoute.registrations.size)
         assertEquals(1, view.listenerRemoveCount)
     }
 
     @Test
-    fun addDarkReceiverExceptionIsReleasedOnReleaseAll() {
+    fun addDarkReceiverExceptionIsReleasedOnDispose() {
         val dispatcher = FakeDarkIconDispatcher(failAdd = true)
         val view = FakeView(context, attached = true)
 
@@ -183,7 +187,7 @@ class CustomTextIconTintRouteTest {
         view.simulateDetach()
         view.dispatchOnAttachStateChangeListenerDetaches()
 
-        CustomTextIconTintRoute.releaseAll()
+        disposeRegistrations()
 
         assertEquals(0, CustomTextIconTintRoute.registrations.size)
         assertEquals(1, view.listenerRemoveCount)
