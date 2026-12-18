@@ -14,6 +14,9 @@ WHERE (class_descriptor = 'Lcom/android/updater/MainActivity;' AND method_name I
    OR (class_descriptor = 'Lcom/android/server/policy/BaseMiuiPhoneWindowManager;' AND method_name = 'initInternal')
    OR (class_descriptor = 'Landroid/app/ApplicationPackageManager;' AND method_name = 'setComponentEnabledSettings')
    OR (class_descriptor = 'Lcom/android/server/am/ActivityManagerService;' AND method_name IN ('addAppLocked','clearApplicationUserData'))
+   -- Compare the component switch (0..2) with the package-only states (3 and 4).
+   OR (class_descriptor = 'Lcom/android/server/pm/PackageManagerService;' AND method_name = 'setEnabledSettingInternalLocked')
+   OR (class_descriptor = 'Lcom/android/server/pm/PackageSetting;' AND method_name = 'getCurrentEnabledStateLPr')
 ORDER BY file_id, method_descriptor;
 
 -- Decode the callers before distinguishing badge refresh from installation readiness.

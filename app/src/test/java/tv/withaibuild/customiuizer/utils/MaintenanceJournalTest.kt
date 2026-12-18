@@ -116,6 +116,30 @@ class MaintenanceJournalTest {
         assertArrayEquals(intArrayOf(1, 0), journal.snapshot(profile)!!.original)
     }
 
+    @Test fun invalidServiceStateFallsBackToConfirmedRepairWithoutDiscardingTheJournal() {
+        val pkg = UpdaterServices.PACKAGE
+        val key = UpdaterServices.KEY
+        val service = "$pkg.UpdateService"
+        val target = MaintenanceJournal.Target(pkg, service)
+        val disable = Intent(GlobalActions.SET_UPDATER_SERVICES_ACTION)
+            .putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES, arrayOf(service))
+            .putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES, intArrayOf(2))
+        backend.states[target] = 3
+        assertThrows(IllegalArgumentException::class.java) { journal.prepare(key, disable, true) }
+        assertFalse(journal.contains(key))
+        backend.states[target] = 0
+        journal.prepare(key, disable, true)
+        val record = org.json.JSONObject(storage.getString(key, null)!!)
+        for (state in listOf(3, 4, 1.5, "1")) {
+            record.getJSONArray("targets").getJSONObject(0).put("original", state)
+            storage.edit().putString(key, record.toString()).commit()
+            assertNull(journal.snapshot(key, pkg))
+            assertTrue(journal.contains(key))
+        }
+        journal.UpdaterRepair(listOf(service)).finish {}
+        assertFalse(journal.contains(key))
+    }
+
     @Test fun updaterRepairRejectsStaleIdentityWrongReadbackAndNewerRecords() {
         val pkg = UpdaterServices.PACKAGE
         val key = UpdaterServices.KEY

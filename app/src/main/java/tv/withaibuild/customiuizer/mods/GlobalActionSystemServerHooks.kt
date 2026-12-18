@@ -39,6 +39,8 @@ import tv.withaibuild.customiuizer.prefs.ScreenDisplay
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.MaintenanceJournal
 import tv.withaibuild.customiuizer.utils.UpdaterServices
+import tv.withaibuild.customiuizer.utils.isComponentState
+import tv.withaibuild.customiuizer.utils.isPackageState
 
 object GlobalActionSystemServerHooks {
 
@@ -363,7 +365,7 @@ object GlobalActionSystemServerHooks {
     }
 
     private fun applyMiuiDaemonState(context: Context, state: Int): Boolean {
-        if (!isAllowedComponentState(state) ||
+        if (!isPackageState(state) ||
             !isSystemApplication(context.packageManager, MIUI_DAEMON_PACKAGE)
         ) return false
         val packageManager = context.packageManager
@@ -411,7 +413,7 @@ object GlobalActionSystemServerHooks {
     ): Boolean {
         if (names.isEmpty() || names.size > 32 ||
             packageNames.size != names.size || states.size != names.size ||
-            names.toSet().size != names.size || states.any { !isAllowedComponentState(it) }
+            names.toSet().size != names.size || !states.all(::isComponentState)
         ) return false
 
         val packageManager = context.packageManager
@@ -460,7 +462,7 @@ object GlobalActionSystemServerHooks {
         if (packageNames.isEmpty() || packageNames.size > XIAOMI_TRIM_PACKAGES.size ||
             packageNames.size != states.size || packageNames.toSet().size != packageNames.size ||
             packageNames.any { it !in XIAOMI_TRIM_PACKAGES } ||
-            states.any { !isAllowedComponentState(it) }
+            !states.all(::isPackageState)
         ) return false
         val packageManager = context.packageManager
         if (packageNames.any { !isSystemApplication(packageManager, it) }) return false
@@ -557,7 +559,7 @@ object GlobalActionSystemServerHooks {
         states: IntArray
     ): Boolean {
         if (names.isEmpty() || names.size > 32 || names.size != states.size) return false
-        if (names.toSet().size != names.size || states.any { !isAllowedComponentState(it) }) return false
+        if (names.toSet().size != names.size || !states.all(::isComponentState)) return false
         val packageManager = context.packageManager
         val declared = UpdaterServices.declared(packageManager) ?: return false
         if (names.any { it !in declared }) return false
@@ -615,14 +617,6 @@ object GlobalActionSystemServerHooks {
             false
         }
     }
-
-    @JvmStatic
-    internal fun isAllowedComponentState(state: Int): Boolean =
-        state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ||
-            state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
-            state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
-            state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
-            state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
 
     private var cachedMarkShortcutTriggered: java.lang.reflect.Method? = null
     private var cachedInjectEvent: java.lang.reflect.Method? = null
@@ -773,12 +767,14 @@ object GlobalActionSystemServerHooks {
                                 GlobalActions.ACTION_PREFIX + "SwitchToPrevApp" -> {
                                     val pm = context.packageManager
                                     val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                                    val rti = am.getRecentTasks(15, 0)
-
-                                    val topAct = am.getRunningTasks(1)[0]
+                                    // This runs in system_server. AppTask only lists the caller's own tasks.
+                                    @Suppress("DEPRECATION")
+                                    val topActivity = am.getRunningTasks(1).firstOrNull()?.topActivity
+                                    @Suppress("DEPRECATION")
+                                    val recentTasks = if (topActivity != null) am.getRecentTasks(15, 0) else emptyList()
                                     var moved = false
-                                    for (rtitem in rti) {
-                                        if (topAct.topActivity == rtitem.topActivity) continue
+                                    for (rtitem in recentTasks) {
+                                        if (topActivity == rtitem.topActivity) continue
 
                                         var isLauncher = false
                                         val recentIntent = Intent(rtitem.baseIntent)

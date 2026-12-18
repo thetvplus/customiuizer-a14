@@ -342,6 +342,7 @@ class PreferenceNavigationUiTest {
     fun lightSystemBarsMatchTheSettingsBackground() = assertSystemBarBackground(0xffefeff4.toInt())
 
     @Test
+    @Suppress("DEPRECATION") // Verify the manifest's adjustResize flag independently of Compose insets.
     fun mainWindowResizesForTheImeWithoutConsumingComposeInsets() {
         val mode = android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
         assertEquals(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,

@@ -4,6 +4,17 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.7 — 2026-12-18
+
+versionCode 706. Changes since r2612.6:
+
+### Release summary
+
+- Added an option to replace “Manage space” with the system's “Clear all data” confirmation. Enable it under App management and restart Security. Enabling it does not delete data.
+- Fixed a problem restoring Xiaomi updater services. Reboot after upgrading, then select “Open system update” to check the services. If the original record is missing, review the list before confirming a reset.
+- Hold Power again to turn off Quick flashlight without changing raise-to-wake settings. Double-pressing Volume Down for the flashlight leaves the camera key unchanged.
+- Reduced redundant battery and temperature polling. Fixed readings that failed to resume, missing lock screen icons and incorrect second-row network speed tint.
+
 ### User changes
 
 - Added an optional switch under App management to replace “Manage space” with “Clear all data”. Restart Security after changing the switch. App info and Storage then use the system confirmation for eligible apps. Turning the switch on does not delete data. Clearing the cache remains a separate action. See [#169](https://github.com/thetvplus/customiuizer-a14/issues/169).
@@ -16,6 +27,7 @@ English | [简体中文](CHANGELOG.md)
 ### Engineering notes
 
 - Traced job scheduling at startup and the system service lookup. Recovery checks the current user, system package identity, declared services and disabled states before writing, then verifies the result before removing the record.
+- Updater recovery rejects states that apply only to entire packages. The new clear-data option is confined to App info and Storage, preserving Security's system app and device policy checks.
 - Checked key dispatch, flashlight control and battery broadcasts in four HyperOS 1 ROMs. Removed the CPU wake lock that Quick flashlight could hold for ten minutes. Battery life impact still needs device measurements.
 
 ## r2612.6 — 2026-12-17

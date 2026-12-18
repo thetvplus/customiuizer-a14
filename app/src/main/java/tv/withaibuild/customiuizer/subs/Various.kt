@@ -22,6 +22,7 @@ import tv.withaibuild.customiuizer.prefs.PreferenceEx
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.MaintenanceJournal
 import tv.withaibuild.customiuizer.utils.UpdaterServices
+import tv.withaibuild.customiuizer.utils.isComponentState
 import tv.withaibuild.customiuizer.utils.parseMaintenanceStates
 import tv.withaibuild.customiuizer.utils.XposedServiceManager
 
@@ -762,7 +763,7 @@ class Various : SubFragment() {
         val snapshot = if (!preference.isChecked) null else ModuleHelper.guarded<Pair<Array<String>, IntArray>?>(null) {
             readUpdaterServiceSnapshot()?.takeIf { (names, states) ->
                 val declared = declaredUpdaterServices() ?: return@takeIf false
-                names.toSet().size == names.size && names.all { it in declared } && states.all { it in 0..4 }
+                names.toSet().size == names.size && names.all { it in declared } && states.all(::isComponentState)
             }
         }
         if (snapshot != null) {

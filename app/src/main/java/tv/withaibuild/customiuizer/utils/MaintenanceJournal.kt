@@ -15,7 +15,9 @@ import tv.withaibuild.customiuizer.mods.GlobalActions
 
 /** Cold-path write-ahead recovery, separate from transferable preference backups. */
 internal class MaintenanceJournal(private val storage: SharedPreferences, private val backend: Backend) {
-    data class Target(val packageName: String, val component: String? = null)
+    data class Target(val packageName: String, val component: String? = null) {
+        fun accepts(state: Int) = if (component == null) isPackageState(state) else isComponentState(state)
+    }
     data class Snapshot(val targets: List<Target>, val original: IntArray)
     interface Backend {
         fun identity(packageName: String): String
@@ -37,7 +39,12 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
             if (identities.length() != 1 || targets.any { it.packageName != expectedPackage } ||
                 identities.getString(expectedPackage) != backend.identity(expectedPackage)) return null
         }
-        Snapshot(targets, IntArray(entries.length()) { entries.getJSONObject(it).getInt("original") })
+        val originals = IntArray(entries.length()) { index ->
+            val state = entries.getJSONObject(index).get("original") as? Int ?: return null
+            if (!targets[index].accepts(state)) return null
+            state
+        }
+        Snapshot(targets, originals)
     }
 
     /** A confirmed reset is independent of an unusable snapshot. Keep it intact until readback. */
@@ -68,7 +75,7 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
         val targets = targets(intent)
         val requested = states(intent)
         require(targets.size in 1..32 && targets.size == requested.size && targets.distinct().size == targets.size)
-        require(requested.all { it in 0..4 })
+        require(targets.indices.all { targets[it].accepts(requested[it]) })
         val previous = record(key)
         require(!enable || previous == null) { "Recovery must finish before another restriction" }
         if (previous != null) {
@@ -83,7 +90,7 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
             for (name in identities.keys()) require(saved.getString(name) == identities.getString(name))
         }
         val originals = if (enable) IntArray(targets.size) { backend.state(targets[it]) } else requested.copyOf()
-        require(originals.all { it in 0..4 })
+        require(targets.indices.all { targets[it].accepts(originals[it]) })
         val entries = JSONArray()
         targets.forEachIndexed { index, target -> entries.put(JSONObject().apply {
             put("package", target.packageName)
