@@ -116,6 +116,54 @@ class MaintenanceJournalTest {
         assertArrayEquals(intArrayOf(1, 0), journal.snapshot(profile)!!.original)
     }
 
+    @Test fun invalidServiceStateFallsBackToConfirmedRepairWithoutDiscardingTheJournal() {
+        val pkg = UpdaterServices.PACKAGE
+        val key = UpdaterServices.KEY
+        val service = "$pkg.UpdateService"
+        val target = MaintenanceJournal.Target(pkg, service)
+        val disable = Intent(GlobalActions.SET_UPDATER_SERVICES_ACTION)
+            .putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES, arrayOf(service))
+            .putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES, intArrayOf(2))
+        backend.states[target] = 3
+        assertThrows(IllegalArgumentException::class.java) { journal.prepare(key, disable, true) }
+        assertFalse(journal.contains(key))
+        backend.states[target] = 0
+        journal.prepare(key, disable, true)
+        val record = org.json.JSONObject(storage.getString(key, null)!!)
+        for (state in listOf(3, 4, 1.5, "1")) {
+            record.getJSONArray("targets").getJSONObject(0).put("original", state)
+            storage.edit().putString(key, record.toString()).commit()
+            assertNull(journal.snapshot(key, pkg))
+            assertTrue(journal.contains(key))
+        }
+        journal.UpdaterRepair(listOf(service)).finish {}
+        assertFalse(journal.contains(key))
+    }
+
+    @Test fun updaterRepairRejectsStaleIdentityWrongReadbackAndNewerRecords() {
+        val pkg = UpdaterServices.PACKAGE
+        val key = UpdaterServices.KEY
+        val service = "$pkg.UpdateService"
+        val target = MaintenanceJournal.Target(pkg, service)
+        backend.states[target] = 1
+        val disable = Intent(GlobalActions.SET_UPDATER_SERVICES_ACTION)
+            .putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES, arrayOf(service))
+            .putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES, intArrayOf(2))
+        journal.prepare(key, disable, true)
+        assertEquals(1, journal.snapshot(key, pkg)!!.original.single())
+        backend.id = "sdk34|user0|certA|version2"
+        assertNull(journal.snapshot(key, pkg))
+        val repair = journal.UpdaterRepair(listOf(service))
+        assertThrows(IllegalStateException::class.java) { repair.finish { fail() } }
+        backend.states[target] = 0
+        backend.id = "sdk34|user0|certA|version3"
+        assertFalse(repair.current())
+        val stale = journal.UpdaterRepair(listOf(service))
+        storage.edit().putString(key, "newer").commit()
+        assertThrows(IllegalStateException::class.java) { stale.finish { fail() } }
+        assertEquals("newer", storage.getString(key, null))
+    }
+
     @Test fun missingTargetAndFailedPersistenceNeverProduceAnAttempt() {
         backend.states.remove(first)
         assertThrows(NoSuchElementException::class.java) { journal.prepare(profile, intent(), true) }

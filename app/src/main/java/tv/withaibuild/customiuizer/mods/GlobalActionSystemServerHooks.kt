@@ -38,6 +38,9 @@ import tv.withaibuild.customiuizer.prefs.AnimationScale
 import tv.withaibuild.customiuizer.prefs.ScreenDisplay
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.MaintenanceJournal
+import tv.withaibuild.customiuizer.utils.UpdaterServices
+import tv.withaibuild.customiuizer.utils.isComponentState
+import tv.withaibuild.customiuizer.utils.isPackageState
 
 object GlobalActionSystemServerHooks {
 
@@ -220,6 +223,7 @@ object GlobalActionSystemServerHooks {
                                     }
                                     if (!MaintenanceJournal.matches(scoped, intent)) return@guarded
                                     handled = when (intent.action) {
+                                        GlobalActions.REPAIR_UPDATER_SERVICES_ACTION -> repairUpdaterServices(scoped, intent)
                                         GlobalActions.SET_UPDATER_SERVICES_ACTION -> {
                                             val names = intent.getStringArrayExtra(
                                                 GlobalActions.EXTRA_UPDATER_SERVICE_NAMES
@@ -273,6 +277,7 @@ object GlobalActionSystemServerHooks {
                             }
                         },
                         IntentFilter(GlobalActions.SET_UPDATER_SERVICES_ACTION).apply {
+                            addAction(GlobalActions.REPAIR_UPDATER_SERVICES_ACTION)
                             addAction(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION)
                             addAction(GlobalActions.CLEAR_UPDATER_STATE_ACTION)
                             addAction(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
@@ -360,7 +365,7 @@ object GlobalActionSystemServerHooks {
     }
 
     private fun applyMiuiDaemonState(context: Context, state: Int): Boolean {
-        if (!isAllowedComponentState(state) ||
+        if (!isPackageState(state) ||
             !isSystemApplication(context.packageManager, MIUI_DAEMON_PACKAGE)
         ) return false
         val packageManager = context.packageManager
@@ -408,7 +413,7 @@ object GlobalActionSystemServerHooks {
     ): Boolean {
         if (names.isEmpty() || names.size > 32 ||
             packageNames.size != names.size || states.size != names.size ||
-            names.toSet().size != names.size || states.any { !isAllowedComponentState(it) }
+            names.toSet().size != names.size || !states.all(::isComponentState)
         ) return false
 
         val packageManager = context.packageManager
@@ -457,7 +462,7 @@ object GlobalActionSystemServerHooks {
         if (packageNames.isEmpty() || packageNames.size > XIAOMI_TRIM_PACKAGES.size ||
             packageNames.size != states.size || packageNames.toSet().size != packageNames.size ||
             packageNames.any { it !in XIAOMI_TRIM_PACKAGES } ||
-            states.any { !isAllowedComponentState(it) }
+            !states.all(::isPackageState)
         ) return false
         val packageManager = context.packageManager
         if (packageNames.any { !isSystemApplication(packageManager, it) }) return false
@@ -538,25 +543,27 @@ object GlobalActionSystemServerHooks {
         }
     }
 
+    internal fun repairUpdaterServices(context: Context, intent: Intent): Boolean {
+        val names = intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES) ?: return false
+        val pm = context.packageManager
+        val live = UpdaterServices.status(pm) ?: return false
+        if (live.blocked || names.isEmpty() || live.disabled != names.asList()) return false
+        val components = names.map { ComponentName(XIAOMI_UPDATER_PACKAGE, it) }
+        // Zero is COMPONENT_ENABLED_STATE_DEFAULT, which removes the per-service override.
+        return applyComponentStates(pm, components, IntArray(names.size),
+            expectedState = PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+    }
+
     private fun applyUpdaterServiceStates(
         context: Context,
         names: Array<String>,
         states: IntArray
     ): Boolean {
         if (names.isEmpty() || names.size > 32 || names.size != states.size) return false
-        if (names.toSet().size != names.size || states.any { !isAllowedComponentState(it) }) return false
+        if (names.toSet().size != names.size || !states.all(::isComponentState)) return false
         val packageManager = context.packageManager
-        val declared = try {
-            packageManager.getPackageInfo(
-                XIAOMI_UPDATER_PACKAGE,
-                PackageManager.GET_SERVICES or PackageManager.MATCH_DISABLED_COMPONENTS
-            ).services?.mapTo(HashSet()) { it.name } ?: emptySet()
-        } catch (t: Throwable) {
-            tv.withaibuild.customiuizer.mods.utils.FatalErrors.unwrapAndRethrowIfFatal(t)
-            XposedHelpers.log(t)
-            return false
-        }
-        if (names.any { !it.startsWith("$XIAOMI_UPDATER_PACKAGE.") || it !in declared }) return false
+        val declared = UpdaterServices.declared(packageManager) ?: return false
+        if (names.any { it !in declared }) return false
 
         val components = names.map { ComponentName(XIAOMI_UPDATER_PACKAGE, it) }
         return applyComponentStates(packageManager, components, states)
@@ -565,11 +572,13 @@ object GlobalActionSystemServerHooks {
     private fun applyComponentStates(
         packageManager: PackageManager,
         components: List<ComponentName>,
-        states: IntArray
+        states: IntArray,
+        expectedState: Int? = null,
     ): Boolean {
         val original = IntArray(components.size) { index ->
             packageManager.getComponentEnabledSetting(components[index])
         }
+        if (expectedState != null && original.any { it != expectedState }) return false
         val changes = ArrayList<PackageManager.ComponentEnabledSetting>(components.size)
         for (index in components.indices) {
             if (original[index] != states[index]) {
@@ -609,14 +618,6 @@ object GlobalActionSystemServerHooks {
             false
         }
     }
-
-    @JvmStatic
-    internal fun isAllowedComponentState(state: Int): Boolean =
-        state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ||
-            state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
-            state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED ||
-            state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER ||
-            state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
 
     private var cachedMarkShortcutTriggered: java.lang.reflect.Method? = null
     private var cachedInjectEvent: java.lang.reflect.Method? = null
@@ -767,12 +768,14 @@ object GlobalActionSystemServerHooks {
                                 GlobalActions.ACTION_PREFIX + "SwitchToPrevApp" -> {
                                     val pm = context.packageManager
                                     val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                                    val rti = am.getRecentTasks(15, 0)
-
-                                    val topAct = am.getRunningTasks(1)[0]
+                                    // This runs in system_server. AppTask only lists the caller's own tasks.
+                                    @Suppress("DEPRECATION")
+                                    val topActivity = am.getRunningTasks(1).firstOrNull()?.topActivity
+                                    @Suppress("DEPRECATION")
+                                    val recentTasks = if (topActivity != null) am.getRecentTasks(15, 0) else emptyList()
                                     var moved = false
-                                    for (rtitem in rti) {
-                                        if (topAct.topActivity == rtitem.topActivity) continue
+                                    for (rtitem in recentTasks) {
+                                        if (topActivity == rtitem.topActivity) continue
 
                                         var isLauncher = false
                                         val recentIntent = Intent(rtitem.baseIntent)

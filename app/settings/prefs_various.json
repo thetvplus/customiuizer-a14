@@ -234,6 +234,15 @@
               }
             },
             {
+              "type": "toggle",
+              "attributes": {
+                "android:key": "pref_key_various_native_clear_data",
+                "android:summary": "@string/various_native_clear_data_summ",
+                "android:title": "@string/various_native_clear_data_title",
+                "android:defaultValue": "false"
+              }
+            },
+            {
               "type": "choice",
               "attributes": {
                 "android:key": "pref_key_various_appsort",

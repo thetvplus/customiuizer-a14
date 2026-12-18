@@ -6,17 +6,25 @@ import android.content.pm.PackageManager
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
+import tv.withaibuild.customiuizer.utils.isComponentState
+import tv.withaibuild.customiuizer.utils.isPackageState
 
 class UpdaterServicesBridgeContractTest {
     @Test
     fun onlyRestorableComponentStatesAreAccepted() {
-        assertTrue(GlobalActionSystemServerHooks.isAllowedComponentState(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT))
-        assertTrue(GlobalActionSystemServerHooks.isAllowedComponentState(PackageManager.COMPONENT_ENABLED_STATE_ENABLED))
-        assertTrue(GlobalActionSystemServerHooks.isAllowedComponentState(PackageManager.COMPONENT_ENABLED_STATE_DISABLED))
-        assertTrue(GlobalActionSystemServerHooks.isAllowedComponentState(PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER))
-        assertTrue(GlobalActionSystemServerHooks.isAllowedComponentState(PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED))
-        assertFalse(GlobalActionSystemServerHooks.isAllowedComponentState(99))
+        for (state in PackageManager.COMPONENT_ENABLED_STATE_DEFAULT..PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+            assertTrue(isComponentState(state))
+            assertTrue(isPackageState(state))
+        }
+        for (state in listOf(PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED)) {
+            assertFalse(isComponentState(state))
+            assertTrue(isPackageState(state))
+        }
+        for (state in listOf(-1, 99)) {
+            assertFalse(isComponentState(state))
+            assertFalse(isPackageState(state))
+        }
     }
 
     @Test

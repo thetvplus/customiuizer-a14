@@ -2,9 +2,10 @@ package tv.withaibuild.customiuizer.mods.utils
 
 import android.view.View
 import java.lang.ref.WeakReference
+import tv.withaibuild.customiuizer.mods.SystemUIStatusBarHooks
 
 /**
- * Per-View dark receiver registration for module-created type 91/92 text icons.
+ * Per-View dark receiver registration for device readings and second-row network speed.
  *
  * The route uses [View.OnAttachStateChangeListener] to mirror the View attach/detach
  * lifecycle, but splits it into three independent phases:
@@ -104,19 +105,10 @@ internal object CustomTextIconTintRoute {
         return handle
     }
 
-    /**
-     * Release every outstanding registration. This is a cold-path helper for feature
-     * stop or process-level teardown. The listener is removed and the list is cleared.
-     */
-    fun releaseAll() {
-        val snapshot: List<DarkTintRegistration>
-        synchronized(registrations) {
-            snapshot = registrations.toList()
-            registrations.clear()
-        }
-        for (registration in snapshot) {
-            registration.dispose("release-all")
-        }
+    /** Stopping a reading must leave the second-row network icon and attach listener intact. */
+    fun setReadingVisible(view: View, visible: Boolean) {
+        val registration = synchronized(registrations) { findLiveRegistration(view) } ?: return
+        if (visible) registration.attach(view) else registration.detach(view, "reading-hidden")
     }
 
     private fun findLiveRegistration(view: View): DarkTintRegistration? {
@@ -163,6 +155,8 @@ internal object CustomTextIconTintRoute {
 
         fun attach(view: View) {
             if (!state.canRegister()) return
+            val type = view.getTag(SystemUIStatusBarHooks.textIconTagId)
+            if (type is Int && type in 91..92 && !DeviceInfoMonitor.isReadingVisible(type)) return
             if (darkIconDispatcher == null) {
                 darkIconDispatcher = try {
                     ModuleHelper.getDepInstance(classLoader, "com.android.systemui.plugins.DarkIconDispatcher")

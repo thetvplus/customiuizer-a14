@@ -33,11 +33,12 @@ class CustomTextIconTintWiringTest {
     }
 
     @Test
-    fun stopMonitoringReleasesAllCustomTextIconTints() {
+    fun stopMonitoringHidesBothReadingsWithoutDisposingUnrelatedTintOwners() {
         val source = source("app/src/main/java/tv/withaibuild/customiuizer/mods/utils/DeviceInfoMonitor.kt")
         val stop = methodBody(source, "private fun stopMonitoring")
 
-        assertTrue("stopMonitoring must release all custom text icon tints", stop.contains("CustomTextIconTintRoute.releaseAll()"))
+        assertTrue(stop.contains("hideReading(91)") && stop.contains("hideReading(92)"))
+        assertFalse(stop.contains("CustomTextIconTintRoute.releaseAll()"))
     }
 
     @Test

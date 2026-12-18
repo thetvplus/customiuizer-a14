@@ -662,7 +662,7 @@ object SystemUIStatusBarHooks {
      */
     private val statusBarDisplayRegistry: StatusBarDisplayRegistry<View, LinearLayout>
 
-    private val statusBarMainHandler = Handler(Looper.getMainLooper())
+    internal val statusBarMainHandler = Handler(Looper.getMainLooper())
     private var statusBarPendingPruneScheduled = false
     private val statusBarPendingPruneRunnable = Runnable {
         statusBarPendingPruneScheduled = false
@@ -834,6 +834,7 @@ object SystemUIStatusBarHooks {
             statusbarTextIcons.add(WeakReference(view))
             val (show, text) = DeviceInfoMonitor.lastPublishedIcon(type)
             applyStatusbarTextIcon(view, type, show, text)
+            DeviceInfoMonitor.requestRefresh()
         }
 
         override fun onViewDetachedFromWindow(view: View) {
@@ -841,6 +842,7 @@ object SystemUIStatusBarHooks {
                 val icon = statusbarTextIcons[i].get()
                 if (icon == null || icon === view) statusbarTextIcons.removeAt(i)
             }
+            DeviceInfoMonitor.requestRefresh()
         }
     }
 
@@ -851,28 +853,34 @@ object SystemUIStatusBarHooks {
         if (iconView.isAttachedToWindow) textIconAttachment.onViewAttachedToWindow(iconView)
     }
 
+    internal fun hasStatusbarTextIcon(type: Int) = statusbarTextIcons.any {
+        it.get()?.getTag(textIconTagId) == type
+    }
+
     @JvmStatic
-    fun updateStatusbarTextIcons(iconType: Int, show: Boolean, text: String) {
+    fun updateStatusbarTextIcons(iconType: Int, show: Boolean, text: String, visibilityChanged: Boolean) {
         for (i in statusbarTextIcons.indices.reversed()) {
             val iconView = statusbarTextIcons[i].get()
             if (iconView == null) {
                 statusbarTextIcons.removeAt(i)
             } else if (iconView.getTag(textIconTagId) == iconType) {
-                applyStatusbarTextIcon(iconView, iconType, show, text)
+                if (visibilityChanged) CustomTextIconTintRoute.setReadingVisible(iconView, show)
+                applyStatusbarTextIcon(iconView, iconType, show, text, visibilityChanged)
             }
         }
     }
 
-    private fun applyStatusbarTextIcon(iconView: View, iconType: Int, show: Boolean, text: String) {
+    private fun applyStatusbarTextIcon(iconView: View, iconType: Int, show: Boolean, text: String,
+        visibilityChanged: Boolean = true) {
         try {
-            XposedHelpers.callMethod(iconView, "setVisibilityByController", show)
+            if (visibilityChanged) XposedHelpers.callMethod(iconView, "setVisibilityByController", show)
             if (show) XposedHelpers.callMethod(iconView, "setNetworkSpeed", text, "")
         } catch (t: Throwable) {
             FatalErrors.unwrapAndRethrowIfFatal(t)
             // If the custom NetworkSpeedView does not have the expected methods, fall back to
             // a plain View visibility/text update so the icon degrades rather than crashing.
             try {
-                iconView.visibility = if (show) View.VISIBLE else View.GONE
+                if (visibilityChanged) iconView.visibility = if (show) View.VISIBLE else View.GONE
                 val numberView = iconView.findViewWithTag<View>("network_speed_number")
                 if (show && numberView is TextView) {
                     numberView.text = text
@@ -1541,52 +1549,26 @@ object SystemUIStatusBarHooks {
             leftIcons.addAll(signalRelatedIcons)
         }
 
-        val keyguardRightBlockList = ArrayList<String>()
+        val blockedForLeft = HashSet<String>()
 
         ModuleHelper.findAndHookConstructor("com.android.systemui.statusbar.phone.StatusBarIconList", lpparam.classLoader, Array<String>::class.java, object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
                 val nativeSlots = Array<String>::class.java.cast(callback.getArg(0)) ?: return
                 val allStatusIcons = ArrayList(nativeSlots.asList())
                 val MiuiIconManagerUtils = XposedHelpers.findClass("com.android.systemui.statusbar.phone.MiuiIconManagerUtils", lpparam.classLoader)
-                val rightBlockList = ModuleHelper.getStaticObjectFieldSilently(MiuiIconManagerUtils, "RIGHT_BLOCK_LIST") as? ArrayList<String> ?: ArrayList()
+                adjustRightIconBlocks(ModuleHelper.getStaticObjectFieldSilently(MiuiIconManagerUtils, "RIGHT_BLOCK_LIST"),
+                    mPrefs, netspeedAtRow2, if (moveLeft) leftIcons else emptySet(), blockedForLeft)
                 val customIcons = ArrayList<String>()
-                if (batteryAtLeft || batteryAtRight) {
+                if ((batteryAtLeft || batteryAtRight) && "battery_info" !in nativeSlots) {
                     customIcons.add("battery_info")
                 }
-                if (tempAtLeft || tempAtRight) {
+                if ((tempAtLeft || tempAtRight) && "device_temp" !in nativeSlots) {
                     customIcons.add("device_temp")
                 }
                 if (!customIcons.isEmpty()) {
                     val netspeedIndex = allStatusIcons.indexOf("network_speed") + 1
                     allStatusIcons.addAll(netspeedIndex, customIcons)
                 }
-                if (netspeedAtRow2) {
-                    rightBlockList.add("network_speed")
-                }
-                if (mPrefs.getBoolean("system_statusbar_alarm_atright")) {
-                    rightBlockList.remove("alarm_clock")
-                }
-                if (mPrefs.getBoolean("system_statusbar_btbattery_atright")) {
-                    rightBlockList.remove("bluetooth_handsfree_battery")
-                }
-                if (mPrefs.getBoolean("system_statusbar_nfc_atright")) {
-                    rightBlockList.remove("nfc")
-                }
-                if (mPrefs.getBoolean("system_statusbar_headset_atright")) {
-                    rightBlockList.remove("headset")
-                }
-                if (mPrefs.getBoolean("system_statusbar_vpn_atright")) {
-                    rightBlockList.remove("vpn")
-                }
-                if (moveLeft) {
-                    keyguardRightBlockList.addAll(rightBlockList)
-                    for (slotName in leftIcons) {
-                        if (slotName !in rightBlockList) {
-                            rightBlockList.add(slotName)
-                        }
-                    }
-                }
-                XposedHelpers.setStaticObjectField(MiuiIconManagerUtils, "RIGHT_BLOCK_LIST", rightBlockList)
                 if (swapWifiSignal) {
                     val realSignalIcons = ArrayList<String>()
                     for (slotName in signalRelatedIcons) {
@@ -1744,16 +1726,37 @@ object SystemUIStatusBarHooks {
 
             ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.MiuiKeyguardStatusBarView", lpparam.classLoader, "miuiOnAttachedToWindow", object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
+                    if (callback.getThrowable() != null || blockedForLeft.isEmpty()) return
                     val mTintedIconManager = XposedHelpers.getObjectField(callback.getThisObject(), "mTintedIconManager")
-                    val mBlockList = XposedHelpers.getObjectField(mTintedIconManager, "mBlockList") as ArrayList<Any>
-                    mBlockList.clear()
-                    mBlockList.addAll(keyguardRightBlockList)
+                    // Keyguard copies RIGHT_BLOCK_LIST on attach. Keep its native and per-view entries.
+                    val blocks = XposedHelpers.getObjectField(mTintedIconManager, "mBlockList") as? ArrayList<*> ?: return
+                    if (!blocks.removeAll(blockedForLeft)) return
                     val statusBarIconController = XposedHelpers.getObjectField(mTintedIconManager, "mController")
                     XposedHelpers.callMethod(statusBarIconController, "refreshIconGroup", mTintedIconManager)
                 }
             })
 
             installStatusBarViewLifecycleHook(lpparam)
+        }
+    }
+
+    internal fun adjustRightIconBlocks(
+        raw: Any?, prefs: PrefMap, networkOnSecondRow: Boolean, leftIcons: Set<String>, blockedForLeft: MutableSet<String>,
+    ) {
+        // The host shares this static final ArrayList across StatusBarIconList instances.
+        if (raw !is ArrayList<*> || raw.any { it !is String }) return
+        @Suppress("UNCHECKED_CAST")
+        val blocks = raw as ArrayList<String>
+        if (networkOnSecondRow && "network_speed" !in blocks) blocks.add("network_speed")
+        if (prefs.getBoolean("system_statusbar_alarm_atright")) blocks.remove("alarm_clock")
+        if (prefs.getBoolean("system_statusbar_btbattery_atright")) blocks.remove("bluetooth_handsfree_battery")
+        if (prefs.getBoolean("system_statusbar_nfc_atright")) blocks.remove("nfc")
+        if (prefs.getBoolean("system_statusbar_headset_atright")) blocks.remove("headset")
+        if (prefs.getBoolean("system_statusbar_vpn_atright")) blocks.remove("vpn")
+        for (slot in leftIcons) {
+            if (slot in blocks) continue
+            blocks.add(slot)
+            blockedForLeft.add(slot)
         }
     }
 

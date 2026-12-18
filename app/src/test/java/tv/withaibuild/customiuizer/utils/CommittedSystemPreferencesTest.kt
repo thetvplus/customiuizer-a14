@@ -38,7 +38,7 @@ class CommittedSystemPreferencesTest {
         }
         val snapshot = read(committed)
         assertEquals(1, committed.getAllCount)
-        assertEquals(29, snapshot.size)
+        assertEquals(35, snapshot.size)
         assertFalse(snapshot.containsKey("pref_key_system_chargeanimtime")) // SystemUI only
         assertEquals(30, snapshot["pref_key_system_appbehavior_block_limit"])
         assertEquals("[]", snapshot[rules])
@@ -56,6 +56,26 @@ class CommittedSystemPreferencesTest {
         val bulk = read(committed)
         assertEquals("2", bulk[key])
         assertEquals(true, bulk[enabled])
+    }
+
+    @Test fun keyControlsPublishTheirDisabledValuesAndAcceptBothMediaChoiceEncodings() {
+        val up = "pref_key_controls_volumemedia_up"
+        val down = "pref_key_controls_volumemedia_down"
+        val torch = "pref_key_controls_powerflash"
+        val prefs = FakeSharedPreferences().apply { put(up, 87); put(down, "88"); put(torch, true) }
+        assertEquals("87", read(prefs, up)[up])
+        assertEquals("88", read(prefs, down)[down])
+        assertEquals(true, read(prefs, torch)[torch])
+        assertEquals("87", read(prefs)[up])
+        prefs.edit().clear().commit()
+        val cleared = read(prefs)
+        assertEquals("0", cleared[up])
+        assertEquals("0", cleared[down])
+        assertEquals(1, cleared["pref_key_controls_powerdt_action"])
+        for (key in listOf(torch, torch + "_delay", "pref_key_controls_volumedowndt_torch")) {
+            assertEquals(false, cleared[key])
+            assertEquals(false, read(prefs, key)[key])
+        }
     }
 
     @Test fun clearingDisplayOverridesReleasesStaleSettingsBeforeDispatch() {

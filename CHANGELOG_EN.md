@@ -4,6 +4,33 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.7 — 2026-12-18
+
+versionCode 706. Changes since r2612.6:
+
+### Release summary
+
+- Added an option to replace “Manage space” with the system's “Clear all data” confirmation. Enable it under App management and restart Security. Enabling it does not delete data.
+- Fixed a problem restoring Xiaomi updater services. Reboot after upgrading, then select “Open system update” to check the services. If the original record is missing, review the list before confirming a reset.
+- Hold Power again to turn off Quick flashlight without changing raise-to-wake settings. Double-pressing Volume Down for the flashlight leaves the camera key unchanged.
+- Reduced redundant battery and temperature polling. Fixed readings that failed to resume, missing lock screen icons and incorrect second-row network speed tint.
+
+### User changes
+
+- Added an optional switch under App management to replace “Manage space” with “Clear all data”. Restart Security after changing the switch. App info and Storage then use the system confirmation for eligible apps. Turning the switch on does not delete data. Clearing the cache remains a separate action. See [#169](https://github.com/thetvplus/customiuizer-a14/issues/169).
+- Fixed a case where “Disable Xiaomi updater services” stayed on after the original states were lost. Reboot after upgrading the module, then turn off the switch or tap “Open system update”. A valid record restores each service to its previous state. If the record is unavailable, you can review the disabled services and reset them to system defaults. This can undo restrictions set by other tools. Updater data is preserved.
+- A warning now explains that Updater may crash while its services are disabled. After restoring them, check for updates in Updater. There is no need to clear the reminder or reset the app.
+- Hold Power again to turn off Quick flashlight. Waking the screen or disabling the feature only turns off a light started this way. Your raise-to-wake setting stays intact. Double-pressing Volume Down for the flashlight leaves the camera key unchanged.
+- Status bar sensors now follow the attached icons, settings and screen state. Re-enabling a reading restores updates, and turning it off preserves the second-row network speed tint. When you only display battery temperature, voltage or both, polling stops if system broadcasts supply the requested values.
+- Fixed icons moved to the left disappearing from the lock screen when the status bar was rebuilt.
+
+### Engineering notes
+
+- Traced job scheduling at startup and the system service lookup. Recovery checks the current user, system package identity, declared services and disabled states before writing, then verifies the result before removing the record.
+- Updater recovery rejects states that apply only to entire packages. The new clear-data option is confined to App info and Storage, preserving Security's system app and device policy checks.
+- Skip switching to the previous app when Android cannot identify the foreground task. Updated AndroidX Activity Compose to 1.13.1.
+- Checked key dispatch, flashlight control and battery broadcasts in four HyperOS 1 ROMs. Removed the CPU wake lock that Quick flashlight could hold for ten minutes. Battery life impact still needs device measurements.
+
 ## r2612.6 — 2026-12-17
 
 versionCode 705. Changes since r2612.5:

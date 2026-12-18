@@ -546,6 +546,8 @@
     <string name="various_calluibright_night_end_title">Fim</string>
     <string name="various_restrictapp_title">Restrições completas</string>
     <string name="various_restrictapp_summ">Permite configurar a economia de bateria e acesso Wi-Fi para apps do sistema</string>
+    <string name="various_native_clear_data_title">Mostrar “Limpar todos os dados” em vez de “Gerenciar espaço”</string>
+    <string name="various_native_clear_data_summ">Em Informações do app e Armazenamento, use a confirmação do sistema quando a limpeza for permitida. Ativar esta opção não apaga dados. Reinicie o app Segurança após a alteração.</string>
     <string name="various_hide_report_ondetails_title">Ocultar botão de relatório nos detalhes do app</string>
     <string name="various_disableapp_title">Controle de estado do app</string>
     <string name="various_disableapp_summ">Permite desativar quase qualquer app a partir de sua página de informações</string>
@@ -882,7 +884,12 @@
     <string name="various_block_notification_permission_prompts_title">Fechar solicitações de permissão de notificações</string>
     <string name="various_clear_update_state_confirm">Remover a versão em Configurações? Os dados serão mantidos e o aviso poderá voltar na próxima verificação.</string>
     <string name="various_open_system_update">Abrir atualização do sistema</string>
-    <string name="various_open_system_update_summ">Primeiro desative o bloqueio dos serviços de atualização da Xiaomi. Depois, verifique novamente no atualizador.</string>
+    <string name="various_open_system_update_summ">Os serviços são verificados antes de abrir o atualizador. Se estiverem desativados, você poderá ver as opções de recuperação.</string>
+    <string name="various_updater_restore_confirm">Remover a restrição, restaurar os estados salvos dos serviços e abrir o atualizador se estiver disponível?</string>
+    <string name="various_updater_repair">Reparar serviços de atualização</string>
+    <string name="various_updater_repair_confirm">Não foi possível verificar o estado original. Restaurar os padrões do sistema para os serviços desativados abaixo? Isso pode desfazer restrições de outras ferramentas. Os dados do atualizador serão mantidos.\n\n%1$s</string>
+    <string name="various_updater_forget_confirm">Os serviços já estão disponíveis. Excluir apenas o registro de desativação antigo do A14?</string>
+    <string name="various_updater_blocked">O atualizador ou seus serviços ainda estão restritos. Verifique outras ferramentas de gerenciamento e abra a atualização do sistema novamente.</string>
     <string name="various_reset_updater">Redefinir atualizador</string>
     <string name="various_reset_updater_confirm">Apagar permanentemente os dados do atualizador e o aviso? Os serviços desativados continuarão assim. Não redefina durante um download ou instalação.</string>
     <string name="various_reset_updater_requested">Redefinição solicitada. Abra o atualizador novamente ao terminar.</string>
@@ -898,7 +905,7 @@
     <string name="various_disable_miui_daemon_title">Forçar desativação do Serviço de Qualidade do Sistema</string>
     <string name="various_disable_miui_daemon_unavailable">O pacote de sistema com.miui.daemon não foi encontrado.</string>
     <string name="various_disable_update_services_bridge_unavailable">A ponte de serviço do sistema não está disponível. Confirme se o módulo está ativado e reinicie completamente o dispositivo.</string>
-    <string name="various_disable_update_services_confirm">Desativar %1$d serviços em segundo plano do atualizador Xiaomi? Os estados atuais dos componentes serão preservados para restauração exata.</string>
+    <string name="various_disable_update_services_confirm">Desativar %1$d serviços em segundo plano do atualizador Xiaomi? Os estados atuais dos componentes serão preservados para restauração exata.\n\nO atualizador pode fechar ao abrir com esses serviços desativados. Restaure os serviços antes de verificar se há atualizações.</string>
     <string name="various_disable_update_services_failed">Não foi possível confirmar a alteração dos serviços de atualização.</string>
     <string name="various_disable_update_services_summ">Extrai somente os serviços declarados em com.android.updater e restaura cada serviço ao estado anterior quando a opção é desativada</string>
     <string name="various_disable_update_services_title">Desativar serviços do atualizador Xiaomi</string>

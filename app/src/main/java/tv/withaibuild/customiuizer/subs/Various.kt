@@ -21,6 +21,8 @@ import tv.withaibuild.customiuizer.prefs.CheckBoxPreferenceEx
 import tv.withaibuild.customiuizer.prefs.PreferenceEx
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.MaintenanceJournal
+import tv.withaibuild.customiuizer.utils.UpdaterServices
+import tv.withaibuild.customiuizer.utils.isComponentState
 import tv.withaibuild.customiuizer.utils.parseMaintenanceStates
 import tv.withaibuild.customiuizer.utils.XposedServiceManager
 
@@ -44,8 +46,8 @@ class Various : SubFragment() {
     }
 
     private companion object {
-        const val UPDATER_PACKAGE = "com.android.updater"
-        const val UPDATE_SERVICES_PREF = "pref_key_various_disable_update_services"
+        const val UPDATER_PACKAGE = UpdaterServices.PACKAGE
+        const val UPDATE_SERVICES_PREF = UpdaterServices.KEY
         const val SYSTEM_APP_UPDATER_PREF = "pref_key_various_disable_system_app_updater"
         const val UPDATE_SERVICE_NAMES_SNAPSHOT = "internal_updater_service_names"
         const val UPDATE_SERVICE_STATES_SNAPSHOT = "internal_updater_service_states"
@@ -162,25 +164,6 @@ class Various : SubFragment() {
         setupUpdaterServiceControl()
         setupSystemAppUpdaterControl()
         setupUpdaterStateCleaner()
-        findPreference<Preference>("pref_key_various_open_system_update")?.setOnPreferenceClickListener {
-            val activity = activity ?: return@setOnPreferenceClickListener false
-            if (maintenanceJournal.contains(UPDATE_SERVICES_PREF) ||
-                AppHelper.appPrefs?.getBoolean(UPDATE_SERVICES_PREF, false) == true) {
-                Toast.makeText(activity, R.string.various_open_system_update_summ, Toast.LENGTH_LONG).show()
-                return@setOnPreferenceClickListener true
-            }
-            val opened = ModuleHelper.guarded(false) {
-                val intent = Intent("miui.intent.action.CHECK_UPDATE").setPackage(UPDATER_PACKAGE)
-                val target = activity.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
-                if (target == null || !target.exported || target.packageName != UPDATER_PACKAGE ||
-                    target.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
-                ) return@guarded false
-                activity.startActivity(intent)
-                true
-            }
-            if (!opened) Toast.makeText(activity, R.string.various_disable_update_services_unavailable, Toast.LENGTH_LONG).show()
-            true
-        }
         setupMiuiDaemonControl()
         setupComponentTrimProfile(
             DAEMON_NETWORK_TRIM_PREF,
@@ -600,6 +583,7 @@ class Various : SubFragment() {
         successMessage: Int,
         failedMessage: Int,
         profileEnabled: Boolean? = null,
+        onVerified: (() -> Unit)? = null,
         onSuccess: ((IntArray) -> Unit)? = null
     ) {
         val context = context ?: return
@@ -622,6 +606,7 @@ class Various : SubFragment() {
                     if (resultCode != GlobalActions.ACTION_HANDLED || attempt?.verify() == false) return@guarded false
                     onSuccess?.invoke(checkNotNull(attempt).originals)
                     attempt?.finish()
+                    onVerified?.invoke()
                     true
                 }
                 if (verified) {
@@ -682,32 +667,22 @@ class Various : SubFragment() {
         }
     }
 
-    private fun declaredUpdaterServices(): Array<String>? {
-        val context = context ?: return null
-        return try {
-            val info = context.packageManager.getPackageInfo(
-                UPDATER_PACKAGE,
-                PackageManager.GET_SERVICES or PackageManager.MATCH_DISABLED_COMPONENTS
-            )
-            val app = info.applicationInfo ?: return null
-            if (app.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0) return null
-            val services = info.services
-                ?.map { it.name }
-                ?.filter { it.startsWith("$UPDATER_PACKAGE.") }
-                ?.distinct()
-                ?.sorted()
-                .orEmpty()
-            if (services.isEmpty() || services.size > 32) return null
-            services.toTypedArray()
-        } catch (_: PackageManager.NameNotFoundException) {
-            null
-        }
+    private fun declaredUpdaterServices() = ModuleHelper.guarded<Array<String>?>(null) {
+        UpdaterServices.declared(maintenanceContext.packageManager)
     }
 
     private fun setupUpdaterServiceControl() {
         val preference = findPreference<CheckBoxPreferenceEx>(UPDATE_SERVICES_PREF) ?: return
         configureMaintenancePreference(preference)
         val current = declaredUpdaterServices()
+        findPreference<Preference>("pref_key_various_open_system_update")?.setOnPreferenceClickListener {
+            when {
+                current == null && preference.isChecked -> updaterMessage(R.string.various_disable_update_services_unavailable)
+                current == null -> openUpdater()
+                preference.isEnabled -> restoreUpdater(preference, open = true)
+            }
+            true
+        }
         if (current == null) {
             preference.setUnsupported(true)
             preference.setSummary(R.string.various_disable_update_services_unavailable)
@@ -738,19 +713,18 @@ class Various : SubFragment() {
                     .setNegativeButton(android.R.string.cancel, null)
                     .show()
             } else {
-                val snapshot = readUpdaterServiceSnapshot()
-                    ?: return@setOnPreferenceChangeListener missingSnapshot(preference)
-                requestUpdaterServiceState(preference, false, snapshot.first, snapshot.second)
+                restoreUpdater(preference, open = false)
             }
             false
         }
     }
 
     private fun readUpdaterServiceSnapshot(): Pair<Array<String>, IntArray>? {
-        recoverySnapshot(UPDATE_SERVICES_PREF)?.let { saved ->
+        val journal = maintenanceJournal
+        journal.snapshot(UPDATE_SERVICES_PREF, UPDATER_PACKAGE)?.let { saved ->
             return saved.targets.map { it.component ?: return null }.toTypedArray() to saved.original
         }
-        if (maintenanceJournal.contains(UPDATE_SERVICES_PREF)) return null
+        if (journal.contains(UPDATE_SERVICES_PREF)) return null
         val prefs = AppHelper.appPrefs ?: return null
         val names = prefs.getString(UPDATE_SERVICE_NAMES_SNAPSHOT, null)
             ?.split('\n')
@@ -761,28 +735,121 @@ class Various : SubFragment() {
         return if (names.isNotEmpty() && names.none { it.isEmpty() } && names.size == states.size) names to states else null
     }
 
+    private fun updaterMessage(message: Int) = Toast.makeText(maintenanceContext, message, Toast.LENGTH_LONG).show()
+
+    private fun updaterStatus() = ModuleHelper.guarded<UpdaterServices.Status?>(null) {
+        UpdaterServices.status(maintenanceContext.packageManager)
+    }
+
+    private fun openUpdater(status: UpdaterServices.Status? = updaterStatus()) {
+        val activity = activity ?: return
+        if (!isResumed) return
+        if (status == null) return updaterMessage(R.string.various_disable_update_services_unavailable)
+        if (!status.ready) return updaterMessage(R.string.various_updater_blocked)
+        val opened = ModuleHelper.guarded(false) {
+            val intent = Intent("miui.intent.action.CHECK_UPDATE").setPackage(UPDATER_PACKAGE)
+            val target = activity.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+            if (target == null || !target.exported || target.packageName != UPDATER_PACKAGE ||
+                target.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
+            ) return@guarded false
+            activity.startActivity(intent)
+            true
+        }
+        if (!opened) updaterMessage(R.string.various_disable_update_services_unavailable)
+    }
+
+    private fun restoreUpdater(preference: CheckBoxPreferenceEx, open: Boolean) {
+        val activity = activity ?: return
+        val snapshot = if (!preference.isChecked) null else ModuleHelper.guarded<Pair<Array<String>, IntArray>?>(null) {
+            readUpdaterServiceSnapshot()?.takeIf { (names, states) ->
+                val declared = declaredUpdaterServices() ?: return@takeIf false
+                names.toSet().size == names.size && names.all { it in declared } && states.all(::isComponentState)
+            }
+        }
+        if (snapshot != null) {
+            fun restore() = requestUpdaterServiceState(preference, false, snapshot.first, snapshot.second, open)
+            if (!open) return restore()
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.various_open_system_update)
+                .setMessage(R.string.various_updater_restore_confirm)
+                .setPositiveButton(android.R.string.ok) { _, _ -> restore() }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
+        val status = updaterStatus() ?: return updaterMessage(R.string.various_disable_update_services_unavailable)
+        if (status.blocked) return updaterMessage(R.string.various_updater_blocked)
+        if (status.ready && !preference.isChecked) {
+            if (open) openUpdater(status)
+            return
+        }
+        val failed = R.string.various_disable_update_services_failed
+        val repair = ModuleHelper.guarded<MaintenanceJournal.UpdaterRepair?>(null) {
+            maintenanceJournal.UpdaterRepair(status.disabled)
+        } ?: return updaterMessage(failed)
+        fun finish() {
+            val verified = checkNotNull(updaterStatus())
+            check(verified.ready)
+            repair.finish(::clearUpdaterRecord)
+            if (open) openUpdater(verified)
+        }
+        val message = if (status.ready) getString(R.string.various_updater_forget_confirm)
+            else getString(R.string.various_updater_repair_confirm, status.disabled.joinToString("\n"))
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.various_updater_repair)
+            .setMessage(message)
+            .setPositiveButton(if (status.ready) android.R.string.ok else R.string.various_updater_repair) { _, _ ->
+                if (!preference.isEnabled) return@setPositiveButton
+                if (status.ready) {
+                    // The ROM already restored every service. Only retire our stale local marker.
+                    if (!ModuleHelper.guarded(false) { finish(); true }) updaterMessage(failed)
+                    configureMaintenancePreference(preference)
+                } else if (ModuleHelper.guarded(false) { repair.current() && updaterStatus() == status }) {
+                    requestMaintenanceAction(preference, repair.request(), 0, failed, onVerified = ::finish)
+                } else {
+                    updaterMessage(failed)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun requestUpdaterServiceState(
         preference: CheckBoxPreferenceEx,
         enabled: Boolean,
         names: Array<String>,
-        requestedStates: IntArray
+        requestedStates: IntArray,
+        open: Boolean = false,
     ) {
         val intent = Intent(GlobalActions.SET_UPDATER_SERVICES_ACTION).apply {
             setPackage("android")
             putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES, names)
             putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES, requestedStates)
         }
-        requestMaintenanceAction(preference, intent, 0, R.string.various_disable_update_services_failed, profileEnabled = enabled) { originals ->
-            checkNotNull(AppHelper.appPrefs).edit().apply {
-                putBoolean(UPDATE_SERVICES_PREF, enabled)
-                if (enabled) {
-                    putString(UPDATE_SERVICE_NAMES_SNAPSHOT, names.joinToString("\n"))
-                    putString(UPDATE_SERVICE_STATES_SNAPSHOT, originals.joinToString(","))
-                } else {
-                    remove(UPDATE_SERVICE_NAMES_SNAPSHOT)
-                    remove(UPDATE_SERVICE_STATES_SNAPSHOT)
-                }
-            }.let { check(it.commit()) }
+        fun afterRestore() {
+            if (enabled) return
+            if (open) openUpdater()
+            else if (updaterStatus()?.ready == false) updaterMessage(R.string.various_updater_blocked)
         }
+        requestMaintenanceAction(preference, intent, 0, R.string.various_disable_update_services_failed,
+            profileEnabled = enabled, onVerified = ::afterRestore) { originals ->
+            if (enabled) {
+                val prefs = checkNotNull(AppHelper.appPrefs)
+                check(prefs.edit()
+                    .putBoolean(UPDATE_SERVICES_PREF, true)
+                    .putString(UPDATE_SERVICE_NAMES_SNAPSHOT, names.joinToString("\n"))
+                    .putString(UPDATE_SERVICE_STATES_SNAPSHOT, originals.joinToString(","))
+                    .commit())
+            } else clearUpdaterRecord()
+        }
+    }
+
+    private fun clearUpdaterRecord() {
+        val prefs = checkNotNull(AppHelper.appPrefs)
+        check(prefs.edit()
+            .putBoolean(UPDATE_SERVICES_PREF, false)
+            .remove(UPDATE_SERVICE_NAMES_SNAPSHOT)
+            .remove(UPDATE_SERVICE_STATES_SNAPSHOT)
+            .commit())
     }
 }

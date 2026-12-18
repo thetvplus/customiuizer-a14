@@ -845,6 +845,10 @@ data object SecurityCenterAppInfoFeatureId : FeatureId {
     override val id = 210
     override val name = "security_center_app_info"
 }
+data object SecurityCenterNativeClearDataFeatureId : FeatureId {
+    override val id = 276
+    override val name = "security_center_native_clear_data"
+}
 data object SecurityCenterAppsDisableFeatureId : FeatureId {
     override val id = 211
     override val name = "security_center_apps_disable"

@@ -91,9 +91,11 @@ class SystemServerFirstEnableLifecycleContractTest {
         val controls = File(repoRoot(), "app/src/main/java/tv/withaibuild/customiuizer/mods/Controls.kt").readText()
         val powerHook = methodBody(controls, "fun PowerDoubleTapActionHook")
 
-        assertTrue(powerHook.contains("controlsConfig.powerDtAction > 1"))
-        assertTrue(powerHook.contains("chain.proceed"))
-        assertFalse(powerHook.contains("if (dtFromVolumeDown) {"))
+        val trigger = methodBody(controls, "fun shortcutTriggerHook")
+        assertTrue(powerHook.contains("shortcutTriggerHook(context)"))
+        assertTrue(trigger.contains("config.powerDtAction > 1"))
+        assertTrue(trigger.contains("chain.proceed"))
+        assertFalse(powerHook.contains("getDoubleVolumeDownKeyFunction"))
         assertTrue(powerHook.contains("if (controlsConfig.volumeDownDtTorch)"))
 
         val configured = Controls.ControlsSnapshot(backLongAction = 2, homeLongAction = 3, menuLongAction = 7)

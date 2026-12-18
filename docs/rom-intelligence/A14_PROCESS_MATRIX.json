@@ -3483,6 +3483,19 @@
       "enableCondition": "packageName == \"com.miui.miwallpaper\" && prefs.getBoolean(\"launcher_disable_wallpaper_dimming\")",
       "allowedProcess": "com.miui.miwallpaper",
       "deniedProcess": ""
+    },
+    {
+      "featureIdInt": 276,
+      "featureIdName": "security_center_native_clear_data",
+      "name": "Security Center Native Clear Data",
+      "preferenceKey": "various_native_clear_data",
+      "target": "SYSTEM_PACKAGE",
+      "phase": "PACKAGE_READY",
+      "installer": "SecurityCenterFeatures",
+      "installHook": "AppClearDataHooks.install(lpparam.classLoader, mPrefs)",
+      "enableCondition": "{ prefs -> prefs.getBoolean(AppClearDataHooks.KEY) }",
+      "allowedProcess": "com.miui.securitycenter",
+      "deniedProcess": "com.miui.securitycenter.bootaware"
     }
   ],
   "scope": [

@@ -33,18 +33,18 @@ class VolumeMediaKeyBoundaryTest {
         @JvmField val mBroadcastWakeLock = mPowerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "test-volume")
         fun interceptKeyBeforeQueueing(event: KeyEvent, flags: Int): Int = 41
     }
-    private fun hook() = Controls.volumeMediaButtonsHook(requireNotNull(VolumePolicyAccess.resolve(Policy::class.java)))
+    private fun hook() = Controls.volumeMediaButtonsHook(requireNotNull(KeyPolicyAccess.resolve(Policy::class.java, volume = true)))
     class IncompletePolicy { fun interceptKeyBeforeQueueing(event: KeyEvent, flags: Int): Int = 41 }
     @Test fun aMissingPolicyContractDoesNotInstallAPartialHandler() {
-        assertNull(VolumePolicyAccess.resolve(Any::class.java))
-        assertNull(VolumePolicyAccess.resolve(IncompletePolicy::class.java))
-        assertNotNull(VolumePolicyAccess.resolve(Policy::class.java))
+        assertNull(KeyPolicyAccess.resolve(Any::class.java, volume = true))
+        assertNull(KeyPolicyAccess.resolve(IncompletePolicy::class.java, volume = true))
+        assertNotNull(KeyPolicyAccess.resolve(Policy::class.java, volume = true))
     }
     @Before fun setup() {
         for (name in listOf("isPowerPressed", "isVolumePressed", "isVolumeLongPressed", "isWaitingForVolumeLongPressed"))
             ReflectionHelpers.setStaticField(Controls::class.java, name, false)
         Controls.controlsConfig = Controls.ControlsSnapshot(volumeMediaUp = 87)
-        shadowOf(context.getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        shadowOf(context.getSystemService(PowerManager::class.java)).turnScreenOn(false)
     }
     @After fun clean() { Controls.controlsConfig = saved }
     private fun event(code: Int = KeyEvent.KEYCODE_VOLUME_UP, action: Int = KeyEvent.ACTION_DOWN,
@@ -81,7 +81,7 @@ class VolumeMediaKeyBoundaryTest {
     @Test fun becomingInteractiveCancelsOnlyTheOwnedTaskAndStillConsumesItsUp() {
         val owner = Policy(context); val hook = hook()
         hook.intercept(Chain(owner, event()))
-        shadowOf(owner.mPowerManager).setIsInteractive(true)
+        shadowOf(owner.mPowerManager).turnScreenOn(true)
         val up = Chain(owner, event(action = KeyEvent.ACTION_UP))
         assertEquals(0, hook.intercept(up)); assertEquals(0, up.nativeCalls)
         assertFalse(ReflectionHelpers.getStaticField(Controls::class.java, "isWaitingForVolumeLongPressed"))

@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods.utils.feature
 
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
+import tv.withaibuild.customiuizer.mods.AppClearDataHooks
 import tv.withaibuild.customiuizer.mods.SystemLockScreenHooks
 import tv.withaibuild.customiuizer.mods.SystemWindowHooks
 import tv.withaibuild.customiuizer.mods.Various
@@ -23,6 +24,15 @@ object SecurityCenterFeatures {
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> SecurityCenterAppInfoFeature.evaluateEnabled(prefs) },
             factory = { SecurityCenterAppInfoFeature(lpparam, mPrefs) },
+        ),
+        LazyFeatureSpec(
+            id = SecurityCenterNativeClearDataFeatureId,
+            name = "Security Center Native Clear Data",
+            preferenceKey = "various_native_clear_data",
+            target = FeatureTarget.SYSTEM_PACKAGE,
+            phase = InstallPhase.PACKAGE_READY,
+            enabled = { prefs -> prefs.getBoolean(AppClearDataHooks.KEY) },
+            factory = { SecurityCenterNativeClearDataFeature(lpparam, mPrefs) },
         ),
         LazyFeatureSpec(
             id = SecurityCenterAppsDisableFeatureId,
@@ -180,6 +190,21 @@ internal class SecurityCenterAppInfoFeature(
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
     override fun installHook() = Various.AppInfoHook(lpparam)
+}
+
+internal class SecurityCenterNativeClearDataFeature(
+    lpparam: PackageReadyParam,
+    mPrefs: PrefMap
+) : BasePackageReadyFeature(
+    lpparam,
+    mPrefs,
+    SecurityCenterNativeClearDataFeatureId,
+    "Security Center Native Clear Data",
+    AppClearDataHooks.KEY,
+    FeatureTarget.SYSTEM_PACKAGE,
+) {
+    override fun isEnabledCondition(prefs: PrefMap) = prefs.getBoolean(AppClearDataHooks.KEY)
+    override fun install() = AppClearDataHooks.install(lpparam.classLoader, mPrefs)
 }
 
 internal class SecurityCenterAppsDisableFeature(

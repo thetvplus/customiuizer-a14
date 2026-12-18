@@ -536,6 +536,8 @@
     <string name="various_calluibright_night_end_title">Konec</string>
     <string name="various_restrictapp_title">Plná omezení</string>
     <string name="various_restrictapp_summ">Umožnit nastavit spořič baterie a přístup k Wi-Fi pro systémové aplikace</string>
+    <string name="various_native_clear_data_title">Zobrazit „Vymazat všechna data“ místo „Spravovat místo“</string>
+    <string name="various_native_clear_data_summ">Pokud je vymazání povoleno, v informacích o aplikaci a v úložišti se zobrazí systémové potvrzení. Zapnutím této volby se data nesmažou. Po změně restartujte aplikaci Zabezpečení.</string>
     <string name="various_hide_report_ondetails_title">Skrýt tlačítko reportu v podrobnostech aplikace</string>
     <string name="various_disableapp_title">Kontrola stavu aplikace</string>
     <string name="various_disableapp_summ">Umožnit zakázat téměř jakoukoli aplikaci na její informační stránce</string>
@@ -873,7 +875,12 @@
     <string name="various_block_notification_permission_prompts_title">Zavřít výzvy k oprávnění k oznámením</string>
     <string name="various_clear_update_state_confirm">Odstranit verzi v Nastavení? Data zůstanou zachována a po další kontrole se připomenutí může znovu objevit.</string>
     <string name="various_open_system_update">Otevřít aktualizaci systému</string>
-    <string name="various_open_system_update_summ">Nejprve vypněte blokování služeb aktualizace Xiaomi a pak v aktualizátoru znovu vyhledejte aktualizace.</string>
+    <string name="various_open_system_update_summ">Před otevřením aktualizací se zkontrolují služby. Pokud jsou vypnuté, můžete zobrazit možnosti obnovení.</string>
+    <string name="various_updater_restore_confirm">Zrušit omezení, obnovit uložené stavy služeb a otevřít aktualizace, pokud budou dostupné?</string>
+    <string name="various_updater_repair">Opravit služby aktualizací</string>
+    <string name="various_updater_repair_confirm">Původní stav nelze ověřit. Obnovit u těchto vypnutých služeb výchozí nastavení systému? Tím se mohou zrušit omezení jiných nástrojů. Data aktualizací zůstanou zachována.\n\n%1$s</string>
+    <string name="various_updater_forget_confirm">Služby aktualizací jsou již dostupné. Smazat pouze zastaralý záznam o vypnutí v A14?</string>
+    <string name="various_updater_blocked">Aktualizace nebo jejich služby jsou stále omezené. Zkontrolujte další nástroje pro správu a znovu otevřete aktualizace systému.</string>
     <string name="various_reset_updater">Resetovat aktualizátor</string>
     <string name="various_reset_updater_confirm">Trvale smazat data aktualizátoru a připomenutí? Vypnuté služby se nezapnou. Neprovádějte reset během stahování či instalace.</string>
     <string name="various_reset_updater_requested">Reset byl vyžádán. Po dokončení znovu otevřete aktualizátor.</string>
@@ -889,7 +896,7 @@
     <string name="various_disable_miui_daemon_title">Vynutit vypnutí Služby kvality systému</string>
     <string name="various_disable_miui_daemon_unavailable">Systémový balíček com.miui.daemon nebyl nalezen.</string>
     <string name="various_disable_update_services_bridge_unavailable">Most systémové služby není dostupný. Ověřte, že je modul povolen, a poté zařízení úplně restartujte.</string>
-    <string name="various_disable_update_services_confirm">Vypnout %1$d služeb aktualizační aplikace Xiaomi na pozadí? Jejich aktuální stavy budou zachovány pro přesné obnovení.</string>
+    <string name="various_disable_update_services_confirm">Vypnout %1$d služeb aktualizační aplikace Xiaomi na pozadí? Jejich aktuální stavy budou zachovány pro přesné obnovení.\n\nAplikace pro aktualizace může při vypnutých službách spadnout. Před kontrolou aktualizací je obnovte.</string>
     <string name="various_disable_update_services_failed">Změnu služeb aktualizace se nepodařilo ověřit.</string>
     <string name="various_disable_update_services_summ">Vybere pouze služby deklarované v com.android.updater a při vypnutí možnosti obnoví každou službu do předchozího stavu</string>
     <string name="various_disable_update_services_title">Vypnout aktualizační služby Xiaomi</string>
