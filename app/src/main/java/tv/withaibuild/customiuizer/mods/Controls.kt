@@ -55,6 +55,8 @@ object Controls {
     private val powerLongPress = tv.withaibuild.customiuizer.mods.utils.OwnedHandlerCallback()
     @Volatile private var powerPress: KeyPressToken? = null
     @Volatile private var isWaitingForVolumeLongPressed = false
+    // Only system_server's window policy context. QuickTorch.finish releases the observer and this reference.
+    @SuppressLint("StaticFieldLeak")
     @Volatile private var quickTorch: QuickTorch? = null
 
     internal data class ControlsSnapshot(

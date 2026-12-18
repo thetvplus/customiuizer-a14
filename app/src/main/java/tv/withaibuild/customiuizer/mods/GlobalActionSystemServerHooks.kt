@@ -549,7 +549,8 @@ object GlobalActionSystemServerHooks {
         val live = UpdaterServices.status(pm) ?: return false
         if (live.blocked || names.isEmpty() || live.disabled != names.asList()) return false
         val components = names.map { ComponentName(XIAOMI_UPDATER_PACKAGE, it) }
-        return applyComponentStates(pm, components, IntArray(names.size) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT },
+        // Zero is COMPONENT_ENABLED_STATE_DEFAULT, which removes the per-service override.
+        return applyComponentStates(pm, components, IntArray(names.size),
             expectedState = PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
     }
 

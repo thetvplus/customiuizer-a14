@@ -18,7 +18,7 @@ kotlinx-coroutines = "1.11.0"
 junit = "4.13.2"
 robolectric = "4.18.1"
 compose-bom = "2026.12.00"
-activity-compose = "1.13.0"
+activity-compose = "1.13.1"
 
 [libraries]
 libxposed-api = { module = "io.github.libxposed:api", version.ref = "libxposed-api" }

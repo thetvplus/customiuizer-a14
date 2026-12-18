@@ -28,6 +28,7 @@ versionCode 706. Changes since r2612.6:
 
 - Traced job scheduling at startup and the system service lookup. Recovery checks the current user, system package identity, declared services and disabled states before writing, then verifies the result before removing the record.
 - Updater recovery rejects states that apply only to entire packages. The new clear-data option is confined to App info and Storage, preserving Security's system app and device policy checks.
+- Skip switching to the previous app when Android cannot identify the foreground task. Updated AndroidX Activity Compose to 1.13.1.
 - Checked key dispatch, flashlight control and battery broadcasts in four HyperOS 1 ROMs. Removed the CPU wake lock that Quick flashlight could hold for ten minutes. Battery life impact still needs device measurements.
 
 ## r2612.6 — 2026-12-17
