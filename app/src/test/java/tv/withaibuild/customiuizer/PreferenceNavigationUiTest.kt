@@ -71,6 +71,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowApplicationPackageManager
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.util.ReflectionHelpers
 import tv.withaibuild.customiuizer.mods.GlobalActions
 import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
@@ -1601,6 +1602,142 @@ class PreferenceNavigationUiTest {
     }
 
     @Test
+    fun missingUpdaterRecordRequiresConsentAndOnlyResetsVerifiedDisabledServices() {
+        val pkg = "com.android.updater"
+        val daily = ComponentName(pkg, "$pkg.DailyCheckJobService")
+        val update = ComponentName(pkg, "$pkg.UpdateService")
+        val upload = ComponentName(pkg, "$pkg.server.UploadInfoJobService")
+        installSystemPackage(pkg, daily.className, extraServices = listOf(update.className, upload.className))
+        val pm = activity.packageManager
+        pm.setComponentEnabledSetting(daily, 2, 0)
+        pm.setComponentEnabledSetting(update, 1, 0)
+        pm.setComponentEnabledSetting(upload, 2, 0)
+        Settings.Global.putString(activity.contentResolver, "miui_new_version", "next")
+        Settings.Global.putInt(activity.contentResolver, "miui_update_ready", 1)
+        val key = "pref_key_various_disable_update_services"
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        prefs.edit().putBoolean(key, true).commit()
+        val transport = installMaintenanceBridge()
+        val toggle = requireNotNull(openExclusivePage().findPreference<CheckBoxPreferenceEx>(key))
+        toggle.callChangeListener(false)
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        settleNavigation()
+        assertTrue(toggle.isChecked)
+        assertEquals(0, transport.sends)
+        assertEquals(2, pm.getComponentEnabledSetting(daily))
+        toggle.callChangeListener(false)
+        confirmLatestDialog()
+        assertEquals(GlobalActions.REPAIR_UPDATER_SERVICES_ACTION, transport.lastIntent?.action)
+        assertEquals(0, pm.getComponentEnabledSetting(daily))
+        assertEquals(0, pm.getComponentEnabledSetting(upload))
+        assertEquals(1, pm.getComponentEnabledSetting(update))
+        assertFalse(toggle.isChecked)
+        assertFalse(prefs.getBoolean(key, true))
+        assertEquals("next", Settings.Global.getString(activity.contentResolver, "miui_new_version"))
+        assertEquals(1, Settings.Global.getInt(activity.contentResolver, "miui_update_ready"))
+    }
+
+    @Test
+    fun invalidUpdaterJournalSurvivesFailureAndAChangedTargetCancelsRepair() {
+        val pkg = "com.android.updater"
+        val daily = ComponentName(pkg, "$pkg.DailyCheckJobService")
+        installSystemPackage(pkg, daily.className)
+        val pm = activity.packageManager
+        pm.setComponentEnabledSetting(daily, 2, 0)
+        val key = "pref_key_various_disable_update_services"
+        val records = activity.applicationContext.getSharedPreferences("maintenance_recovery", Context.MODE_PRIVATE)
+        records.edit().putString(key, "{broken").commit()
+        val transport = installMaintenanceBridge()
+        val toggle = requireNotNull(openExclusivePage().findPreference<CheckBoxPreferenceEx>(key))
+        transport.failure = SecurityException("unavailable")
+        toggle.callChangeListener(false)
+        confirmLatestDialog()
+        assertTrue(toggle.isChecked && toggle.isEnabled)
+        assertEquals("{broken", records.getString(key, null))
+        transport.failure = null
+        toggle.callChangeListener(false)
+        pm.setComponentEnabledSetting(daily, 1, 0)
+        confirmLatestDialog()
+        assertTrue(toggle.isChecked)
+        assertEquals(1, transport.sends)
+        assertEquals(1, pm.getComponentEnabledSetting(daily))
+        toggle.callChangeListener(false)
+        confirmLatestDialog()
+        assertFalse(toggle.isChecked)
+        assertFalse(records.contains(key))
+        assertEquals(1, transport.sends)
+        assertEquals(1, pm.getComponentEnabledSetting(daily))
+    }
+
+    @Test
+    fun openUpdaterAfterReinstallRepairsOnlyAfterConsentAndVerifiesBeforeLaunching() {
+        val pkg = "com.android.updater"
+        val daily = ComponentName(pkg, "$pkg.DailyCheckJobService")
+        installSystemPackage(pkg, daily.className)
+        registerUpdaterActivity()
+        activity.packageManager.setComponentEnabledSetting(daily, 2, 0)
+        val transport = installMaintenanceBridge()
+        val open = requireNotNull(openExclusivePage().findPreference<Preference>("pref_key_various_open_system_update"))
+        open.performClick()
+        assertEquals(0, transport.sends)
+        assertNull(shadowOf(activity).nextStartedActivity)
+        confirmLatestDialog()
+        assertEquals(GlobalActions.REPAIR_UPDATER_SERVICES_ACTION, transport.lastIntent?.action)
+        assertEquals(0, activity.packageManager.getComponentEnabledSetting(daily))
+        assertEquals("miui.intent.action.CHECK_UPDATE", shadowOf(activity).nextStartedActivity?.action)
+    }
+
+    @Test
+    fun openUpdaterDoesNotOfferToEnableARestrictedPackage() {
+        val pkg = "com.android.updater"
+        installSystemPackage(pkg, "$pkg.DailyCheckJobService")
+        registerUpdaterActivity()
+        val pm = activity.packageManager
+        pm.setApplicationEnabledSetting(pkg, 2, 0)
+        pm.setComponentEnabledSetting(ComponentName(pkg, "$pkg.DailyCheckJobService"), 2, 0)
+        val transport = installMaintenanceBridge()
+        requireNotNull(openExclusivePage().findPreference<Preference>("pref_key_various_open_system_update")).performClick()
+        assertFalse(ShadowDialog.getLatestDialog()?.isShowing == true)
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals(0, transport.sends)
+        assertEquals(2, pm.getApplicationEnabledSetting(pkg))
+    }
+
+    @Test
+    fun openUpdaterRestoresRecordedStatesWithoutOverridingAPreexistingRestriction() {
+        val pkg = "com.android.updater"
+        val daily = ComponentName(pkg, "$pkg.DailyCheckJobService")
+        val update = ComponentName(pkg, "$pkg.UpdateService")
+        installSystemPackage(pkg, daily.className, extraServices = listOf(update.className))
+        registerUpdaterActivity()
+        val pm = activity.packageManager
+        pm.setComponentEnabledSetting(daily, 2, 0)
+        pm.setComponentEnabledSetting(update, 1, 0)
+        val transport = installMaintenanceBridge()
+        val page = openExclusivePage()
+        val toggle = requireNotNull(page.findPreference<CheckBoxPreferenceEx>("pref_key_various_disable_update_services"))
+        toggle.callChangeListener(true)
+        confirmLatestDialog()
+        requireNotNull(page.findPreference<Preference>("pref_key_various_open_system_update")).performClick()
+        assertEquals(1, transport.sends)
+        confirmLatestDialog()
+        assertEquals(GlobalActions.SET_UPDATER_SERVICES_ACTION, transport.lastIntent?.action)
+        assertFalse(toggle.isChecked)
+        assertEquals(2, pm.getComponentEnabledSetting(daily))
+        assertEquals(1, pm.getComponentEnabledSetting(update))
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals(activity.getString(R.string.various_updater_blocked), ShadowToast.getTextOfLatestToast())
+        ShadowToast.reset()
+        toggle.callChangeListener(true)
+        confirmLatestDialog()
+        toggle.callChangeListener(false)
+        settleNavigation()
+        assertFalse(toggle.isChecked)
+        assertEquals(2, pm.getComponentEnabledSetting(daily))
+        assertEquals(activity.getString(R.string.various_updater_blocked), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
     fun clearingOnlyTheReminderLeavesAnAlreadyDownloadedUpdateAndServicesAlone() {
         val service = ComponentName("com.android.updater", "com.android.updater.UpdateService")
         installSystemPackage(service.packageName, service.className)
@@ -1614,15 +1751,21 @@ class PreferenceNavigationUiTest {
         assertEquals(0, activity.packageManager.getComponentEnabledSetting(service))
     }
 
+    private fun registerUpdaterActivity() {
+        val target = "com.android.updater"
+        val check = "miui.intent.action.CHECK_UPDATE"
+        val component = ComponentName(target, "$target.MainActivity")
+        val packages = shadowOf(activity.packageManager)
+        packages.addActivityIfNotPresent(component).exported = true
+        packages.addIntentFilterForActivity(component, IntentFilter(check).apply { addCategory(Intent.CATEGORY_DEFAULT) })
+    }
+
     @Test
     fun openSystemUpdateUsesOnlyTheNativeUpdaterWithoutSendingMaintenanceRequests() {
         val target = "com.android.updater"
         val check = "miui.intent.action.CHECK_UPDATE"
         installSystemPackage(target)
-        val component = ComponentName(target, "$target.MainActivity")
-        val packages = shadowOf(activity.packageManager)
-        packages.addActivityIfNotPresent(component).exported = true
-        packages.addIntentFilterForActivity(component, IntentFilter(check).apply { addCategory(Intent.CATEGORY_DEFAULT) })
+        registerUpdaterActivity()
         val transport = installMaintenanceBridge()
         val action = requireNotNull(openExclusivePage().findPreference<Preference>("pref_key_various_open_system_update"))
         action.performClick()
@@ -1732,7 +1875,8 @@ class PreferenceNavigationUiTest {
     }
 
     @Suppress("DEPRECATION")
-    private fun installSystemPackage(packageId: String, service: String? = null, receiver: String? = null) {
+    private fun installSystemPackage(packageId: String, service: String? = null, receiver: String? = null,
+        extraServices: List<String> = emptyList()) {
         val app = ApplicationInfo().apply {
             packageName = packageId
             flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_INSTALLED
@@ -1742,11 +1886,12 @@ class PreferenceNavigationUiTest {
             packageName = packageId
             applicationInfo = app
             signatures = arrayOf(android.content.pm.Signature(byteArrayOf(1, 2, 3)))
-            if (service != null) services = arrayOf(ServiceInfo().apply {
+            val declared = listOfNotNull(service) + extraServices
+            if (declared.isNotEmpty()) services = declared.map { ServiceInfo().apply {
                 packageName = packageId
-                name = service
+                name = it
                 applicationInfo = app
-            })
+            } }.toTypedArray()
             if (receiver != null) receivers = arrayOf(ActivityInfo().apply {
                 packageName = packageId
                 name = receiver
@@ -1786,6 +1931,11 @@ class PreferenceNavigationUiTest {
                     GlobalActions.SET_MIUI_DAEMON_STATE_ACTION -> context.packageManager.setApplicationEnabledSetting(
                         "com.miui.daemon", intent.getIntExtra(GlobalActions.EXTRA_APPLICATION_STATE, -1), 0,
                     )
+                    GlobalActions.REPAIR_UPDATER_SERVICES_ACTION -> {
+                        resultCode = if (GlobalActionSystemServerHooks.repairUpdaterServices(context, intent))
+                            GlobalActions.ACTION_HANDLED else GlobalActions.ACTION_FAILED
+                        return
+                    }
                     GlobalActions.SET_UPDATER_SERVICES_ACTION -> {
                         val names = requireNotNull(intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES))
                         val states = requireNotNull(intent.getIntArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES))
@@ -1828,6 +1978,7 @@ class PreferenceNavigationUiTest {
         activity.registerReceiver(receiver, IntentFilter(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION).apply {
             addAction(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION)
             addAction(GlobalActions.SET_UPDATER_SERVICES_ACTION)
+            addAction(GlobalActions.REPAIR_UPDATER_SERVICES_ACTION)
             addAction(GlobalActions.CLEAR_UPDATER_STATE_ACTION)
             addAction(GlobalActions.SET_XIAOMI_COMPONENTS_ACTION)
             addAction(GlobalActions.SET_XIAOMI_PACKAGES_ACTION)

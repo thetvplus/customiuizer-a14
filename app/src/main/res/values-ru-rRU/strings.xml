@@ -858,7 +858,12 @@
     <string name="various_block_notification_permission_prompts_title">Закрывать запросы разрешения на уведомления</string>
     <string name="various_clear_update_state_confirm">Убрать версию из настроек? Данные сохранятся. При следующей проверке напоминание может появиться снова.</string>
     <string name="various_open_system_update">Открыть обновление системы</string>
-    <string name="various_open_system_update_summ">Сначала снимите запрет на службы обновления Xiaomi, затем снова проверьте обновления в приложении.</string>
+    <string name="various_open_system_update_summ">Перед запуском проверяются службы обновления. Если они отключены, можно выбрать способ восстановления.</string>
+    <string name="various_updater_restore_confirm">Снять ограничение, восстановить сохранённые состояния служб и открыть обновление системы, если оно доступно?</string>
+    <string name="various_updater_repair">Восстановить службы обновления</string>
+    <string name="various_updater_repair_confirm">Исходные состояния неизвестны. Вернуть системные настройки указанных ниже отключённых служб? Это может отменить ограничения других программ. Данные обновления сохранятся.\n\n%1$s</string>
+    <string name="various_updater_forget_confirm">Службы обновления уже доступны. Удалить только устаревшую запись об отключении в A14?</string>
+    <string name="various_updater_blocked">Обновление или его службы всё ещё ограничены. Проверьте настройки других программ управления и снова откройте обновление системы.</string>
     <string name="various_reset_updater">Сбросить данные</string>
     <string name="various_reset_updater_confirm">Удалить данные приложения обновления и напоминание без возможности восстановления? Отключённые службы не включатся. Не выполняйте сброс во время загрузки или установки.</string>
     <string name="various_reset_updater_requested">Сброс запрошен. После завершения снова откройте обновление системы.</string>
@@ -874,7 +879,7 @@
     <string name="various_disable_miui_daemon_title">Принудительно отключить службу качества системы</string>
     <string name="various_disable_miui_daemon_unavailable">Системный пакет com.miui.daemon не найден.</string>
     <string name="various_disable_update_services_bridge_unavailable">Мост системных служб недоступен. Убедитесь, что модуль включён, затем полностью перезагрузите устройство.</string>
-    <string name="various_disable_update_services_confirm">Отключить %1$d фоновых служб обновления Xiaomi? Текущие состояния компонентов будут сохранены для точного восстановления.</string>
+    <string name="various_disable_update_services_confirm">Отключить %1$d фоновых служб обновления Xiaomi? Текущие состояния компонентов будут сохранены для точного восстановления.\n\nПри отключённых службах приложение обновления может аварийно завершиться. Восстановите службы перед проверкой обновлений.</string>
     <string name="various_disable_update_services_failed">Не удалось подтвердить изменение служб обновления.</string>
     <string name="various_disable_update_services_summ">Обрабатывает только службы, объявленные в com.android.updater, и при выключении восстанавливает прежнее состояние каждой службы</string>
     <string name="various_disable_update_services_title">Отключить службы обновления Xiaomi</string>

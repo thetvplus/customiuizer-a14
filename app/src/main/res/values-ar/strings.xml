@@ -576,7 +576,7 @@
     <string name="various_disableapp_summ">يسمح بتعطيل أي تطبيق تقريباً من صفحة معلوماته</string>
     <string name="various_disable_update_services_title">عطّل خدمات تحديث Xiaomi</string>
     <string name="various_disable_update_services_summ">يعطّل الخدمات المعلنة فقط في com.android.updater، ويعيد كل خدمة إلى حالتها السابقة عند إيقاف الخيار.</string>
-    <string name="various_disable_update_services_confirm">هل تريد تعطيل %1$d من خدمات أداة تحديث Xiaomi التي تعمل في الخلفية؟ ستُحفظ حالاتها الحالية لاستعادتها كما كانت.</string>
+    <string name="various_disable_update_services_confirm">هل تريد تعطيل %1$d من خدمات أداة تحديث Xiaomi التي تعمل في الخلفية؟ ستُحفظ حالاتها الحالية لاستعادتها كما كانت.\n\nقد يتعطل تطبيق التحديث عند فتحه أثناء تعطيل هذه الخدمات. استعد الخدمات قبل البحث عن تحديثات.</string>
     <string name="various_disable_update_services_unavailable">لم يتم العثور على أداة تحديث Xiaomi أو خدماتها المعلنة.</string>
     <string name="various_disable_update_services_bridge_unavailable">جسر خدمة النظام غير متاح. تأكّد من تفعيل الوحدة، ثم أعد تشغيل الجهاز بالكامل.</string>
     <string name="various_disable_update_services_failed">تعذر التحقق من تغيير خدمات التحديث.</string>
@@ -918,7 +918,12 @@
     <string name="various_clear_update_state_confirm">هل تريد حذف الإصدار المعروض في الإعدادات؟ ستبقى البيانات وقد يعود التذكير عند البحث مجددًا.</string>
     <string name="various_clear_update_state_success">تم حذف تذكير التحديث.</string>
     <string name="various_open_system_update">فتح تحديث النظام</string>
-    <string name="various_open_system_update_summ">أوقف تعطيل خدمات تحديث شاومي أولًا ثم ابحث عن التحديثات مجددًا في تطبيق التحديث.</string>
+    <string name="various_open_system_update_summ">يتم فحص الخدمات قبل فتح تطبيق التحديث. إذا كانت هناك خدمة معطلة، يمكنك عرض خيارات الاستعادة.</string>
+    <string name="various_updater_restore_confirm">هل تريد إزالة التقييد واستعادة حالات الخدمات المحفوظة وفتح تطبيق التحديث إذا كان متاحًا؟</string>
+    <string name="various_updater_repair">إصلاح خدمات التحديث</string>
+    <string name="various_updater_repair_confirm">تعذر التحقق من الحالة الأصلية. هل تريد إعادة الخدمات المعطلة أدناه إلى إعدادات النظام الافتراضية؟ قد يؤدي ذلك إلى إلغاء قيود فرضتها أدوات أخرى. سيتم الاحتفاظ ببيانات تطبيق التحديث.\n\n%1$s</string>
+    <string name="various_updater_forget_confirm">خدمات التحديث متاحة بالفعل. هل تريد حذف سجل التعطيل القديم في A14 فقط؟</string>
+    <string name="various_updater_blocked">لا تزال هناك قيود على تطبيق التحديث أو خدماته. تحقق من أدوات الإدارة الأخرى ثم افتح تحديث النظام مجددًا.</string>
     <string name="various_reset_updater">إعادة ضبط المحدّث</string>
     <string name="various_reset_updater_confirm">هل تريد حذف بيانات المحدّث والتذكير نهائيًا؟ لن يتم تفعيل الخدمات المعطلة. تجنب إعادة الضبط أثناء التنزيل أو التثبيت.</string>
     <string name="various_reset_updater_requested">تم طلب إعادة الضبط. افتح المحدّث مجددًا بعد الانتهاء.</string>

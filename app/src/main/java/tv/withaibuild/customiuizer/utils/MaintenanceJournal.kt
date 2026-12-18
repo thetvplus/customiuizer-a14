@@ -25,14 +25,41 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
     private fun record(key: String): JSONObject? = storage.getString(key, null)?.let(::JSONObject)
     fun contains(key: String) = storage.contains(key)
 
-    fun snapshot(key: String): Snapshot? = record(key)?.let { json ->
+    fun snapshot(key: String, expectedPackage: String? = null): Snapshot? = record(key)?.let { json ->
         val entries = json.getJSONArray("targets")
         require(entries.length() in 1..32)
         val targets = (0 until entries.length()).map { index ->
             val item = entries.getJSONObject(index)
             Target(item.getString("package"), item.optString("component").takeIf { it.isNotEmpty() })
         }
+        if (expectedPackage != null) {
+            val identities = json.getJSONObject("identity")
+            if (identities.length() != 1 || targets.any { it.packageName != expectedPackage } ||
+                identities.getString(expectedPackage) != backend.identity(expectedPackage)) return null
+        }
         Snapshot(targets, IntArray(entries.length()) { entries.getJSONObject(it).getInt("original") })
+    }
+
+    /** A confirmed reset is independent of an unusable snapshot. Keep it intact until readback. */
+    inner class UpdaterRepair(private val disabled: List<String>) {
+        private val previous = storage.all[UpdaterServices.KEY]
+        private val identity = backend.identity(UpdaterServices.PACKAGE)
+
+        fun current() = storage.all[UpdaterServices.KEY] == previous && backend.identity(UpdaterServices.PACKAGE) == identity
+
+        fun request() = Intent(GlobalActions.REPAIR_UPDATER_SERVICES_ACTION).apply {
+            setPackage("android")
+            putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES, disabled.toTypedArray())
+            putExtra(EXTRA_IDENTITY, JSONObject().put(UpdaterServices.PACKAGE, identity).toString())
+        }
+
+        fun finish(save: () -> Unit) {
+            check(current())
+            for (name in disabled) check(backend.state(Target(UpdaterServices.PACKAGE, name)) ==
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+            save()
+            if (previous != null) check(storage.edit().remove(UpdaterServices.KEY).commit())
+        }
     }
 
     /** Existing legacy snapshots remain explicit restore inputs; never invent DEFAULT. */
@@ -104,7 +131,7 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
 
     companion object {
         const val EXTRA_IDENTITY = "maintenance_identity"
-        private val PROFILES = setOf("pref_key_various_disable_update_services", "pref_key_various_disable_miui_daemon",
+        private val PROFILES = setOf(UpdaterServices.KEY, "pref_key_various_disable_miui_daemon",
             "pref_key_various_trim_miui_daemon_network", "pref_key_various_disable_xiaomi_analytics",
             "pref_key_various_trim_security_center_marketing", "pref_key_various_remove_security_center_antivirus",
             "pref_key_various_disable_system_app_updater")
@@ -113,7 +140,7 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
         val localKeys = buildSet {
             addAll(PROFILES)
             for (profile in PROFILES) {
-                if (profile == "pref_key_various_disable_update_services" || profile == "pref_key_various_disable_miui_daemon") continue
+                if (profile == UpdaterServices.KEY || profile == "pref_key_various_disable_miui_daemon") continue
                 add(profile + "_packages")
                 add(profile + "_components")
                 add(profile + "_states")
@@ -125,8 +152,9 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
 
         fun targets(intent: Intent): List<Target> = when (intent.action) {
             GlobalActions.SET_MIUI_DAEMON_STATE_ACTION -> listOf(Target("com.miui.daemon"))
-            GlobalActions.SET_UPDATER_SERVICES_ACTION -> intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES)
-                ?.map { Target("com.android.updater", it) } ?: emptyList()
+            GlobalActions.SET_UPDATER_SERVICES_ACTION, GlobalActions.REPAIR_UPDATER_SERVICES_ACTION ->
+                intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES)
+                    ?.map { Target(UpdaterServices.PACKAGE, it) } ?: emptyList()
             GlobalActions.SET_XIAOMI_COMPONENTS_ACTION -> {
                 val packages = requireNotNull(intent.getStringArrayExtra(GlobalActions.EXTRA_PACKAGE_NAMES))
                 val names = requireNotNull(intent.getStringArrayExtra(GlobalActions.EXTRA_COMPONENT_NAMES))

@@ -38,6 +38,7 @@ import tv.withaibuild.customiuizer.prefs.AnimationScale
 import tv.withaibuild.customiuizer.prefs.ScreenDisplay
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.MaintenanceJournal
+import tv.withaibuild.customiuizer.utils.UpdaterServices
 
 object GlobalActionSystemServerHooks {
 
@@ -220,6 +221,7 @@ object GlobalActionSystemServerHooks {
                                     }
                                     if (!MaintenanceJournal.matches(scoped, intent)) return@guarded
                                     handled = when (intent.action) {
+                                        GlobalActions.REPAIR_UPDATER_SERVICES_ACTION -> repairUpdaterServices(scoped, intent)
                                         GlobalActions.SET_UPDATER_SERVICES_ACTION -> {
                                             val names = intent.getStringArrayExtra(
                                                 GlobalActions.EXTRA_UPDATER_SERVICE_NAMES
@@ -273,6 +275,7 @@ object GlobalActionSystemServerHooks {
                             }
                         },
                         IntentFilter(GlobalActions.SET_UPDATER_SERVICES_ACTION).apply {
+                            addAction(GlobalActions.REPAIR_UPDATER_SERVICES_ACTION)
                             addAction(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION)
                             addAction(GlobalActions.CLEAR_UPDATER_STATE_ACTION)
                             addAction(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
@@ -538,6 +541,16 @@ object GlobalActionSystemServerHooks {
         }
     }
 
+    internal fun repairUpdaterServices(context: Context, intent: Intent): Boolean {
+        val names = intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES) ?: return false
+        val pm = context.packageManager
+        val live = UpdaterServices.status(pm) ?: return false
+        if (live.blocked || names.isEmpty() || live.disabled != names.asList()) return false
+        val components = names.map { ComponentName(XIAOMI_UPDATER_PACKAGE, it) }
+        return applyComponentStates(pm, components, IntArray(names.size) { PackageManager.COMPONENT_ENABLED_STATE_DEFAULT },
+            expectedState = PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+    }
+
     private fun applyUpdaterServiceStates(
         context: Context,
         names: Array<String>,
@@ -546,17 +559,8 @@ object GlobalActionSystemServerHooks {
         if (names.isEmpty() || names.size > 32 || names.size != states.size) return false
         if (names.toSet().size != names.size || states.any { !isAllowedComponentState(it) }) return false
         val packageManager = context.packageManager
-        val declared = try {
-            packageManager.getPackageInfo(
-                XIAOMI_UPDATER_PACKAGE,
-                PackageManager.GET_SERVICES or PackageManager.MATCH_DISABLED_COMPONENTS
-            ).services?.mapTo(HashSet()) { it.name } ?: emptySet()
-        } catch (t: Throwable) {
-            tv.withaibuild.customiuizer.mods.utils.FatalErrors.unwrapAndRethrowIfFatal(t)
-            XposedHelpers.log(t)
-            return false
-        }
-        if (names.any { !it.startsWith("$XIAOMI_UPDATER_PACKAGE.") || it !in declared }) return false
+        val declared = UpdaterServices.declared(packageManager) ?: return false
+        if (names.any { it !in declared }) return false
 
         val components = names.map { ComponentName(XIAOMI_UPDATER_PACKAGE, it) }
         return applyComponentStates(packageManager, components, states)
@@ -565,11 +569,13 @@ object GlobalActionSystemServerHooks {
     private fun applyComponentStates(
         packageManager: PackageManager,
         components: List<ComponentName>,
-        states: IntArray
+        states: IntArray,
+        expectedState: Int? = null,
     ): Boolean {
         val original = IntArray(components.size) { index ->
             packageManager.getComponentEnabledSetting(components[index])
         }
+        if (expectedState != null && original.any { it != expectedState }) return false
         val changes = ArrayList<PackageManager.ComponentEnabledSetting>(components.size)
         for (index in components.indices) {
             if (original[index] != states[index]) {

@@ -790,7 +790,12 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_block_notification_permission_prompts_title">Bildirim izni istemlerini kapat</string>
     <string name="various_clear_update_state_confirm">Ayarlar’daki sürüm bilgisi silinsin mi? Veriler korunur. Sonraki denetimde hatırlatma geri gelebilir.</string>
     <string name="various_open_system_update">Sistem güncellemesini aç</string>
-    <string name="various_open_system_update_summ">Önce Xiaomi güncelleme hizmetlerini engelleme seçeneğini kapatın, ardından güncelleyicide tekrar denetleyin.</string>
+    <string name="various_open_system_update_summ">Güncelleyici açılmadan önce hizmetler kontrol edilir. Devre dışı hizmetler varsa kurtarma seçeneklerini görebilirsiniz.</string>
+    <string name="various_updater_restore_confirm">Kısıtlama kaldırılsın, hizmetler kayıtlı durumlarına döndürülsün ve kullanılabiliyorsa güncelleyici açılsın mı?</string>
+    <string name="various_updater_repair">Güncelleme hizmetlerini onar</string>
+    <string name="various_updater_repair_confirm">Önceki durum doğrulanamadı. Aşağıdaki devre dışı hizmetler sistem varsayılanlarına döndürülsün mü? Bu işlem diğer araçların kısıtlamalarını kaldırabilir. Güncelleyici verileri korunur.\n\n%1$s</string>
+    <string name="various_updater_forget_confirm">Güncelleme hizmetleri zaten kullanılabilir. Yalnızca A14 içindeki eski kısıtlama kaydı silinsin mi?</string>
+    <string name="various_updater_blocked">Güncelleyici veya hizmetleri hâlâ kısıtlı. Diğer yönetim araçlarını kontrol edip sistem güncellemesini tekrar açın.</string>
     <string name="various_reset_updater">Güncelleyiciyi sıfırla</string>
     <string name="various_reset_updater_confirm">Güncelleyici verileri ve hatırlatma kalıcı olarak silinsin mi? Devre dışı hizmetler açılmaz. İndirme veya kurulum sırasında sıfırlamayın.</string>
     <string name="various_reset_updater_requested">Sıfırlama istendi. Bitince güncelleyiciyi yeniden açın.</string>
@@ -806,7 +811,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_disable_miui_daemon_title">Sistem Kalitesi Hizmetini zorla devre dışı bırak</string>
     <string name="various_disable_miui_daemon_unavailable">Sistem com.miui.daemon paketi bulunamadı.</string>
     <string name="various_disable_update_services_bridge_unavailable">Sistem hizmeti köprüsü kullanılamıyor. Modülün etkin olduğunu doğrulayıp cihazı tamamen yeniden başlatın.</string>
-    <string name="various_disable_update_services_confirm">%1$d Xiaomi güncelleyici arka plan hizmeti devre dışı bırakılsın mı? Mevcut bileşen durumları eksiksiz geri yükleme için korunacak.</string>
+    <string name="various_disable_update_services_confirm">%1$d Xiaomi güncelleyici arka plan hizmeti devre dışı bırakılsın mı? Mevcut bileşen durumları eksiksiz geri yükleme için korunacak.\n\nBu hizmetler devre dışıyken güncelleyici açılışta çökebilir. Güncellemeleri denetlemeden önce hizmetleri geri yükleyin.</string>
     <string name="various_disable_update_services_failed">Güncelleme hizmetlerindeki değişiklik doğrulanamadı.</string>
     <string name="various_disable_update_services_summ">Yalnızca com.android.updater içinde bildirilen hizmetleri çıkarır ve seçenek kapatıldığında her hizmeti önceki durumuna geri yükler</string>
     <string name="various_disable_update_services_title">Xiaomi güncelleyici hizmetlerini devre dışı bırak</string>

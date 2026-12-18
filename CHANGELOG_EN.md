@@ -4,6 +4,15 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+### User changes
+
+- Fixed a case where “Disable Xiaomi updater services” stayed on after the original states were lost. Reboot after upgrading the module, then turn off the switch or tap “Open system update”. A valid record restores each service to its previous state. If the record is unavailable, you can review the disabled services and reset them to system defaults. This can undo restrictions set by other tools. Updater data is preserved.
+- A warning now explains that Updater may crash while its services are disabled. After restoring them, check for updates in Updater. There is no need to clear the reminder or reset the app.
+
+### Engineering notes
+
+- Traced job scheduling at startup and the system service lookup. Recovery checks the current user, system package identity, declared services and disabled states before writing, then verifies the result before removing the record.
+
 ## r2612.6 — 2026-12-17
 
 versionCode 705. Changes since r2612.5:

@@ -20,3 +20,15 @@ ORDER BY file_id, method_descriptor;
 SELECT DISTINCT file_id, method, value FROM method_strings
 WHERE value IN ('miui_new_version','miui_update_ready','miui.intent.action.CHECK_UPDATE')
 ORDER BY file_id, method, value;
+
+-- Trace startup scheduling and the framework's component lookup before launching Updater.
+-- Decode the matching callers to check the job guard, lookup flags and exception path.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method = 'Lcom/android/updater/Application;->onCreate()V'
+       AND callee_class = 'Lcom/android/updater/DailyCheckJobService;')
+   OR (method LIKE 'Lcom/android/updater/%JobService;->%'
+       AND callee_class = 'Landroid/app/job/JobScheduler;' AND callee_name = 'schedule')
+   OR (method LIKE 'Lcom/android/updater/%' AND callee_name IN ('startService','bindService'))
+   OR (method LIKE 'Lcom/android/server/job/JobSchedulerService$JobSchedulerStub;->enforceValidJobRequest(%'
+       AND callee_name = 'getServiceInfo')
+ORDER BY file_id, method, callee;

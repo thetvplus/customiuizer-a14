@@ -882,7 +882,12 @@
     <string name="various_block_notification_permission_prompts_title">通知権限ダイアログを閉じる</string>
     <string name="various_clear_update_state_confirm">設定のバージョン表示を消去しますか？更新アプリのデータは保持され、次の更新確認で再表示される場合があります。</string>
     <string name="various_open_system_update">システム更新を開く</string>
-    <string name="various_open_system_update_summ">先に更新サービスの無効化をオフにして、更新アプリで再確認してください。</string>
+    <string name="various_open_system_update_summ">起動前にサービスの状態を確認します。無効なサービスがある場合は復旧方法を選べます。</string>
+    <string name="various_updater_restore_confirm">制限を解除し、保存した状態に各サービスを戻してから、利用可能なら更新アプリを開きますか？</string>
+    <string name="various_updater_repair">更新サービスを修復</string>
+    <string name="various_updater_repair_confirm">元の状態を確認できません。次の無効なサービスをシステムの既定値に戻しますか？ほかのツールの制限が解除される場合があります。更新アプリのデータは保持されます。\n\n%1$s</string>
+    <string name="various_updater_forget_confirm">更新サービスは利用可能です。A14 の古い制限記録だけを削除しますか？</string>
+    <string name="various_updater_blocked">更新アプリまたはサービスが制限されています。ほかの管理ツールの設定を確認してから、もう一度システム更新を開いてください。</string>
     <string name="various_reset_updater">更新アプリをリセット</string>
     <string name="various_reset_updater_confirm">更新アプリのデータと通知を完全に削除しますか？無効なサービスは有効になりません。ダウンロードやインストール中は実行しないでください。</string>
     <string name="various_reset_updater_requested">リセットを要求しました。完了後にシステム更新を開いてください。</string>
@@ -898,7 +903,7 @@
     <string name="various_disable_miui_daemon_title">システム品質サービスを強制無効化</string>
     <string name="various_disable_miui_daemon_unavailable">システムのcom.miui.daemonパッケージが見つかりません。</string>
     <string name="various_disable_update_services_bridge_unavailable">システムサービスブリッジを利用できません。モジュールが有効であることを確認し、デバイスを完全に再起動してください。</string>
-    <string name="various_disable_update_services_confirm">Xiaomiアップデーターのバックグラウンドサービス%1$d個を無効化しますか？正確に復元できるよう、現在のコンポーネント状態を保存します。</string>
+    <string name="various_disable_update_services_confirm">Xiaomiアップデーターのバックグラウンドサービス%1$d個を無効化しますか？正確に復元できるよう、現在のコンポーネント状態を保存します。\n\nサービスが無効な間は、システム更新を開くと異常終了する場合があります。更新を確認する前にサービスを復元してください。</string>
     <string name="various_disable_update_services_failed">更新サービスの変更を確認できません。</string>
     <string name="various_disable_update_services_summ">com.android.updaterで宣言されたサービスのみを抽出し、無効化を解除すると各サービスを以前の状態に戻します</string>
     <string name="various_disable_update_services_title">Xiaomiアップデーターサービスを無効化</string>
