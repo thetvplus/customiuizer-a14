@@ -236,7 +236,7 @@
     <string name="system_volume_hide_dnd_shortcut_title">Hide DND shortcut</string>
     <string name="system_volumedialogdelay_collapsed_title">Auto-hide: collapsed</string>
     <string name="system_visualizer_title">Music visualizer</string>
-    <string name="system_visualizer_lockscreen_summ">Visualizer is drawn on top of lock screen wallpaper</string>
+    <string name="system_visualizer_lockscreen_summ">Show the audio visualizer over the lock screen wallpaper. Restart System UI after enabling it. Turning it off stops capture.</string>
     <string name="system_visualizer_custom_title">Show on custom lock screen</string>
     <string name="system_visualizer_drawer_title">Show in notification drawer</string>
     <string name="system_visualizer_controller_title">Show only if media controller exists</string>
@@ -925,6 +925,7 @@
     <string name="system_statusbaricons_clock_title">Clock</string>
     <string name="various_allow_untrusted_touch_title">Allow untrusted touch</string>
     <string name="various_persist_batteryoptimization_settings_title">Persist battery optimization settings</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Keep PowerKeeper from automatically changing battery optimization exemptions. Restart the device after changing this switch.</string>
     <string name="various_disable_defraud_apps_detect_title">Disable defraud apps detect</string>
     <string name="various_disable_access_devicelogs_title">Dismiss access device logs request dialog</string>
     <string name="various_skip_interceptperm_title">Skip permission intercept timer</string>

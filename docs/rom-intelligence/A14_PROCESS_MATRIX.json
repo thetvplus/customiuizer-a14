@@ -2907,7 +2907,7 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "PowerKeeperFeatures",
-      "installHook": "Various.PersistBatteryOptimizationHook(lpparam)",
+      "installHook": "BatteryOptimizationHooks.install(lpparam.classLoader, mPrefs, HookDiagnostics.currentProcessName)",
       "enableCondition": "prefs.getBoolean(\"various_persist_batteryoptimization\")",
       "allowedProcess": "com.miui.powerkeeper",
       "deniedProcess": ""

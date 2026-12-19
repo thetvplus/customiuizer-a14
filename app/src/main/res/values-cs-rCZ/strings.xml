@@ -199,7 +199,7 @@
     <string name="system_volumebar_blur_mtk_title">Povolit podporu rozostření panelu hlasitosti pro zařízení MTK</string>
     <string name="system_volumedialogdelay_collapsed_title">Automatické skrytí po sbalení</string>
     <string name="system_visualizer_title">Vizualizace hudby</string>
-    <string name="system_visualizer_lockscreen_summ">Vizualizér je nakreslen v horní části tapety zamčené obrazovky</string>
+    <string name="system_visualizer_lockscreen_summ">Zobrazí zvukové spektrum na tapetě zamykací obrazovky. Po zapnutí restartujte uživatelské rozhraní systému. Vypnutím se snímání zastaví.</string>
     <string name="system_visualizer_custom_title">Zobrazit na vlastní zamykací obrazovce</string>
     <string name="system_visualizer_drawer_title">Zobrazit v oznamovací liště</string>
     <string name="system_visualizer_controller_title">Zobrazit pouze v případě existence řadiče médií</string>
@@ -816,6 +816,7 @@
     <string name="system_statusbaricons_clock_title">Hodiny</string>
     <string name="various_allow_untrusted_touch_title">Povolit nedůvěryhodné dotyky</string>
     <string name="various_persist_batteryoptimization_settings_title">Zachovat nastavení optimalizace baterie</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Zabrání správci napájení automaticky měnit výjimky z optimalizace baterie. Po změně této volby restartujte zařízení.</string>
     <string name="various_disable_defraud_apps_detect_title">Zakázat rozpoznávání aplikací</string>
     <string name="various_disable_access_devicelogs_title">Odmítnout přístup k záznamům zařízení</string>
     <string name="various_skip_interceptperm_title">Přeskočit časovač oprávnění</string>

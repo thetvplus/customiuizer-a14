@@ -208,7 +208,7 @@
     <string name="system_volume_hide_dnd_shortcut_title">إخفاء DND اختصار</string>
     <string name="system_volumedialogdelay_collapsed_title">الإخفاء التلقائي: انهار</string>
     <string name="system_visualizer_title">مصوّر الموسيقى</string>
-    <string name="system_visualizer_lockscreen_summ">المصوّر هو يعمل أعلى من قفل شاشة جدار ورق</string>
+    <string name="system_visualizer_lockscreen_summ">اعرض طيف الصوت فوق خلفية شاشة القفل. أعد تشغيل واجهة النظام بعد التفعيل. يتوقف الالتقاط عند التعطيل.</string>
     <string name="system_visualizer_custom_title">اعرض على شاشة القفل المخصصة</string>
     <string name="system_visualizer_drawer_title">أظهر في درج الإخطار</string>
     <string name="system_visualizer_controller_title">أظهر فقط إذا كان متحكم الوسائط موجوداً</string>
@@ -875,6 +875,7 @@
     <string name="system_statusbaricons_clock_title">الساعة</string>
     <string name="various_allow_untrusted_touch_title">السماح بأحداث اللمس غير الموثوقة</string>
     <string name="various_persist_batteryoptimization_settings_title">ثبات إعدادات تحسين البطاريات</string>
+    <string name="various_persist_batteryoptimization_settings_summ">امنع خدمة توفير الطاقة من تغيير استثناءات تحسين البطارية تلقائيًا. أعد تشغيل الجهاز بعد تغيير هذا الخيار.</string>
     <string name="various_disable_defraud_apps_detect_title">عطّل تطبيقات الغشّ</string>
     <string name="various_disable_access_devicelogs_title">افصل سجلات أجهزة الدخول المطلوبة حوار</string>
     <string name="various_skip_interceptperm_title">تخطّي ترخيص اعتراض الوقت</string>

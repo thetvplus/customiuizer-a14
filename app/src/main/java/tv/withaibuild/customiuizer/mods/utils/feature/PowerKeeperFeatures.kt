@@ -2,7 +2,7 @@ package tv.withaibuild.customiuizer.mods.utils.feature
 
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import tv.withaibuild.customiuizer.mods.AppRestrictionHooks
-import tv.withaibuild.customiuizer.mods.Various
+import tv.withaibuild.customiuizer.mods.BatteryOptimizationHooks
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.HookDiagnostics
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
@@ -71,5 +71,5 @@ internal class PowerKeeperPersistBatteryOptimizationFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = Various.PersistBatteryOptimizationHook(lpparam)
+    override fun install() = BatteryOptimizationHooks.install(lpparam.classLoader, mPrefs, HookDiagnostics.currentProcessName)
 }

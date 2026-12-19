@@ -203,7 +203,7 @@
     <string name="system_volumebar_blur_mtk_title">Bật hỗ trợ làm mờ thanh âm lượng cho các thiết bị MTK</string>
     <string name="system_volumedialogdelay_collapsed_title">Tự ẩn khi thu gọn</string>
     <string name="system_visualizer_title">Sóng âm nhạc</string>
-    <string name="system_visualizer_lockscreen_summ">Vẽ sóng trên hình nền màn hình khóa</string>
+    <string name="system_visualizer_lockscreen_summ">Hiển thị phổ âm thanh trên hình nền màn hình khóa. Sau khi bật, hãy khởi động lại giao diện hệ thống. Khi tắt, quá trình thu âm thanh sẽ dừng.</string>
     <string name="system_visualizer_custom_title">Hiển thị trên màn hình khóa tùy chỉnh</string>
     <string name="system_visualizer_drawer_title">Hiển thị trong ngăn thông báo</string>
     <string name="system_visualizer_controller_title">Chỉ hiển thị nếu bộ điều khiển phương tiện tồn tại</string>
@@ -824,6 +824,7 @@
     <string name="system_statusbaricons_clock_title">Đồng hồ</string>
     <string name="various_allow_untrusted_touch_title">Cho phép chạm không đáng tin cậy</string>
     <string name="various_persist_batteryoptimization_settings_title">Cài đặt tối ưu hóa pin liên tục</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Ngăn dịch vụ tiết kiệm pin tự động thay đổi danh sách ngoại lệ tối ưu hóa pin. Hãy khởi động lại thiết bị sau khi thay đổi tùy chọn này.</string>
     <string name="various_disable_defraud_apps_detect_title">Tắt tính năng phát hiện ứng dụng lừa đảo</string>
     <string name="various_disable_access_devicelogs_title">Bỏ qua hộp thoại yêu cầu nhật ký thiết bị truy cập</string>
     <string name="various_skip_interceptperm_title">Bỏ qua đếm ngược để bật các quyền đặc biệt</string>

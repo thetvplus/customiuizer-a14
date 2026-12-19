@@ -176,7 +176,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_volumebar_blur_mtk_title">MTK cihazlar için ses çubuğu bulanıklığı desteğini etkinleştirin</string>
     <string name="system_volumedialogdelay_collapsed_title">Daraltılmışken otomatik gizle</string>
     <string name="system_visualizer_title">Müzik görselleştiricisi</string>
-    <string name="system_visualizer_lockscreen_summ">Görselleştirici, kilit ekranı duvar kağıdının üstüne çizilir</string>
+    <string name="system_visualizer_lockscreen_summ">Ses spektrumunu kilit ekranı duvar kağıdının üzerinde gösterir. Etkinleştirdikten sonra sistem arayüzünü yeniden başlatın. Devre dışı bırakınca ses yakalama durur.</string>
     <string name="system_visualizer_custom_title">Özel kilit ekranında göster</string>
     <string name="system_visualizer_drawer_title">Bildirim çekmecesinde göster</string>
     <string name="system_visualizer_controller_title">Yalnızca medya denetleyicisi varsa göster</string>
@@ -745,6 +745,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_statusbaricons_clock_title">Saat</string>
     <string name="various_allow_untrusted_touch_title">Güvenilmeyen dokunmaya izin ver</string>
     <string name="various_persist_batteryoptimization_settings_title">Kalıcı pil optimizasyon ayarları</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Güç tasarrufu hizmetinin pil optimizasyonu istisnalarını otomatik olarak değiştirmesini engeller. Bu seçeneği değiştirdikten sonra cihazı yeniden başlatın.</string>
     <string name="various_disable_access_devicelogs_title">Erişim cihazı günlükleri isteği iletişim kutusunu kapat</string>
     <string name="various_skip_interceptperm_title">İzin engelleme zamanlayıcısını atla</string>
     <string name="various_skip_securityscan_title">Güvenlik taramasını atla</string>

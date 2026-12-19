@@ -548,6 +548,7 @@
                   "attributes": {
                     "android:key": "pref_key_various_persist_batteryoptimization",
                     "android:title": "@string/various_persist_batteryoptimization_settings_title",
+                    "android:summary": "@string/various_persist_batteryoptimization_settings_summ",
                     "android:defaultValue": "false"
                   }
                 },

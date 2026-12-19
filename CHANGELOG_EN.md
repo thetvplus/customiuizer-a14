@@ -4,6 +4,8 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+- Fixed battery optimization exemptions being lost after sleep with “Persist battery optimization settings” enabled. Restart the device after changing this option.
+- Fixed audio capture continuing after the visualizer was turned off. The spectrum follows the actual sample rate, silence no longer restarts rendering, and hidden views skip artwork and wallpaper reads.
 - Fixed system apps being misidentified when restriction controls and the native clear-data option were both enabled. Security now keeps your Wi-Fi rules on reload, and PowerKeeper retains its original app groups. Restart the device after changing the restriction option.
 - Updated the WeChat donation code in About and the project documentation.
 

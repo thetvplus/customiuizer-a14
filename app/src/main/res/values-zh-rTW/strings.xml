@@ -195,7 +195,7 @@
     <string name="system_volume_mode_button_colors_summ">自訂音量面板底部兩個快捷按鈕的背景色和圖示色。修改顏色後需重新啟動系統介面。</string>
     <string name="system_volumedialogdelay_collapsed_title">摺疊時自動隱藏</string>
     <string name="system_visualizer_title">音樂可視化</string>
-    <string name="system_visualizer_lockscreen_summ">鎖屏壁紙頂部繪製可視化</string>
+    <string name="system_visualizer_lockscreen_summ">在鎖定畫面背景上顯示音訊頻譜。啟用後請重新啟動系統介面，關閉後停止擷取。</string>
     <string name="system_visualizer_custom_title">在自定義鎖屏上顯示</string>
     <string name="system_visualizer_drawer_title">在通知抽屜中顯示</string>
     <string name="system_visualizer_controller_title">僅媒體控制器存在時顯示</string>
@@ -941,6 +941,7 @@
     <string name="various_open_by_default_title">開啟連結預設設定</string>
     <string name="various_package_installer_cat_title">應用程式安裝程式</string>
     <string name="various_persist_batteryoptimization_settings_title">保持電池最佳化設定</string>
+    <string name="various_persist_batteryoptimization_settings_summ">防止省電服務自動變更電池最佳化白名單。變更此開關後請重新啟動裝置。</string>
     <string name="various_privacyapps_column_nums4_title">隱藏應用列表設為 4 欄</string>
     <string name="various_securitycenter_unlock_title">安全中心</string>
     <string name="white_lists">啟用白名單</string>

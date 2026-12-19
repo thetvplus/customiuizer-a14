@@ -5,6 +5,14 @@ import org.junit.Test
 
 class PrefMapTest {
     @Test
+    fun equalStringSetsStillPublishTheNewIterationOrder() {
+        val prefs = PrefMap()
+        prefs.put("apps", linkedSetOf("first", "second"))
+        prefs.put("pref_key_apps", linkedSetOf("second", "first"))
+        assertEquals(listOf("second", "first"), prefs.getStringSet("apps").toList())
+    }
+
+    @Test
     fun snapshotReadersReuseAnUnmodifiableViewUntilPublication() {
         val prefs = PrefMap()
         prefs.replaceSnapshot(mapOf("mode" to "2", "apps" to setOf("first")))

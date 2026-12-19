@@ -225,7 +225,7 @@
     <string name="system_volume_mode_button_colors_summ">自定义音量面板底部两个快捷按钮的背景色和图标色。修改颜色后需重启系统界面。</string>
     <string name="system_volumedialogdelay_collapsed_title">折叠时自动隐藏</string>
     <string name="system_visualizer_title">音乐可视化</string>
-    <string name="system_visualizer_lockscreen_summ">锁屏壁纸上层绘制可视化</string>
+    <string name="system_visualizer_lockscreen_summ">在锁屏壁纸上显示音频频谱。开启后请重启系统界面，关闭后停止采集。</string>
     <string name="system_visualizer_custom_title">在自定义锁屏上显示</string>
     <string name="system_visualizer_drawer_title">在通知中心显示</string>
     <string name="system_visualizer_controller_title">仅媒体控制器存在时显示</string>
@@ -888,6 +888,7 @@
     <string name="restart_target_not_running">目标进程未运行</string>
     <string name="various_allow_untrusted_touch_title">允许不受信任的触摸操作</string>
     <string name="various_persist_batteryoptimization_settings_title">将电池优化设置持久化</string>
+    <string name="various_persist_batteryoptimization_settings_summ">阻止省电服务自动更改电池优化白名单。修改此开关后请重启设备。</string>
     <string name="various_disable_defraud_apps_detect_title">扫描时禁止应用远程检测</string>
     <string name="various_disable_access_devicelogs_title">关闭访问设备日志确认</string>
     <string name="various_skip_interceptperm_title">跳过开启特殊权限的倒计时</string>

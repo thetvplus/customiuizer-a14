@@ -203,7 +203,7 @@
     <string name="system_volumebar_blur_mtk_title">Ativar o blur da barra de volume para dispositivos MTK</string>
     <string name="system_volumedialogdelay_collapsed_title">Ocultar ao recolher</string>
     <string name="system_visualizer_title">Visualizador de música</string>
-    <string name="system_visualizer_lockscreen_summ">O visualizador é desenhado sobre o plano de fundo da tela de bloqueio</string>
+    <string name="system_visualizer_lockscreen_summ">Mostra o espectro de áudio sobre o papel de parede da tela de bloqueio. Reinicie a interface do sistema após ativar. A captura para ao desativar.</string>
     <string name="system_visualizer_custom_title">Mostrar na tela de bloqueio personalizada</string>
     <string name="system_visualizer_drawer_title">Mostrar na gaveta de notificações</string>
     <string name="system_visualizer_controller_title">Mostrar apenas se o controlador de mídia existir</string>
@@ -824,6 +824,7 @@
     <string name="system_statusbaricons_clock_title">Relógio</string>
     <string name="various_allow_untrusted_touch_title">Permitir toque não confiável</string>
     <string name="various_persist_batteryoptimization_settings_title">Manter configurações de otimização da bateria</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Impede que o serviço de economia de bateria altere automaticamente as exceções de otimização da bateria. Reinicie o dispositivo após alterar esta opção.</string>
     <string name="various_disable_defraud_apps_detect_title">Desativar detecção de apps fraudulentos</string>
     <string name="various_disable_access_devicelogs_title">Ignorar diálogo de solicitação de acesso a logs do dispositivo</string>
     <string name="various_skip_interceptperm_title">Ignorar limite de contagem regressiva</string>

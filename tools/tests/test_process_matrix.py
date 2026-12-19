@@ -127,6 +127,7 @@ class ProcessMatrixEligibilityTest(unittest.TestCase):
     def test_powerkeeper_restrictions_follow_the_provider_and_settings_activity(self):
         row = self.rows["power_keeper_apps_restrict"]
         self.assertEqual(["com.miui.powerkeeper", "com.miui.powerkeeper:ui"], row["allowedProcess"].split("; "))
+        self.assertEqual("com.miui.powerkeeper", self.rows["power_keeper_persist_battery_optimization"]["allowedProcess"])
 
     def test_every_registered_feature_is_present_in_the_current_matrix(self):
         identities = parse_feature_ids(FEATURE_DIR / "FeatureIds.kt")

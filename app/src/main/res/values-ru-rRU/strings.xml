@@ -198,7 +198,7 @@
     <string name="system_volumebar_blur_mtk_title">Включить поддержку размытия панели громкости для устройств MTK</string>
     <string name="system_volumedialogdelay_collapsed_title">Скрытие в свёрнутом виде</string>
     <string name="system_visualizer_title">Визуализация музыки</string>
-    <string name="system_visualizer_lockscreen_summ">Визуализация по умолчанию рисуется на обоях экрана блокировки</string>
+    <string name="system_visualizer_lockscreen_summ">Показывает спектр звука поверх обоев экрана блокировки. После включения перезапустите интерфейс системы. При отключении захват звука прекращается.</string>
     <string name="system_visualizer_custom_title">Отображать на стороннем локскрине</string>
     <string name="system_visualizer_drawer_title">Отображать в панели уведомлений</string>
     <string name="system_visualizer_controller_title">Отображать только при наличии медиа контроллера</string>
@@ -801,6 +801,7 @@
     <string name="system_statusbaricons_clock_title">Часы</string>
     <string name="various_allow_untrusted_touch_title">Разрешить нежелательные касания</string>
     <string name="various_persist_batteryoptimization_settings_title">Сохранить настройки оптимизации батареи</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Запрещает службе энергосбережения автоматически менять список исключений оптимизации батареи. После изменения этого параметра перезагрузите устройство.</string>
     <string name="various_disable_defraud_apps_detect_title">Отключение обнаружения неисправных приложений</string>
     <string name="various_disable_access_devicelogs_title">Отключить диалог запроса журнала доступа устройства</string>
     <string name="various_skip_interceptperm_title">Пропустить таймер перехвата разрешений</string>

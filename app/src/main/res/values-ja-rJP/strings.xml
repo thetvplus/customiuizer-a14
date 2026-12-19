@@ -203,7 +203,7 @@
     <string name="system_volumebar_blur_mtk_title">MTKデバイスの音量バーのぼかし効果の対応を有効化する</string>
     <string name="system_volumedialogdelay_collapsed_title">折りたたみ時の自動非表示</string>
     <string name="system_visualizer_title">ミュージックビジュアライザー</string>
-    <string name="system_visualizer_lockscreen_summ">ロック画面の壁紙上にビジュアライザーを表示します</string>
+    <string name="system_visualizer_lockscreen_summ">ロック画面の壁紙の上に音声スペクトルを表示します。有効にした後はシステム UI を再起動してください。無効にすると音声の取得が停止します。</string>
     <string name="system_visualizer_custom_title">カスタムロック画面に表示する</string>
     <string name="system_visualizer_drawer_title">通知シェードに表示する</string>
     <string name="system_visualizer_controller_title">メディアコントロールが表示されている時のみ表示をする</string>
@@ -824,6 +824,7 @@
     <string name="system_statusbaricons_clock_title">時計</string>
     <string name="various_allow_untrusted_touch_title">信頼されていないタッチ操作を許可</string>
     <string name="various_persist_batteryoptimization_settings_title">バッテリーの最適化設定を永続化させる</string>
+    <string name="various_persist_batteryoptimization_settings_summ">省電力サービスによるバッテリー最適化の除外リストの自動変更を防ぎます。設定を変更した後は端末を再起動してください。</string>
     <string name="various_disable_defraud_apps_detect_title">不正なアプリの検出を無効化する</string>
     <string name="various_disable_access_devicelogs_title">デバイスログへのアクセス要求ダイアログを無効化する</string>
     <string name="various_skip_interceptperm_title">権限許可の待機時間をスキップする</string>

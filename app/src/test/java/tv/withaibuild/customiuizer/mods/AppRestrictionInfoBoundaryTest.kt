@@ -158,6 +158,54 @@ class AppRestrictionInfoBoundaryTest {
         assertEquals(5, chain.nativeCalls)
     }
 
+    class IdlePolicy {
+        fun add(ids: Array<Int>) = Unit
+        fun remove(ids: Array<Int>) = Unit
+        fun add(uid: Int) = Unit
+        fun remove(pkg: String) = Unit
+        fun dealSleepModeWhiteList(apps: List<String>, add: Boolean) = Unit
+        fun dealSleepModeWhiteList(apps: List<String>) = Unit
+        fun removeWhiteListAppsIfEnterForceIdle() = Unit
+        fun restoreWhiteListAppsIfQuitForceIdle() = Unit
+    }
+
+    class AmbiguousIdlePolicy {
+        fun add(ids: Array<Int>) = Unit
+        fun remove(ids: Array<Int>) = Unit
+        fun unrelated(ids: Array<Int>) = Unit
+    }
+
+    @Test fun batteryOptimizationPreservesBothDirectionsWithoutBlockingExitOrSingleAppChanges() {
+        val type = IdlePolicy::class.java
+        val hooks = BatteryOptimizationHooks.prepare(type, type, type, prefs)
+        assertEquals(setOf(
+            type.getDeclaredMethod("add", Array<Int>::class.java),
+            type.getDeclaredMethod("remove", Array<Int>::class.java),
+            type.getDeclaredMethod("dealSleepModeWhiteList", List::class.java, Boolean::class.javaPrimitiveType),
+            type.getDeclaredMethod("removeWhiteListAppsIfEnterForceIdle"),
+        ), hooks.map { it.first }.toSet())
+        val chain = Chain(IdlePolicy()) { null }
+        // The independent "restrict system apps" option is already on.
+        for ((_, hook) in hooks) hook.intercept(chain)
+        assertEquals(4, chain.nativeCalls)
+        prefs.put("various_persist_batteryoptimization", true)
+        for ((_, hook) in hooks) hook.intercept(chain)
+        assertEquals(4, chain.nativeCalls)
+        prefs.remove("various_persist_batteryoptimization")
+        for ((_, hook) in hooks) hook.intercept(chain)
+        assertEquals(8, chain.nativeCalls)
+    }
+
+    @Test fun batteryOptimizationRejectsAmbiguousBatchesAndSkipsTheSettingsProcess() {
+        val type = IdlePolicy::class.java
+        prefs.put("various_persist_batteryoptimization", true)
+        assertThrows(IllegalStateException::class.java) {
+            BatteryOptimizationHooks.prepare(AmbiguousIdlePolicy::class.java, type, type, prefs)
+        }
+        assertEquals(FeatureInstallResult.SKIPPED,
+            BatteryOptimizationHooks.install(javaClass.classLoader!!, prefs, "com.miui.powerkeeper:ui"))
+    }
+
     private class Chain(private val page: Any, private val action: () -> Any?) : XposedInterface.Chain {
         var nativeCalls = 0
         override fun getExecutable(): Executable = error("unused")

@@ -27,3 +27,20 @@ WHERE (callee_class='Lcom/miui/powerkeeper/provider/PreSetGroup;' AND callee_nam
    OR (callee_class='Lcom/miui/powerkeeper/provider/PreSetApp;' AND callee_name='isPreSetApp')
    OR (callee_class='Lcom/miui/powerkeeper/utils/Utils;' AND callee_name='pkgHasIcon')
 ORDER BY method, callee;
+
+-- Battery optimization. Both boxed-UID batches must belong only to the idle
+-- controller. Verify that its handler clears both sets after the helper calls.
+SELECT file_id, method_descriptor, access_flags FROM class_methods
+WHERE (class_descriptor='Lcom/miui/powerkeeper/DeviceIdlePolicyHelper;' AND method_descriptor LIKE '%([Ljava/lang/Integer;)V')
+   OR (class_descriptor='Lcom/miui/powerkeeper/millet/MilletPolicy;' AND method_name='dealSleepModeWhiteList')
+   OR (class_descriptor='Lcom/miui/powerkeeper/statemachine/ForceDozeController;' AND method_name IN ('removeWhiteListAppsIfEnterForceIdle','restoreWhiteListAppsIfQuitForceIdle'))
+ORDER BY method_descriptor;
+
+-- Inspect both sleep transitions and mBlackAppApplied. The exit path also
+-- clears the pending flag and must still be able to restore a previous removal.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (callee_class='Lcom/miui/powerkeeper/DeviceIdlePolicyHelper;' AND (callee LIKE '%([Ljava/lang/Integer;)V'
+    OR callee LIKE '%([Ljava/lang/String;)V' OR callee LIKE '%(Ljava/lang/String;)V' OR callee LIKE '%(I)V'))
+   OR (callee_class='Lcom/miui/powerkeeper/utils/CommonAdapter;' AND callee_name IN ('addPowerSaveWhitelistApps','removePowerSaveWhitelistApps'))
+   OR (callee_class='Lcom/miui/powerkeeper/statemachine/ForceDozeController;' AND callee_name IN ('removeWhiteListAppsIfEnterForceIdle','restoreWhiteListAppsIfQuitForceIdle'))
+ORDER BY method, callee;

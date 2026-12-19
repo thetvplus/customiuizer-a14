@@ -191,7 +191,7 @@
     <string name="system_volumebar_blur_mtk_title">Habilitar soporte de desenfoque a la barra de volumen para dispositivos MTK</string>
     <string name="system_volumedialogdelay_collapsed_title">Ocultar al contraer</string>
     <string name="system_visualizer_title">Visualizador de música </string>
-    <string name="system_visualizer_lockscreen_summ">Visualizador se muestra encima del fondo de pantalla de la pantalla de bloqueo</string>
+    <string name="system_visualizer_lockscreen_summ">Muestra el espectro de audio sobre el fondo de la pantalla de bloqueo. Reinicia la interfaz del sistema tras activarlo. Al desactivarlo se detiene la captura.</string>
     <string name="system_visualizer_custom_title">Mostrar en pantalla de bloqueo personalizada</string>
     <string name="system_visualizer_drawer_title">Mostrar en panel de notificaciones</string>
     <string name="system_visualizer_controller_title">Mostrar únicamente si los controles de media están disponibles</string>
@@ -770,6 +770,7 @@
     <string name="system_statusbaricons_clock_title">Reloj</string>
     <string name="various_allow_untrusted_touch_title">Permitir toques no confiables</string>
     <string name="various_persist_batteryoptimization_settings_title">Mantener los ajustes de optimización de batería</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Evita que el servicio de ahorro de batería cambie automáticamente las excepciones de optimización de batería. Reinicia el dispositivo tras cambiar esta opción.</string>
     <string name="various_disable_access_devicelogs_title">Descartar diálogo de solicitud de acceso a los registros del dispositivo</string>
     <string name="various_skip_interceptperm_title">Saltar el contador de tiempo</string>
     <string name="various_open_by_default_title">Abrir por defecto</string>

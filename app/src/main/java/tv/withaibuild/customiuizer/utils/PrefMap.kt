@@ -63,14 +63,15 @@ class PrefMap {
      */
     fun put(key: String, value: Any) {
         val normalized = canonicalPreferenceKey(key) ?: key
-        parsedIntCache.remove(normalized)
-
         while (true) {
             val old = snapshot.get()
+            // Equal sets can still carry a new iteration order. Keep the incoming copy.
+            if (value !is Set<*> && old.values[normalized] == value) return
             val new = HashMap<String, Any>(old.values)
             new[normalized] = value
             if (snapshot.compareAndSet(old, Snapshot(new))) break
         }
+        parsedIntCache.remove(normalized)
     }
 
     /**
@@ -78,14 +79,14 @@ class PrefMap {
      */
     fun remove(key: String) {
         val normalized = canonicalPreferenceKey(key) ?: key
-        parsedIntCache.remove(normalized)
-
         while (true) {
             val old = snapshot.get()
+            if (normalized !in old.values) return
             val new = HashMap<String, Any>(old.values)
             new.remove(normalized)
             if (snapshot.compareAndSet(old, Snapshot(new))) break
         }
+        parsedIntCache.remove(normalized)
     }
 
     /** Clear the entire snapshot. */
