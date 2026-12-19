@@ -24,7 +24,10 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
             return
         }
         val next = policy.forOptions(updated)
-        if (updated.autoClose) policy.owned?.let(backend::stop)
+        policy.owned?.let { owned ->
+            // A manual disconnect can precede its updateState callback. Only our own stop permits a handoff.
+            if (!updated.autoClose || !backend.stop(owned)) next.pauseUntilExit()
+        }
         if (policy.pendingStartDeadline > now) {
             check(retiring == null) { "A retiring VPN start must finish before another start" }
             retiring = RetiringStart(policy.options.target, policy.pendingStartDeadline)
@@ -50,7 +53,7 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
                 policy.hasTasks && policy.options.target == lease.target -> policy.continuePendingStart(lease.until)
                 snapshot.known && session != null -> {
                     if (policy.options.autoClose) {
-                        backend.stop(session)
+                        if (!backend.stop(session)) policy.pauseUntilExit()
                         snapshot = backend.snapshot()
                     }
                 }

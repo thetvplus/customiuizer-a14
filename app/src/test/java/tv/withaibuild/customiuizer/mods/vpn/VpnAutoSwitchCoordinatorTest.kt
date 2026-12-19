@@ -226,6 +226,39 @@ class VpnAutoSwitchCoordinatorTest {
         assertEquals(listOf(target, other), backend.starts)
     }
 
+    @Test fun changingTargetBeforeDisconnectNotificationCannotRestartVpn() {
+        val other = Settings.Target("app", "vpn.new")
+        for (autoClose in listOf(true, false)) {
+            val backend = Backend().apply { synchronous = true }
+            val c = VpnAutoSwitchCoordinator(options, backend)
+            start(c)
+            backend.state = Snapshot(true)
+            c.configure(options.copy(target = other, autoClose = autoClose), 200)
+            assertNull(c.reconcile(200))
+            assertEquals(VpnAutoSwitchPolicy.Status.PAUSED, c.status)
+            assertEquals(listOf(target), backend.starts)
+            assertTrue(backend.stops.isEmpty())
+            c.policy.removed(1, 0, 300)
+            c.reconcile(300)
+            c.policy.resumed("app.a", 0, 2, Any())
+            c.reconcile(400)
+            assertEquals(listOf(target, other), backend.starts)
+        }
+    }
+
+    @Test fun manualDisconnectDuringLateConnectionCleanupPreventsReplacementStart() {
+        val backend = Backend()
+        val c = VpnAutoSwitchCoordinator(options, backend)
+        start(c)
+        c.configure(options.copy(target = Settings.Target("app", "vpn.new")), 200)
+        backend.state = Snapshot(true, session = Session(target, Any()))
+        backend.beforeStop = { backend.state = Snapshot(true) }
+        assertNull(c.reconcile(300))
+        assertEquals(VpnAutoSwitchPolicy.Status.PAUSED, c.status)
+        assertEquals(listOf(target), backend.starts)
+        assertTrue(backend.stops.isEmpty())
+    }
+
     @Test fun failedIkev2RunnerIsReleasedOnceAndOnlyRetriedOnForeground() {
         val system = Settings.Target("system", "work")
         for (immediateFailure in listOf(false, true)) {
