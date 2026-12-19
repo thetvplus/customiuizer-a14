@@ -2026,6 +2026,73 @@ class PreferenceNavigationUiTest {
     }
 
     @Test
+    fun systemAppUpdaterUpgradeRequiresConsentForTheExactInstalledVersion() {
+        val pkg = "com.xiaomi.discover"
+        fun update(version: Int) {
+            installSystemPackage(pkg, version = version)
+            activity.packageManager.setApplicationEnabledSetting(pkg, 3, 0)
+        }
+        installSystemPackage(pkg, version = 1)
+        activity.packageManager.setApplicationEnabledSetting(pkg, 1, 0)
+        val bridge = installMaintenanceBridge()
+        val toggle = requireNotNull(openExclusivePage().findPreference<CheckBoxPreferenceEx>(
+            "pref_key_various_disable_system_app_updater"))
+        toggle.callChangeListener(true)
+        confirmLatestDialog()
+        val records = activity.getSharedPreferences("maintenance_recovery", Context.MODE_PRIVATE)
+        val original = requireNotNull(records.getString(toggle.key, null))
+        update(2)
+        toggle.callChangeListener(false)
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        assertTrue(dialog.isShowing)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        settleNavigation()
+        assertEquals(original, records.getString(toggle.key, null))
+        toggle.callChangeListener(false)
+        update(3)
+        confirmLatestDialog()
+        assertTrue(toggle.isChecked)
+        assertEquals(1, bridge.sends)
+        assertEquals(original, records.getString(toggle.key, null))
+        assertEquals(3, activity.packageManager.getApplicationEnabledSetting(pkg))
+        toggle.callChangeListener(false)
+        confirmLatestDialog()
+        assertFalse(toggle.isChecked)
+        assertEquals(1, activity.packageManager.getApplicationEnabledSetting(pkg))
+        assertFalse(records.contains(toggle.key))
+        assertEquals(2, bridge.sends)
+    }
+
+    @Test
+    fun securityCenterUpgradeRestoresOnlyTheSavedReceiverAndLeavesNewServicesAlone() {
+        val pkg = "com.miui.securitycenter"
+        val receiver = ComponentName(pkg, "com.miui.analytics.RemoteAnalyticsReceiver")
+        val newService = ComponentName(pkg, "com.yandex.metrica.MetricaService")
+        installSystemPackage(pkg, receiver = receiver.className, version = 1)
+        val bridge = installMaintenanceBridge()
+        val toggle = requireNotNull(openExclusivePage().findPreference<CheckBoxPreferenceEx>(
+            "pref_key_various_trim_security_center_marketing"))
+        toggle.callChangeListener(true)
+        confirmLatestDialog()
+        installSystemPackage(pkg, service = newService.className, version = 2)
+        toggle.callChangeListener(false)
+        confirmLatestDialog()
+        assertTrue(toggle.isChecked)
+        assertEquals(1, bridge.sends)
+        installSystemPackage(pkg, service = newService.className, receiver = receiver.className, version = 3)
+        val pm = activity.packageManager
+        pm.setComponentEnabledSetting(receiver, 2, 0)
+        pm.setComponentEnabledSetting(newService, 2, 0)
+        toggle.callChangeListener(false)
+        assertTrue(ShadowDialog.getLatestDialog()?.isShowing == true)
+        assertEquals(1, bridge.sends)
+        confirmLatestDialog()
+        assertEquals(0, pm.getComponentEnabledSetting(receiver))
+        assertEquals(2, pm.getComponentEnabledSetting(newService))
+        assertFalse(toggle.isChecked)
+    }
+
+    @Test
     fun rejectedSystemAppUpdaterChangeDoesNotReportSuccess() {
         installSystemPackage("com.xiaomi.discover")
         activity.packageManager.setApplicationEnabledSetting("com.xiaomi.discover", 1, 0)
@@ -2037,6 +2104,21 @@ class PreferenceNavigationUiTest {
         assertFalse(toggle.isChecked)
         assertFalse(requireNotNull(AppHelper.appPrefs).getBoolean(toggle.key, false))
         assertEquals(1, activity.packageManager.getApplicationEnabledSetting("com.xiaomi.discover"))
+    }
+
+    @Test
+    fun updaterHideOnlyCanStillTurnOffAfterThePackageDisappears() {
+        val key = "pref_key_various_disable_system_app_updater"
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        prefs.edit().putBoolean(key, true).commit()
+        val bridge = installMaintenanceBridge()
+        val toggle = requireNotNull(openExclusivePage().findPreference<CheckBoxPreferenceEx>(key))
+        assertTrue(toggle.isChecked && toggle.isEnabled)
+        toggle.callChangeListener(false)
+        assertFalse(toggle.isChecked)
+        assertFalse(toggle.isEnabled)
+        assertFalse(prefs.getBoolean(key, true))
+        assertEquals(0, bridge.sends)
     }
 
     @Test

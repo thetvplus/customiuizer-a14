@@ -4,6 +4,8 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+- Fixed maintenance switches getting stuck after updates to System apps updater, Daemon, Security, and related apps. You can confirm a restore when the system, user, and signer are unchanged and the original targets still exist. A hidden System apps updater entry can be unhidden even if the app is gone.
+- Fixed Daemon restarts using the owner’s disabled state for another user. Settings pages now avoid duplicate Security manifest reads and unrelated app queries.
 - If Updater services are already restored, turning off an active restriction now verifies and clears the local records without contacting the system bridge. A failed save can be retried. Open system update checks the daily job service before launch and warns if it is unavailable.
 - Fixed manually enabled Xiaomi Updater services being disabled again when the restriction was turned off. Restoring other apps and components also preserves later manual changes. If a state changes while a restore request is pending, the saved record is kept for retry.
 - Fixed Wi-Fi rules leaving an old VPN connection active after a target change. If you manually reconnect to the same system profile, turning off the rule keeps your new connection.

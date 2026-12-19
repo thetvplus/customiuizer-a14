@@ -2,11 +2,13 @@ package tv.withaibuild.customiuizer.mods
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.UserHandle
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +23,32 @@ import org.robolectric.shadows.ShadowApplicationPackageManager
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], shadows = [MaintenanceRollbackTest.ThrowAfterMutation::class])
 class MaintenanceRollbackTest {
+    @Test fun daemonRestartChecksTheProcessUserAndNeverFallsBackToTheOwner() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val pkg = "com.miui.daemon"
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { packageName = pkg }
+        })
+        val secondaryUid = 1_001_000
+        val system = object : ContextWrapper(context) {
+            var secondary: Context? = null
+            @Suppress("unused")
+            fun createContextAsUser(user: UserHandle, flags: Int): Context? {
+                assertEquals(UserHandle.getUserHandleForUid(secondaryUid), user)
+                assertEquals(0, flags)
+                return secondary
+            }
+        }
+        context.packageManager.setApplicationEnabledSetting(pkg, 3, 0)
+        assertTrue(GlobalActionSystemServerHooks.daemonDisabledForUser(system, 1000))
+        assertFalse(GlobalActionSystemServerHooks.daemonDisabledForUser(system, secondaryUid))
+        system.secondary = context
+        assertTrue(GlobalActionSystemServerHooks.daemonDisabledForUser(system, secondaryUid))
+        context.packageManager.setApplicationEnabledSetting(pkg, 0, 0)
+        assertFalse(GlobalActionSystemServerHooks.daemonDisabledForUser(system, secondaryUid))
+    }
+
     @Test fun updaterRepairRejectsChangedOrUnknownTargetsAndRollsBackTheWholeBatch() {
         val context: Context = RuntimeEnvironment.getApplication()
         val pm = context.packageManager
@@ -67,12 +95,16 @@ class MaintenanceRollbackTest {
         val packageId = "com.miui.daemon"
         shadowOf(context.packageManager).installPackage(PackageInfo().apply {
             packageName = packageId
-            applicationInfo = ApplicationInfo().apply { packageName = packageId; flags = ApplicationInfo.FLAG_SYSTEM }
+            applicationInfo = ApplicationInfo().apply {
+                packageName = packageId
+                flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_INSTALLED
+            }
             services = names.map { ServiceInfo().apply { packageName = packageId; name = it } }.toTypedArray()
         })
         context.packageManager.setComponentEnabledSetting(ComponentName(packageId, names[0]), 1, 0)
         assertFalse(GlobalActionSystemServerHooks.applyXiaomiComponentStates(
             context, arrayOf(packageId, packageId), names, intArrayOf(2, 2), null))
+        assertEquals(1, (shadowOf(context.packageManager) as ThrowAfterMutation).batches)
         assertEquals(1, context.packageManager.getComponentEnabledSetting(ComponentName(packageId, names[0])))
         assertEquals(0, context.packageManager.getComponentEnabledSetting(ComponentName(packageId, names[1])))
     }

@@ -801,6 +801,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_reset_updater_confirm">Güncelleyici verileri ve hatırlatma kalıcı olarak silinsin mi? Devre dışı hizmetler açılmaz. İndirme veya kurulum sırasında sıfırlamayın.</string>
     <string name="various_reset_updater_requested">Sıfırlama istendi. Bitince güncelleyiciyi yeniden açın.</string>
     <string name="various_maintenance_missing">Önceki durumlar bulunamadı. Bileşenler değiştirilmedi.</string>
+    <string name="various_maintenance_upgrade_confirm">Uygulama güncellendi. İmza ve kullanıcı değişmedi. Hâlâ devre dışı olan öğeler için kayıtlı ayarlar geri yüklensin mi? Yeni öğeler değiştirilmeyecek.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">HyperOS güncelleme durumu temizlenemedi.</string>
     <string name="various_clear_update_state_success">Güncelleme hatırlatması silindi.</string>
     <string name="various_clear_update_state_summ">Yalnızca Ayarlar’daki sürüm bilgisini siler. Güncelleyiciyi sıfırlamak için ayrıca onay gerekir.</string>

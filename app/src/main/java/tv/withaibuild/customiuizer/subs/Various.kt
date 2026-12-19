@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
@@ -23,6 +24,7 @@ import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.MaintenanceJournal
 import tv.withaibuild.customiuizer.utils.UpdaterServices
 import tv.withaibuild.customiuizer.utils.isComponentState
+import tv.withaibuild.customiuizer.utils.maintenanceComponents
 import tv.withaibuild.customiuizer.utils.parseMaintenanceStates
 import tv.withaibuild.customiuizer.utils.XposedServiceManager
 
@@ -162,10 +164,14 @@ class Various : SubFragment() {
         }
 
         setupUpdaterServiceControl()
-        setupSystemAppUpdaterControl()
+        setupPackageTrimProfile(SYSTEM_APP_UPDATER_PREF, listOf("com.xiaomi.discover"),
+            R.string.various_disable_system_app_updater_confirm)
         setupUpdaterStateCleaner()
         setupMiuiDaemonControl()
+        // The two Security Center profiles share one manifest read for this page only.
+        val declarations = HashMap<String, Set<String>>(2)
         setupComponentTrimProfile(
+            declarations,
             DAEMON_NETWORK_TRIM_PREF,
             DAEMON_NETWORK_COMPONENTS,
             R.string.various_trim_miui_daemon_network_confirm
@@ -176,76 +182,47 @@ class Various : SubFragment() {
             R.string.various_disable_xiaomi_analytics_confirm
         )
         setupComponentTrimProfile(
+            declarations,
             SECURITY_CENTER_MARKETING_TRIM_PREF,
             SECURITY_CENTER_MARKETING_COMPONENTS,
             R.string.various_trim_security_center_marketing_confirm
         )
         setupComponentTrimProfile(
+            declarations,
             SECURITY_CENTER_ANTIVIRUS_TRIM_PREF,
             SECURITY_CENTER_ANTIVIRUS_COMPONENTS,
             R.string.various_remove_security_center_antivirus_confirm
         )
         setupPermissionControllerScopeRequests()
 
-        try {
-            val act = activity ?: throw Throwable()
-            val pkgInfo = act.packageManager.getApplicationInfo("com.miui.packageinstaller", PackageManager.MATCH_DISABLED_COMPONENTS)
-            if (!pkgInfo.enabled) throw Throwable()
-        } catch (e: Throwable) {
-            val pref = findPreference<CheckBoxPreferenceEx>("pref_key_various_miuiinstaller")
-            pref?.isChecked = false
-            pref?.setUnsupported(true)
-            pref?.setSummary(R.string.various_miuiinstaller_error)
-        }
-    }
-
-    private fun setupSystemAppUpdaterControl() {
-        val preference = findPreference<CheckBoxPreferenceEx>(SYSTEM_APP_UPDATER_PREF) ?: return
-        val info = try {
-            maintenanceContext.packageManager.getApplicationInfo("com.xiaomi.discover",
-                PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES)
-        } catch (_: PackageManager.NameNotFoundException) { null }
-        if (info != null && info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 &&
-            info.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED == 0 &&
-            !maintenanceJournal.contains(SYSTEM_APP_UPDATER_PREF)) {
-            // Already removed for this user: hide only. Never reinstall it or invent an
-            // enabled-state snapshot. Turning off restores the native entry alone.
-            return
-        }
-        setupPackageTrimProfile(SYSTEM_APP_UPDATER_PREF, listOf("com.xiaomi.discover"),
-            R.string.various_disable_system_app_updater_confirm)
-        val maintenanceListener = preference.onPreferenceChangeListener
-        preference.setOnPreferenceChangeListener { pref, value ->
-            if (value == false && !maintenanceJournal.contains(SYSTEM_APP_UPDATER_PREF) &&
-                readPackageProfileSnapshot(SYSTEM_APP_UPDATER_PREF) == null) {
-                // The app may have been reinstalled since hide-only activation. There
-                // is no owned package state to restore in that case.
-                check(AppHelper.appPrefs?.edit()?.putBoolean(SYSTEM_APP_UPDATER_PREF, false)?.commit() == true)
-                preference.isChecked = false
-                false
-            } else maintenanceListener?.onPreferenceChange(pref, value) ?: false
+        val installer = findPreference<CheckBoxPreferenceEx>("pref_key_various_miuiinstaller") ?: return
+        val enabled = ModuleHelper.guarded<Boolean?>(null) {
+            try {
+                maintenanceContext.packageManager.getApplicationInfo("com.miui.packageinstaller",
+                    PackageManager.MATCH_DISABLED_COMPONENTS).enabled
+            } catch (_: PackageManager.NameNotFoundException) { false }
+        } ?: return
+        if (!enabled) {
+            installer.isChecked = false
+            installer.setUnsupported(true)
+            installer.setSummary(R.string.various_miuiinstaller_error)
         }
     }
 
     private fun setupPermissionControllerScopeRequests() {
-        val scopeContext = context?.applicationContext ?: return
-        val packageManager = scopeContext.packageManager
-        val installedTargets = PERMISSION_CONTROLLER_PACKAGES.filter { packageName ->
-            try {
-                packageManager.getApplicationInfo(
-                    packageName,
-                    PackageManager.MATCH_DISABLED_COMPONENTS
-                )
-                true
-            } catch (_: PackageManager.NameNotFoundException) {
-                false
-            }
-        }
-        if (installedTargets.isEmpty()) return
         for (key in listOf(BLOCK_NOTIFICATION_PROMPTS_PREF, BLOCK_LOCATION_PROMPTS_PREF)) {
             val preference = findPreference<CheckBoxPreferenceEx>(key) ?: continue
             preference.setOnPreferenceChangeListener { _, newValue ->
                 if (newValue != true) return@setOnPreferenceChangeListener true
+                val scopeContext = maintenanceContext
+                val packageManager = scopeContext.packageManager
+                val installedTargets = PERMISSION_CONTROLLER_PACKAGES.filter { packageName ->
+                    try {
+                        packageManager.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS)
+                        true
+                    } catch (_: PackageManager.NameNotFoundException) { false }
+                }
+                if (installedTargets.isEmpty()) return@setOnPreferenceChangeListener true
                 val requested = XposedServiceManager.requestScope(installedTargets) {
                         success, message ->
                     if (!success) {
@@ -308,7 +285,7 @@ class Various : SubFragment() {
                 MIUI_DAEMON_PACKAGE,
                 PackageManager.MATCH_DISABLED_COMPONENTS
             )
-            if (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0) {
+            if (info.flags and ApplicationInfo.FLAG_SYSTEM == 0) {
                 throw PackageManager.NameNotFoundException()
             }
         } catch (_: PackageManager.NameNotFoundException) {
@@ -365,6 +342,7 @@ class Various : SubFragment() {
     }
 
     private fun setupComponentTrimProfile(
+        declarations: MutableMap<String, Set<String>>,
         preferenceKey: String,
         knownComponents: List<ComponentName>,
         confirmation: Int
@@ -372,25 +350,10 @@ class Various : SubFragment() {
         val preference = findPreference<CheckBoxPreferenceEx>(preferenceKey) ?: return
         configureMaintenancePreference(preference)
         val packageManager = context?.packageManager ?: return
-        val declared = HashSet<String>()
-        for (packageName in knownComponents.map { it.packageName }.toSet()) {
-            val info = try {
-                packageManager.getPackageInfo(
-                    packageName,
-                    PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or
-                        PackageManager.GET_RECEIVERS or
-                        PackageManager.GET_PROVIDERS or PackageManager.MATCH_DISABLED_COMPONENTS
-                )
-            } catch (_: PackageManager.NameNotFoundException) {
-                continue
+        val available = knownComponents.filter { component ->
+            component.className in declarations.getOrPut(component.packageName) {
+                packageManager.maintenanceComponents(component.packageName)
             }
-            info.activities?.forEach { declared.add("$packageName/${it.name}") }
-            info.services?.forEach { declared.add("$packageName/${it.name}") }
-            info.receivers?.forEach { declared.add("$packageName/${it.name}") }
-            info.providers?.forEach { declared.add("$packageName/${it.name}") }
-        }
-        val available = knownComponents.filter {
-            "${it.packageName}/${it.className}" in declared
         }
         if (available.isEmpty()) {
             preference.setUnsupported(true)
@@ -440,30 +403,48 @@ class Various : SubFragment() {
         confirmation: Int
     ) {
         val preference = findPreference<CheckBoxPreferenceEx>(preferenceKey) ?: return
-        configureMaintenancePreference(preference)
         val packageManager = context?.packageManager ?: return
-        val installed = knownPackages.filter { packageName ->
-            try {
-                val info = packageManager.getApplicationInfo(
-                    packageName,
-                    PackageManager.MATCH_DISABLED_COMPONENTS
-                )
-                info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 &&
-                    info.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED != 0
-            } catch (_: PackageManager.NameNotFoundException) {
-                false
+        val updater = preferenceKey == SYSTEM_APP_UPDATER_PREF
+        fun entryOnly(): Boolean {
+            if (!updater || maintenanceJournal.contains(preferenceKey)) return false
+            val prefs = AppHelper.appPrefs ?: return false
+            return !prefs.contains(preferenceKey + PROFILE_PACKAGES_SUFFIX) &&
+                !prefs.contains(preferenceKey + PROFILE_STATES_SUFFIX)
+        }
+        val flags = PackageManager.MATCH_DISABLED_COMPONENTS or
+            (if (updater) PackageManager.MATCH_UNINSTALLED_PACKAGES else 0)
+        val installed = ArrayList<String>(knownPackages.size)
+        for (pkg in knownPackages) {
+            val info = try {
+                packageManager.getApplicationInfo(pkg, flags)
+            } catch (_: PackageManager.NameNotFoundException) { continue }
+            if (info.flags and ApplicationInfo.FLAG_SYSTEM == 0) continue
+            if (info.flags and ApplicationInfo.FLAG_INSTALLED != 0) {
+                installed.add(pkg)
+            } else if (entryOnly()) {
+                // Removed for this user. The ordinary preference controls only the Settings entry.
+                return
             }
         }
-        if (installed.isEmpty()) {
+        configureMaintenancePreference(preference)
+        fun unavailable() {
             preference.setUnsupported(true)
             preference.setSummary(R.string.various_xiaomi_trim_unavailable)
-            return
         }
+        if (installed.isEmpty() && !(preference.isChecked && entryOnly())) return unavailable()
         preference.setOnPreferenceChangeListener { _, value ->
             val enable = value == true
             if (enable == preference.isChecked) return@setOnPreferenceChangeListener false
             val snapshot = if (enable) null else readPackageProfileSnapshot(preferenceKey)
-                ?: return@setOnPreferenceChangeListener missingSnapshot(preference)
+            if (!enable && snapshot == null) {
+                // A hide-only setting owns no package state, even after removal or reinstall.
+                if (!entryOnly()) return@setOnPreferenceChangeListener missingSnapshot(preference)
+                if (AppHelper.appPrefs?.edit()?.putBoolean(preferenceKey, false)?.commit() == true) {
+                    preference.isChecked = false
+                    if (installed.isEmpty()) unavailable()
+                } else Toast.makeText(preference.context, R.string.various_xiaomi_trim_failed, Toast.LENGTH_LONG).show()
+                return@setOnPreferenceChangeListener false
+            }
             val targets = snapshot?.first ?: installed
             if (!enable && targets.any { it !in knownPackages }) return@setOnPreferenceChangeListener missingSnapshot(preference)
             val requestedStates = snapshot?.second ?: IntArray(targets.size) { PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER }
@@ -611,35 +592,44 @@ class Various : SubFragment() {
             if (preference is CheckBoxPreferenceEx) configureMaintenancePreference(preference)
             if (successMessage != 0) Toast.makeText(context, successMessage, Toast.LENGTH_LONG).show()
         }
-        // Only a committed switch proves the earlier restriction finished. A journal alone
-        // can belong to a request still queued when the settings page was recreated.
-        if (attempt?.alreadyRestored == true && AppHelper.appPrefs?.getBoolean(preference.key, false) == true) {
-            return complete(true)
-        }
-        preference.isEnabled = false
-        val resultReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent?) {
+        fun send() {
+            // Only a committed switch proves the earlier restriction finished. A journal alone
+            // can belong to a request still queued when the settings page was recreated.
+            if (attempt?.alreadyRestored == true && AppHelper.appPrefs?.getBoolean(preference.key, false) == true) {
+                return complete(true)
+            }
+            preference.isEnabled = false
+            val resultReceiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent?) {
+                    preference.isEnabled = true
+                    complete(resultCode == GlobalActions.ACTION_HANDLED,
+                        if (resultCode == GlobalActions.ACTION_UNHANDLED) R.string.various_disable_update_services_bridge_unavailable
+                        else failedMessage)
+                }
+            }
+            try {
+                ModuleHelper.sendOrderedBroadcastWithIdentity(context, intent, null, resultReceiver,
+                    Handler(Looper.getMainLooper()), GlobalActions.ACTION_UNHANDLED)
+            } catch (t: Throwable) {
                 preference.isEnabled = true
-                complete(resultCode == GlobalActions.ACTION_HANDLED,
-                    if (resultCode == GlobalActions.ACTION_UNHANDLED) R.string.various_disable_update_services_bridge_unavailable
-                    else failedMessage)
+                FatalErrors.unwrapAndRethrowIfFatal(t)
+                AppHelper.log("SystemMaintenance", t)
+                complete(false)
             }
         }
-        try {
-            ModuleHelper.sendOrderedBroadcastWithIdentity(
-                context,
-                intent,
-                null,
-                resultReceiver,
-                Handler(Looper.getMainLooper()),
-                GlobalActions.ACTION_UNHANDLED
-            )
-        } catch (t: Throwable) {
-            preference.isEnabled = true
-            FatalErrors.unwrapAndRethrowIfFatal(t)
-            AppHelper.log("SystemMaintenance", t)
-            complete(false)
-        }
+        if (attempt?.needsConfirmation != true) return send()
+        AlertDialog.Builder(activity ?: return)
+            .setTitle(preference.title)
+            .setMessage(getString(R.string.various_maintenance_upgrade_confirm, attempt.packageNames))
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                if (!isResumed || !preference.isEnabled) return@setPositiveButton
+                val confirmed = ModuleHelper.guarded(false) {
+                    attempt.confirmUpgrade(intent, maintenanceContext.packageManager)
+                }
+                if (confirmed) send() else Toast.makeText(context, failedMessage, Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun recoverMaintenanceFailure(context: Context, preference: Preference, request: Intent,
@@ -754,7 +744,7 @@ class Various : SubFragment() {
             val intent = Intent("miui.intent.action.CHECK_UPDATE").setPackage(UPDATER_PACKAGE)
             val target = activity.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
             if (target == null || !target.exported || target.packageName != UPDATER_PACKAGE ||
-                target.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
+                target.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0
             ) return@guarded false
             activity.startActivity(intent)
             true

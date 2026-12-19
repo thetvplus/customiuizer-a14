@@ -150,6 +150,38 @@ class MaintenanceJournalTest {
         assertArrayEquals(intArrayOf(0, 0), journal.snapshot(profile)!!.original)
     }
 
+    @Test fun upgradeConsentRequiresAnUnchangedUserSignerRomRecordAndLiveState() {
+        val pkg = "com.miui.daemon"
+        val key = "pref_key_various_disable_miui_daemon"
+        val target = MaintenanceJournal.Target(pkg)
+        fun request(state: Int) = Intent(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
+            .putExtra(GlobalActions.EXTRA_APPLICATION_STATE, state)
+        backend.id = "rom|34|1000|15|certA"
+        backend.states[target] = 1
+        journal.prepare(key, request(3), true)
+        backend.states[target] = 3
+        val original = storage.getString(key, null)
+        for (identity in listOf("rom|34|1000|14|certA", "rom|34|1000|16|certB", "rom|34|1001000|16|certA",
+            "newRom|34|1000|16|certA", "rom|35|1000|16|certA")) {
+            backend.id = identity
+            assertThrows(IllegalArgumentException::class.java) { journal.prepare(key, request(1), false) }
+        }
+        backend.id = "rom|34|1000|16|certA"
+        val intent = request(1)
+        val pending = journal.prepare(key, intent, false)
+        assertTrue(pending.needsConfirmation)
+        assertEquals(pkg, pending.packageNames)
+        assertFalse(intent.hasExtra(MaintenanceJournal.EXTRA_IDENTITY))
+        assertEquals(original, storage.getString(key, null))
+        backend.states[target] = 0
+        assertFalse(pending.confirmUpgrade(intent, context.packageManager))
+        backend.states[target] = 3
+        storage.edit().remove(key).commit()
+        assertFalse(pending.confirmUpgrade(intent, context.packageManager))
+        assertFalse(intent.hasExtra(MaintenanceJournal.EXTRA_IDENTITY))
+        assertFalse(journal.contains(key))
+    }
+
     @Test fun staleBackupCannotReplaceLocalRecoveryTargetsOrStates() {
         journal.prepare(profile, intent(), true)
         assertThrows(IllegalArgumentException::class.java) { journal.prepare(profile, intent(intArrayOf(0, 0)), false) }
@@ -245,6 +277,7 @@ class MaintenanceJournalTest {
         }
         shadowOf(context.packageManager).installPackage(info)
         val native = MaintenanceJournal.NativeBackend(context)
+        assertTrue(native.identity(packageId).endsWith("|30|039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"))
         val wire = Intent(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
             .putExtra(MaintenanceJournal.EXTRA_IDENTITY, org.json.JSONObject().put(packageId, native.identity(packageId)).toString())
         assertTrue(MaintenanceJournal.matches(context, wire))

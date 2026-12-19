@@ -871,6 +871,7 @@
     <string name="various_reset_updater_confirm">Удалить данные приложения обновления и напоминание без возможности восстановления? Отключённые службы не включатся. Не выполняйте сброс во время загрузки или установки.</string>
     <string name="various_reset_updater_requested">Сброс запрошен. После завершения снова откройте обновление системы.</string>
     <string name="various_maintenance_missing">Исходные состояния недоступны. Компоненты не изменены.</string>
+    <string name="various_maintenance_upgrade_confirm">Приложение обновлено. Подпись и пользователь не изменились. Восстановить сохранённые настройки для всё ещё отключённых элементов? Новые элементы не изменятся.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">Не удалось очистить состояние обновления HyperOS.</string>
     <string name="various_clear_update_state_success">Напоминание удалено.</string>
     <string name="various_clear_update_state_summ">Убирает версию из настроек. Сброс приложения обновления подтверждается отдельно.</string>

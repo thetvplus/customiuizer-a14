@@ -12,14 +12,19 @@ WHERE (class_descriptor = 'Lcom/android/updater/MainActivity;' AND method_name I
    OR (class_descriptor = 'Lcom/android/systemui/qs/tileimpl/QSTileImpl;' AND method_name IN ('click','longClick','secondaryClick'))
    OR (class_descriptor = 'Lcom/android/systemui/plugins/ActivityStarter;' AND method_name = 'postQSRunnableDismissingKeyguard')
    OR (class_descriptor = 'Lcom/android/server/policy/BaseMiuiPhoneWindowManager;' AND method_name = 'initInternal')
-   OR (class_descriptor = 'Landroid/app/ApplicationPackageManager;' AND method_name = 'setComponentEnabledSettings')
-   OR (class_descriptor = 'Lcom/android/server/am/ActivityManagerService;' AND method_name IN ('addAppLocked','clearApplicationUserData'))
+   -- Persistent restarts can reuse ProcessRecord.info. ApplicationPackageManager uses its context's user.
+   OR (class_descriptor = 'Landroid/app/ApplicationPackageManager;' AND method_name IN
+       ('setComponentEnabledSettings','getApplicationEnabledSetting','getUserId'))
+   OR (class_descriptor = 'Landroid/app/ContextImpl;' AND method_name = 'createContextAsUser')
+   OR (class_descriptor = 'Lcom/android/server/am/ActivityManagerService;' AND method_name IN
+       ('addAppLocked','startPersistentApps','trimApplicationsLocked','clearApplicationUserData'))
+   OR (class_descriptor = 'Lcom/android/server/am/ProcessList;' AND method_name = 'removeProcessLocked')
    -- ServiceInfo.enabled comes from the manifest. Read per-user overrides separately.
    OR (class_descriptor = 'Lcom/android/server/pm/parsing/PackageInfoUtils;' AND method_name IN
        ('generateServiceInfo','assignFieldsComponentInfoParsedMainComponent'))
    -- A declared service can still be absent from JobScheduler's enabled-only lookup.
    OR (class_descriptor = 'Lcom/android/server/pm/ComputerEngine;' AND method_name IN
-       ('getServiceInfo','getServiceInfoBody'))
+       ('getServiceInfo','getServiceInfoBody','getApplicationEnabledSetting','getPersistentApplications'))
    OR (class_descriptor = 'Lcom/android/server/pm/pkg/PackageUserStateUtils;' AND method_name = 'isEnabled')
    -- Compare the component switch (0..2) with the package-only states (3 and 4).
    OR (class_descriptor = 'Lcom/android/server/pm/PackageManagerService;' AND method_name IN ('setEnabledSettings','setEnabledSettingInternalLocked'))

@@ -895,6 +895,7 @@
     <string name="various_reset_updater_confirm">Apagar permanentemente os dados do atualizador e o aviso? Os serviços desativados continuarão assim. Não redefina durante um download ou instalação.</string>
     <string name="various_reset_updater_requested">Redefinição solicitada. Abra o atualizador novamente ao terminar.</string>
     <string name="various_maintenance_missing">Estados originais indisponíveis. Nenhum componente foi alterado.</string>
+    <string name="various_maintenance_upgrade_confirm">O app foi atualizado. A assinatura e o usuário continuam os mesmos. Restaurar as configurações salvas dos itens que ainda estão desativados? Os novos itens não serão alterados.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">Não foi possível limpar o estado de atualização do HyperOS.</string>
     <string name="various_clear_update_state_success">Aviso de atualização removido.</string>
     <string name="various_clear_update_state_summ">Remove apenas a versão exibida em Configurações. Redefinir o atualizador exige outra confirmação.</string>

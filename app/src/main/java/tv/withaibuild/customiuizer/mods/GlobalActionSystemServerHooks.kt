@@ -41,6 +41,7 @@ import tv.withaibuild.customiuizer.utils.MaintenanceJournal
 import tv.withaibuild.customiuizer.utils.UpdaterServices
 import tv.withaibuild.customiuizer.utils.isComponentState
 import tv.withaibuild.customiuizer.utils.isPackageState
+import tv.withaibuild.customiuizer.utils.maintenanceComponents
 
 object GlobalActionSystemServerHooks {
 
@@ -276,9 +277,7 @@ object GlobalActionSystemServerHooks {
                         val activityManager = callback.getThisObject() ?: return
                         val context = XposedHelpers.getObjectField(activityManager, "mContext") as? Context
                             ?: return
-                        if (context.packageManager.getApplicationEnabledSetting(MIUI_DAEMON_PACKAGE) ==
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
-                        ) {
+                        if (daemonDisabledForUser(context, info.uid)) {
                             callback.returnAndSkip(null)
                         }
                     } catch (t: Throwable) {
@@ -288,6 +287,16 @@ object GlobalActionSystemServerHooks {
                 }
             }
         )
+    }
+
+    // A persistent restart reuses ProcessRecord.info, even when its user is not in front.
+    internal fun daemonDisabledForUser(system: Context, uid: Int): Boolean {
+        if (uid < 0) return false
+        val user = UserHandle.getUserHandleForUid(uid)
+        val context = if (user == Process.myUserHandle()) system else
+            XposedHelpers.callMethod(system, "createContextAsUser", user, 0) as? Context ?: return false
+        return context.packageManager.getApplicationEnabledSetting(MIUI_DAEMON_PACKAGE) ==
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
     }
 
     internal fun clearUpdaterState(context: Context, resetData: Boolean): Boolean {
@@ -406,26 +415,8 @@ object GlobalActionSystemServerHooks {
         val declaredByPackage = HashMap<String, Set<String>>()
         for (packageName in packageNames.toSet()) {
             val allowed = XIAOMI_TRIM_COMPONENTS[packageName] ?: return false
-            if (!isSystemApplication(packageManager, packageName)) return false
-            val declared = try {
-                val info = packageManager.getPackageInfo(
-                    packageName,
-                    PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or
-                        PackageManager.GET_RECEIVERS or
-                        PackageManager.GET_PROVIDERS or PackageManager.MATCH_DISABLED_COMPONENTS
-                )
-                HashSet<String>().apply {
-                    info.activities?.forEach { activity -> add(activity.name) }
-                    info.services?.forEach { service -> add(service.name) }
-                    info.receivers?.forEach { receiver -> add(receiver.name) }
-                    info.providers?.forEach { provider -> add(provider.name) }
-                }
-            } catch (t: Throwable) {
-                tv.withaibuild.customiuizer.mods.utils.FatalErrors.unwrapAndRethrowIfFatal(t)
-                XposedHelpers.log(t)
-                return false
-            }
-            if (declared.none { it in allowed }) return false
+            val declared = packageManager.maintenanceComponents(packageName)
+            if (allowed.none { it in declared }) return false
             declaredByPackage[packageName] = declared
         }
         for (index in names.indices) {

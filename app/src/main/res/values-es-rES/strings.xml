@@ -828,6 +828,7 @@
     <string name="various_reset_updater_confirm">¿Borrar definitivamente los datos del actualizador y el aviso? No se activarán los servicios deshabilitados. No lo hagas durante una descarga o instalación.</string>
     <string name="various_reset_updater_requested">Se ha solicitado el restablecimiento. Vuelve a abrir el actualizador cuando termine.</string>
     <string name="various_maintenance_missing">Estados originales no disponibles. No se ha modificado ningún componente.</string>
+    <string name="various_maintenance_upgrade_confirm">La aplicación se ha actualizado. La firma y el usuario no han cambiado. ¿Restaurar los ajustes guardados de los elementos que siguen desactivados? Los elementos nuevos no se modificarán.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">No se puede borrar el estado de actualización de HyperOS.</string>
     <string name="various_clear_update_state_success">Aviso de actualización eliminado.</string>
     <string name="various_clear_update_state_summ">Solo borra la versión que aparece en Ajustes. Restablecer el actualizador requiere otra confirmación.</string>

@@ -886,6 +886,7 @@
     <string name="various_reset_updater_confirm">Trvale smazat data aktualizátoru a připomenutí? Vypnuté služby se nezapnou. Neprovádějte reset během stahování či instalace.</string>
     <string name="various_reset_updater_requested">Reset byl vyžádán. Po dokončení znovu otevřete aktualizátor.</string>
     <string name="various_maintenance_missing">Původní stavy nejsou dostupné. Součásti nebyly změněny.</string>
+    <string name="various_maintenance_upgrade_confirm">Aplikace byla aktualizována. Podpis ani uživatel se nezměnili. Obnovit uložené nastavení dosud vypnutých položek? Nové položky zůstanou beze změny.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">Stav aktualizace HyperOS nelze vymazat.</string>
     <string name="various_clear_update_state_success">Připomenutí aktualizace odstraněno.</string>
     <string name="various_clear_update_state_summ">Odstraní pouze verzi v Nastavení. Reset aktualizátoru vyžaduje další potvrzení.</string>

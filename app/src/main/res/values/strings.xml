@@ -983,6 +983,7 @@
     <string name="various_reset_updater_confirm">Permanently clear Updater data and the reminder? This will not enable disabled services. Avoid resetting during a download or installation.</string>
     <string name="various_reset_updater_requested">Reset requested. Open Updater again when it finishes.</string>
     <string name="various_maintenance_missing">Original states unavailable. No components were changed.</string>
+    <string name="various_maintenance_upgrade_confirm">The app was updated. Its signer and user are unchanged. Restore the saved settings for items that are still disabled? Newly added items will stay unchanged.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">Unable to clear the HyperOS update state.</string>
     <string name="various_disable_miui_daemon_title">Force-disable System Quality Service</string>
     <string name="various_disable_miui_daemon_summ">Disables the persistent com.miui.daemon application; may remove diagnostics, performance tuning, rescue, and quality-reporting functions</string>

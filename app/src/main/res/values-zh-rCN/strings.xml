@@ -940,6 +940,7 @@
     <string name="various_reset_updater_confirm">永久清除更新程序数据和更新提醒？此操作无法撤销，也不会启用已停用的服务。下载或安装期间请勿重置。</string>
     <string name="various_reset_updater_requested">已请求重置，完成后请重新打开系统更新。</string>
     <string name="various_maintenance_missing">找不到可用的原状态记录，未更改组件。</string>
+    <string name="various_maintenance_upgrade_confirm">应用已更新，签名和用户未变。要按原记录恢复仍被停用的项目吗？不会改动新增项目。\n\n%1$s</string>
     <string name="various_clear_update_state_failed">无法清除澎湃 OS 更新状态。</string>
     <string name="various_disable_miui_daemon_title">强制停用系统质量服务</string>
     <string name="various_disable_miui_daemon_summ">停用常驻的 com.miui.daemon；可能失去诊断、性能调优、故障救援与质量上报功能</string>

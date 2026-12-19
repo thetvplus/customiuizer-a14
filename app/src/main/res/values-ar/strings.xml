@@ -931,6 +931,7 @@
     <string name="various_reset_updater_confirm">هل تريد حذف بيانات المحدّث والتذكير نهائيًا؟ لن يتم تفعيل الخدمات المعطلة. تجنب إعادة الضبط أثناء التنزيل أو التثبيت.</string>
     <string name="various_reset_updater_requested">تم طلب إعادة الضبط. افتح المحدّث مجددًا بعد الانتهاء.</string>
     <string name="various_maintenance_missing">الحالات الأصلية غير متوفرة. لم تتغير المكونات.</string>
+    <string name="various_maintenance_upgrade_confirm">تم تحديث التطبيق ولم يتغيّر التوقيع أو المستخدم. هل تريد استعادة الإعدادات المحفوظة للعناصر التي ما زالت معطّلة؟ لن تتغيّر العناصر المضافة حديثًا.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">تعذّر مسح حالة تحديث HyperOS</string>
     <string name="various_disable_miui_daemon_title">دائرة جودة النظم المعاقة للقوة</string>
     <string name="various_disable_miui_daemon_summ">يعطّل تطبيق النظام الدائم com.miui.daemon. قد يؤدي ذلك إلى إيقاف وظائف التشخيص وضبط الأداء والاسترداد وإعداد تقارير الجودة.</string>

@@ -13,6 +13,24 @@ import java.security.MessageDigest
 import java.util.UUID
 import tv.withaibuild.customiuizer.mods.GlobalActions
 
+/** Read a single installed system package, including the components we may need to restore. */
+internal fun PackageManager.maintenanceComponents(pkg: String): Set<String> {
+    val info = try {
+        getPackageInfo(pkg, PackageManager.GET_ACTIVITIES or PackageManager.GET_SERVICES or
+            PackageManager.GET_RECEIVERS or PackageManager.GET_PROVIDERS or PackageManager.MATCH_DISABLED_COMPONENTS)
+    } catch (_: PackageManager.NameNotFoundException) {
+        return emptySet()
+    }
+    val flags = info.applicationInfo?.flags ?: return emptySet()
+    if (flags and ApplicationInfo.FLAG_SYSTEM == 0 || flags and ApplicationInfo.FLAG_INSTALLED == 0) return emptySet()
+    return HashSet<String>().apply {
+        info.activities?.forEach { add(it.name) }
+        info.services?.forEach { add(it.name) }
+        info.receivers?.forEach { add(it.name) }
+        info.providers?.forEach { add(it.name) }
+    }
+}
+
 /** Cold-path write-ahead recovery, separate from transferable preference backups. */
 internal class MaintenanceJournal(private val storage: SharedPreferences, private val backend: Backend) {
     data class Target(val packageName: String, val component: String? = null) {
@@ -83,7 +101,8 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
         require(targets.indices.all {
             if (enable) requested[it] == targets[it].restrictedState else targets[it].accepts(requested[it])
         })
-        val previous = record(key)
+        val encodedBefore = storage.getString(key, null)
+        val previous = encodedBefore?.let(::JSONObject)
         require(!enable || previous == null) { "Recovery must finish before another restriction" }
         if (previous != null) {
             val saved = requireNotNull(snapshot(previous, null))
@@ -91,10 +110,18 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
         }
         val identities = JSONObject()
         for (name in targets.map { it.packageName }.distinct()) identities.put(name, backend.identity(name))
+        var updated = false
         if (previous != null) {
             val saved = previous.getJSONObject("identity")
             require(saved.length() == identities.length())
-            for (name in identities.keys()) require(saved.getString(name) == identities.getString(name))
+            for (name in identities.keys()) {
+                val old = saved.getString(name)
+                val current = identities.getString(name)
+                if (old == current) continue
+                // Updater has a separate, manifest-based repair flow.
+                require(key != UpdaterServices.KEY && isVersionUpgrade(old, current))
+                updated = true
+            }
         }
         val live = readStates(targets)
         val originals = if (enable) live else requested
@@ -106,11 +133,16 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
         }) }
         val encoded = JSONObject().put("targets", entries).put("identity", identities)
             .put("operation", UUID.randomUUID().toString()).toString()
-        check(storage.edit().putString(key, encoded).commit()) { "Recovery record was not saved" }
         val desired = if (enable) requested else restoreStates(intent, targets, originals, live)
+        val attempt = Attempt(key, encoded, identities, targets, originals, desired, enable,
+            alreadyRestored = !enable && live.contentEquals(desired), upgradeFrom = if (updated) encodedBefore else null)
+        if (!updated) saveRequest(key, encoded, identities, intent)
+        return attempt
+    }
+
+    private fun saveRequest(key: String, encoded: String, identities: JSONObject, intent: Intent) {
+        check(storage.edit().putString(key, encoded).commit()) { "Recovery record was not saved" }
         intent.putExtra(EXTRA_IDENTITY, identities.toString())
-        return Attempt(key, encoded, identities, targets, originals, desired, enable,
-            alreadyRestored = !enable && live.contentEquals(desired))
     }
 
     private fun readStates(targets: List<Target>) = IntArray(targets.size) { index ->
@@ -135,14 +167,29 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
 
     inner class Attempt(private val key: String, private val encoded: String, private val identities: JSONObject,
         private val targets: List<Target>, val originals: IntArray, private val requested: IntArray,
-        private val enable: Boolean, val alreadyRestored: Boolean) {
-        private fun current() = storage.getString(key, null) == encoded
-        private fun liveStates(): IntArray? {
-            if (!current()) return null
-            // Signing certificates and package versions are shared by all components of a package.
-            for (name in identities.keys()) if (backend.identity(name) != identities.getString(name)) return null
-            return readStates(targets)
+        private val enable: Boolean, val alreadyRestored: Boolean, private val upgradeFrom: String?) {
+        val needsConfirmation get() = upgradeFrom != null
+        val packageNames get() = identities.keys().asSequence().joinToString("\n")
+
+        // Until confirmation the old record stays intact and the request has no bridge identity.
+        fun confirmUpgrade(intent: Intent, pm: PackageManager): Boolean {
+            if (upgradeFrom == null || storage.getString(key, null) != upgradeFrom || !samePackages()) return false
+            if (targets.first().component != null) {
+                val pkg = targets.first().packageName
+                val declared = pm.maintenanceComponents(pkg)
+                if (targets.any { it.packageName != pkg || it.component !in declared }) return false
+            }
+            if (!readStates(targets).contentEquals(intent.getIntArrayExtra(EXTRA_BEFORE_RESTORE))) return false
+            saveRequest(key, encoded, identities, intent)
+            return true
         }
+
+        private fun current() = storage.getString(key, null) == encoded
+        private fun samePackages(): Boolean {
+            for (name in identities.keys()) if (backend.identity(name) != identities.getString(name)) return false
+            return true
+        }
+        private fun liveStates(): IntArray? = if (current() && samePackages()) readStates(targets) else null
         fun verify(): Boolean = liveStates().contentEquals(requested)
         fun finish() {
             check(current()) { "A newer maintenance operation owns recovery" }
@@ -169,6 +216,16 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
     }
 
     companion object {
+        // NativeBackend.identity: ROM | SDK | per-user UID | version | signing certificates.
+        private fun isVersionUpgrade(previous: String, current: String): Boolean {
+            val old = previous.split('|')
+            val next = current.split('|')
+            if (old.size != 5 || next.size != 5 || old[0] != next[0] || old[1] != next[1] ||
+                old[2] != next[2] || old[4] != next[4]) return false
+            val version = old[3].toLongOrNull() ?: return false
+            return version >= 0 && (next[3].toLongOrNull() ?: return false) > version
+        }
+
         const val EXTRA_IDENTITY = "maintenance_identity"
         const val EXTRA_BEFORE_RESTORE = "maintenance_before_restore"
         private val PROFILES = setOf(UpdaterServices.KEY, "pref_key_various_disable_miui_daemon",
@@ -235,8 +292,7 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
             val certificates = info.signingInfo?.apkContentsSigners ?: info.signatures
             check(!certificates.isNullOrEmpty())
             val digest = MessageDigest.getInstance("SHA-256")
-            val signatures = certificates.map { certificate -> digest.digest(certificate.toByteArray())
-                .joinToString("") { "%02x".format(it) } }.sorted().joinToString(",")
+            val signatures = certificates.map { digest.digest(it.toByteArray()).toHexString() }.sorted().joinToString(",")
             return "${Build.FINGERPRINT}|${Build.VERSION.SDK_INT}|${app.uid}|${info.longVersionCode}|$signatures"
         }
 
