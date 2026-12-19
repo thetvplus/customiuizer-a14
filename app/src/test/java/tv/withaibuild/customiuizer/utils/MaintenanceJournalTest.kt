@@ -76,6 +76,36 @@ class MaintenanceJournalTest {
         assertFalse(journal.contains(profile))
     }
 
+    @Test fun rollbackPreservesAnExternalChangeEvenWhenOnlyPartOfTheBatchApplied() {
+        val request = intent()
+        val attempt = journal.prepare(profile, request, true)
+        backend.states[first] = 2
+        backend.states[second] = 1
+        val rollback = requireNotNull(attempt.rollbackIntent(request))
+        assertArrayEquals(intArrayOf(1, 1), rollback.getIntArrayExtra(GlobalActions.EXTRA_COMPONENT_STATES))
+        backend.states[first] = 1
+        attempt.recovered()
+        assertFalse(journal.contains(profile))
+    }
+
+    @Test fun packageRestoreLeavesAnotherToolsNewRestrictionInPlace() {
+        val pkg = "com.miui.daemon"
+        val key = "pref_key_various_disable_miui_daemon"
+        val daemon = MaintenanceJournal.Target(pkg)
+        fun request(state: Int) = Intent(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
+            .putExtra(GlobalActions.EXTRA_APPLICATION_STATE, state)
+        backend.states[daemon] = 0
+        journal.prepare(key, request(3), true)
+        backend.states[daemon] = 2
+        val restore = request(0)
+        val attempt = journal.prepare(key, restore, false)
+        assertEquals(2, restore.getIntExtra(GlobalActions.EXTRA_APPLICATION_STATE, -1))
+        assertArrayEquals(intArrayOf(0), journal.snapshot(key)!!.original)
+        assertTrue(attempt.verify())
+        attempt.finish()
+        assertFalse(journal.contains(key))
+    }
+
     @Test fun compensationUsesExactOriginalStatesAndNeverRetriesAfterAStaleResult() {
         val request = intent()
         val attempt = journal.prepare(profile, request, true)
@@ -108,6 +138,16 @@ class MaintenanceJournalTest {
             assertThrows(IllegalArgumentException::class.java) { journal.prepare(profile, intent(intArrayOf(1, 0)), false) }
             assertTrue(journal.contains(profile))
         }
+    }
+
+    @Test fun completionCannotClearAnEditedRecordWithTheSameOperationId() {
+        val restore = journal.prepare(profile, intent(intArrayOf(1, 0)), false)
+        val record = org.json.JSONObject(storage.getString(profile, null)!!)
+        record.getJSONArray("targets").getJSONObject(0).put("original", 0)
+        storage.edit().putString(profile, record.toString()).commit()
+        assertFalse(restore.verify())
+        assertThrows(IllegalStateException::class.java) { restore.finish() }
+        assertArrayEquals(intArrayOf(0, 0), journal.snapshot(profile)!!.original)
     }
 
     @Test fun staleBackupCannotReplaceLocalRecoveryTargetsOrStates() {

@@ -877,7 +877,7 @@
     <string name="various_clear_update_state_confirm">Odstranit verzi v Nastavení? Data zůstanou zachována a po další kontrole se připomenutí může znovu objevit.</string>
     <string name="various_open_system_update">Otevřít aktualizaci systému</string>
     <string name="various_open_system_update_summ">Před otevřením aktualizací se zkontrolují služby. Pokud jsou vypnuté, můžete zobrazit možnosti obnovení.</string>
-    <string name="various_updater_restore_confirm">Zrušit omezení, obnovit uložené stavy služeb a otevřít aktualizace, pokud budou dostupné?</string>
+    <string name="various_updater_restore_confirm">Zrušit omezení a otevřít aktualizace systému, pokud jsou dostupné? Ručně zapnuté služby zůstanou zapnuté.</string>
     <string name="various_updater_repair">Opravit služby aktualizací</string>
     <string name="various_updater_repair_confirm">Původní stav nelze ověřit. Obnovit u těchto vypnutých služeb výchozí nastavení systému? Tím se mohou zrušit omezení jiných nástrojů. Data aktualizací zůstanou zachována.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Služby aktualizací jsou již dostupné. Smazat pouze zastaralý záznam o vypnutí v A14?</string>
@@ -899,7 +899,7 @@
     <string name="various_disable_update_services_bridge_unavailable">Most systémové služby není dostupný. Ověřte, že je modul povolen, a poté zařízení úplně restartujte.</string>
     <string name="various_disable_update_services_confirm">Vypnout %1$d služeb aktualizační aplikace Xiaomi na pozadí? Jejich aktuální stavy budou zachovány pro přesné obnovení.\n\nAplikace pro aktualizace může při vypnutých službách spadnout. Před kontrolou aktualizací je obnovte.</string>
     <string name="various_disable_update_services_failed">Změnu služeb aktualizace se nepodařilo ověřit.</string>
-    <string name="various_disable_update_services_summ">Vybere pouze služby deklarované v com.android.updater a při vypnutí možnosti obnoví každou službu do předchozího stavu</string>
+    <string name="various_disable_update_services_summ">Vypne pouze služby deklarované v com.android.updater. Po vypnutí volby obnoví původní stav jen u služeb, které jsou stále vypnuté.</string>
     <string name="various_disable_update_services_title">Vypnout aktualizační služby Xiaomi</string>
     <string name="various_disable_update_services_unavailable">Aktualizační aplikace Xiaomi nebo její deklarované služby nebyly nalezeny.</string>
     <string name="various_disable_xiaomi_analytics_confirm">Vypnout %1$d nainstalovaných analytických nebo systémových reklamních balíčků Xiaomi? Jejich aktuální stavy aplikací se uloží pro přesné obnovení.</string>

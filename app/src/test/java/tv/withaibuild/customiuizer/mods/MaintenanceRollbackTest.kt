@@ -71,9 +71,8 @@ class MaintenanceRollbackTest {
             services = names.map { ServiceInfo().apply { packageName = packageId; name = it } }.toTypedArray()
         })
         context.packageManager.setComponentEnabledSetting(ComponentName(packageId, names[0]), 1, 0)
-        val apply = GlobalActionSystemServerHooks::class.java.getDeclaredMethod("applyXiaomiComponentStates",
-            Context::class.java, Array<String>::class.java, Array<String>::class.java, IntArray::class.java).apply { isAccessible = true }
-        assertEquals(false, apply.invoke(GlobalActionSystemServerHooks, context, arrayOf(packageId, packageId), names, intArrayOf(2, 2)))
+        assertFalse(GlobalActionSystemServerHooks.applyXiaomiComponentStates(
+            context, arrayOf(packageId, packageId), names, intArrayOf(2, 2), null))
         assertEquals(1, context.packageManager.getComponentEnabledSetting(ComponentName(packageId, names[0])))
         assertEquals(0, context.packageManager.getComponentEnabledSetting(ComponentName(packageId, names[1])))
     }

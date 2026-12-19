@@ -886,7 +886,7 @@
     <string name="various_clear_update_state_confirm">Xóa phiên bản trong Cài đặt? Dữ liệu được giữ lại. Lời nhắc có thể xuất hiện khi kiểm tra lại.</string>
     <string name="various_open_system_update">Mở cập nhật hệ thống</string>
     <string name="various_open_system_update_summ">Kiểm tra các dịch vụ trước khi mở trình cập nhật. Bạn có thể xem cách khôi phục nếu có dịch vụ bị tắt.</string>
-    <string name="various_updater_restore_confirm">Gỡ hạn chế, khôi phục trạng thái dịch vụ đã lưu và mở trình cập nhật nếu có thể?</string>
+    <string name="various_updater_restore_confirm">Gỡ hạn chế và mở trình cập nhật hệ thống nếu khả dụng? Các dịch vụ bạn đã bật thủ công sẽ vẫn bật.</string>
     <string name="various_updater_repair">Sửa dịch vụ cập nhật</string>
     <string name="various_updater_repair_confirm">Không xác minh được trạng thái ban đầu. Đặt lại các dịch vụ bị tắt dưới đây về mặc định hệ thống? Thao tác này có thể gỡ hạn chế của công cụ khác. Dữ liệu của trình cập nhật vẫn được giữ lại.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Các dịch vụ cập nhật đã khả dụng. Chỉ xóa bản ghi hạn chế cũ trong A14?</string>
@@ -908,7 +908,7 @@
     <string name="various_disable_update_services_bridge_unavailable">Cầu nối dịch vụ hệ thống không khả dụng. Hãy xác nhận mô-đun đã được bật rồi khởi động lại hoàn toàn thiết bị.</string>
     <string name="various_disable_update_services_confirm">Tắt %1$d dịch vụ nền của trình cập nhật Xiaomi? Trạng thái hiện tại của các thành phần sẽ được lưu để khôi phục chính xác.\n\nTrình cập nhật có thể bị đóng đột ngột khi các dịch vụ này bị tắt. Hãy khôi phục dịch vụ trước khi kiểm tra cập nhật.</string>
     <string name="various_disable_update_services_failed">Không xác minh được thay đổi dịch vụ cập nhật.</string>
-    <string name="various_disable_update_services_summ">Chỉ trích xuất các dịch vụ được khai báo trong com.android.updater và khôi phục từng dịch vụ về trạng thái trước đó khi tắt tùy chọn</string>
+    <string name="various_disable_update_services_summ">Chỉ tắt các dịch vụ do com.android.updater khai báo. Khi tắt tùy chọn này, chỉ những dịch vụ vẫn đang tắt mới được khôi phục về trạng thái trước đó.</string>
     <string name="various_disable_update_services_title">Tắt dịch vụ cập nhật Xiaomi</string>
     <string name="various_disable_update_services_unavailable">Không tìm thấy trình cập nhật Xiaomi hoặc các dịch vụ đã khai báo của nó.</string>
     <string name="various_disable_xiaomi_analytics_confirm">Tắt %1$d gói phân tích Xiaomi hoặc quảng cáo hệ thống đã cài đặt? Trạng thái ứng dụng hiện tại sẽ được lưu để khôi phục chính xác.</string>

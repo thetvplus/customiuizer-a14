@@ -819,7 +819,7 @@
     <string name="various_clear_update_state_confirm">¿Borrar la versión de Ajustes? Se conservarán los datos. El aviso podría volver al buscar actualizaciones.</string>
     <string name="various_open_system_update">Abrir actualización del sistema</string>
     <string name="various_open_system_update_summ">Se comprueban los servicios antes de abrir el actualizador. Si están desactivados, puedes ver las opciones de recuperación.</string>
-    <string name="various_updater_restore_confirm">¿Quitar la restricción, restaurar los estados guardados de los servicios y abrir el actualizador si está disponible?</string>
+    <string name="various_updater_restore_confirm">¿Quitar la restricción y abrir el actualizador si está disponible? Los servicios que hayas activado manualmente seguirán activos.</string>
     <string name="various_updater_repair">Reparar servicios de actualización</string>
     <string name="various_updater_repair_confirm">No se pudo verificar el estado original. ¿Restablecer los valores del sistema de estos servicios desactivados? Esto puede anular las restricciones de otras herramientas. Se conservarán los datos del actualizador.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Los servicios ya están disponibles. ¿Borrar solo el registro de desactivación obsoleto de A14?</string>
@@ -841,7 +841,7 @@
     <string name="various_disable_update_services_bridge_unavailable">El puente del servicio del sistema no está disponible. Confirma que el módulo esté activado y reinicia por completo el dispositivo.</string>
     <string name="various_disable_update_services_confirm">¿Desactivar %1$d servicios en segundo plano del actualizador de Xiaomi? Se conservarán los estados actuales de sus componentes para restaurarlos con exactitud.\n\nEl actualizador podría cerrarse al abrirlo con estos servicios desactivados. Restáuralos antes de buscar actualizaciones.</string>
     <string name="various_disable_update_services_failed">No se pudo verificar el cambio de los servicios de actualización.</string>
-    <string name="various_disable_update_services_summ">Extrae solo los servicios declarados en com.android.updater y restaura cada servicio a su estado anterior al desactivar la opción</string>
+    <string name="various_disable_update_services_summ">Desactiva solo los servicios declarados por com.android.updater. Al desactivar la opción, solo se restaura el estado de los servicios que siguen desactivados.</string>
     <string name="various_disable_update_services_title">Desactivar servicios del actualizador de Xiaomi</string>
     <string name="various_disable_update_services_unavailable">No se encontró el actualizador de Xiaomi ni sus servicios declarados.</string>
     <string name="various_disable_xiaomi_analytics_confirm">¿Desactivar %1$d paquetes instalados de análisis de Xiaomi o anuncios del sistema? Sus estados actuales se guardarán para restaurarlos con exactitud.</string>

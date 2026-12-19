@@ -1705,6 +1705,61 @@ class PreferenceNavigationUiTest {
     }
 
     @Test
+    fun updaterRestoreKeepsManuallyEnabledServicesAndRestoresTheOthers() {
+        val pkg = "com.android.updater"
+        val daily = ComponentName(pkg, "$pkg.DailyCheckJobService")
+        val update = ComponentName(pkg, "$pkg.UpdateService")
+        installSystemPackage(pkg, daily.className, extraServices = listOf(update.className))
+        registerUpdaterActivity()
+        val pm = activity.packageManager
+        pm.setComponentEnabledSetting(daily, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, 0)
+        installMaintenanceBridge()
+        val page = openExclusivePage()
+        val toggle = requireNotNull(page.findPreference<CheckBoxPreferenceEx>("pref_key_various_disable_update_services"))
+        toggle.callChangeListener(true)
+        confirmLatestDialog()
+        assertEquals(2, pm.getComponentEnabledSetting(update))
+        pm.setComponentEnabledSetting(daily, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, 0)
+        requireNotNull(page.findPreference<Preference>("pref_key_various_open_system_update")).performClick()
+        confirmLatestDialog()
+        assertFalse(toggle.isChecked)
+        assertEquals(1, pm.getComponentEnabledSetting(daily))
+        assertEquals(0, pm.getComponentEnabledSetting(update))
+        assertEquals("miui.intent.action.CHECK_UPDATE", shadowOf(activity).nextStartedActivity?.action)
+    }
+
+    @Test
+    fun updaterChangeBeforeBridgeDeliveryRejectsTheWholeRestoreUntilRetry() {
+        val pkg = "com.android.updater"
+        val daily = ComponentName(pkg, "$pkg.DailyCheckJobService")
+        val update = ComponentName(pkg, "$pkg.UpdateService")
+        installSystemPackage(pkg, daily.className, extraServices = listOf(update.className))
+        val pm = activity.packageManager
+        val journal = tv.withaibuild.customiuizer.utils.MaintenanceJournal.open(activity)
+        val key = "pref_key_various_disable_update_services"
+        fun restore() = Intent(GlobalActions.SET_UPDATER_SERVICES_ACTION)
+            .putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES, arrayOf(daily.className, update.className))
+            .putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES, intArrayOf(0, 0))
+        pm.setComponentEnabledSetting(daily, 2, 0)
+        pm.setComponentEnabledSetting(update, 2, 0)
+        val pending = restore()
+        journal.prepare(key, pending, false)
+        pm.setComponentEnabledSetting(daily, 1, 0)
+        assertFalse(GlobalActionSystemServerHooks.applyMaintenanceState(activity, pending))
+        assertEquals(1, pm.getComponentEnabledSetting(daily))
+        assertEquals(2, pm.getComponentEnabledSetting(update))
+        assertTrue(journal.contains(key))
+        val retry = restore()
+        val attempt = journal.prepare(key, retry, false)
+        assertTrue(GlobalActionSystemServerHooks.applyMaintenanceState(activity, retry))
+        assertTrue(attempt.verify())
+        attempt.finish()
+        assertEquals(1, pm.getComponentEnabledSetting(daily))
+        assertEquals(0, pm.getComponentEnabledSetting(update))
+        assertFalse(journal.contains(key))
+    }
+
+    @Test
     fun openUpdaterRestoresRecordedStatesWithoutOverridingAPreexistingRestriction() {
         val pkg = "com.android.updater"
         val daily = ComponentName(pkg, "$pkg.DailyCheckJobService")
@@ -1821,10 +1876,7 @@ class PreferenceNavigationUiTest {
     @Config(shadows = [CoercingPackageManager::class])
     fun daemonReadbackMismatchRollsBackTheActualPackageState() {
         installSystemPackage("com.miui.daemon")
-        val apply = GlobalActionSystemServerHooks::class.java.getDeclaredMethod(
-            "applyMiuiDaemonState", Context::class.java, Int::class.javaPrimitiveType,
-        ).apply { isAccessible = true }
-        assertEquals(false, apply.invoke(GlobalActionSystemServerHooks, activity, 3))
+        assertFalse(GlobalActionSystemServerHooks.applyMiuiDaemonState(activity, 3, null))
         assertEquals(0, activity.packageManager.getApplicationEnabledSetting("com.miui.daemon"))
     }
 
@@ -1922,58 +1974,11 @@ class PreferenceNavigationUiTest {
         ReflectionHelpers.setField(activity, "mBase", transport)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action != GlobalActions.CLEAR_UPDATER_REMINDER_ACTION &&
-                    intent.action != GlobalActions.CLEAR_UPDATER_STATE_ACTION &&
-                    !tv.withaibuild.customiuizer.utils.MaintenanceJournal.matches(context, intent)) {
-                    resultCode = GlobalActions.ACTION_FAILED
-                    return
-                }
-                when (intent.action) {
-                    GlobalActions.SET_MIUI_DAEMON_STATE_ACTION -> context.packageManager.setApplicationEnabledSetting(
-                        "com.miui.daemon", intent.getIntExtra(GlobalActions.EXTRA_APPLICATION_STATE, -1), 0,
-                    )
-                    GlobalActions.REPAIR_UPDATER_SERVICES_ACTION -> {
-                        resultCode = if (GlobalActionSystemServerHooks.repairUpdaterServices(context, intent))
-                            GlobalActions.ACTION_HANDLED else GlobalActions.ACTION_FAILED
-                        return
-                    }
-                    GlobalActions.SET_UPDATER_SERVICES_ACTION -> {
-                        val names = requireNotNull(intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES))
-                        val states = requireNotNull(intent.getIntArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES))
-                        val apply = GlobalActionSystemServerHooks::class.java.getDeclaredMethod(
-                            "applyUpdaterServiceStates", Context::class.java, Array<String>::class.java, IntArray::class.java,
-                        ).apply { isAccessible = true }
-                        if (apply.invoke(GlobalActionSystemServerHooks, context, names, states) != true) {
-                            resultCode = GlobalActions.ACTION_FAILED
-                            return
-                        }
-                    }
-                    GlobalActions.SET_XIAOMI_COMPONENTS_ACTION -> {
-                        // Exercise the production allowlist, declaration checks and rollback-capable writer.
-                        val apply = GlobalActionSystemServerHooks::class.java.getDeclaredMethod(
-                            "applyXiaomiComponentStates", Context::class.java, Array<String>::class.java,
-                            Array<String>::class.java, IntArray::class.java,
-                        ).apply { isAccessible = true }
-                        val handled = apply.invoke(GlobalActionSystemServerHooks, context,
-                            intent.getStringArrayExtra(GlobalActions.EXTRA_PACKAGE_NAMES),
-                            intent.getStringArrayExtra(GlobalActions.EXTRA_COMPONENT_NAMES),
-                            intent.getIntArrayExtra(GlobalActions.EXTRA_COMPONENT_STATES)) == true
-                        resultCode = if (handled) GlobalActions.ACTION_HANDLED else GlobalActions.ACTION_FAILED
-                        return
-                    }
-                    GlobalActions.SET_XIAOMI_PACKAGES_ACTION -> {
-                        val apply = GlobalActionSystemServerHooks::class.java.getDeclaredMethod(
-                            "applyXiaomiPackageStates", Context::class.java, Array<String>::class.java,
-                            IntArray::class.java,
-                        ).apply { isAccessible = true }
-                        val handled = apply.invoke(GlobalActionSystemServerHooks, context,
-                            intent.getStringArrayExtra(GlobalActions.EXTRA_PACKAGE_NAMES),
-                            intent.getIntArrayExtra(GlobalActions.EXTRA_COMPONENT_STATES)) == true
-                        resultCode = if (handled) GlobalActions.ACTION_HANDLED else GlobalActions.ACTION_FAILED
-                        return
-                    }
-                }
-                resultCode = GlobalActions.ACTION_HANDLED
+                // Destructive data resets are simulated. All state changes use the production bridge.
+                val handled = intent.action == GlobalActions.CLEAR_UPDATER_REMINDER_ACTION ||
+                    intent.action == GlobalActions.CLEAR_UPDATER_STATE_ACTION ||
+                    GlobalActionSystemServerHooks.applyMaintenanceState(context, intent)
+                resultCode = if (handled) GlobalActions.ACTION_HANDLED else GlobalActions.ACTION_FAILED
             }
         }
         activity.registerReceiver(receiver, IntentFilter(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION).apply {

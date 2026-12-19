@@ -17,6 +17,8 @@ import tv.withaibuild.customiuizer.mods.GlobalActions
 internal class MaintenanceJournal(private val storage: SharedPreferences, private val backend: Backend) {
     data class Target(val packageName: String, val component: String? = null) {
         fun accepts(state: Int) = if (component == null) isPackageState(state) else isComponentState(state)
+        val restrictedState get() = if (component == null) PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
+            else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
     }
     data class Snapshot(val targets: List<Target>, val original: IntArray)
     interface Backend {
@@ -27,7 +29,10 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
     private fun record(key: String): JSONObject? = storage.getString(key, null)?.let(::JSONObject)
     fun contains(key: String) = storage.contains(key)
 
-    fun snapshot(key: String, expectedPackage: String? = null): Snapshot? = record(key)?.let { json ->
+    fun snapshot(key: String, expectedPackage: String? = null): Snapshot? =
+        record(key)?.let { snapshot(it, expectedPackage) }
+
+    private fun snapshot(json: JSONObject, expectedPackage: String?): Snapshot? {
         val entries = json.getJSONArray("targets")
         require(entries.length() in 1..32)
         val targets = (0 until entries.length()).map { index ->
@@ -44,7 +49,7 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
             if (!targets[index].accepts(state)) return null
             state
         }
-        Snapshot(targets, originals)
+        return Snapshot(targets, originals)
     }
 
     /** A confirmed reset is independent of an unusable snapshot. Keep it intact until readback. */
@@ -75,11 +80,13 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
         val targets = targets(intent)
         val requested = states(intent)
         require(targets.size in 1..32 && targets.size == requested.size && targets.distinct().size == targets.size)
-        require(targets.indices.all { targets[it].accepts(requested[it]) })
+        require(targets.indices.all {
+            if (enable) requested[it] == targets[it].restrictedState else targets[it].accepts(requested[it])
+        })
         val previous = record(key)
         require(!enable || previous == null) { "Recovery must finish before another restriction" }
         if (previous != null) {
-            val saved = requireNotNull(snapshot(key))
+            val saved = requireNotNull(snapshot(previous, null))
             require(saved.targets == targets && saved.original.contentEquals(requested))
         }
         val identities = JSONObject()
@@ -89,46 +96,67 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
             require(saved.length() == identities.length())
             for (name in identities.keys()) require(saved.getString(name) == identities.getString(name))
         }
-        val originals = if (enable) IntArray(targets.size) { backend.state(targets[it]) } else requested.copyOf()
-        require(targets.indices.all { targets[it].accepts(originals[it]) })
+        val live = readStates(targets)
+        val originals = if (enable) live else requested
         val entries = JSONArray()
         targets.forEachIndexed { index, target -> entries.put(JSONObject().apply {
             put("package", target.packageName)
             target.component?.let { put("component", it) }
             put("original", originals[index])
         }) }
-        val json = JSONObject().put("targets", entries).put("identity", identities)
-            .put("operation", UUID.randomUUID().toString())
-        check(storage.edit().putString(key, json.toString()).commit()) { "Recovery record was not saved" }
+        val encoded = JSONObject().put("targets", entries).put("identity", identities)
+            .put("operation", UUID.randomUUID().toString()).toString()
+        check(storage.edit().putString(key, encoded).commit()) { "Recovery record was not saved" }
+        val desired = if (enable) requested else restoreStates(intent, targets, originals, live)
         intent.putExtra(EXTRA_IDENTITY, identities.toString())
-        return Attempt(key, json, targets, originals, requested, enable)
+        return Attempt(key, encoded, identities, targets, originals, desired, enable)
     }
 
-    inner class Attempt(private val key: String, private val json: JSONObject, private val targets: List<Target>,
-        val originals: IntArray, private val requested: IntArray, private val enable: Boolean) {
-        private fun current() = record(key)?.getString("operation") == json.getString("operation")
-        private fun matches(expected: IntArray): Boolean {
-            if (!current()) return false
-            val identities = json.getJSONObject("identity")
-            // Signing certificates and package versions are shared by all components of a package.
-            for (name in identities.keys()) if (backend.identity(name) != identities.getString(name)) return false
-            return targets.indices.all { backend.state(targets[it]) == expected[it] }
+    private fun readStates(targets: List<Target>) = IntArray(targets.size) { index ->
+        val target = targets[index]
+        backend.state(target).also { require(target.accepts(it)) }
+    }
+
+    // A user or another manager can change an override while our switch is on.
+    // Preserve that choice on the wire without rewriting the original recovery record.
+    private fun restoreStates(intent: Intent, targets: List<Target>, originals: IntArray, live: IntArray): IntArray {
+        val desired = IntArray(targets.size) { i ->
+            if (live[i] == targets[i].restrictedState) originals[i] else live[i]
         }
-        fun verify(): Boolean = matches(requested)
+        intent.putExtra(EXTRA_BEFORE_RESTORE, live)
+        when (intent.action) {
+            GlobalActions.SET_MIUI_DAEMON_STATE_ACTION -> intent.putExtra(GlobalActions.EXTRA_APPLICATION_STATE, desired.single())
+            GlobalActions.SET_UPDATER_SERVICES_ACTION -> intent.putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES, desired)
+            else -> intent.putExtra(GlobalActions.EXTRA_COMPONENT_STATES, desired)
+        }
+        return desired
+    }
+
+    inner class Attempt(private val key: String, private val encoded: String, private val identities: JSONObject,
+        private val targets: List<Target>, val originals: IntArray, private val requested: IntArray, private val enable: Boolean) {
+        private fun current() = storage.getString(key, null) == encoded
+        private fun liveStates(): IntArray? {
+            if (!current()) return null
+            // Signing certificates and package versions are shared by all components of a package.
+            for (name in identities.keys()) if (backend.identity(name) != identities.getString(name)) return null
+            return readStates(targets)
+        }
+        fun verify(): Boolean = liveStates().contentEquals(requested)
         fun finish() {
             check(current()) { "A newer maintenance operation owns recovery" }
             if (!enable) check(storage.edit().remove(key).commit()) { "Recovery completion was not saved" }
         }
-        fun restored(): Boolean = matches(originals)
+        fun restored(): Boolean {
+            if (!enable) return verify()
+            val live = liveStates() ?: return false
+            return targets.indices.none { live[it] == requested[it] && live[it] != originals[it] }
+        }
         fun rollbackIntent(request: Intent): Intent? {
-            if (!enable || !current() || restored()) return null
-            return Intent(request).apply {
-                when (action) {
-                    GlobalActions.SET_MIUI_DAEMON_STATE_ACTION -> putExtra(GlobalActions.EXTRA_APPLICATION_STATE, originals.single())
-                    GlobalActions.SET_UPDATER_SERVICES_ACTION -> putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES, originals)
-                    else -> putExtra(GlobalActions.EXTRA_COMPONENT_STATES, originals)
-                }
-            }
+            if (!enable) return null
+            val live = liveStates() ?: return null
+            val rollback = Intent(request)
+            val desired = restoreStates(rollback, targets, originals, live)
+            return rollback.takeUnless { live.contentEquals(desired) }
         }
         fun recovered() {
             check(restored())
@@ -138,6 +166,7 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
 
     companion object {
         const val EXTRA_IDENTITY = "maintenance_identity"
+        const val EXTRA_BEFORE_RESTORE = "maintenance_before_restore"
         private val PROFILES = setOf(UpdaterServices.KEY, "pref_key_various_disable_miui_daemon",
             "pref_key_various_trim_miui_daemon_network", "pref_key_various_disable_xiaomi_analytics",
             "pref_key_various_trim_security_center_marketing", "pref_key_various_remove_security_center_antivirus",

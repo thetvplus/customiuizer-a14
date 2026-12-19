@@ -766,7 +766,7 @@
     <string name="various_clear_update_state_success">已清除更新提醒。</string>
     <string name="various_open_system_update">開啟系統更新</string>
     <string name="various_open_system_update_summ">先檢查服務狀態，再開啟更新程式。發現已停用的服務時，可查看還原選項</string>
-    <string name="various_updater_restore_confirm">關閉「停用小米系統更新服務」，依記錄逐項還原後開啟系統更新？原先已停用的服務將保持停用。</string>
+    <string name="various_updater_restore_confirm">解除停用限制並在服務可用後開啟系統更新？已手動啟用的服務會保持啟用。</string>
     <string name="various_updater_repair">修復更新服務</string>
     <string name="various_updater_repair_confirm">無法確認原始狀態。將下列已停用的服務還原為系統預設值？這可能撤銷其他工具的停用設定。更新程式資料會保留。\n\n%1$s</string>
     <string name="various_updater_forget_confirm">更新服務已可用。僅清除米客中失效的停用記錄？</string>
@@ -812,7 +812,7 @@
     <string name="various_disable_update_services_bridge_unavailable">系統服務橋無法使用，請確認模組已啟用並完整重新啟動裝置。</string>
     <string name="various_disable_update_services_confirm">停用 %1$d 個小米系統更新背景服務？目前元件狀態會儲存，以便精確還原。\n\n服務停用期間，開啟系統更新可能閃退。檢查更新前請先還原服務。</string>
     <string name="various_disable_update_services_failed">無法確認更新服務是否已變更。</string>
-    <string name="various_disable_update_services_summ">僅提取 com.android.updater 宣告的服務；關閉時逐項還原原元件狀態</string>
+    <string name="various_disable_update_services_summ">僅停用 com.android.updater 宣告的服務。關閉時只還原仍處於停用狀態的服務。</string>
     <string name="various_disable_update_services_title">停用小米系統更新服務</string>
     <string name="various_disable_update_services_unavailable">找不到小米系統更新或其宣告的服務。</string>
     <string name="system_usb_default_function_title">USB 預設用途</string>
