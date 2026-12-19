@@ -2,6 +2,7 @@
 -- framework-connectivity.jar separately. Keep each file_id for decode.
 -- Verify setState's no-op branch, settings row IDs and callback order in the method bodies.
 -- Compare IKEv2 failure with normal exit. FAILED can precede runner removal.
+-- Follow startLegacyVpn(VpnProfile, Network, LinkProperties) to the synchronous mVpnRunner assignment.
 SELECT file_id, method_descriptor FROM class_methods
 WHERE (class_descriptor='Lcom/android/server/wm/ActivityRecord;' AND method_name IN ('getTask','setState','completeResumeLocked'))
 OR (class_descriptor='Lcom/android/server/wm/Task;' AND method_name IN ('removedFromRecents','getBaseIntent'))
@@ -23,6 +24,7 @@ OR (class_descriptor='Lcom/android/providers/settings/SettingsState$Setting;' AN
 OR (class_descriptor='Lcom/android/providers/settings/SettingsProvider;' AND method_name='query')
 OR (class_descriptor='Landroid/net/ConnectivityManager$NetworkCallback;' AND method_name IN ('onAvailable','onCapabilitiesChanged','onLost'))
 OR (class_descriptor='Landroid/net/ConnectivityManager$CallbackHandler;' AND method_name='handleMessage')
+OR (class_descriptor='Landroid/database/ContentObserver;' AND method_name='onChange')
 OR (class_descriptor='Landroid/os/ServiceManager;' AND method_name='getService')
 ORDER BY method_descriptor;
 
@@ -45,4 +47,5 @@ WHERE (method_class='Lcom/android/server/VpnManagerService;' AND callee LIKE 'Lc
        AND callee LIKE 'Lcom/android/server/connectivity/Vpn;->updateState(%')
    OR (method_class IN ('Landroid/net/ConnectivityManager$NetworkCallback;','Landroid/net/ConnectivityManager$CallbackHandler;')
        AND callee LIKE 'Landroid/net/ConnectivityManager$NetworkCallback;->on%')
+   OR (method_class='Landroid/database/ContentObserver;' AND callee LIKE 'Landroid/database/ContentObserver;->onChange(%')
 ORDER BY file_id, method, callee;

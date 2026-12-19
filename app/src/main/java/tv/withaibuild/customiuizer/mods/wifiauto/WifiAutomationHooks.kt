@@ -11,6 +11,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.Uri
 import android.net.wifi.WifiInfo
 import android.os.Handler
 import android.provider.Settings
@@ -35,8 +36,8 @@ internal object WifiAutomationHooks {
             val action = intent.action
             handler.post { ModuleHelper.guarded { when (action) {
                 Intent.ACTION_BOOT_COMPLETED, "android.intent.action.USER_SWITCHED" -> refresh()
-                "android.location.MODE_CHANGED" -> { refresh(); runtime?.refreshIdentity() }
-                else -> if (runtime?.stopped == true) refresh() else runtime?.statesChanged()
+                "android.location.MODE_CHANGED" -> refresh(identityChanged = true)
+                else -> if (runtime?.stopped == true) refresh() else runtime?.propertyChanged(audio = true)
             } } }
         }
     }
@@ -47,9 +48,12 @@ internal object WifiAutomationHooks {
         handler = VpnAutoSwitchHooks.backgroundHandler(loader)
         installed = true
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
+            private val applySettings = Runnable { ModuleHelper.guarded { refresh(); runtime?.statesChanged() } }
+
             override fun onChange(key: String?) {
                 if (key != null && !key.startsWith(Config.PREFIX) && !key.startsWith("system_vpnauto_")) return
-                handler.post { ModuleHelper.guarded { refresh(); runtime?.statesChanged() } }
+                handler.removeCallbacks(applySettings)
+                handler.post(applySettings)
             }
         })
         // A late first preference publication can arrive after the shared context handoff.
@@ -63,12 +67,12 @@ internal object WifiAutomationHooks {
 
     fun refreshFromSettings() {
         if (!installed) return
-        handler.post { ModuleHelper.guarded { refresh(); runtime?.refreshIdentity(); runtime?.statesChanged() } }
+        handler.post { ModuleHelper.guarded { refresh(identityChanged = true); runtime?.statesChanged() } }
     }
 
-    private fun refresh() {
+    private fun refresh(identityChanged: Boolean = false) {
         val ctx = context ?: return
-        val options = Config.read(MainModule.mPrefs)
+        val options = Config.read(MainModule.mPrefs, runtime?.options)
         if (!options.active) {
             runtime?.close(user.invoke(null) == 0 && boot.invoke(null, "sys.boot_completed", false) == true)
             if (runtime?.restoring != true) runtime = null
@@ -91,10 +95,12 @@ internal object WifiAutomationHooks {
         if (current == null) {
             val created = Runtime(ctx, loader, handler, options)
             try { created.start(); runtime = created } catch (error: Throwable) { created.close(false); throw error }
-        } else current.configure(options)
+        } else current.configure(options, identityChanged)
     }
 
-    private class Runtime(private val context: Context, loader: ClassLoader, private val handler: Handler, private var options: Config.Options) {
+    private class Runtime(private val context: Context, loader: ClassLoader, private val handler: Handler, initial: Config.Options) {
+        var options = initial
+            private set
         private val connectivity = context.getSystemService(ConnectivityManager::class.java)
         private val access = WifiAutomationAccess(context, loader)
         private val coordinator = WifiAutomationCoordinator(access)
@@ -107,12 +113,11 @@ internal object WifiAutomationHooks {
         private var settling = true
         private var vpnChanged = false
         private val reconcile = Runnable { ModuleHelper.guarded { reconcileNetwork() } }
-        private val stateUpdate = Runnable { ModuleHelper.guarded {
-            if (!closed && user.invoke(null) == 0)
-                coordinator.statesChanged(!settling && tracker.state().known && access.identityAllowed())
-        } }
+        private val stateUpdate = Runnable { ModuleHelper.guarded { statesChanged(propertiesOnly = true) } }
         private val observer = object : ContentObserver(handler) {
-            override fun onChange(selfChange: Boolean) { statesChanged() }
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                propertyChanged(audio = uri?.lastPathSegment?.let { it != Settings.System.ACCELEROMETER_ROTATION })
+            }
         }
         private var callback: ConnectivityManager.NetworkCallback? = null
         val stopped get() = closed
@@ -178,21 +183,19 @@ internal object WifiAutomationHooks {
             ModuleHelper.guarded { primeNetworks() }
         }
 
-        fun configure(updated: Config.Options) {
-            if (closed) {
-                closed = false; settling = true; options = updated
-                start()
-                return
-            }
-            if (updated == options) return
+        fun configure(updated: Config.Options, identityChanged: Boolean) {
+            if (!closed && updated === options && !identityChanged) return
+            // Returning from permission settings can make a previously unreadable property available on the same AP.
             coordinator.network(null, false)
             val demandChanged = options.audio != updated.audio || options.rotation != updated.rotation || options.vpn != updated.vpn
             options = updated
-            access.needsVpn = updated.vpn
-            if (demandChanged) {
-                unregister(); tracker.beginSnapshot(); raw.clear(); start()
+            if (closed || demandChanged) {
+                if (!closed) unregister()
+                closed = false
+                start()
                 return
             }
+            if (identityChanged) ModuleHelper.guarded { primeNetworks() }
             networkChanged()
         }
 
@@ -203,16 +206,21 @@ internal object WifiAutomationHooks {
             handler.removeCallbacks(reconcile)
             handler.postDelayed(reconcile, 500L) // One finite coalesced settle window, including AP handoffs.
         }
-        fun statesChanged() {
+        fun propertyChanged(audio: Boolean?) {
             if (closed || priming) return
+            val relevant = when (audio) {
+                true -> coordinator.watchesAudio
+                false -> coordinator.watchesRotation
+                null -> coordinator.watchesAudio || coordinator.watchesRotation
+            }
+            if (!relevant) return
             handler.removeCallbacks(stateUpdate)
             handler.post(stateUpdate)
         }
-        fun refreshIdentity() {
-            if (closed) return
-            raw.clear()
-            primeNetworks()
-            networkChanged()
+        fun statesChanged(propertiesOnly: Boolean = false) {
+            if (closed || priming || user.invoke(null) != 0) return
+            val allowed = !settling && tracker.state().known && access.identityAllowed()
+            if (options.current(MainModule.mPrefs)) coordinator.statesChanged(allowed, propertiesOnly)
         }
         @Suppress("DEPRECATION")
         private fun primeNetworks() {
@@ -243,6 +251,8 @@ internal object WifiAutomationHooks {
             val state = tracker.state()
             // Redacted identity suspends commands; a confirmed empty underlying Wi-Fi set is a real exit.
             val known = state.known && (state.identity == null || access.identityAllowed())
+            // A preference snapshot can be published before its queued refresh runs.
+            if (!options.current(MainModule.mPrefs)) return refresh(identityChanged = true)
             settling = false
             val changed = vpnChanged
             vpnChanged = false

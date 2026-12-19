@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods.wifiauto
 
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchCoordinator
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.KEEP
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Rule
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.Target
 
@@ -14,11 +15,25 @@ internal class WifiAutomationCoordinator(private val backend: Backend) {
         fun vpnBusy(): Boolean
         fun vpnTarget(): Target
     }
-    private val leases = Property.entries.associateWith { WifiSettingLease() }
+    private val leases = Array(Property.entries.size) { WifiSettingLease() }
     private val vpn = WifiVpnLease()
     private var selected: Rule? = null
     private var known = false
-    val pendingRestoration get() = leases.values.any { it.owned }
+    val pendingRestoration get() = leases.any { it.owned }
+
+    private fun target(property: Property): Int? {
+        val scene = selected ?: return null
+        if (leases[property.ordinal].overridden) return null
+        return when (property) {
+            Property.DND -> scene.dnd
+            Property.RINGER -> scene.ringer
+            Property.ROTATION -> scene.rotation
+        }.takeUnless { it == KEEP }
+    }
+
+    private fun watches(property: Property) = leases[property.ordinal].tracked || target(property) != null
+    val watchesAudio get() = watches(Property.DND) || watches(Property.RINGER)
+    val watchesRotation get() = watches(Property.ROTATION)
 
     fun network(scene: Rule?, reliable: Boolean, vpnChanged: Boolean = false) {
         if (known == reliable && selected == scene) {
@@ -30,46 +45,66 @@ internal class WifiAutomationCoordinator(private val backend: Backend) {
         if (reliable) sync()
     }
 
-    fun sync() {
+    fun sync(propertiesOnly: Boolean = false) {
         if (!known) return
-        val scene = selected
-        val targets = arrayOf(scene?.dnd?.takeIf { it != -1 }, scene?.ringer?.takeIf { it != -1 }, scene?.rotation?.takeIf { it != -1 })
-        // Observe both audio properties before either write, so a native DND side effect isn't mistaken for manual input.
-        val current = Property.entries.associateWith { property ->
-            if (targets[property.ordinal] != null || leases.getValue(property).tracked) backend.read(property) else null
+        if (watchesAudio || watchesRotation) syncProperties()
+        if (!propertiesOnly) syncVpn()
+        if (selected == null) {
+            leases.forEach { it.finishSession() }
+            vpn.end()
         }
-        for (property in Property.entries) if (leases.getValue(property).tracked) leases.getValue(property).observe(current[property])
-        for (property in Property.entries) if (targets[property.ordinal] != null) leases.getValue(property).prepare(current[property], scene?.id)
+    }
+
+    private fun syncProperties() {
+        // Observe both audio properties before either write, so a native DND side effect isn't mistaken for manual input.
+        val current = arrayOfNulls<Int>(leases.size)
+        for (i in leases.indices) {
+            val property = Property.entries[i]
+            if (!watches(property)) continue
+            val lease = leases[i]
+            val value = backend.read(property)
+            current[i] = value
+            lease.observe(value)
+            if (target(property) != null) lease.prepare(value)
+        }
         var priorWrite = false
-        for (property in Property.entries) {
-            val lease = leases.getValue(property)
-            if (targets[property.ordinal] == null && !lease.tracked) continue
-            val value = if (priorWrite) backend.read(property) else current[property]
-            var confirmed = false
-            val changed = lease.apply(targets[property.ordinal], value, scene?.id) {
-                backend.write(property, it).also { result -> confirmed = result == it }
-            }
-            if (property == Property.DND && confirmed) {
-                if (leases.getValue(Property.RINGER).tracked) leases.getValue(Property.RINGER).nativeSideEffect(backend.read(Property.RINGER))
+        var dndConfirmed = false
+        for (i in leases.indices) {
+            val property = Property.entries[i]
+            val lease = leases[i]
+            val target = target(property)
+            if (target == null && !lease.tracked) continue
+            val value = if (priorWrite) backend.read(property) else current[i]
+            if (property == Property.RINGER && dndConfirmed) lease.nativeSideEffect(value)
+            val changed = lease.apply(target, value) { requested ->
+                val result = backend.write(property, requested)
+                if (property == Property.DND) dndConfirmed = result == requested
+                result
             }
             priorWrite = priorWrite || changed
         }
-        syncVpn()
-        if (scene == null) { leases.values.forEach { it.finishSession() }; vpn.end() }
     }
 
     private fun syncVpn(observeOnly: Boolean = false) =
-        vpn.reconcile(selected?.vpn?.takeIf { it != -1 }, backend, observeOnly)
+        vpn.reconcile(selected?.vpn?.takeIf { it != KEEP }, backend, observeOnly)
 
-    fun statesChanged(commandsAllowed: Boolean) {
-        if (known && commandsAllowed) sync()
-        else for (property in Property.entries) if (leases.getValue(property).tracked)
-            leases.getValue(property).observe(backend.read(property))
+    fun statesChanged(commandsAllowed: Boolean, propertiesOnly: Boolean = false) {
+        if (known && commandsAllowed) sync(propertiesOnly)
+        else for (i in leases.indices) {
+            val lease = leases[i]
+            if (lease.tracked) lease.observe(backend.read(Property.entries[i]))
+        }
     }
 
     fun close(restore: Boolean) {
-        if (restore) { known = true; selected = null; sync() }
-        if (!restore) leases.values.forEach { it.end() }
-        vpn.end(); known = restore && pendingRestoration; selected = null
+        selected = null
+        known = restore
+        if (restore) {
+            sync()
+            known = pendingRestoration
+        } else {
+            leases.forEach { it.end() }
+            vpn.end()
+        }
     }
 }

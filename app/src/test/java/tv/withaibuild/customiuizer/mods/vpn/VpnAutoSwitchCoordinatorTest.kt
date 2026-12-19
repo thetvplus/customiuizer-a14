@@ -15,15 +15,16 @@ class VpnAutoSwitchCoordinatorTest {
         var fail = false
         var synchronous = false
         var startState: Snapshot? = null
+        var afterStart: (() -> Unit)? = null
         var beforeStop: (() -> Unit)? = null
         val starts = mutableListOf<Settings.Target>()
         val stops = mutableListOf<Session>()
         override fun snapshot() = state
-        override fun start(target: Settings.Target): Boolean {
+        override fun start(target: Settings.Target): Snapshot? {
             starts.add(target)
             if (synchronous) state = Snapshot(true, session = Session(target, Any()))
             startState?.let { state = it }
-            return !fail
+            return if (fail) null else state.also { afterStart?.invoke() }
         }
         override fun stop(expected: Session): Boolean {
             beforeStop?.invoke()
@@ -327,6 +328,23 @@ class VpnAutoSwitchCoordinatorTest {
         assertTrue(manual.same(backend.state.session))
         assertNull(c.policy.owned)
         assertEquals(VpnAutoSwitchPolicy.Status.EXISTING, c.status)
+    }
+
+    @Test fun systemProfileReconnectedBeforeTheNextReadIsNotOurs() {
+        val system = Settings.Target("system", "work")
+        val manual = Session(system, Any())
+        val backend = Backend().apply {
+            synchronous = true
+            afterStart = { state = Snapshot(true, session = manual) }
+        }
+        val c = VpnAutoSwitchCoordinator(options.copy(target = system), backend)
+        start(c)
+        c.reconcile(200)
+        assertEquals(VpnAutoSwitchPolicy.Status.EXISTING, c.status)
+        assertNull(c.policy.owned)
+        c.configure(options.copy(enabled = false), 300)
+        assertSame(manual, backend.state.session)
+        assertTrue(backend.stops.isEmpty())
     }
 
     @Test fun autoCloseOffKeepsBothEstablishedAndPendingConnectionsOnDisable() {

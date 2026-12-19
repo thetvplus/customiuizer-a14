@@ -6,7 +6,8 @@ import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings as Settings
 internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val backend: Backend) {
     interface Backend {
         fun snapshot(): VpnAutoSwitchPolicy.Snapshot
-        fun start(target: Settings.Target): Boolean
+        /** Null means the command was rejected. An asynchronous client may not have a session yet. */
+        fun start(target: Settings.Target): VpnAutoSwitchPolicy.Snapshot?
         fun stop(expected: VpnAutoSwitchPolicy.Session): Boolean
     }
 
@@ -67,7 +68,8 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
         var action = policy.evaluate(snapshot, now)
         if (action == VpnAutoSwitchPolicy.Action.START) {
             // A synchronous system start can already have failed with a runner to release.
-            if (backend.start(policy.options.target)) action = policy.evaluate(backend.snapshot(), now)
+            val started = backend.start(policy.options.target)
+            if (started != null) action = policy.evaluate(started, now)
             else policy.startFailed()
         }
         if (action == VpnAutoSwitchPolicy.Action.STOP) {

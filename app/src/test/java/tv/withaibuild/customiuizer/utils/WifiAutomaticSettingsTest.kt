@@ -10,6 +10,30 @@ import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings as Settings
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class WifiAutomaticSettingsTest {
+    private fun options(enabled: Boolean, rules: List<Settings.Rule>) = Settings.read(PrefMap().apply {
+        put(Settings.PREFIX + "enabled", enabled)
+        put(Settings.PREFIX + "rules", Settings.encode(rules))
+    })
+
+    @Test fun onlyTheCurrentEnabledRulesMayDriveQueuedNetworkEvents() {
+        val rule = Settings.Rule("home", "Home", "home", dnd = 2)
+        val prefs = PrefMap().apply {
+            put(Settings.PREFIX + "enabled", true)
+            put(Settings.PREFIX + "rules", Settings.encode(listOf(rule)))
+        }
+        val original = Settings.read(prefs)
+        prefs.put("system_vpnauto_enabled", true)
+        assertSame(original, Settings.read(prefs, original))
+        assertTrue(original.current(prefs))
+        prefs.put(Settings.PREFIX + "rules", Settings.encode(listOf(rule.copy(dnd = 3))))
+        assertFalse(original.current(prefs))
+        val edited = Settings.read(prefs, original)
+        assertEquals(3, edited.match(Settings.Identity("home", null))?.dnd)
+        prefs.put(Settings.PREFIX + "enabled", false)
+        assertFalse(edited.current(prefs))
+        assertFalse(Settings.read(prefs, edited).active)
+    }
+
     @Test fun nativeZenConfigurationsWithAutomaticOrTimedRulesAreNeverTakenOver() {
         val loader = javaClass.classLoader!!
         val configType = Class.forName("android.service.notification.ZenModeConfig", true, loader)
@@ -36,18 +60,18 @@ class WifiAutomaticSettingsTest {
         val id = Settings.identity("\"home\"", "02:00:00:00:00:00")!!
         assertEquals("home", id.ssid); assertNull(id.bssid)
         val exact = Settings.Rule("ap", "AP", "home", "00:11:22:33:44:55", dnd = 2)
-        assertNull(Settings.Options(true, listOf(exact)).match(id))
+        assertNull(options(true, listOf(exact)).match(id))
     }
     @Test fun priorityThenBssidThenStableOrderAndAnyApRoaming() {
         val any = Settings.Rule("home", "Home", "home", dnd = 2)
         val exact = any.copy(id = "ap", bssid = "00:11:22:33:44:55")
         val id = Settings.Identity("home", "00:11:22:33:44:55")
-        assertEquals(exact, Settings.Options(true, listOf(any, exact)).match(id))
-        assertEquals(any.copy(priority = 1), Settings.Options(true, listOf(any.copy(priority = 1), exact)).match(id))
-        assertEquals(any, Settings.Options(true, listOf(any)).match(id.copy(bssid = "aa:bb:cc:dd:ee:ff")))
-        assertNull(Settings.Options(false, listOf(any)).match(id))
-        assertFalse(Settings.Options(true, listOf(any.copy(enabled = false))).active)
-        assertFalse(Settings.Options(true, listOf(any.copy(dnd = -1))).active)
+        assertEquals(exact, options(true, listOf(any, exact)).match(id))
+        assertEquals(any.copy(priority = 1), options(true, listOf(any.copy(priority = 1), exact)).match(id))
+        assertEquals(any, options(true, listOf(any)).match(id.copy(bssid = "aa:bb:cc:dd:ee:ff")))
+        assertNull(options(false, listOf(any)).match(id))
+        assertFalse(options(true, listOf(any.copy(enabled = false))).active)
+        assertFalse(options(true, listOf(any.copy(dnd = -1))).active)
     }
     @Test fun roundTripAndTypedBackupPreserveAllIndependentChoices() {
         val rules = listOf(Settings.Rule("a", "Home", "家里的网络", dnd = 4, ringer = 1, rotation = 1, vpn = 0))

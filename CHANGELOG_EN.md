@@ -4,6 +4,8 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+- Fixed Wi-Fi rules leaving an old VPN connection active after a target change. If you manually reconnect to the same system profile, turning off the rule keeps your new connection.
+- Returning to Wi-Fi automatic settings now rechecks newly granted permissions on the same network. Manual changes are preserved, and ringer and rotation notifications no longer trigger VPN connections.
 - Fixed automatic VPN reconnects when changing targets immediately after a manual disconnect. Pending location changes now respect edits to the app list, mode, and automatic location and auto-close switches.
 - Fixed battery optimization exemptions being lost after sleep with “Persist battery optimization settings” enabled. Restart the device after changing this option.
 - Fixed audio capture continuing after the visualizer was turned off. The spectrum follows the actual sample rate, silence no longer restarts rendering, and hidden views skip artwork and wallpaper reads.
