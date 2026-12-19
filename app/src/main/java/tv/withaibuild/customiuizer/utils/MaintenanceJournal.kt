@@ -109,7 +109,8 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
         check(storage.edit().putString(key, encoded).commit()) { "Recovery record was not saved" }
         val desired = if (enable) requested else restoreStates(intent, targets, originals, live)
         intent.putExtra(EXTRA_IDENTITY, identities.toString())
-        return Attempt(key, encoded, identities, targets, originals, desired, enable)
+        return Attempt(key, encoded, identities, targets, originals, desired, enable,
+            alreadyRestored = !enable && live.contentEquals(desired))
     }
 
     private fun readStates(targets: List<Target>) = IntArray(targets.size) { index ->
@@ -133,7 +134,8 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
     }
 
     inner class Attempt(private val key: String, private val encoded: String, private val identities: JSONObject,
-        private val targets: List<Target>, val originals: IntArray, private val requested: IntArray, private val enable: Boolean) {
+        private val targets: List<Target>, val originals: IntArray, private val requested: IntArray,
+        private val enable: Boolean, val alreadyRestored: Boolean) {
         private fun current() = storage.getString(key, null) == encoded
         private fun liveStates(): IntArray? {
             if (!current()) return null
@@ -146,8 +148,10 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
             check(current()) { "A newer maintenance operation owns recovery" }
             if (!enable) check(storage.edit().remove(key).commit()) { "Recovery completion was not saved" }
         }
-        fun restored(): Boolean {
-            if (!enable) return verify()
+        fun rollbackComplete(): Boolean {
+            // Only a failed restriction can be compensated. A failed restore still owns its
+            // record until both the system state and the complete preference edit succeed.
+            if (!enable) return false
             val live = liveStates() ?: return false
             return targets.indices.none { live[it] == requested[it] && live[it] != originals[it] }
         }
@@ -159,7 +163,7 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
             return rollback.takeUnless { live.contentEquals(desired) }
         }
         fun recovered() {
-            check(restored())
+            check(rollbackComplete())
             check(storage.edit().remove(key).commit()) { "Recovery record was not cleared" }
         }
     }

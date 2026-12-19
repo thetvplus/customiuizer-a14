@@ -17,6 +17,10 @@ WHERE (class_descriptor = 'Lcom/android/updater/MainActivity;' AND method_name I
    -- ServiceInfo.enabled comes from the manifest. Read per-user overrides separately.
    OR (class_descriptor = 'Lcom/android/server/pm/parsing/PackageInfoUtils;' AND method_name IN
        ('generateServiceInfo','assignFieldsComponentInfoParsedMainComponent'))
+   -- A declared service can still be absent from JobScheduler's enabled-only lookup.
+   OR (class_descriptor = 'Lcom/android/server/pm/ComputerEngine;' AND method_name IN
+       ('getServiceInfo','getServiceInfoBody'))
+   OR (class_descriptor = 'Lcom/android/server/pm/pkg/PackageUserStateUtils;' AND method_name = 'isEnabled')
    -- Compare the component switch (0..2) with the package-only states (3 and 4).
    OR (class_descriptor = 'Lcom/android/server/pm/PackageManagerService;' AND method_name IN ('setEnabledSettings','setEnabledSettingInternalLocked'))
    OR (class_descriptor = 'Lcom/android/server/pm/PackageSetting;' AND method_name = 'getCurrentEnabledStateLPr')

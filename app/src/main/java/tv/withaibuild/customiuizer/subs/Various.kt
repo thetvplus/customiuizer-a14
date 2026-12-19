@@ -596,30 +596,33 @@ class Various : SubFragment() {
             else Toast.makeText(context, failedMessage, Toast.LENGTH_LONG).show()
             return
         }
-        val request = intent
-        val requestContext = context
+        fun complete(handled: Boolean, failure: Int = failedMessage) {
+            val verified = handled && ModuleHelper.guarded(false) {
+                if (attempt?.verify() == false) return@guarded false
+                onSuccess?.invoke(checkNotNull(attempt).originals)
+                attempt?.finish()
+                onVerified?.invoke()
+                true
+            }
+            if (!verified) {
+                recoverMaintenanceFailure(context, preference, intent, attempt, failure)
+                return
+            }
+            if (preference is CheckBoxPreferenceEx) configureMaintenancePreference(preference)
+            if (successMessage != 0) Toast.makeText(context, successMessage, Toast.LENGTH_LONG).show()
+        }
+        // Only a committed switch proves the earlier restriction finished. A journal alone
+        // can belong to a request still queued when the settings page was recreated.
+        if (attempt?.alreadyRestored == true && AppHelper.appPrefs?.getBoolean(preference.key, false) == true) {
+            return complete(true)
+        }
         preference.isEnabled = false
         val resultReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent?) {
                 preference.isEnabled = true
-                val verified = ModuleHelper.guarded(false) {
-                    if (resultCode != GlobalActions.ACTION_HANDLED || attempt?.verify() == false) return@guarded false
-                    onSuccess?.invoke(checkNotNull(attempt).originals)
-                    attempt?.finish()
-                    onVerified?.invoke()
-                    true
-                }
-                if (verified) {
-                    if (preference is CheckBoxPreferenceEx) configureMaintenancePreference(preference)
-                    if (successMessage != 0) Toast.makeText(context, successMessage, Toast.LENGTH_LONG).show()
-                    return
-                }
-                val message = if (resultCode == GlobalActions.ACTION_UNHANDLED) {
-                    R.string.various_disable_update_services_bridge_unavailable
-                } else {
-                    failedMessage
-                }
-                recoverMaintenanceFailure(requestContext, preference, request, attempt, message)
+                complete(resultCode == GlobalActions.ACTION_HANDLED,
+                    if (resultCode == GlobalActions.ACTION_UNHANDLED) R.string.various_disable_update_services_bridge_unavailable
+                    else failedMessage)
             }
         }
         try {
@@ -635,7 +638,7 @@ class Various : SubFragment() {
             preference.isEnabled = true
             FatalErrors.unwrapAndRethrowIfFatal(t)
             AppHelper.log("SystemMaintenance", t)
-            recoverMaintenanceFailure(requestContext, preference, request, attempt, failedMessage)
+            complete(false)
         }
     }
 
@@ -643,7 +646,7 @@ class Various : SubFragment() {
         attempt: MaintenanceJournal.Attempt?, message: Int) {
         val complete = {
             ModuleHelper.guarded {
-                if (attempt?.restored() == true) {
+                if (attempt?.rollbackComplete() == true) {
                     check(AppHelper.appPrefs?.edit()?.putBoolean(preference.key, false)?.commit() == true)
                     attempt.recovered()
                 }
@@ -745,7 +748,8 @@ class Various : SubFragment() {
         val activity = activity ?: return
         if (!isResumed) return
         if (status == null) return updaterMessage(R.string.various_disable_update_services_unavailable)
-        if (!status.ready) return updaterMessage(R.string.various_updater_blocked)
+        if (!ModuleHelper.guarded(false) { status.canLaunch(activity.packageManager) })
+            return updaterMessage(R.string.various_updater_blocked)
         val opened = ModuleHelper.guarded(false) {
             val intent = Intent("miui.intent.action.CHECK_UPDATE").setPackage(UPDATER_PACKAGE)
             val target = activity.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo

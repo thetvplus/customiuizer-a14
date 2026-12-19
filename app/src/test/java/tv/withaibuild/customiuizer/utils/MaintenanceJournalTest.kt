@@ -113,7 +113,7 @@ class MaintenanceJournalTest {
         assertArrayEquals(intArrayOf(1, 0), attempt.rollbackIntent(request)!!.getIntArrayExtra(GlobalActions.EXTRA_COMPONENT_STATES))
         backend.states[first] = 1
         assertNull(attempt.rollbackIntent(request))
-        assertTrue(attempt.restored())
+        assertTrue(attempt.rollbackComplete())
         attempt.recovered()
         assertNull(attempt.rollbackIntent(request))
     }
