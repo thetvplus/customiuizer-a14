@@ -1,8 +1,12 @@
 package tv.withaibuild.customiuizer.mods
 
+import android.app.Activity
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
-import android.app.Activity
+import android.util.ArrayMap
+import tv.withaibuild.customiuizer.utils.PrefMap
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Executable
 import org.junit.Assert.*
@@ -46,50 +50,121 @@ class AppRestrictionInfoBoundaryTest {
         assertNull(Various.resolveAppStateTarget(info(10001).apply { applicationInfo!!.packageName = "other.app" }, 0))
         assertNull(Various.resolveAppStateTarget(PackageInfo(), 0))
     }
+    class Details(var info: ApplicationInfo?) {
+        fun initView() = Unit
+    }
+    class AppInfo(@JvmField val uid: Int, @JvmField var isSystemApp: Boolean) {
+        constructor(other: AppInfo) : this(other.uid, other.isSystemApp)
+    }
+    class Network(@JvmField var mAppInfo: AppInfo) {
+        fun initFirewallData() = Unit
+    }
+    class Firewall {
+        fun setSystemAppWifiRuleAllow(rules: ArrayMap<String, Int>) = Unit
+        fun setSystemAppWifiRuleAllow() = Unit
+    }
+    companion object {
+        @JvmStatic fun isGroupUid(uid: Int) = true
+        @JvmStatic fun isPreSetApp(name: String) = true
+        @JvmStatic fun pkgHasIcon(context: Context, name: String) = false
+    }
+
+    private val prefs = PrefMap().apply { put("various_restrictapp", true) }
+    private val details = AppRestrictionHooks.detailsPage(Details::class.java, prefs).second
+
     @Test fun restrictionUiReceivesACopyWithoutChangingSharedPackageMetadata() {
         val original = ApplicationInfo().apply {
             packageName = "system.app"; uid = 10001
             flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_DEBUGGABLE
         }
-        val chain = Chain(original)
-        val result = Various.appRestrictionInfoHook().intercept(chain) as ApplicationInfo
-        assertNotSame(original, result)
-        assertEquals(ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_DEBUGGABLE, original.flags)
-        assertEquals(ApplicationInfo.FLAG_DEBUGGABLE, result.flags)
-        assertEquals(original.packageName, result.packageName); assertEquals(original.uid, result.uid)
+        val page = Details(original)
+        val chain = Chain(page) {
+            val local = page.info!!
+            assertNotSame(original, local)
+            assertEquals(ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_DEBUGGABLE, original.flags)
+            assertEquals(ApplicationInfo.FLAG_DEBUGGABLE, local.flags)
+            assertEquals(original.packageName, local.packageName)
+            assertEquals(original.uid, local.uid)
+        }
+        details.intercept(chain)
+        assertSame(original, page.info)
         assertEquals(1, chain.nativeCalls)
     }
-    @Test fun otherQueriesUsersAndAlreadyOrdinaryAppsKeepTheirExactNativeObject() {
-        val system = ApplicationInfo().apply { flags = ApplicationInfo.FLAG_SYSTEM }
-        for ((flags, user) in listOf(0 to 0, 128 to 10)) {
-            val chain = Chain(system, flags, user)
-            assertSame(system, Various.appRestrictionInfoHook().intercept(chain))
+
+    @Test fun otherUsersUnknownSubclassesAndDisabledOptionKeepNativeInfo() {
+        fun unchanged(info: ApplicationInfo?) {
+            val page = Details(info)
+            val chain = Chain(page) { assertSame(info, page.info) }
+            details.intercept(chain)
             assertEquals(1, chain.nativeCalls)
+            assertSame(info, page.info)
         }
-        val ordinary = ApplicationInfo()
-        assertSame(ordinary, Various.appRestrictionInfoHook().intercept(Chain(ordinary)))
-        val vendor = VendorInfo().apply { flags = ApplicationInfo.FLAG_SYSTEM }
-        assertSame("Unknown vendor subclasses must not lose their extra metadata", vendor,
-            Various.appRestrictionInfoHook().intercept(Chain(vendor)))
-        assertEquals(ApplicationInfo.FLAG_SYSTEM, vendor.flags)
-        assertNull(Various.appRestrictionInfoHook().intercept(Chain(null)))
+        unchanged(null)
+        unchanged(ApplicationInfo())
+        unchanged(VendorInfo().apply { flags = ApplicationInfo.FLAG_SYSTEM })
+        for (id in listOf(-1, 1010001, 99910042)) {
+            unchanged(ApplicationInfo().apply { uid = id; flags = ApplicationInfo.FLAG_SYSTEM })
+        }
+        prefs.put("various_restrictapp", false)
+        unchanged(ApplicationInfo().apply { uid = 10001; flags = ApplicationInfo.FLAG_SYSTEM })
     }
-    @Test fun nativeFailureCannotTriggerMetadataMutationOrArgumentReads() {
+
+    @Test fun nativeFailureRestoresTheFieldButAHostReplacementWins() {
         val original = ApplicationInfo().apply { flags = ApplicationInfo.FLAG_SYSTEM }
-        val error = IllegalStateException("native package query")
-        val chain = Chain(original, failure = error)
-        assertSame(error, assertThrows(IllegalStateException::class.java) { Various.appRestrictionInfoHook().intercept(chain) })
-        assertEquals(1, chain.nativeCalls); assertEquals(0, chain.argumentReads)
+        val page = Details(original)
+        val error = IllegalStateException("native init")
+        val chain = Chain(page) { assertNotSame(original, page.info); throw error }
+        assertSame(error, assertThrows(IllegalStateException::class.java) { details.intercept(chain) })
+        assertEquals(1, chain.nativeCalls)
+        assertSame(original, page.info)
         assertEquals(ApplicationInfo.FLAG_SYSTEM, original.flags)
+        val next = ApplicationInfo()
+        details.intercept(Chain(page) { page.info = next })
+        assertSame(next, page.info)
     }
-    private class Chain(private val result: Any?, private val flags: Int = 128, private val user: Int = 0,
-        private val failure: Throwable? = null) : XposedInterface.Chain {
-        var nativeCalls = 0; var argumentReads = 0
+
+    @Test fun networkOnlySeesALocalCopyDuringFirewallSetup() {
+        val shared = AppInfo(10001, true)
+        val page = Network(shared)
+        val hook = AppRestrictionHooks.networkPage(Network::class.java, prefs).second
+        hook.intercept(Chain(page) {
+            assertNotSame(shared, page.mAppInfo)
+            assertFalse(page.mAppInfo.isSystemApp)
+            assertTrue(shared.isSystemApp)
+            assertEquals(shared.uid, page.mAppInfo.uid)
+        })
+        assertSame(shared, page.mAppInfo)
+        prefs.put("various_restrictapp", false)
+        hook.intercept(Chain(page) { assertSame(shared, page.mAppInfo) })
+    }
+
+    @Test fun disablingHandsWifiAndPowerDecisionsBackToTheHost() {
+        val (reset, wifi) = AppRestrictionHooks.firewallRule(Firewall::class.java, prefs)
+        assertEquals(listOf(ArrayMap::class.java), reset.parameterTypes.toList())
+        val provider = AppRestrictionHooks.powerRules(javaClass, javaClass, false, prefs)
+        val ui = AppRestrictionHooks.powerRules(javaClass, javaClass, true, prefs)
+        assertEquals(listOf("isGroupUid", "pkgHasIcon"), provider.map { it.first.name })
+        assertEquals(listOf("isPreSetApp", "pkgHasIcon"), ui.map { it.first.name })
+        assertEquals(FeatureInstallResult.SKIPPED,
+            AppRestrictionHooks.installPowerKeeper(javaClass.classLoader!!, prefs, "com.miui.powerkeeper:other"))
+        val power = provider + ui
+        val chain = Chain(Firewall()) { "original" }
+        assertNull(wifi.intercept(chain))
+        assertEquals(mapOf("isGroupUid" to false, "isPreSetApp" to false, "pkgHasIcon" to true),
+            power.associate { (method, hook) -> method.name to hook.intercept(chain) })
+        assertEquals(0, chain.nativeCalls)
+        prefs.put("various_restrictapp", false)
+        for (hook in power.map { it.second } + wifi) assertEquals("original", hook.intercept(chain))
+        assertEquals(5, chain.nativeCalls)
+    }
+
+    private class Chain(private val page: Any, private val action: () -> Any?) : XposedInterface.Chain {
+        var nativeCalls = 0
         override fun getExecutable(): Executable = error("unused")
-        override fun getThisObject(): Any = error("no owner needed")
+        override fun getThisObject(): Any = page
         override fun getArgs(): List<Any?> = error("must not copy arguments")
-        override fun getArg(index: Int): Any? { argumentReads++; return if (index == 3) flags else user }
-        override fun proceed(): Any? { nativeCalls++; failure?.let { throw it }; return result }
+        override fun getArg(index: Int): Any? = error("must not read arguments")
+        override fun proceed(): Any? { nativeCalls++; return action() }
         override fun proceed(args: Array<Any?>): Any? = error("unused")
         override fun proceedWith(receiver: Any): Any? = error("unused")
         override fun proceedWith(receiver: Any, args: Array<Any>): Any? = error("unused")

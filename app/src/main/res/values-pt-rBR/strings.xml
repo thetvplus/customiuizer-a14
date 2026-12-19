@@ -545,7 +545,7 @@
     <string name="various_calluibright_night_start_title">Começo</string>
     <string name="various_calluibright_night_end_title">Fim</string>
     <string name="various_restrictapp_title">Restrições completas</string>
-    <string name="various_restrictapp_summ">Permite configurar a economia de bateria e acesso Wi-Fi para apps do sistema</string>
+    <string name="various_restrictapp_summ">Permite configurar a economia de bateria e o acesso ao Wi-Fi para apps do sistema. Reinicie o dispositivo após alterar esta opção.</string>
     <string name="various_native_clear_data_title">Mostrar “Limpar todos os dados” em vez de “Gerenciar espaço”</string>
     <string name="various_native_clear_data_summ">Em Informações do app e Armazenamento, use a confirmação do sistema quando a limpeza for permitida. Ativar esta opção não apaga dados. Reinicie o app Segurança após a alteração.</string>
     <string name="various_hide_report_ondetails_title">Ocultar botão de relatório nos detalhes do app</string>

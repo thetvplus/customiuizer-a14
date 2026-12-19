@@ -28,6 +28,7 @@ class AppClearDataHooksTest {
             override fun handleMessage(msg: Message) = Unit
         }
         fun onCreateOptionsMenu(menu: Menu) = true
+        fun initView() = Unit
         fun onResume() = Unit
     }
 
@@ -85,6 +86,19 @@ class AppClearDataHooksTest {
         hook(b, "onCreateOptionsMenu").intercept(chain(b) { assertNull(b.target!!.manageSpaceActivityName) })
         assertNotSame(local, b.target)
         assertEquals(source.uid, b.target!!.uid)
+    }
+
+    @Test fun restrictionControlsCannotMakeASystemAppEligibleForClearData() {
+        prefs.put("various_restrictapp", true)
+        val system = app().apply { uid = 10001; flags = ApplicationInfo.FLAG_SYSTEM }
+        val page = Host(system)
+        val init = AppRestrictionHooks.detailsPage(Host::class.java, prefs).second
+        init.intercept(chain(page) { assertEquals(0, page.info!!.flags and ApplicationInfo.FLAG_SYSTEM) })
+        hook(page, "onCreateOptionsMenu").intercept(chain(page) {
+            assertSame(system, page.info)
+            assertNotNull(page.info!!.manageSpaceActivityName)
+            true
+        })
     }
 
     @Test fun deniedMissingAndOrdinaryEntriesAreNeverReplaced() {

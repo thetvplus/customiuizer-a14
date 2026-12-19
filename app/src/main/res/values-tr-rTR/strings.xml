@@ -484,7 +484,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_calluibright_night_start_title">Başlangıç</string>
     <string name="various_calluibright_night_end_title">Son</string>
     <string name="various_restrictapp_title">Tam kısıtlamalar</string>
-    <string name="various_restrictapp_summ">Sistem uygulamaları için pil tasarrufu ve WiFi erişimini yapılandırmaya izin verir</string>
+    <string name="various_restrictapp_summ">Sistem uygulamaları için pil tasarrufunu ve Wi-Fi erişimini ayarlamanızı sağlar. Bu seçeneği değiştirdikten sonra cihazı yeniden başlatın.</string>
     <string name="various_disableapp_title">Uygulama durumu kontrolü</string>
     <string name="various_disableapp_summ">Hemen hemen her uygulamayı bilgi sayfasından devre dışı bırakmanıza izin verir</string>
     <string name="various_securitycenter_unlock_title">Güvenlik uygulaması</string>

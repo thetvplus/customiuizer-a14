@@ -2673,9 +2673,9 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "SecurityCenterFeatures",
-      "installHook": "Various.AppsRestrictHook(lpparam)",
+      "installHook": "AppRestrictionHooks.installSecurityCenter(lpparam.classLoader, mPrefs, firewallOnly)",
       "enableCondition": "prefs.getBoolean(\"various_restrictapp\")",
-      "allowedProcess": "com.miui.securitycenter",
+      "allowedProcess": "com.miui.securitycenter; com.miui.securitycenter.remote",
       "deniedProcess": "com.miui.securitycenter.bootaware"
     },
     {
@@ -2894,9 +2894,9 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "PowerKeeperFeatures",
-      "installHook": "Various.AppsRestrictPowerHook(lpparam)",
+      "installHook": "AppRestrictionHooks.installPowerKeeper(lpparam.classLoader, mPrefs, HookDiagnostics.currentProcessName)",
       "enableCondition": "prefs.getBoolean(\"various_restrictapp\")",
-      "allowedProcess": "com.miui.powerkeeper",
+      "allowedProcess": "com.miui.powerkeeper; com.miui.powerkeeper:ui",
       "deniedProcess": ""
     },
     {

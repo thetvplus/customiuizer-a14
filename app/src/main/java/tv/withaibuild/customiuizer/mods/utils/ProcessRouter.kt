@@ -64,7 +64,7 @@ object ProcessRouter {
             SECURITY_CORE_PACKAGE -> if (packageName == actualProcessName) ProcessScope.SECURITY_CORE else ProcessScope.UNSUPPORTED
             "com.miui.securitycenter" -> when (actualProcessName) {
                 "com.miui.securitycenter" -> ProcessScope.SECURITY_CENTER_MAIN
-                "com.miui.securitycenter.remote" -> ProcessScope.SECURITY_CENTER_POWER
+                "com.miui.securitycenter.remote" -> ProcessScope.SECURITY_CENTER_SERVICES
                 "com.miui.securitycenter.bootaware" -> ProcessScope.SECURITY_CENTER_BOOTAWARE
                 else -> ProcessScope.SECURITY_CENTER_REMOTE
             }

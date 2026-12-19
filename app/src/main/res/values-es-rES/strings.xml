@@ -509,7 +509,7 @@
     <string name="various_calluibright_night_start_title">Inicio</string>
     <string name="various_calluibright_night_end_title">Fin</string>
     <string name="various_restrictapp_title">Restricciones completas</string>
-    <string name="various_restrictapp_summ">Permitir configurar el ahorro de batería y acceso a Wi-Fi para aplicaciones del sistema</string>
+    <string name="various_restrictapp_summ">Permite configurar el ahorro de batería y el acceso a Wi-Fi para las aplicaciones del sistema. Reinicia el dispositivo tras cambiar esta opción.</string>
     <string name="various_disableapp_title">Control de estado de la app</string>
     <string name="various_disableapp_summ">Permitir deshabilitar casi cualquier app desde la página de información</string>
     <string name="various_securitycenter_unlock_title">Seguridad</string>

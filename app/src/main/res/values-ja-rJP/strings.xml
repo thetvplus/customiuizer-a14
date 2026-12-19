@@ -545,7 +545,7 @@
     <string name="various_calluibright_night_start_title">開始</string>
     <string name="various_calluibright_night_end_title">終了</string>
     <string name="various_restrictapp_title">制限事項</string>
-    <string name="various_restrictapp_summ">バッテリーセーバーの設定やシステムアプリのWi-Fi設定のアクセスが可能になります</string>
+    <string name="various_restrictapp_summ">システムアプリの省電力設定と Wi-Fi へのアクセスを変更できます。このスイッチを切り替えた後は端末を再起動してください。</string>
     <string name="various_native_clear_data_title">「容量を管理」を「すべてのデータを消去」に変更</string>
     <string name="various_native_clear_data_summ">データの消去が許可されている場合、アプリ情報とストレージの画面でシステムの確認ダイアログを表示します。オンにしてもデータは削除されません。変更後はセキュリティアプリを再起動してください。</string>
     <string name="various_hide_report_ondetails_title">アプリの詳細の報告ボタンを非表示にする</string>

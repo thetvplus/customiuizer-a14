@@ -7,6 +7,7 @@ import android.os.Message
 import android.view.Menu
 import android.view.MenuInflater
 import java.lang.ref.WeakReference
+import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
@@ -16,6 +17,10 @@ import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.PrefMap
+
+internal fun appManagerInfoField(owner: Class<*>): Field = owner.declaredFields.single {
+    it.type == ApplicationInfo::class.java && !Modifier.isStatic(it.modifiers) && !Modifier.isFinal(it.modifiers)
+}.apply { isAccessible = true }
 
 /** Keep Security Center's own menu, confirmation, user selection and clear-data operation. */
 internal object AppClearDataHooks {
@@ -61,9 +66,7 @@ internal object AppClearDataHooks {
     }
 
     private class Page(owner: Class<*>, private val policy: Method, private val prefs: PrefMap) {
-        private val info = owner.declaredFields.single {
-            it.type == ApplicationInfo::class.java && !Modifier.isStatic(it.modifiers) && !Modifier.isFinal(it.modifiers)
-        }.apply { isAccessible = true }
+        private val info = appManagerInfoField(owner)
         private val manager = owner.declaredFields.single {
             it.type == DevicePolicyManager::class.java && !Modifier.isStatic(it.modifiers)
         }.apply { isAccessible = true }

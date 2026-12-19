@@ -570,7 +570,7 @@
     <string name="various_calluibright_night_start_title">ابدأ</string>
     <string name="various_calluibright_night_end_title">النهاية</string>
     <string name="various_restrictapp_title">القيود الكاملة</string>
-    <string name="various_restrictapp_summ">يسمح بإعداد حافظة البطارية والوصول إلى Wi-Fi لتطبيقات النظام</string>
+    <string name="various_restrictapp_summ">اضبط توفير البطارية والوصول إلى شبكة Wi-Fi لتطبيقات النظام. أعد تشغيل الجهاز بعد تغيير هذا الخيار.</string>
     <string name="various_native_clear_data_title">عرض «محو جميع البيانات» بدلاً من «إدارة المساحة»</string>
     <string name="various_native_clear_data_summ">استخدام تأكيد النظام في معلومات التطبيق ومساحة التخزين عند السماح بمحو البيانات. تفعيل الخيار لا يحذف أي بيانات. أعد تشغيل تطبيق الأمان بعد التغيير.</string>
     <string name="various_hide_report_ondetails_title">إخفاء تقرير زر يعمل تطبيق تفاصيل</string>

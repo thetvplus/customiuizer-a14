@@ -192,12 +192,14 @@ def map_processes(target: str, installer_base: str, pref: str, install_hook: str
         if installer_base == "AndroidPackageFeatures" and pref in {"system_cleanshare", "system_cleanopenwith"}:
             return ["android", "com.miui.securitycore"], ["com.miui.securitycore secondary processes"]
         if installer_base == "SecurityCenterFeatures":
-            if pref == "system_hidelowbatwarn":
+            if pref in {"system_hidelowbatwarn", "various_restrictapp"}:
                 return ["com.miui.securitycenter", "com.miui.securitycenter.remote"], ["com.miui.securitycenter.bootaware"]
             return ["com.miui.securitycenter"], ["com.miui.securitycenter.bootaware"]
         if installer_base == "SettingsFeatures":
             return ["com.android.settings"], ["com.android.settings:remote"]
         if installer_base == "PowerKeeperFeatures":
+            if pref == "various_restrictapp":
+                return ["com.miui.powerkeeper", "com.miui.powerkeeper:ui"], []
             return ["com.miui.powerkeeper"], []
         if installer_base == "GuardProviderFeatures":
             return ["com.miui.guardprovider"], []

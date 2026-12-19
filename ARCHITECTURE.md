@@ -27,7 +27,7 @@
 
 进程矩阵只生成 [JSON](docs/rom-intelligence/A14_PROCESS_MATRIX.json) / [CSV](docs/rom-intelligence/A14_PROCESS_MATRIX.csv)，来源是 catalog、路由和 scope。以下非表格化边界由源码和回归维护：
 
-- SystemUI、Settings、PermissionController 只接受各自主进程。SecurityCenter 的常规功能也只在主进程安装；精确的 `com.miui.securitycenter.remote` 电源进程只安装已有低电量策略，提前返回，不安装主进程 UI 或 GenericApp 功能；其它 secondary / bootaware 继续拒绝。fused location 与 networkstack 进程拒绝。
+- SystemUI、Settings、PermissionController 只接受各自主进程。SecurityCenter 的界面功能只在主进程安装。`com.miui.securitycenter.remote` 仅按开关安装低电量策略和防火墙 Wi-Fi 规则处理，随后提前返回。其它辅助进程、bootaware、fused location 与 networkstack 进程继续拒绝。
 - `com.miui.securitycore` 只在主进程接入分享和打开方式的分身选择页，随后返回。两个开关在各自宿主共用一次方法安装。系统查询使用八参数实现，分身选择页按宿主区分安全组件的对话框与 Android 的旧版选择器。
 - `miui.systemui.plugin` 不单独加入 scope；SystemUI 从 `PluginFactory.createPlugin` 取得插件 ClassLoader，安装 / 释放由插件 runtime 持有。
 - 键盘包必须在静态 scope；`ProcessRouter` 交给 InputMethodInstaller，scope 外无回调。Launcher 还可按用户选择安装 GenericApp 的 post-attach 功能。

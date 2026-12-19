@@ -535,7 +535,7 @@
     <string name="various_calluibright_night_start_title">Start</string>
     <string name="various_calluibright_night_end_title">Konec</string>
     <string name="various_restrictapp_title">Plná omezení</string>
-    <string name="various_restrictapp_summ">Umožnit nastavit spořič baterie a přístup k Wi-Fi pro systémové aplikace</string>
+    <string name="various_restrictapp_summ">Umožní nastavit úsporu baterie a přístup k Wi-Fi pro systémové aplikace. Po změně této volby restartujte zařízení.</string>
     <string name="various_native_clear_data_title">Zobrazit „Vymazat všechna data“ místo „Spravovat místo“</string>
     <string name="various_native_clear_data_summ">Pokud je vymazání povoleno, v informacích o aplikaci a v úložišti se zobrazí systémové potvrzení. Zapnutím této volby se data nesmažou. Po změně restartujte aplikaci Zabezpečení.</string>
     <string name="various_hide_report_ondetails_title">Skrýt tlačítko reportu v podrobnostech aplikace</string>

@@ -37,8 +37,8 @@ Release names use the year, month and monthly sequence. The source version is `r
 
 ## Support and License
 
-Support continued maintenance through the code below or [online donations](https://paypal.me/Jinjitv).
+Support development and maintenance via [WeChat](app/src/main/res/drawable-nodpi/wechat_donation_code.webp) or [PayPal](https://paypal.me/Jinjitv). Select the code to view or save the full-size image.
 
-<img src="app/src/main/res/drawable-nodpi/wechat_donation_code.webp" alt="Project donation code" width="320">
+<img src="app/src/main/res/drawable-nodpi/wechat_donation_code.webp" alt="WeChat donation code" width="320">
 
 Distributed under GPL-3.0. The project derives from Mikanoshi's CustoMIUIzer and draws on MonwF's Android 14 work. [License](LICENSE) · [Mikanoshi/CustoMIUIzer](https://code.highspec.ru/Mikanoshi/CustoMIUIzer) · [MonwF/customiuizer](https://github.com/MonwF/customiuizer) · [Duo references and bundled licenses](docs/features/duo-status-bar.md)

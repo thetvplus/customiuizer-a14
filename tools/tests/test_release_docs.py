@@ -143,10 +143,15 @@ class DownloadDocumentsTest(unittest.TestCase):
             self.assertNotIn("INTERNAL_ONLY", result[filename])
         self.assertIn(server.metadata["apk"], result["README.md"])
         self.assertIn("/commit/" + SHA, result["README_EN.md"])
+        image = "app/src/main/res/drawable-nodpi/wechat_donation_code.webp"
+        self.assertTrue((release.ROOT / image).is_file())
+        donation = f"https://raw.githubusercontent.com/{release.REPO}/{SHA}/{image}"
         for filename in ("README.md", "README_EN.md"):
             self.assertIn(f"/blob/{SHA}/{filename})", result[filename])
             self.assertIn(f"/blob/{SHA}/COMPATIBILITY.md)", result[filename])
             self.assertEqual(1, result[filename].count(release.POLICY["community_url"]))
+            self.assertEqual(1, result[filename].count(f'<img src="{donation}"'))
+            self.assertIn(f"]({donation})", result[filename])
             self.assertNotIn("/issues", result[filename])
         self.assertIn("/blob/main/README_EN.md)", result["README_EN.md"])
         download_docs = f"https://github.com/{docs.DOWNLOAD}/blob/main"

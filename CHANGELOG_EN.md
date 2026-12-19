@@ -4,6 +4,9 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+- Fixed system apps being misidentified when restriction controls and the native clear-data option were both enabled. Security now keeps your Wi-Fi rules on reload, and PowerKeeper retains its original app groups. Restart the device after changing the restriction option.
+- Updated the WeChat donation code in About and the project documentation.
+
 ## r2612.7 — 2026-12-18
 
 versionCode 706. Changes since r2612.6:

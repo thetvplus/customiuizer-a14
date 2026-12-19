@@ -506,7 +506,7 @@
     <string name="various_calluibright_night_start_title">開始</string>
     <string name="various_calluibright_night_end_title">結束</string>
     <string name="various_restrictapp_title">全限制</string>
-    <string name="various_restrictapp_summ">允許為系統應用配置省電策略和Wi-Fi接入</string>
+    <string name="various_restrictapp_summ">允許為系統應用程式設定省電策略和 Wi-Fi 存取權限。變更此開關後請重新啟動裝置。</string>
     <string name="various_disableapp_title">應用狀態控制</string>
     <string name="various_disableapp_summ">允許從應用訊息頁面禁用任何應用</string>
     <string name="various_apps_title">顯示附加應用詳情</string>

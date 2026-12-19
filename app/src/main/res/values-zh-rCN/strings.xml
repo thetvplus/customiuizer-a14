@@ -811,7 +811,7 @@
     <string name="launcher_pinch_title">双指捏合</string>
     <string name="launcher_spread_title">双指展开</string>
     <string name="various_restrictapp_title">全限制</string>
-    <string name="various_restrictapp_summ">允许为系统应用配置省电策略和Wi-Fi接入</string>
+    <string name="various_restrictapp_summ">允许为系统应用配置省电策略和 Wi-Fi 访问权限。修改此开关后请重启设备。</string>
     <string name="launcher_horizwidgetmargin_title">小部件水平间距</string>
     <string name="various_hiddenfeatures_title">隐藏特性</string>
     <string name="various_hiddenfeatures_not_found">该设备不支持</string>
