@@ -150,8 +150,10 @@ class DownloadDocumentsTest(unittest.TestCase):
             self.assertIn(f"/blob/{SHA}/{filename})", result[filename])
             self.assertIn(f"/blob/{SHA}/COMPATIBILITY.md)", result[filename])
             self.assertEqual(1, result[filename].count(release.POLICY["community_url"]))
-            self.assertEqual(1, result[filename].count(f'<img src="{donation}"'))
-            self.assertIn(f"]({donation})", result[filename])
+            label = "微信赞赏码" if filename == "README.md" else "WeChat donation code"
+            self.assertTrue(result[filename].endswith(f'\n<img src="{donation}" alt="{label}" width="320">\n'))
+            self.assertEqual(1, result[filename].count(donation))
+            self.assertEqual(1, result[filename].count(label))
             self.assertNotIn("/issues", result[filename])
         self.assertIn("/blob/main/README_EN.md)", result["README_EN.md"])
         download_docs = f"https://github.com/{docs.DOWNLOAD}/blob/main"

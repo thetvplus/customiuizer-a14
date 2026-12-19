@@ -223,9 +223,7 @@ def documents(published: dict) -> dict[str, str]:
             result[readme] += (f"\n原构建源码标识：`{meta['source_sha']}`。签名 APK 与原始 metadata 未修改；快照仅整理历史及文档隐私。\n" if chinese else
                                f"\nOriginal build source identifier: `{meta['source_sha']}`. The signed APK and original metadata are unchanged; the snapshot consolidates history and redacts private documentation.\n")
         label = "微信赞赏码" if chinese else "WeChat donation code"
-        save = "查看或保存原图" if chinese else "View or save the full-size image"
-        result[readme] += (f'\n## {label}\n\n[{save}]({donation})\n\n'
-                           f'<img src="{donation}" alt="{label}" width="320">\n')
+        result[readme] += f'\n<img src="{donation}" alt="{label}" width="320">\n'
     release.require(set(result) == FILES, "Unexpected download document path")
     return result
 
