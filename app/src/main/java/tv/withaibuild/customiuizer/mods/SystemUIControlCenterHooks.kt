@@ -75,6 +75,39 @@ import tv.withaibuild.customiuizer.mods.utils.gesture.StatusBarGestureEffectExec
  */
 object SystemUIControlCenterHooks {
 
+    private const val EXTERNAL_PERCENT = 3
+
+    internal fun installBatteryPercent(loader: ClassLoader): FeatureInstallResult {
+        val meter = XposedHelpers.findClassIfExists("com.android.systemui.statusbar.views.MiuiBatteryMeterView", loader)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        val callback = meter.getDeclaredMethod("onBatteryStyleChanged", Int::class.javaPrimitiveType)
+        if (callback.returnType != Void.TYPE || !View::class.java.isAssignableFrom(meter) ||
+            java.lang.reflect.Modifier.isStatic(callback.modifiers)) return FeatureInstallResult.FAILED_PERMANENT
+
+        val hook = ModuleHelper.hookMethod(callback, object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val style = chain.getArg(0) as Int
+                val adjusted = controlCenterBatteryStyle(chain.thisObject as View, style)
+                return if (adjusted == style) chain.proceed() else chain.proceed(arrayOf(adjusted))
+            }
+        })
+        return if (hook != null) FeatureInstallResult.INSTALLED else FeatureInstallResult.FAILED_PERMANENT
+    }
+
+    // Initial style arrives on attach. The closing animation has a separate meter.
+    internal fun controlCenterBatteryStyle(meter: View, style: Int): Int {
+        if (style !in 0..2) return style
+        var parent = meter.parent
+        while (parent is View) {
+            when (parent.javaClass.name) {
+                "com.android.systemui.controlcenter.phone.widget.ControlCenterStatusBarIcon",
+                "com.android.systemui.controlcenter.phone.widget.ControlCenterFakeStatusIcons" -> return EXTERNAL_PERCENT
+            }
+            parent = parent.parent
+        }
+        return style
+    }
+
     @JvmStatic
     fun AddCustomTileHook(lpparam: PackageReadyParam) {
         SystemUIMonitorAndTileHooks.AddCustomTileHook(lpparam)

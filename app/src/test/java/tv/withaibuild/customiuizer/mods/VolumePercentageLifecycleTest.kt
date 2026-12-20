@@ -1,5 +1,6 @@
 package tv.withaibuild.customiuizer.mods
 
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -179,10 +180,11 @@ class VolumePercentageLifecycleTest {
 
     @Test fun compactVolumeStyleDoesNotChangeBrightnessTypography() {
         val volume = init(first)
-        assertEquals(26f, volume.textSize / context.resources.displayMetrics.scaledDensity, .01f)
+        val metrics = context.resources.displayMetrics
+        assertEquals(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 26f, metrics), volume.textSize, .01f)
         assertFalse(volume.includeFontPadding)
         val brightness = init(second, 2)
-        assertEquals(40f, brightness.textSize / context.resources.displayMetrics.scaledDensity, .01f)
+        assertEquals(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 40f, metrics), brightness.textSize, .01f)
     }
 
     @Test fun currentInsetsMoveOnlyTheVolumeHintAfterAWindowConfigurationChange() {

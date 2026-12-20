@@ -899,6 +899,8 @@
     <string name="system_cc_hide_edit_title">إخفاء حرّر زر</string>
     <string name="system_cc_hide_profile_monitoring_title">إخفاء نصائح الأمن</string>
     <string name="system_cc_btandtorch_ascard_title">عرض الBluetooth و البلاط المصباح الضوئي كبطاقات</string>
+    <string name="system_cc_battery_percent_title">إظهار نسبة البطارية دائمًا</string>
+    <string name="system_cc_battery_percent_summ">تظهر النسبة بجوار رمز البطارية في مركز التحكم الجديد. يستخدم Duo إعداداته الخاصة. أعد تشغيل واجهة النظام بعد التغيير.</string>
     <string name="system_cc_enable_style_switch_title">قوة مكّن نمط CC</string>
     <string name="system_cc_volume_showpct_title">إظهار النسبة المئوية لمستوى الصوت</string>
     <string name="system_cc_collapse_after_clicked_title">اصطدم بعد اللمس</string>

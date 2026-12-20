@@ -782,6 +782,8 @@
     <string name="various_swipe_expand_sidebar_title">Permitir deslizar para expandir barra lateral</string>
     <string name="system_lockscreenshortcuts_left_tapaction_title">Pulsación larga en acceso directo de la izquierda para encender/apagar la linterna</string>
     <string name="system_cc_tile_roundedrect_title">Interruptor rectángulo redondeado</string>
+    <string name="system_cc_battery_percent_title">Mostrar siempre el porcentaje de batería</string>
+    <string name="system_cc_battery_percent_summ">Muestra la carga junto al icono de batería en el nuevo centro de control. Duo usa su propio ajuste. Reinicia la interfaz del sistema tras el cambio.</string>
     <string name="system_cc_enable_style_switch_title">Forzar el interruptor de estilo CC</string>
     <string name="system_cc_volume_showpct_title">Mostrar el porcentaje del volumen</string>
     <string name="system_cc_collapse_after_clicked_title">Cerrar después de tocar</string>

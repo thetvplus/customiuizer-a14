@@ -848,6 +848,8 @@
     <string name="system_cc_hide_edit_title">Ẩn nút sửa</string>
     <string name="system_cc_hide_profile_monitoring_title">Ẩn mẹo bảo mật</string>
     <string name="system_cc_btandtorch_ascard_title">Hiển thị các ô bluetooth và đèn pin dưới dạng thẻ</string>
+    <string name="system_cc_battery_percent_title">Luôn hiện phần trăm pin</string>
+    <string name="system_cc_battery_percent_summ">Hiện mức pin bên cạnh biểu tượng pin trong Trung tâm điều khiển mới. Duo dùng cài đặt riêng. Hãy khởi động lại giao diện hệ thống sau khi thay đổi.</string>
     <string name="system_cc_enable_style_switch_title">Bật chuyển đổi kiểu CC</string>
     <string name="system_cc_volume_showpct_title">Hiện phần trăm âm lượng</string>
     <string name="system_cc_collapse_after_clicked_title">Thu gọn sau khi chạm</string>

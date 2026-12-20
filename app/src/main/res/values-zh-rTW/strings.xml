@@ -751,6 +751,8 @@
     <string name="various_swipe_expand_sidebar_title">保留側滑展開</string>
     <string name="system_lockscreenshortcuts_left_tapaction_title">長按左側圖示時切換手電筒</string>
     <string name="system_cc_tile_roundedrect_title">圓角矩形磁貼</string>
+    <string name="system_cc_battery_percent_title">一律顯示電池百分比</string>
+    <string name="system_cc_battery_percent_summ">在新版控制中心的電池圖示旁顯示電量。Duo 使用自己的設定。變更後請重新啟動系統介面。</string>
     <string name="system_cc_enable_style_switch_title">強制開啟控制中心樣式切換</string>
     <string name="system_cc_collapse_after_clicked_title">單擊開關後自動收起</string>
     <string name="system_strong_toast_title">靈動額頭樣式</string>

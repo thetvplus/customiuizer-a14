@@ -4,17 +4,33 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
-- Fixed maintenance switches getting stuck after updates to System apps updater, Daemon, Security, and related apps. You can confirm a restore when the system, user, and signer are unchanged and the original targets still exist. A hidden System apps updater entry can be unhidden even if the app is gone.
-- Fixed Daemon restarts using the owner’s disabled state for another user. Settings pages now avoid duplicate Security manifest reads and unrelated app queries.
-- If Updater services are already restored, turning off an active restriction now verifies and clears the local records without contacting the system bridge. A failed save can be retried. Open system update checks the daily job service before launch and warns if it is unavailable.
-- Fixed manually enabled Xiaomi Updater services being disabled again when the restriction was turned off. Restoring other apps and components also preserves later manual changes. If a state changes while a restore request is pending, the saved record is kept for retry.
-- Fixed Wi-Fi rules leaving an old VPN connection active after a target change. If you manually reconnect to the same system profile, turning off the rule keeps your new connection.
-- Returning to Wi-Fi automatic settings now rechecks newly granted permissions on the same network. Manual changes are preserved, and ringer and rotation notifications no longer trigger VPN connections.
-- Fixed automatic VPN reconnects when changing targets immediately after a manual disconnect. Pending location changes now respect edits to the app list, mode, and automatic location and auto-close switches.
-- Fixed battery optimization exemptions being lost after sleep with “Persist battery optimization settings” enabled. Restart the device after changing this option.
-- Fixed audio capture continuing after the visualizer was turned off. The spectrum follows the actual sample rate, silence no longer restarts rendering, and hidden views skip artwork and wallpaper reads.
-- Fixed system apps being misidentified when restriction controls and the native clear-data option were both enabled. Security now keeps your Wi-Fi rules on reload, and PowerKeeper retains its original app groups. Restart the device after changing the restriction option.
+## r2612.8 — 2026-12-20
+
+versionCode 707. Changes since r2612.7:
+
+### Release summary
+
+- Added “Always show battery percentage” under System → Control Center. It is off by default. Restart System UI after enabling it. The status bar and lock screen keep their own settings.
+- Fixed maintenance switches getting stuck after system app upgrades. Restores preserve later manual changes. “Open system update” checks the daily job service first.
+- Fixed VPN reconnections after manual disconnects, Wi-Fi rules disconnecting a new session, and stale location rules changing location settings.
+- Fixed battery exemptions being lost after sleep and audio capture continuing after the visualizer was turned off. Reboot after upgrading.
+
+### User changes
+
+- The new Control Center can display the battery percentage beside the icon independently. Restart System UI after changing this option. Duo uses its own battery settings.
+- Restoring Updater services and other components preserves later manual changes. If services are already restored, the module verifies them and clears the local records. Failed saves can be retried. “Open system update” warns if the daily job service is unavailable.
+- After System apps updater, Daemon or Security is upgraded, confirm a restore once the system, user, signer and original targets have been verified. If only the System apps updater entry was hidden, it can be unhidden even if the app is gone.
+- Changing VPN targets after a manual disconnect no longer reconnects immediately. Wi-Fi rules release the old connection when switching targets and preserve a manually reconnected system VPN when turned off.
+- Returning to Wi-Fi automatic settings rechecks newly granted permissions on the same network. Ringer and rotation notifications no longer trigger VPN connections. Changes to the location list, mode or switches invalidate pending actions.
+- Fixed battery optimization exemptions being lost after sleep. Combining restriction controls with “Clear all data” preserves system app identity. Security keeps Wi-Fi rules on reload and PowerKeeper retains its original app groups. Restart the device after changing restriction or battery exemption persistence settings.
+- Turning off the visualizer stops audio capture. The spectrum uses the actual sample rate. Silence no longer restarts rendering and hidden views skip artwork and wallpaper reads.
 - Updated the WeChat donation code in About and the project documentation.
+
+### Engineering notes
+
+- Verified battery style callbacks in four HyperOS 1 ROMs with DexSQL. Both Control Center and its closing animation use the native percentage without polling. Animation and power impact still need device checks.
+- Daemon restart checks use the correct Android user. Settings pages avoid duplicate manifest reads and unrelated package queries. VPN rules check session identity before disconnecting.
+- Updated Gradle Actions to 6.5.0 for CI and signing.
 
 ## r2612.7 — 2026-12-18
 

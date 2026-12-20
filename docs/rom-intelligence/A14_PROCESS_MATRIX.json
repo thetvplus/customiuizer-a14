@@ -3496,6 +3496,19 @@
       "enableCondition": "{ prefs -> prefs.getBoolean(AppClearDataHooks.KEY) }",
       "allowedProcess": "com.miui.securitycenter",
       "deniedProcess": "com.miui.securitycenter.bootaware"
+    },
+    {
+      "featureIdInt": 277,
+      "featureIdName": "system_cc_battery_percent",
+      "name": "Control Center battery percentage",
+      "preferenceKey": "system_cc_battery_percent",
+      "target": "SYSTEM_UI",
+      "phase": "PACKAGE_READY",
+      "installer": "SystemUiFeatures",
+      "installHook": "SystemUIControlCenterHooks.installBatteryPercent(lpparam.classLoader)",
+      "enableCondition": "{ prefs -> ControlCenterBatteryPercentFeature.evaluateEnabled(prefs) }",
+      "allowedProcess": "com.android.systemui",
+      "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     }
   ],
   "scope": [

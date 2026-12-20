@@ -756,6 +756,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_swipe_expand_sidebar_title">Kenar çubuğunu genişletmek için kaydırmaya izin ver</string>
     <string name="system_lockscreenshortcuts_left_tapaction_title">El fenerini değiştirmek için sol kısayola uzun tıklayın</string>
     <string name="system_cc_tile_roundedrect_title">Yuvarlatılmış dikdörtgen döşeme</string>
+    <string name="system_cc_battery_percent_title">Pil yüzdesini her zaman göster</string>
+    <string name="system_cc_battery_percent_summ">Yeni denetim merkezinde pil simgesinin yanında yüzdeyi gösterir. Duo kendi ayarını kullanır. Değişiklikten sonra sistem arayüzünü yeniden başlatın.</string>
     <string name="system_cc_enable_style_switch_title">CC stili anahtarını Etkinleştirmeye zorla</string>
     <string name="system_cc_volume_showpct_title">Ses yüzdesini göster</string>
     <string name="system_cc_collapse_after_clicked_title">Dokunduktan sonra daralt</string>

@@ -839,6 +839,8 @@
     <string name="system_cc_hide_edit_title">Skrýt tlačítko upravit</string>
     <string name="system_cc_hide_profile_monitoring_title">Skrýt bezpečnostní tipy</string>
     <string name="system_cc_btandtorch_ascard_title">Zobrazit dlaždice Bluetooth a svítilny jako karty</string>
+    <string name="system_cc_battery_percent_title">Vždy zobrazovat procento nabití</string>
+    <string name="system_cc_battery_percent_summ">Zobrazí hodnotu vedle ikony baterie v novém ovládacím centru. Duo používá vlastní nastavení. Po změně restartujte systémové rozhraní.</string>
     <string name="system_cc_enable_style_switch_title">Vynutit povolení CC stylu</string>
     <string name="system_cc_volume_showpct_title">Zobrazit procenta hlasitosti</string>
     <string name="system_cc_collapse_after_clicked_title">Sbalit po dotyku</string>

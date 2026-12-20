@@ -23,6 +23,24 @@ class BatteryViewStateTest {
     private val view = BatteryView()
 
     @Test
+    fun onlyControlCenterMetersUseNativeExternalPercentageIncludingDuringCollapse() {
+        val row = LinearLayout(view.context).apply { addView(view) }
+        val regular = LinearLayout(view.context)
+        for (host in listOf(
+            com.android.systemui.controlcenter.phone.widget.ControlCenterStatusBarIcon(view.context),
+            com.android.systemui.controlcenter.phone.widget.ControlCenterFakeStatusIcons(view.context),
+        )) {
+            host.addView(row)
+            for (style in 0..3) assertEquals(3, SystemUIControlCenterHooks.controlCenterBatteryStyle(view, style))
+            assertEquals(4, SystemUIControlCenterHooks.controlCenterBatteryStyle(view, 4))
+            host.removeView(row)
+            regular.addView(row)
+            for (style in 0..3) assertEquals(style, SystemUIControlCenterHooks.controlCenterBatteryStyle(view, style))
+            regular.removeView(row)
+        }
+    }
+
+    @Test
     fun appliesCustomStyleAndRestoresNativeAppearance() {
         val digit = view.mBatteryTextDigitView
         val percent = view.mBatteryPercentView

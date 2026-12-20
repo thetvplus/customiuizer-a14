@@ -912,6 +912,8 @@
     <string name="system_cc_hide_edit_title">隐藏编辑按钮</string>
     <string name="system_cc_hide_profile_monitoring_title">隐藏安全提示</string>
     <string name="system_cc_btandtorch_ascard_title">蓝牙和手电筒以大磁贴显示</string>
+    <string name="system_cc_battery_percent_title">始终显示电量百分比</string>
+    <string name="system_cc_battery_percent_summ">在新版控制中心的电池图标旁显示电量。Duo 使用自身设置。更改后重启系统界面。</string>
     <string name="system_cc_enable_style_switch_title">强制开启控制中心样式切换</string>
     <string name="system_cc_volume_showpct_title">显示声音百分比</string>
     <string name="system_cc_switch_ccandnotification_title">对调控制中心与通知中心</string>

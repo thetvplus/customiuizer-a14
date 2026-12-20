@@ -688,6 +688,21 @@ internal class ControlCenterPluginFeature(
     override fun installHook() = SystemUIControlCenterHooks.ControlCenterPluginHook(lpparam)
 }
 
+internal class ControlCenterBatteryPercentFeature(private val lpparam: PackageReadyParam) : FeatureDefinition {
+    override val id = ControlCenterBatteryPercentFeatureId
+    override val name = "Control Center battery percentage"
+    override val preferenceKey = "system_cc_battery_percent"
+    override val phase = InstallPhase.PACKAGE_READY
+    override val target = FeatureTarget.SYSTEM_UI
+    override fun isEnabled(prefs: PrefMap) = evaluateEnabled(prefs)
+    override fun install() = SystemUIControlCenterHooks.installBatteryPercent(lpparam.classLoader)
+
+    companion object {
+        fun evaluateEnabled(prefs: PrefMap) = prefs.getBoolean("system_cc_battery_percent") &&
+            !prefs.getBoolean("system_statusbar_duo")
+    }
+}
+
 internal class DuoStatusBarFeature(
     private val lpparam: PackageReadyParam,
     private val prefs: PrefMap,
@@ -2507,6 +2522,15 @@ object SystemUiFeatures {
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> ControlCenterPluginFeature.evaluateEnabled(prefs) },
             factory = { ControlCenterPluginFeature(lpparam, mPrefs) },
+        ),
+        LazyFeatureSpec(
+            id = ControlCenterBatteryPercentFeatureId,
+            name = "Control Center battery percentage",
+            preferenceKey = "system_cc_battery_percent",
+            target = FeatureTarget.SYSTEM_UI,
+            phase = InstallPhase.PACKAGE_READY,
+            enabled = { prefs -> ControlCenterBatteryPercentFeature.evaluateEnabled(prefs) },
+            factory = { ControlCenterBatteryPercentFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = BatteryIndicatorFeatureId,
