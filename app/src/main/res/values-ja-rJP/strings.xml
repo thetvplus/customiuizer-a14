@@ -886,11 +886,15 @@
     <string name="various_block_notification_permission_prompts_summ">通知権限を付与せずにAndroidのシステムダイアログを閉じます。変更後はPermissionControllerまたはデバイスを再起動してください</string>
     <string name="various_block_notification_permission_prompts_title">通知権限ダイアログを閉じる</string>
     <string name="various_clear_update_state_confirm">設定のバージョン表示を消去しますか？更新アプリのデータは保持され、次の更新確認で再表示される場合があります。</string>
+    <string name="various_check_update_services">更新サービスを確認</string>
+    <string name="various_updater_check_disabled">以下のサービスは無効です。「システム更新を開く」から、データを消去せずに復元できます。</string>
+    <string name="various_updater_check_ok">確認できるサービスは正常です。まだ異常終了する場合は、エラーの詳細で最初の「Caused by」を確認してください。</string>
+    <string name="various_updater_reset_blocked">先に更新サービスを確認してください。データをリセットしてもサービスは有効になりません。</string>
     <string name="various_open_system_update">システム更新を開く</string>
     <string name="various_open_system_update_summ">起動前にサービスの状態を確認します。無効なサービスがある場合は復旧方法を選べます。</string>
     <string name="various_updater_restore_confirm">制限を解除し、利用可能な場合はシステムアップデートを開きますか？手動で有効にしたサービスはそのまま維持されます。</string>
     <string name="various_updater_repair">更新サービスを修復</string>
-    <string name="various_updater_repair_confirm">元の状態を確認できません。次の無効なサービスをシステムの既定値に戻しますか？ほかのツールの制限が解除される場合があります。更新アプリのデータは保持されます。\n\n%1$s</string>
+    <string name="various_updater_repair_confirm">次の無効なサービスをシステムの既定値に戻しますか？ほかのツールの制限が解除される場合があります。更新アプリのデータは保持されます。\n\n%1$s</string>
     <string name="various_updater_forget_confirm">更新サービスは利用可能です。A14 の古い制限記録だけを削除しますか？</string>
     <string name="various_updater_blocked">更新アプリまたはサービスが制限されています。ほかの管理ツールの設定を確認してから、もう一度システム更新を開いてください。</string>
     <string name="various_reset_updater">更新アプリをリセット</string>

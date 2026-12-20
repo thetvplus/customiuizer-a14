@@ -931,11 +931,15 @@
     <string name="various_clear_update_state_summ">仅清除“设置”中显示的更新版本。重置更新程序需另行确认</string>
     <string name="various_clear_update_state_confirm">清除“设置”中的版本提示？更新程序数据会保留，下次检查更新时可能再次提醒。</string>
     <string name="various_clear_update_state_success">已清除更新提醒。</string>
+    <string name="various_check_update_services">检查更新服务</string>
+    <string name="various_updater_check_disabled">以下服务已停用。点“打开系统更新”可确认恢复，更新程序数据会保留。</string>
+    <string name="various_updater_check_ok">可见服务检查通过。若仍闪退，请查看错误详情中的第一条“Caused by”。</string>
+    <string name="various_updater_reset_blocked">请先检查更新服务。重置数据无法启用服务。</string>
     <string name="various_open_system_update">打开系统更新</string>
     <string name="various_open_system_update_summ">先检查服务状态，再打开更新程序。发现停用的服务时，可查看恢复选项</string>
     <string name="various_updater_restore_confirm">解除停用限制并在服务可用后打开系统更新？已手动启用的服务会保持启用。</string>
     <string name="various_updater_repair">修复更新服务</string>
-    <string name="various_updater_repair_confirm">无法确认原状态。将以下已停用的服务恢复为系统默认？这可能撤销其他工具的停用设置。更新程序数据会保留。\n\n%1$s</string>
+    <string name="various_updater_repair_confirm">将以下已停用的服务恢复为系统默认？这可能撤销其他工具的停用设置。更新程序数据会保留。\n\n%1$s</string>
     <string name="various_updater_forget_confirm">更新服务已可用。仅清除米客中失效的停用记录？</string>
     <string name="various_updater_blocked">更新程序或服务仍受限。请检查其他管理工具的限制，再点“打开系统更新”。</string>
     <string name="various_reset_updater">重置更新程序</string>

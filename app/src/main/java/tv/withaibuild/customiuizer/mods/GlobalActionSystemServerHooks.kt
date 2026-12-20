@@ -300,15 +300,18 @@ object GlobalActionSystemServerHooks {
     }
 
     internal fun clearUpdaterState(context: Context, resetData: Boolean): Boolean {
-        if (!isSystemApplication(context.packageManager, XIAOMI_UPDATER_PACKAGE)) return false
         val resolver = context.contentResolver
         // Settings reads this badge independently of the updater's download and install state.
         if (!resetData) {
+            if (!isSystemApplication(context.packageManager, XIAOMI_UPDATER_PACKAGE)) return false
             if (Settings.Global.getString(resolver, "miui_new_version").isNullOrEmpty()) return true
             return Settings.Global.putString(resolver, "miui_new_version", null) &&
                 Settings.Global.getString(resolver, "miui_new_version").isNullOrEmpty()
         }
         return try {
+            // Clearing data cancels pending jobs without enabling their components. The next
+            // Application.onCreate would have to schedule the daily job again.
+            if (UpdaterServices.status(context.packageManager)?.canResetData != true) return false
             val activityManager = XposedHelpers.callStaticMethod(ActivityManager::class.java, "getService")
                 ?: return false
             val userId = XposedHelpers.callMethod(context, "getUserId") as? Int
@@ -529,7 +532,7 @@ object GlobalActionSystemServerHooks {
         val names = intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES) ?: return false
         val pm = context.packageManager
         val live = UpdaterServices.status(pm) ?: return false
-        if (live.blocked || names.isEmpty() || live.disabled != names.asList()) return false
+        if (names.isEmpty() || live.disabled != names.asList()) return false
         val components = names.map { ComponentName(XIAOMI_UPDATER_PACKAGE, it) }
         // Zero is COMPONENT_ENABLED_STATE_DEFAULT, which removes the per-service override.
         return applyComponentStates(pm, components, IntArray(names.size),

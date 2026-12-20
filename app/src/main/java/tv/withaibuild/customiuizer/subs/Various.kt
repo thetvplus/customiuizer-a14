@@ -261,6 +261,10 @@ class Various : SubFragment() {
                     clear(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION, R.string.various_clear_update_state_success)
                 }
                 .setNeutralButton(R.string.various_reset_updater) { _, _ ->
+                    if (updaterStatus()?.canResetData != true) {
+                        updaterMessage(R.string.various_updater_reset_blocked)
+                        return@setNeutralButton
+                    }
                     AlertDialog.Builder(activity)
                         .setTitle(R.string.various_reset_updater)
                         .setMessage(R.string.various_reset_updater_confirm)
@@ -668,6 +672,10 @@ class Various : SubFragment() {
         val preference = findPreference<CheckBoxPreferenceEx>(UPDATE_SERVICES_PREF) ?: return
         configureMaintenancePreference(preference)
         val current = declaredUpdaterServices()
+        findPreference<Preference>("pref_key_various_check_update_services")?.setOnPreferenceClickListener {
+            showUpdaterStatus()
+            true
+        }
         findPreference<Preference>("pref_key_various_open_system_update")?.setOnPreferenceClickListener {
             when {
                 current == null && preference.isChecked -> updaterMessage(R.string.various_disable_update_services_unavailable)
@@ -734,12 +742,38 @@ class Various : SubFragment() {
         UpdaterServices.status(maintenanceContext.packageManager)
     }
 
+    private fun showUpdaterStatus() {
+        val activity = activity ?: return
+        val status = updaterStatus() ?: return updaterMessage(R.string.various_disable_update_services_unavailable)
+        val message = buildString {
+            append(UPDATER_PACKAGE).append(' ').append(status.version)
+            for (name in status.available) append("\n✓ ").append(name.removePrefix("$UPDATER_PACKAGE."))
+            if (status.disabled.isNotEmpty()) {
+                append("\n\n").append(getString(R.string.various_updater_check_disabled))
+                for (name in status.disabled) append("\n− ").append(name.removePrefix("$UPDATER_PACKAGE."))
+            }
+            if (status.blocked.isNotEmpty()) {
+                append("\n\n").append(getString(R.string.various_updater_blocked))
+                for (name in status.blocked) append("\n× ").append(name.removePrefix("$UPDATER_PACKAGE."))
+            }
+            if (status.disabled.isEmpty() && status.blocked.isEmpty()) {
+                val summary = if (status.available.isEmpty()) R.string.various_disable_update_services_unavailable
+                    else R.string.various_updater_check_ok
+                append("\n\n").append(getString(summary))
+            }
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.various_check_update_services)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun openUpdater(status: UpdaterServices.Status? = updaterStatus()) {
         val activity = activity ?: return
         if (!isResumed) return
         if (status == null) return updaterMessage(R.string.various_disable_update_services_unavailable)
-        if (!ModuleHelper.guarded(false) { status.canLaunch(activity.packageManager) })
-            return updaterMessage(R.string.various_updater_blocked)
+        if (!status.readyToOpen) return updaterMessage(R.string.various_updater_blocked)
         val opened = ModuleHelper.guarded(false) {
             val intent = Intent("miui.intent.action.CHECK_UPDATE").setPackage(UPDATER_PACKAGE)
             val target = activity.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
@@ -771,11 +805,21 @@ class Various : SubFragment() {
                 .show()
             return
         }
+        finishUpdaterRestore(preference, open, staleRecord = preference.isChecked)
+    }
+
+    // A valid snapshot may itself contain disabled services. Restoring those defaults
+    // needs separate consent, even when the user already agreed to undo our switch.
+    private fun finishUpdaterRestore(preference: CheckBoxPreferenceEx, open: Boolean, staleRecord: Boolean = false) {
+        val activity = activity ?: return
+        if (!isResumed) return
         val status = updaterStatus() ?: return updaterMessage(R.string.various_disable_update_services_unavailable)
-        if (status.blocked) return updaterMessage(R.string.various_updater_blocked)
-        if (status.ready && !preference.isChecked) {
-            if (open) openUpdater(status)
-            return
+        if (status.disabled.isEmpty()) {
+            if (!status.readyToOpen) return updaterMessage(R.string.various_updater_blocked)
+            if (!staleRecord) {
+                if (open) openUpdater(status)
+                return
+            }
         }
         val failed = R.string.various_disable_update_services_failed
         val repair = ModuleHelper.guarded<MaintenanceJournal.UpdaterRepair?>(null) {
@@ -783,18 +827,19 @@ class Various : SubFragment() {
         } ?: return updaterMessage(failed)
         fun finish() {
             val verified = checkNotNull(updaterStatus())
-            check(verified.ready)
+            if (!verified.readyToOpen) return updaterMessage(R.string.various_updater_blocked)
             repair.finish(::clearUpdaterRecord)
             if (open) openUpdater(verified)
         }
-        val message = if (status.ready) getString(R.string.various_updater_forget_confirm)
+        val forgetOnly = status.disabled.isEmpty()
+        val message = if (forgetOnly) getString(R.string.various_updater_forget_confirm)
             else getString(R.string.various_updater_repair_confirm, status.disabled.joinToString("\n"))
         AlertDialog.Builder(activity)
             .setTitle(R.string.various_updater_repair)
             .setMessage(message)
-            .setPositiveButton(if (status.ready) android.R.string.ok else R.string.various_updater_repair) { _, _ ->
-                if (!preference.isEnabled) return@setPositiveButton
-                if (status.ready) {
+            .setPositiveButton(if (forgetOnly) android.R.string.ok else R.string.various_updater_repair) { _, _ ->
+                if (!isResumed || !preference.isEnabled) return@setPositiveButton
+                if (forgetOnly) {
                     // The ROM already restored every service. Only retire our stale local marker.
                     if (!ModuleHelper.guarded(false) { finish(); true }) updaterMessage(failed)
                     configureMaintenancePreference(preference)
@@ -821,9 +866,7 @@ class Various : SubFragment() {
             putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES, requestedStates)
         }
         fun afterRestore() {
-            if (enabled) return
-            if (open) openUpdater()
-            else if (updaterStatus()?.ready == false) updaterMessage(R.string.various_updater_blocked)
+            if (!enabled) finishUpdaterRestore(preference, open)
         }
         requestMaintenanceAction(preference, intent, 0, R.string.various_disable_update_services_failed,
             profileEnabled = enabled, onVerified = ::afterRestore) { originals ->

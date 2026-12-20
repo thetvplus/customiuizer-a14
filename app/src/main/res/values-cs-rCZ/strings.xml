@@ -877,11 +877,15 @@
     <string name="various_block_notification_permission_prompts_summ">Zavře systémovou výzvu Androidu bez udělení oprávnění k oznámením; po změně restartujte PermissionController nebo zařízení</string>
     <string name="various_block_notification_permission_prompts_title">Zavřít výzvy k oprávnění k oznámením</string>
     <string name="various_clear_update_state_confirm">Odstranit verzi v Nastavení? Data zůstanou zachována a po další kontrole se připomenutí může znovu objevit.</string>
+    <string name="various_check_update_services">Zkontrolovat služby aktualizací</string>
+    <string name="various_updater_check_disabled">Tyto služby jsou vypnuté. Klepněte na „Otevřít aktualizaci systému“ a potvrďte obnovení bez smazání dat.</string>
+    <string name="various_updater_check_ok">Viditelné služby prošly kontrolou. Pokud aplikace stále padá, najděte v podrobnostech chyby první řádek „Caused by“.</string>
+    <string name="various_updater_reset_blocked">Nejprve zkontrolujte služby aktualizací. Smazáním dat se služby nezapnou.</string>
     <string name="various_open_system_update">Otevřít aktualizaci systému</string>
     <string name="various_open_system_update_summ">Před otevřením aktualizací se zkontrolují služby. Pokud jsou vypnuté, můžete zobrazit možnosti obnovení.</string>
     <string name="various_updater_restore_confirm">Zrušit omezení a otevřít aktualizace systému, pokud jsou dostupné? Ručně zapnuté služby zůstanou zapnuté.</string>
     <string name="various_updater_repair">Opravit služby aktualizací</string>
-    <string name="various_updater_repair_confirm">Původní stav nelze ověřit. Obnovit u těchto vypnutých služeb výchozí nastavení systému? Tím se mohou zrušit omezení jiných nástrojů. Data aktualizací zůstanou zachována.\n\n%1$s</string>
+    <string name="various_updater_repair_confirm">Obnovit u těchto vypnutých služeb výchozí nastavení systému? Tím se mohou zrušit omezení jiných nástrojů. Data aktualizací zůstanou zachována.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Služby aktualizací jsou již dostupné. Smazat pouze zastaralý záznam o vypnutí v A14?</string>
     <string name="various_updater_blocked">Aktualizace nebo jejich služby jsou stále omezené. Zkontrolujte další nástroje pro správu a znovu otevřete aktualizace systému.</string>
     <string name="various_reset_updater">Resetovat aktualizátor</string>

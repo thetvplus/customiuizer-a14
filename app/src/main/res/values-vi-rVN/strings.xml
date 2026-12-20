@@ -886,11 +886,15 @@
     <string name="various_block_notification_permission_prompts_summ">Đóng lời nhắc hệ thống Android mà không cấp quyền thông báo; khởi động lại PermissionController hoặc thiết bị sau khi thay đổi</string>
     <string name="various_block_notification_permission_prompts_title">Đóng lời nhắc quyền thông báo</string>
     <string name="various_clear_update_state_confirm">Xóa phiên bản trong Cài đặt? Dữ liệu được giữ lại. Lời nhắc có thể xuất hiện khi kiểm tra lại.</string>
+    <string name="various_check_update_services">Kiểm tra dịch vụ cập nhật</string>
+    <string name="various_updater_check_disabled">Các dịch vụ sau đã bị tắt. Nhấn “Mở cập nhật hệ thống” để xác nhận khôi phục mà không xóa dữ liệu.</string>
+    <string name="various_updater_check_ok">Các dịch vụ hiển thị đã vượt qua kiểm tra. Nếu ứng dụng vẫn gặp sự cố, hãy tìm dòng “Caused by” đầu tiên trong chi tiết lỗi.</string>
+    <string name="various_updater_reset_blocked">Hãy kiểm tra dịch vụ cập nhật trước. Đặt lại dữ liệu không bật dịch vụ.</string>
     <string name="various_open_system_update">Mở cập nhật hệ thống</string>
     <string name="various_open_system_update_summ">Kiểm tra các dịch vụ trước khi mở trình cập nhật. Bạn có thể xem cách khôi phục nếu có dịch vụ bị tắt.</string>
     <string name="various_updater_restore_confirm">Gỡ hạn chế và mở trình cập nhật hệ thống nếu khả dụng? Các dịch vụ bạn đã bật thủ công sẽ vẫn bật.</string>
     <string name="various_updater_repair">Sửa dịch vụ cập nhật</string>
-    <string name="various_updater_repair_confirm">Không xác minh được trạng thái ban đầu. Đặt lại các dịch vụ bị tắt dưới đây về mặc định hệ thống? Thao tác này có thể gỡ hạn chế của công cụ khác. Dữ liệu của trình cập nhật vẫn được giữ lại.\n\n%1$s</string>
+    <string name="various_updater_repair_confirm">Đặt lại các dịch vụ bị tắt dưới đây về mặc định hệ thống? Thao tác này có thể gỡ hạn chế của công cụ khác. Dữ liệu của trình cập nhật vẫn được giữ lại.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Các dịch vụ cập nhật đã khả dụng. Chỉ xóa bản ghi hạn chế cũ trong A14?</string>
     <string name="various_updater_blocked">Trình cập nhật hoặc dịch vụ vẫn bị hạn chế. Hãy kiểm tra các công cụ quản lý khác rồi mở lại phần cập nhật hệ thống.</string>
     <string name="various_reset_updater">Đặt lại trình cập nhật</string>

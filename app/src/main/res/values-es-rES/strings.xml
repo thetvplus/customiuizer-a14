@@ -819,11 +819,15 @@
     <string name="various_block_notification_permission_prompts_summ">Cierra la solicitud del sistema Android sin conceder permiso de notificaciones; reinicia PermissionController o el dispositivo después de cambiarlo</string>
     <string name="various_block_notification_permission_prompts_title">Cerrar solicitudes de permiso de notificaciones</string>
     <string name="various_clear_update_state_confirm">¿Borrar la versión de Ajustes? Se conservarán los datos. El aviso podría volver al buscar actualizaciones.</string>
+    <string name="various_check_update_services">Comprobar servicios de actualización</string>
+    <string name="various_updater_check_disabled">Estos servicios están desactivados. Pulsa «Abrir actualización del sistema» para confirmar su restauración sin borrar datos.</string>
+    <string name="various_updater_check_ok">Los servicios visibles han pasado la comprobación. Si el fallo persiste, busca el primer «Caused by» en los detalles del error.</string>
+    <string name="various_updater_reset_blocked">Comprueba primero los servicios de actualización. Borrar datos no los activa.</string>
     <string name="various_open_system_update">Abrir actualización del sistema</string>
     <string name="various_open_system_update_summ">Se comprueban los servicios antes de abrir el actualizador. Si están desactivados, puedes ver las opciones de recuperación.</string>
     <string name="various_updater_restore_confirm">¿Quitar la restricción y abrir el actualizador si está disponible? Los servicios que hayas activado manualmente seguirán activos.</string>
     <string name="various_updater_repair">Reparar servicios de actualización</string>
-    <string name="various_updater_repair_confirm">No se pudo verificar el estado original. ¿Restablecer los valores del sistema de estos servicios desactivados? Esto puede anular las restricciones de otras herramientas. Se conservarán los datos del actualizador.\n\n%1$s</string>
+    <string name="various_updater_repair_confirm">¿Restablecer los valores del sistema de estos servicios desactivados? Esto puede anular las restricciones de otras herramientas. Se conservarán los datos del actualizador.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Los servicios ya están disponibles. ¿Borrar solo el registro de desactivación obsoleto de A14?</string>
     <string name="various_updater_blocked">El actualizador o sus servicios siguen restringidos. Revisa las demás herramientas de gestión y vuelve a abrir la actualización del sistema.</string>
     <string name="various_reset_updater">Restablecer actualizador</string>

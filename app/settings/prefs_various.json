@@ -661,6 +661,14 @@
                 {
                   "type": "action",
                   "attributes": {
+                    "android:key": "pref_key_various_check_update_services",
+                    "android:title": "@string/various_check_update_services",
+                    "android:persistent": "false"
+                  }
+                },
+                {
+                  "type": "action",
+                  "attributes": {
                     "android:key": "pref_key_various_open_system_update",
                     "android:title": "@string/various_open_system_update",
                     "android:summary": "@string/various_open_system_update_summ",

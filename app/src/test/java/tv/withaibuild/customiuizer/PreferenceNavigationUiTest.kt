@@ -1714,7 +1714,7 @@ class PreferenceNavigationUiTest {
     }
 
     @Test
-    @Config(shadows = [HiddenDailyJobPackageManager::class])
+    @Config(shadows = [HiddenUpdaterServicePackageManager::class])
     fun updaterDoesNotLaunchWhenTheDailyJobCannotResolveDespiteDefaultState() {
         val pkg = "com.android.updater"
         installSystemPackage(pkg, "$pkg.DailyCheckJobService")
@@ -1724,6 +1724,75 @@ class PreferenceNavigationUiTest {
         assertNull(shadowOf(activity).nextStartedActivity)
         assertFalse(ShadowDialog.getLatestDialog()?.isShowing == true)
         assertEquals(0, transport.sends)
+        assertEquals(activity.getString(R.string.various_updater_blocked), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    @Config(shadows = [HiddenUpdaterServicePackageManager::class])
+    fun updaterCheckShowsAnUnresolvableUpdateServiceWithoutWritingOrLaunching() {
+        val pkg = "com.android.updater"
+        installSystemPackage(pkg, "$pkg.UpdateService", version = 864)
+        registerUpdaterActivity()
+        val transport = installMaintenanceBridge()
+        val page = openExclusivePage()
+        val message = readUpdaterStatus(page)
+        assertTrue(message.contains("$pkg 864"))
+        assertTrue(message.contains("× UpdateService"))
+        requireNotNull(page.findPreference<Preference>("pref_key_various_open_system_update")).performClick()
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertEquals(0, transport.sends)
+        assertEquals(activity.getString(R.string.various_updater_blocked), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    @Config(shadows = [HiddenUpdaterServicePackageManager::class])
+    fun optionalUploadLookupFailureIsReportedWithoutBlockingUpdaterStartup() {
+        val pkg = "com.android.updater"
+        installSystemPackage(pkg, "$pkg.server.UploadInfoJobService")
+        registerUpdaterActivity()
+        val transport = installMaintenanceBridge()
+        val page = openExclusivePage()
+        val message = readUpdaterStatus(page)
+        assertTrue(message.contains("× server.UploadInfoJobService"))
+        requireNotNull(page.findPreference<Preference>("pref_key_various_open_system_update")).performClick()
+        assertEquals("miui.intent.action.CHECK_UPDATE", shadowOf(activity).nextStartedActivity?.action)
+        assertEquals(0, transport.sends)
+    }
+
+    @Test
+    fun updaterCheckIdentifiesMissingJobPermissionsWithoutChangingComponentStates() {
+        val pkg = "com.android.updater"
+        installSystemPackage(pkg, "$pkg.DailyCheckJobService", jobPermissions = false)
+        registerUpdaterActivity()
+        val transport = installMaintenanceBridge()
+        val page = openExclusivePage()
+        val message = readUpdaterStatus(page)
+        assertTrue(message.contains("android.permission.RECEIVE_BOOT_COMPLETED"))
+        assertTrue(message.contains("android.permission.ACCESS_NETWORK_STATE"))
+        requireNotNull(page.findPreference<Preference>("pref_key_various_open_system_update")).performClick()
+        assertEquals(0, transport.sends)
+        assertNull(shadowOf(activity).nextStartedActivity)
+    }
+
+    @Test
+    fun updaterCanRepairTheDailyJobWithoutTouchingAnUnknownDisabledService() {
+        val pkg = "com.android.updater"
+        val daily = ComponentName(pkg, "$pkg.DailyCheckJobService")
+        val other = ComponentName(pkg, "$pkg.AuxService")
+        installSystemPackage(pkg, daily.className, extraServices = listOf(other.className))
+        registerUpdaterActivity()
+        val pm = activity.packageManager
+        pm.setComponentEnabledSetting(other, 2, 0)
+        pm.setComponentEnabledSetting(daily, 2, 0)
+        val transport = installMaintenanceBridge()
+        val page = openExclusivePage()
+        requireNotNull(page.findPreference<Preference>("pref_key_various_open_system_update")).performClick()
+        assertEquals(0, transport.sends)
+        confirmLatestDialog()
+        assertEquals(1, transport.sends)
+        assertEquals(0, pm.getComponentEnabledSetting(daily))
+        assertEquals(2, pm.getComponentEnabledSetting(other))
+        assertNull(shadowOf(activity).nextStartedActivity)
         assertEquals(activity.getString(R.string.various_updater_blocked), ShadowToast.getTextOfLatestToast())
     }
 
@@ -1907,15 +1976,27 @@ class PreferenceNavigationUiTest {
         assertEquals(2, pm.getComponentEnabledSetting(daily))
         assertEquals(1, pm.getComponentEnabledSetting(update))
         assertNull(shadowOf(activity).nextStartedActivity)
-        assertEquals(activity.getString(R.string.various_updater_blocked), ShadowToast.getTextOfLatestToast())
-        ShadowToast.reset()
+        val repair = ShadowDialog.getLatestDialog() as AlertDialog
+        assertTrue(repair.isShowing)
+        val message = requireNotNull(repair.findViewById<TextView>(android.R.id.message)).text
+        assertTrue(message.contains(daily.className))
+        assertFalse(message.contains(update.className))
+        repair.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        settleNavigation()
+        assertEquals(2, transport.sends)
+        assertEquals(2, pm.getComponentEnabledSetting(daily))
+        assertNull(shadowOf(activity).nextStartedActivity)
         toggle.callChangeListener(true)
         confirmLatestDialog()
         toggle.callChangeListener(false)
         settleNavigation()
         assertFalse(toggle.isChecked)
         assertEquals(2, pm.getComponentEnabledSetting(daily))
-        assertEquals(activity.getString(R.string.various_updater_blocked), ShadowToast.getTextOfLatestToast())
+        confirmLatestDialog()
+        assertEquals(GlobalActions.REPAIR_UPDATER_SERVICES_ACTION, transport.lastIntent?.action)
+        assertEquals(0, pm.getComponentEnabledSetting(daily))
+        assertEquals(1, pm.getComponentEnabledSetting(update))
+        assertNull(shadowOf(activity).nextStartedActivity)
     }
 
     @Test
@@ -1930,6 +2011,13 @@ class PreferenceNavigationUiTest {
         assertTrue(GlobalActionSystemServerHooks.clearUpdaterState(activity, false))
         assertEquals(1, Settings.Global.getInt(resolver, "miui_update_ready"))
         assertEquals(0, activity.packageManager.getComponentEnabledSetting(service))
+    }
+
+    private fun readUpdaterStatus(page: SubFragment): CharSequence {
+        requireNotNull(page.findPreference<Preference>("pref_key_various_check_update_services")).performClick()
+        val message = requireNotNull(ShadowDialog.getLatestDialog()?.findViewById<TextView>(android.R.id.message)).text
+        confirmLatestDialog()
+        return message
     }
 
     private fun registerUpdaterActivity() {
@@ -1958,6 +2046,10 @@ class PreferenceNavigationUiTest {
 
     @Test
     fun resetRequiresAnotherConfirmationAndNeverSharesTheReminderAction() {
+        val pkg = "com.android.updater"
+        val upload = ComponentName(pkg, "$pkg.server.UploadInfoJobService")
+        installSystemPackage(pkg, "$pkg.DailyCheckJobService", extraServices = listOf(upload.className))
+        activity.packageManager.setComponentEnabledSetting(upload, 2, 0)
         val transport = installMaintenanceBridge()
         val action = requireNotNull(openExclusivePage().findPreference<Preference>("pref_key_various_clear_update_state"))
         action.performClick()
@@ -1969,6 +2061,29 @@ class PreferenceNavigationUiTest {
         assertEquals(1, transport.sends)
         confirmLatestDialog()
         assertEquals(GlobalActions.CLEAR_UPDATER_STATE_ACTION, transport.lastIntent?.action)
+        assertEquals(2, activity.packageManager.getComponentEnabledSetting(upload))
+    }
+
+    @Test
+    fun disabledUpdaterJobBlocksDataResetButAllowsClearingOnlyTheReminder() {
+        val pkg = "com.android.updater"
+        val daily = ComponentName(pkg, "$pkg.DailyCheckJobService")
+        installSystemPackage(pkg, daily.className)
+        activity.packageManager.setComponentEnabledSetting(daily, 2, 0)
+        val transport = installMaintenanceBridge()
+        val action = requireNotNull(openExclusivePage().findPreference<Preference>("pref_key_various_clear_update_state"))
+        action.performClick()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        settleNavigation()
+        assertFalse(ShadowDialog.getLatestDialog()?.isShowing == true)
+        assertEquals(activity.getString(R.string.various_updater_reset_blocked), ShadowToast.getTextOfLatestToast())
+        assertEquals(0, transport.sends)
+        Settings.Global.putString(activity.contentResolver, "miui_new_version", "next")
+        assertFalse(GlobalActionSystemServerHooks.clearUpdaterState(activity, true))
+        assertEquals("next", Settings.Global.getString(activity.contentResolver, "miui_new_version"))
+        assertTrue(GlobalActionSystemServerHooks.clearUpdaterState(activity, false))
+        assertNull(Settings.Global.getString(activity.contentResolver, "miui_new_version"))
+        assertEquals(2, activity.packageManager.getComponentEnabledSetting(daily))
     }
 
     @Test
@@ -2136,7 +2251,7 @@ class PreferenceNavigationUiTest {
 
     @Suppress("DEPRECATION")
     private fun installSystemPackage(packageId: String, service: String? = null, receiver: String? = null,
-        extraServices: List<String> = emptyList(), version: Int = 0) {
+        extraServices: List<String> = emptyList(), version: Int = 0, jobPermissions: Boolean = true) {
         val app = ApplicationInfo().apply {
             packageName = packageId
             flags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_INSTALLED
@@ -2147,6 +2262,11 @@ class PreferenceNavigationUiTest {
             versionCode = version
             applicationInfo = app
             signatures = arrayOf(android.content.pm.Signature(byteArrayOf(1, 2, 3)))
+            if (packageId == "com.android.updater") {
+                app.targetSdkVersion = 34
+                requestedPermissions = arrayOf("android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.ACCESS_NETWORK_STATE")
+                requestedPermissionsFlags = IntArray(2) { if (jobPermissions) PackageInfo.REQUESTED_PERMISSION_GRANTED else 0 }
+            }
             val declared = listOfNotNull(service) + extraServices
             if (declared.isNotEmpty()) services = declared.map { ServiceInfo().apply {
                 packageName = packageId
@@ -2222,10 +2342,10 @@ class PreferenceNavigationUiTest {
     }
 
     @Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
-    class HiddenDailyJobPackageManager : ShadowApplicationPackageManager() {
+    class HiddenUpdaterServicePackageManager : ShadowApplicationPackageManager() {
         @Implementation
         override fun getServiceInfo(name: ComponentName, flags: Int): ServiceInfo {
-            if (name.className == "com.android.updater.DailyCheckJobService" &&
+            if (name.packageName == "com.android.updater" &&
                 flags and PackageManager.MATCH_DISABLED_COMPONENTS == 0) throw PackageManager.NameNotFoundException()
             return super.getServiceInfo(name, flags)
         }

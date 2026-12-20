@@ -974,11 +974,15 @@
     <string name="various_clear_update_state_summ">Clears the version shown in Settings. Updater data is kept unless you choose Reset Updater.</string>
     <string name="various_clear_update_state_confirm">Clear the version shown in Settings? It may return the next time you check for updates.</string>
     <string name="various_clear_update_state_success">Update reminder cleared.</string>
+    <string name="various_check_update_services">Check update services</string>
+    <string name="various_updater_check_disabled">These services are disabled. Tap Open system update to review and restore them without clearing data.</string>
+    <string name="various_updater_check_ok">Visible services passed the checks. If Updater still crashes, look for the first “Caused by” in the error details.</string>
+    <string name="various_updater_reset_blocked">Check update services before resetting Updater. Resetting data cannot enable services.</string>
     <string name="various_open_system_update">Open system update</string>
     <string name="various_open_system_update_summ">Check the services before opening Updater. If a service is disabled, you can review the recovery options.</string>
     <string name="various_updater_restore_confirm">Remove the restriction and open Updater if it is ready? Services you have since enabled will stay enabled.</string>
     <string name="various_updater_repair">Repair update services</string>
-    <string name="various_updater_repair_confirm">The original states could not be verified. Reset the disabled services below to their system defaults? This may undo restrictions set by other tools. Updater data will be kept.\n\n%1$s</string>
+    <string name="various_updater_repair_confirm">Reset the disabled services below to their system defaults? This may undo restrictions set by other tools. Updater data will be kept.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Update services are already available. Clear only the stale restriction record in A14?</string>
     <string name="various_updater_blocked">Updater or its services are still restricted. Check your app management tools, then tap Open system update again.</string>
     <string name="various_reset_updater">Reset Updater</string>

@@ -4,6 +4,8 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+- Use “Check update services” to see the Updater version, service status and job permissions. If known services remain disabled after restoring the saved settings, you can confirm a separate reset to system defaults. A blocked daily check prevents data resets. You can still clear the update reminder.
+
 ## r2612.8 — 2026-12-20
 
 versionCode 707. Changes since r2612.7:

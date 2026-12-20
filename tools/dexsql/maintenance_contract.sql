@@ -42,8 +42,13 @@ SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE (method = 'Lcom/android/updater/Application;->onCreate()V'
        AND callee_class = 'Lcom/android/updater/DailyCheckJobService;')
    OR (method LIKE 'Lcom/android/updater/%JobService;->%'
-       AND callee_class = 'Landroid/app/job/JobScheduler;' AND callee_name = 'schedule')
+       AND callee_class = 'Landroid/app/job/JobScheduler;' AND callee_name IN ('getAllPendingJobs','schedule'))
+   OR (method LIKE 'Lcom/android/updater/DailyCheckJobService;->%'
+       AND callee_class = 'Landroid/app/job/JobInfo$Builder;' AND callee_name IN ('setPersisted','setRequiredNetworkType'))
    OR (method LIKE 'Lcom/android/updater/%' AND callee_name IN ('startService','bindService'))
+   -- Clearing data can remove the pending job that let startup skip scheduling.
+   OR (method LIKE 'Lcom/android/server/am/ActivityManagerService;->clearApplicationUserData(%'
+       AND callee_name = 'cancelJobsForUid')
    OR (method LIKE 'Lcom/android/server/job/JobSchedulerService$JobSchedulerStub;->enforceValidJobRequest(%'
-       AND callee_name = 'getServiceInfo')
+       AND (callee_name IN ('getServiceInfo','canPersistJobs') OR callee_name LIKE '%hasPermission'))
 ORDER BY file_id, method, callee;

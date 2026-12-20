@@ -862,11 +862,15 @@
     <string name="various_block_notification_permission_prompts_summ">Закрывает системный запрос Android, не выдавая разрешение на уведомления; после изменения перезапустите PermissionController или устройство</string>
     <string name="various_block_notification_permission_prompts_title">Закрывать запросы разрешения на уведомления</string>
     <string name="various_clear_update_state_confirm">Убрать версию из настроек? Данные сохранятся. При следующей проверке напоминание может появиться снова.</string>
+    <string name="various_check_update_services">Проверить службы обновления</string>
+    <string name="various_updater_check_disabled">Эти службы отключены. Нажмите «Открыть обновление системы», чтобы подтвердить восстановление без удаления данных.</string>
+    <string name="various_updater_check_ok">Видимые службы прошли проверку. Если сбой повторится, найдите первую строку «Caused by» в сведениях об ошибке.</string>
+    <string name="various_updater_reset_blocked">Сначала проверьте службы обновления. Сброс данных не включит службы.</string>
     <string name="various_open_system_update">Открыть обновление системы</string>
     <string name="various_open_system_update_summ">Перед запуском проверяются службы обновления. Если они отключены, можно выбрать способ восстановления.</string>
     <string name="various_updater_restore_confirm">Снять ограничение и открыть обновление системы, если оно доступно? Включённые вручную службы останутся включёнными.</string>
     <string name="various_updater_repair">Восстановить службы обновления</string>
-    <string name="various_updater_repair_confirm">Исходные состояния неизвестны. Вернуть системные настройки указанных ниже отключённых служб? Это может отменить ограничения других программ. Данные обновления сохранятся.\n\n%1$s</string>
+    <string name="various_updater_repair_confirm">Вернуть системные настройки указанных ниже отключённых служб? Это может отменить ограничения других программ. Данные обновления сохранятся.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Службы обновления уже доступны. Удалить только устаревшую запись об отключении в A14?</string>
     <string name="various_updater_blocked">Обновление или его службы всё ещё ограничены. Проверьте настройки других программ управления и снова откройте обновление системы.</string>
     <string name="various_reset_updater">Сбросить данные</string>

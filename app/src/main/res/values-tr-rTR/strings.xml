@@ -792,11 +792,15 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_block_notification_permission_prompts_summ">Bildirim izni vermeden Android sistem istemini kapatır; değişiklikten sonra PermissionController bileşenini ya da cihazı yeniden başlatın</string>
     <string name="various_block_notification_permission_prompts_title">Bildirim izni istemlerini kapat</string>
     <string name="various_clear_update_state_confirm">Ayarlar’daki sürüm bilgisi silinsin mi? Veriler korunur. Sonraki denetimde hatırlatma geri gelebilir.</string>
+    <string name="various_check_update_services">Güncelleme hizmetlerini kontrol et</string>
+    <string name="various_updater_check_disabled">Bu hizmetler devre dışı. Verileri silmeden geri yüklemeyi onaylamak için “Sistem güncellemesini aç” seçeneğine dokunun.</string>
+    <string name="various_updater_check_ok">Görünen hizmetler kontrolden geçti. Çökme devam ederse hata ayrıntılarındaki ilk “Caused by” satırına bakın.</string>
+    <string name="various_updater_reset_blocked">Önce güncelleme hizmetlerini kontrol edin. Verileri sıfırlamak hizmetleri etkinleştirmez.</string>
     <string name="various_open_system_update">Sistem güncellemesini aç</string>
     <string name="various_open_system_update_summ">Güncelleyici açılmadan önce hizmetler kontrol edilir. Devre dışı hizmetler varsa kurtarma seçeneklerini görebilirsiniz.</string>
     <string name="various_updater_restore_confirm">Kısıtlama kaldırılsın ve kullanılabiliyorsa sistem güncelleyicisi açılsın mı? Elle etkinleştirdiğiniz hizmetler etkin kalır.</string>
     <string name="various_updater_repair">Güncelleme hizmetlerini onar</string>
-    <string name="various_updater_repair_confirm">Önceki durum doğrulanamadı. Aşağıdaki devre dışı hizmetler sistem varsayılanlarına döndürülsün mü? Bu işlem diğer araçların kısıtlamalarını kaldırabilir. Güncelleyici verileri korunur.\n\n%1$s</string>
+    <string name="various_updater_repair_confirm">Aşağıdaki devre dışı hizmetler sistem varsayılanlarına döndürülsün mü? Bu işlem diğer araçların kısıtlamalarını kaldırabilir. Güncelleyici verileri korunur.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Güncelleme hizmetleri zaten kullanılabilir. Yalnızca A14 içindeki eski kısıtlama kaydı silinsin mi?</string>
     <string name="various_updater_blocked">Güncelleyici veya hizmetleri hâlâ kısıtlı. Diğer yönetim araçlarını kontrol edip sistem güncellemesini tekrar açın.</string>
     <string name="various_reset_updater">Güncelleyiciyi sıfırla</string>
