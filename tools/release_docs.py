@@ -142,6 +142,7 @@ def documents(published: dict) -> dict[str, str]:
     release.require(scope and len(scope) == len(set(scope)) and all(re.fullmatch(r"[A-Za-z0-9_.]+", item) for item in scope)
                     and re.search(r"^minApiVersion=102\s*$", props, re.M), "Unsupported source scope/API contract")
     source_url = f"https://github.com/{release.REPO}"
+    donation = f"https://raw.githubusercontent.com/{release.REPO}/{sha}/app/src/main/res/drawable-nodpi/wechat_donation_code.webp"
     download_url = f"https://github.com/{DOWNLOAD}"
     download_docs = f"{download_url}/blob/main"
     tag = f"{code}-{name}"
@@ -221,6 +222,8 @@ def documents(published: dict) -> dict[str, str]:
             result[readme] = result[readme].replace("源码提交" if chinese else "Source commit", label)
             result[readme] += (f"\n原构建源码标识：`{meta['source_sha']}`。签名 APK 与原始 metadata 未修改；快照仅整理历史及文档隐私。\n" if chinese else
                                f"\nOriginal build source identifier: `{meta['source_sha']}`. The signed APK and original metadata are unchanged; the snapshot consolidates history and redacts private documentation.\n")
+        label = "微信赞赏码" if chinese else "WeChat donation code"
+        result[readme] += f'\n<img src="{donation}" alt="{label}" width="320">\n'
     release.require(set(result) == FILES, "Unexpected download document path")
     return result
 

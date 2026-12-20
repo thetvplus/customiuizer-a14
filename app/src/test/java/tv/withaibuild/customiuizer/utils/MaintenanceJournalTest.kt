@@ -76,6 +76,36 @@ class MaintenanceJournalTest {
         assertFalse(journal.contains(profile))
     }
 
+    @Test fun rollbackPreservesAnExternalChangeEvenWhenOnlyPartOfTheBatchApplied() {
+        val request = intent()
+        val attempt = journal.prepare(profile, request, true)
+        backend.states[first] = 2
+        backend.states[second] = 1
+        val rollback = requireNotNull(attempt.rollbackIntent(request))
+        assertArrayEquals(intArrayOf(1, 1), rollback.getIntArrayExtra(GlobalActions.EXTRA_COMPONENT_STATES))
+        backend.states[first] = 1
+        attempt.recovered()
+        assertFalse(journal.contains(profile))
+    }
+
+    @Test fun packageRestoreLeavesAnotherToolsNewRestrictionInPlace() {
+        val pkg = "com.miui.daemon"
+        val key = "pref_key_various_disable_miui_daemon"
+        val daemon = MaintenanceJournal.Target(pkg)
+        fun request(state: Int) = Intent(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
+            .putExtra(GlobalActions.EXTRA_APPLICATION_STATE, state)
+        backend.states[daemon] = 0
+        journal.prepare(key, request(3), true)
+        backend.states[daemon] = 2
+        val restore = request(0)
+        val attempt = journal.prepare(key, restore, false)
+        assertEquals(2, restore.getIntExtra(GlobalActions.EXTRA_APPLICATION_STATE, -1))
+        assertArrayEquals(intArrayOf(0), journal.snapshot(key)!!.original)
+        assertTrue(attempt.verify())
+        attempt.finish()
+        assertFalse(journal.contains(key))
+    }
+
     @Test fun compensationUsesExactOriginalStatesAndNeverRetriesAfterAStaleResult() {
         val request = intent()
         val attempt = journal.prepare(profile, request, true)
@@ -83,7 +113,7 @@ class MaintenanceJournalTest {
         assertArrayEquals(intArrayOf(1, 0), attempt.rollbackIntent(request)!!.getIntArrayExtra(GlobalActions.EXTRA_COMPONENT_STATES))
         backend.states[first] = 1
         assertNull(attempt.rollbackIntent(request))
-        assertTrue(attempt.restored())
+        assertTrue(attempt.rollbackComplete())
         attempt.recovered()
         assertNull(attempt.rollbackIntent(request))
     }
@@ -108,6 +138,48 @@ class MaintenanceJournalTest {
             assertThrows(IllegalArgumentException::class.java) { journal.prepare(profile, intent(intArrayOf(1, 0)), false) }
             assertTrue(journal.contains(profile))
         }
+    }
+
+    @Test fun completionCannotClearAnEditedRecordWithTheSameOperationId() {
+        val restore = journal.prepare(profile, intent(intArrayOf(1, 0)), false)
+        val record = org.json.JSONObject(storage.getString(profile, null)!!)
+        record.getJSONArray("targets").getJSONObject(0).put("original", 0)
+        storage.edit().putString(profile, record.toString()).commit()
+        assertFalse(restore.verify())
+        assertThrows(IllegalStateException::class.java) { restore.finish() }
+        assertArrayEquals(intArrayOf(0, 0), journal.snapshot(profile)!!.original)
+    }
+
+    @Test fun upgradeConsentRequiresAnUnchangedUserSignerRomRecordAndLiveState() {
+        val pkg = "com.miui.daemon"
+        val key = "pref_key_various_disable_miui_daemon"
+        val target = MaintenanceJournal.Target(pkg)
+        fun request(state: Int) = Intent(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
+            .putExtra(GlobalActions.EXTRA_APPLICATION_STATE, state)
+        backend.id = "rom|34|1000|15|certA"
+        backend.states[target] = 1
+        journal.prepare(key, request(3), true)
+        backend.states[target] = 3
+        val original = storage.getString(key, null)
+        for (identity in listOf("rom|34|1000|14|certA", "rom|34|1000|16|certB", "rom|34|1001000|16|certA",
+            "newRom|34|1000|16|certA", "rom|35|1000|16|certA")) {
+            backend.id = identity
+            assertThrows(IllegalArgumentException::class.java) { journal.prepare(key, request(1), false) }
+        }
+        backend.id = "rom|34|1000|16|certA"
+        val intent = request(1)
+        val pending = journal.prepare(key, intent, false)
+        assertTrue(pending.needsConfirmation)
+        assertEquals(pkg, pending.packageNames)
+        assertFalse(intent.hasExtra(MaintenanceJournal.EXTRA_IDENTITY))
+        assertEquals(original, storage.getString(key, null))
+        backend.states[target] = 0
+        assertFalse(pending.confirmUpgrade(intent, context.packageManager))
+        backend.states[target] = 3
+        storage.edit().remove(key).commit()
+        assertFalse(pending.confirmUpgrade(intent, context.packageManager))
+        assertFalse(intent.hasExtra(MaintenanceJournal.EXTRA_IDENTITY))
+        assertFalse(journal.contains(key))
     }
 
     @Test fun staleBackupCannotReplaceLocalRecoveryTargetsOrStates() {
@@ -205,6 +277,7 @@ class MaintenanceJournalTest {
         }
         shadowOf(context.packageManager).installPackage(info)
         val native = MaintenanceJournal.NativeBackend(context)
+        assertTrue(native.identity(packageId).endsWith("|30|039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"))
         val wire = Intent(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
             .putExtra(MaintenanceJournal.EXTRA_IDENTITY, org.json.JSONObject().put(packageId, native.identity(packageId)).toString())
         assertTrue(MaintenanceJournal.matches(context, wire))

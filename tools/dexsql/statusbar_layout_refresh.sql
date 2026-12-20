@@ -15,7 +15,10 @@ WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/phone/StatusBarConten
  OR (class_descriptor = 'Lcom/android/systemui/statusbar/StatusBarMobileView;'
  AND method_name IN ('applyMobileState','updateState','setDripEnd','onDarkChanged','applyDarknessInternal'))
  OR (class_descriptor = 'Lcom/android/systemui/statusbar/views/MiuiBatteryMeterView;'
- AND method_name IN ('onAttachedToWindow','onDetachedFromWindow','onBatteryLevelChanged'))
+ AND method_name IN ('onAttachedToWindow','onDetachedFromWindow','onBatteryLevelChanged','onBatteryStyleChanged','updateChargeAndText'))
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/policy/MiuiBatteryControllerImpl;' AND method_name = 'addCallback')
+ OR (class_descriptor IN ('Lcom/android/systemui/controlcenter/phone/widget/ControlCenterStatusBarIcon;',
+ 'Lcom/android/systemui/controlcenter/phone/widget/ControlCenterFakeStatusIcons;') AND method_name = 'onFinishInflate')
 ORDER BY file_id, method_descriptor;
 
 -- Mobile state and its native image and tint owners.

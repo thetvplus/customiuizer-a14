@@ -6,8 +6,6 @@ internal class WifiSettingLease {
         private set
     var last: Int? = null
         private set
-    var scene: String? = null
-        private set
     var owned = false
         private set
     var overridden = false
@@ -18,13 +16,12 @@ internal class WifiSettingLease {
         if (last != null && current != null && current != last) abandon(true)
     }
 
-    fun prepare(current: Int?, sceneId: String?) {
+    fun prepare(current: Int?) {
         if (overridden || current == null) return
         if (last == null) { original = current; last = current }
-        scene = sceneId
     }
 
-    fun apply(target: Int?, current: Int?, sceneId: String?, write: (Int) -> Int?): Boolean {
+    inline fun apply(target: Int?, current: Int?, write: (Int) -> Int?): Boolean {
         observe(current)
         if (overridden || current == null) return false
         if (target == null) {
@@ -37,7 +34,7 @@ internal class WifiSettingLease {
             } else abandon(false)
             return changed
         }
-        prepare(current, sceneId)
+        prepare(current)
         if (target == current) return false
         val observed = write(target)
         if (observed == target) { last = target; owned = true }
@@ -50,7 +47,7 @@ internal class WifiSettingLease {
     fun nativeSideEffect(current: Int?) {
         if (last != null && current != null && !overridden) { last = current; owned = owned || current != original }
     }
-    fun abandon(manual: Boolean) { original = null; last = null; scene = null; owned = false; overridden = overridden || manual }
+    private fun abandon(manual: Boolean) { original = null; last = null; owned = false; overridden = overridden || manual }
     fun end() { abandon(false); overridden = false }
     fun finishSession() { if (!owned) end() }
 }

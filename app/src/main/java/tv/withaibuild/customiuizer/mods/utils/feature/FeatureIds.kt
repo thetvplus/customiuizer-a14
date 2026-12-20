@@ -8,7 +8,7 @@ import tv.withaibuild.customiuizer.mods.utils.FeatureId
  * Keeping feature ids together makes it easy to see the complete list and avoids accidental
  * duplicate identities across different installers.
  *
- * Feature ID range: 0..271 (including reserved historical identities).
+ * Feature ID range: 0..277 (including reserved historical identities).
  */
 
 data object PackagePermissionsFeatureId : FeatureId {
@@ -1151,4 +1151,9 @@ data object ClassicSignalFeatureId : FeatureId {
 data object QsToggleToastFeatureId : FeatureId {
     override val id = 274
     override val name = "system_cc_tile_toggle_toast"
+}
+
+data object ControlCenterBatteryPercentFeatureId : FeatureId {
+    override val id = 277
+    override val name = "system_cc_battery_percent"
 }

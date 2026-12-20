@@ -76,8 +76,8 @@ class SystemUiFeaturesWiringTest {
         val features = SystemUiFeatures.all(fakePackageReadyParam(), PrefMap())
 
         assertEquals(
-            "SystemUI includes quick settings feedback and the status bar presentations",
-            101,
+            "SystemUI includes Control Center battery percentage, quick settings feedback and status bar presentations",
+            102,
             features.size
         )
         val uniqueIds = features.map { it.id }.toSet()
@@ -101,6 +101,17 @@ class SystemUiFeaturesWiringTest {
             prefs.put(key, true)
             assertTrue(feature.isEnabled(prefs))
         }
+    }
+
+    @Test fun controlCenterPercentIsIndependentOfStatusBarHidingAndYieldsToDuo() {
+        val prefs = PrefMap().apply { put("system_statusbaricons_battery2", true) }
+        val spec = SystemUiFeatures.all(fakePackageReadyParam(), prefs).single { it.id == ControlCenterBatteryPercentFeatureId }
+        assertFalse(spec.isEnabled(prefs))
+        prefs.put("system_cc_battery_percent", true)
+        assertTrue(spec.isEnabled(prefs))
+        prefs.put("system_statusbar_duo", true)
+        assertFalse(spec.isEnabled(prefs))
+        assertFalse(spec.create().isEnabled(prefs))
     }
 
     @Test fun drawerBlurInstallsOnlyForValidNonDefaultPercentages() {

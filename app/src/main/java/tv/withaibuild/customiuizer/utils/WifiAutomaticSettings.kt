@@ -22,24 +22,31 @@ internal object WifiAutomaticSettings {
         val manages: Boolean get() = dnd != KEEP || ringer != KEEP || rotation != KEEP || vpn != KEEP
     }
 
-    data class Options(val enabled: Boolean, val rules: List<Rule>) {
+    class Options(val source: String) {
         // Equal priority: exact AP first, then stable list order. Prepared only on configuration changes.
-        private val ordered = rules.filter { it.enabled && it.valid && it.manages }
+        private val ordered = decode(source).filter { it.enabled && it.manages }
             .sortedWith(compareByDescending<Rule> { it.priority }.thenByDescending { it.bssid.isNotEmpty() })
-        val active get() = enabled && ordered.isNotEmpty()
-        val audio get() = ordered.any { it.dnd != KEEP || it.ringer != KEEP }
-        val rotation get() = ordered.any { it.rotation != KEEP }
-        val vpn get() = ordered.any { it.vpn != KEEP }
+        val active get() = ordered.isNotEmpty()
+        val audio = ordered.any { it.dnd != KEEP || it.ringer != KEEP }
+        val rotation = ordered.any { it.rotation != KEEP }
+        val vpn = ordered.any { it.vpn != KEEP }
+        fun current(prefs: PrefMap) = source == publishedRules(prefs)
+
         fun match(identity: Identity): Rule? {
-            if (!enabled) return null
             for (rule in ordered) if (rule.ssid == identity.ssid && (rule.bssid.isEmpty() || rule.bssid == identity.bssid)) return rule
             return null
         }
     }
 
-    fun read(prefs: PrefMap): Options {
+    private fun publishedRules(prefs: PrefMap): String {
         val values = prefs.getAll()
-        return Options(values[PREFIX + "enabled"] == true, decode(values[PREFIX + "rules"] as? String ?: ""))
+        if (values[PREFIX + "enabled"] != true) return ""
+        return values[PREFIX + "rules"] as? String ?: ""
+    }
+
+    fun read(prefs: PrefMap, current: Options? = null): Options {
+        val source = publishedRules(prefs)
+        return if (current != null && current.source == source) current else Options(source)
     }
 
     fun validSsid(value: String): Boolean = value.isNotEmpty() && value != "<unknown ssid>" && value.toByteArray(Charsets.UTF_8).size <= 32

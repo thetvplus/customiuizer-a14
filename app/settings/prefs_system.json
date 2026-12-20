@@ -902,6 +902,15 @@
                 {
                   "type": "toggle",
                   "attributes": {
+                    "android:key": "pref_key_system_cc_battery_percent",
+                    "android:title": "@string/system_cc_battery_percent_title",
+                    "android:summary": "@string/system_cc_battery_percent_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
                     "android:key": "pref_key_system_showpct",
                     "android:title": "@string/system_showpct_title",
                     "android:defaultValue": "false"

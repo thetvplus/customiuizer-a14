@@ -199,7 +199,7 @@
     <string name="system_volumebar_blur_mtk_title">Povolit podporu rozostření panelu hlasitosti pro zařízení MTK</string>
     <string name="system_volumedialogdelay_collapsed_title">Automatické skrytí po sbalení</string>
     <string name="system_visualizer_title">Vizualizace hudby</string>
-    <string name="system_visualizer_lockscreen_summ">Vizualizér je nakreslen v horní části tapety zamčené obrazovky</string>
+    <string name="system_visualizer_lockscreen_summ">Zobrazí zvukové spektrum na tapetě zamykací obrazovky. Po zapnutí restartujte uživatelské rozhraní systému. Vypnutím se snímání zastaví.</string>
     <string name="system_visualizer_custom_title">Zobrazit na vlastní zamykací obrazovce</string>
     <string name="system_visualizer_drawer_title">Zobrazit v oznamovací liště</string>
     <string name="system_visualizer_controller_title">Zobrazit pouze v případě existence řadiče médií</string>
@@ -535,7 +535,7 @@
     <string name="various_calluibright_night_start_title">Start</string>
     <string name="various_calluibright_night_end_title">Konec</string>
     <string name="various_restrictapp_title">Plná omezení</string>
-    <string name="various_restrictapp_summ">Umožnit nastavit spořič baterie a přístup k Wi-Fi pro systémové aplikace</string>
+    <string name="various_restrictapp_summ">Umožní nastavit úsporu baterie a přístup k Wi-Fi pro systémové aplikace. Po změně této volby restartujte zařízení.</string>
     <string name="various_native_clear_data_title">Zobrazit „Vymazat všechna data“ místo „Spravovat místo“</string>
     <string name="various_native_clear_data_summ">Pokud je vymazání povoleno, v informacích o aplikaci a v úložišti se zobrazí systémové potvrzení. Zapnutím této volby se data nesmažou. Po změně restartujte aplikaci Zabezpečení.</string>
     <string name="various_hide_report_ondetails_title">Skrýt tlačítko reportu v podrobnostech aplikace</string>
@@ -816,6 +816,7 @@
     <string name="system_statusbaricons_clock_title">Hodiny</string>
     <string name="various_allow_untrusted_touch_title">Povolit nedůvěryhodné dotyky</string>
     <string name="various_persist_batteryoptimization_settings_title">Zachovat nastavení optimalizace baterie</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Zabrání správci napájení automaticky měnit výjimky z optimalizace baterie. Po změně této volby restartujte zařízení.</string>
     <string name="various_disable_defraud_apps_detect_title">Zakázat rozpoznávání aplikací</string>
     <string name="various_disable_access_devicelogs_title">Odmítnout přístup k záznamům zařízení</string>
     <string name="various_skip_interceptperm_title">Přeskočit časovač oprávnění</string>
@@ -838,6 +839,8 @@
     <string name="system_cc_hide_edit_title">Skrýt tlačítko upravit</string>
     <string name="system_cc_hide_profile_monitoring_title">Skrýt bezpečnostní tipy</string>
     <string name="system_cc_btandtorch_ascard_title">Zobrazit dlaždice Bluetooth a svítilny jako karty</string>
+    <string name="system_cc_battery_percent_title">Vždy zobrazovat procento nabití</string>
+    <string name="system_cc_battery_percent_summ">Zobrazí hodnotu vedle ikony baterie v novém ovládacím centru. Duo používá vlastní nastavení. Po změně restartujte systémové rozhraní.</string>
     <string name="system_cc_enable_style_switch_title">Vynutit povolení CC stylu</string>
     <string name="system_cc_volume_showpct_title">Zobrazit procenta hlasitosti</string>
     <string name="system_cc_collapse_after_clicked_title">Sbalit po dotyku</string>
@@ -876,7 +879,7 @@
     <string name="various_clear_update_state_confirm">Odstranit verzi v Nastavení? Data zůstanou zachována a po další kontrole se připomenutí může znovu objevit.</string>
     <string name="various_open_system_update">Otevřít aktualizaci systému</string>
     <string name="various_open_system_update_summ">Před otevřením aktualizací se zkontrolují služby. Pokud jsou vypnuté, můžete zobrazit možnosti obnovení.</string>
-    <string name="various_updater_restore_confirm">Zrušit omezení, obnovit uložené stavy služeb a otevřít aktualizace, pokud budou dostupné?</string>
+    <string name="various_updater_restore_confirm">Zrušit omezení a otevřít aktualizace systému, pokud jsou dostupné? Ručně zapnuté služby zůstanou zapnuté.</string>
     <string name="various_updater_repair">Opravit služby aktualizací</string>
     <string name="various_updater_repair_confirm">Původní stav nelze ověřit. Obnovit u těchto vypnutých služeb výchozí nastavení systému? Tím se mohou zrušit omezení jiných nástrojů. Data aktualizací zůstanou zachována.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Služby aktualizací jsou již dostupné. Smazat pouze zastaralý záznam o vypnutí v A14?</string>
@@ -885,6 +888,7 @@
     <string name="various_reset_updater_confirm">Trvale smazat data aktualizátoru a připomenutí? Vypnuté služby se nezapnou. Neprovádějte reset během stahování či instalace.</string>
     <string name="various_reset_updater_requested">Reset byl vyžádán. Po dokončení znovu otevřete aktualizátor.</string>
     <string name="various_maintenance_missing">Původní stavy nejsou dostupné. Součásti nebyly změněny.</string>
+    <string name="various_maintenance_upgrade_confirm">Aplikace byla aktualizována. Podpis ani uživatel se nezměnili. Obnovit uložené nastavení dosud vypnutých položek? Nové položky zůstanou beze změny.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">Stav aktualizace HyperOS nelze vymazat.</string>
     <string name="various_clear_update_state_success">Připomenutí aktualizace odstraněno.</string>
     <string name="various_clear_update_state_summ">Odstraní pouze verzi v Nastavení. Reset aktualizátoru vyžaduje další potvrzení.</string>
@@ -898,7 +902,7 @@
     <string name="various_disable_update_services_bridge_unavailable">Most systémové služby není dostupný. Ověřte, že je modul povolen, a poté zařízení úplně restartujte.</string>
     <string name="various_disable_update_services_confirm">Vypnout %1$d služeb aktualizační aplikace Xiaomi na pozadí? Jejich aktuální stavy budou zachovány pro přesné obnovení.\n\nAplikace pro aktualizace může při vypnutých službách spadnout. Před kontrolou aktualizací je obnovte.</string>
     <string name="various_disable_update_services_failed">Změnu služeb aktualizace se nepodařilo ověřit.</string>
-    <string name="various_disable_update_services_summ">Vybere pouze služby deklarované v com.android.updater a při vypnutí možnosti obnoví každou službu do předchozího stavu</string>
+    <string name="various_disable_update_services_summ">Vypne pouze služby deklarované v com.android.updater. Po vypnutí volby obnoví původní stav jen u služeb, které jsou stále vypnuté.</string>
     <string name="various_disable_update_services_title">Vypnout aktualizační služby Xiaomi</string>
     <string name="various_disable_update_services_unavailable">Aktualizační aplikace Xiaomi nebo její deklarované služby nebyly nalezeny.</string>
     <string name="various_disable_xiaomi_analytics_confirm">Vypnout %1$d nainstalovaných analytických nebo systémových reklamních balíčků Xiaomi? Jejich aktuální stavy aplikací se uloží pro přesné obnovení.</string>

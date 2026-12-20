@@ -25,6 +25,9 @@ internal data class LocationAutomationOptions(
     fun sameTriggers(other: LocationAutomationOptions): Boolean =
         desired == other.desired && tracksTasks == other.tracksTasks && apps == other.apps
 
+    fun allowsWrite(enable: Boolean, prefs: PrefMap): Boolean =
+        (desired == enable || (!enable && tracksTasks)) && sameTriggers(read(prefs))
+
     companion object {
         const val PREFIX = "system_locationauto_"
         const val ALLOW = "allow"

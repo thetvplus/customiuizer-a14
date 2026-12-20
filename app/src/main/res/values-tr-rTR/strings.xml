@@ -176,7 +176,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_volumebar_blur_mtk_title">MTK cihazlar için ses çubuğu bulanıklığı desteğini etkinleştirin</string>
     <string name="system_volumedialogdelay_collapsed_title">Daraltılmışken otomatik gizle</string>
     <string name="system_visualizer_title">Müzik görselleştiricisi</string>
-    <string name="system_visualizer_lockscreen_summ">Görselleştirici, kilit ekranı duvar kağıdının üstüne çizilir</string>
+    <string name="system_visualizer_lockscreen_summ">Ses spektrumunu kilit ekranı duvar kağıdının üzerinde gösterir. Etkinleştirdikten sonra sistem arayüzünü yeniden başlatın. Devre dışı bırakınca ses yakalama durur.</string>
     <string name="system_visualizer_custom_title">Özel kilit ekranında göster</string>
     <string name="system_visualizer_drawer_title">Bildirim çekmecesinde göster</string>
     <string name="system_visualizer_controller_title">Yalnızca medya denetleyicisi varsa göster</string>
@@ -484,7 +484,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_calluibright_night_start_title">Başlangıç</string>
     <string name="various_calluibright_night_end_title">Son</string>
     <string name="various_restrictapp_title">Tam kısıtlamalar</string>
-    <string name="various_restrictapp_summ">Sistem uygulamaları için pil tasarrufu ve WiFi erişimini yapılandırmaya izin verir</string>
+    <string name="various_restrictapp_summ">Sistem uygulamaları için pil tasarrufunu ve Wi-Fi erişimini ayarlamanızı sağlar. Bu seçeneği değiştirdikten sonra cihazı yeniden başlatın.</string>
     <string name="various_disableapp_title">Uygulama durumu kontrolü</string>
     <string name="various_disableapp_summ">Hemen hemen her uygulamayı bilgi sayfasından devre dışı bırakmanıza izin verir</string>
     <string name="various_securitycenter_unlock_title">Güvenlik uygulaması</string>
@@ -745,6 +745,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_statusbaricons_clock_title">Saat</string>
     <string name="various_allow_untrusted_touch_title">Güvenilmeyen dokunmaya izin ver</string>
     <string name="various_persist_batteryoptimization_settings_title">Kalıcı pil optimizasyon ayarları</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Güç tasarrufu hizmetinin pil optimizasyonu istisnalarını otomatik olarak değiştirmesini engeller. Bu seçeneği değiştirdikten sonra cihazı yeniden başlatın.</string>
     <string name="various_disable_access_devicelogs_title">Erişim cihazı günlükleri isteği iletişim kutusunu kapat</string>
     <string name="various_skip_interceptperm_title">İzin engelleme zamanlayıcısını atla</string>
     <string name="various_skip_securityscan_title">Güvenlik taramasını atla</string>
@@ -755,6 +756,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_swipe_expand_sidebar_title">Kenar çubuğunu genişletmek için kaydırmaya izin ver</string>
     <string name="system_lockscreenshortcuts_left_tapaction_title">El fenerini değiştirmek için sol kısayola uzun tıklayın</string>
     <string name="system_cc_tile_roundedrect_title">Yuvarlatılmış dikdörtgen döşeme</string>
+    <string name="system_cc_battery_percent_title">Pil yüzdesini her zaman göster</string>
+    <string name="system_cc_battery_percent_summ">Yeni denetim merkezinde pil simgesinin yanında yüzdeyi gösterir. Duo kendi ayarını kullanır. Değişiklikten sonra sistem arayüzünü yeniden başlatın.</string>
     <string name="system_cc_enable_style_switch_title">CC stili anahtarını Etkinleştirmeye zorla</string>
     <string name="system_cc_volume_showpct_title">Ses yüzdesini göster</string>
     <string name="system_cc_collapse_after_clicked_title">Dokunduktan sonra daralt</string>
@@ -791,7 +794,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_clear_update_state_confirm">Ayarlar’daki sürüm bilgisi silinsin mi? Veriler korunur. Sonraki denetimde hatırlatma geri gelebilir.</string>
     <string name="various_open_system_update">Sistem güncellemesini aç</string>
     <string name="various_open_system_update_summ">Güncelleyici açılmadan önce hizmetler kontrol edilir. Devre dışı hizmetler varsa kurtarma seçeneklerini görebilirsiniz.</string>
-    <string name="various_updater_restore_confirm">Kısıtlama kaldırılsın, hizmetler kayıtlı durumlarına döndürülsün ve kullanılabiliyorsa güncelleyici açılsın mı?</string>
+    <string name="various_updater_restore_confirm">Kısıtlama kaldırılsın ve kullanılabiliyorsa sistem güncelleyicisi açılsın mı? Elle etkinleştirdiğiniz hizmetler etkin kalır.</string>
     <string name="various_updater_repair">Güncelleme hizmetlerini onar</string>
     <string name="various_updater_repair_confirm">Önceki durum doğrulanamadı. Aşağıdaki devre dışı hizmetler sistem varsayılanlarına döndürülsün mü? Bu işlem diğer araçların kısıtlamalarını kaldırabilir. Güncelleyici verileri korunur.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Güncelleme hizmetleri zaten kullanılabilir. Yalnızca A14 içindeki eski kısıtlama kaydı silinsin mi?</string>
@@ -800,6 +803,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_reset_updater_confirm">Güncelleyici verileri ve hatırlatma kalıcı olarak silinsin mi? Devre dışı hizmetler açılmaz. İndirme veya kurulum sırasında sıfırlamayın.</string>
     <string name="various_reset_updater_requested">Sıfırlama istendi. Bitince güncelleyiciyi yeniden açın.</string>
     <string name="various_maintenance_missing">Önceki durumlar bulunamadı. Bileşenler değiştirilmedi.</string>
+    <string name="various_maintenance_upgrade_confirm">Uygulama güncellendi. İmza ve kullanıcı değişmedi. Hâlâ devre dışı olan öğeler için kayıtlı ayarlar geri yüklensin mi? Yeni öğeler değiştirilmeyecek.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">HyperOS güncelleme durumu temizlenemedi.</string>
     <string name="various_clear_update_state_success">Güncelleme hatırlatması silindi.</string>
     <string name="various_clear_update_state_summ">Yalnızca Ayarlar’daki sürüm bilgisini siler. Güncelleyiciyi sıfırlamak için ayrıca onay gerekir.</string>
@@ -813,7 +817,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_disable_update_services_bridge_unavailable">Sistem hizmeti köprüsü kullanılamıyor. Modülün etkin olduğunu doğrulayıp cihazı tamamen yeniden başlatın.</string>
     <string name="various_disable_update_services_confirm">%1$d Xiaomi güncelleyici arka plan hizmeti devre dışı bırakılsın mı? Mevcut bileşen durumları eksiksiz geri yükleme için korunacak.\n\nBu hizmetler devre dışıyken güncelleyici açılışta çökebilir. Güncellemeleri denetlemeden önce hizmetleri geri yükleyin.</string>
     <string name="various_disable_update_services_failed">Güncelleme hizmetlerindeki değişiklik doğrulanamadı.</string>
-    <string name="various_disable_update_services_summ">Yalnızca com.android.updater içinde bildirilen hizmetleri çıkarır ve seçenek kapatıldığında her hizmeti önceki durumuna geri yükler</string>
+    <string name="various_disable_update_services_summ">Yalnızca com.android.updater tarafından tanımlanan hizmetleri devre dışı bırakır. Seçenek kapatıldığında yalnızca hâlâ devre dışı olan hizmetler önceki durumuna döner.</string>
     <string name="various_disable_update_services_title">Xiaomi güncelleyici hizmetlerini devre dışı bırak</string>
     <string name="various_disable_update_services_unavailable">Xiaomi güncelleyici veya bildirdiği hizmetler bulunamadı.</string>
     <string name="various_disable_xiaomi_analytics_confirm">Yüklü %1$d Xiaomi analiz veya sistem reklam paketi devre dışı bırakılsın mı? Mevcut uygulama durumları eksiksiz geri yükleme için kaydedilecek.</string>

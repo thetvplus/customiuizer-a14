@@ -18,6 +18,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
 import android.media.audiofx.Visualizer
+import android.os.Looper
 import android.view.Choreographer
 import android.view.View
 import android.view.animation.AccelerateInterpolator
@@ -42,11 +43,15 @@ import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.io.File
 import kotlin.math.log10
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boolean) : View(context) {
+class AudioVisualizer(
+    context: Context,
+    private val currentArt: () -> Bitmap?,
+    private val controllerPlaying: () -> Boolean,
+) : View(context) {
+    @Volatile
     private var mHeight = 0
     private var mWidth = 0
     private val mDensity: Float = context.resources.displayMetrics.density
@@ -74,19 +79,17 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
         1270f, 1480f, 1720f, 2000f, 2320f, 2700f, 3135f, 3700f, 4400f, 5300f, 6400f, 7700f, 9500f,
         10500f, 12000f, 16000f
     )
-    private var maxDb = 50f
     private val maxDp = 280
-    private val mBandsNum = 31
+    private val mBandsNum = mBands.size
     private var mFftSize = 0
+    private var mSamplingRate = 0
     private val mBandBinLimits = IntArray(mBandsNum) { Int.MAX_VALUE }
     private val mBandStarts = FloatArray(mBandsNum) { Float.MAX_VALUE }
     private val mBandTargets = FloatArray(mBandsNum) { Float.MAX_VALUE }
     private val mPendingTargets = FloatArray(mBandsNum) { Float.MAX_VALUE }
     private val mFrameLock = Any()
 
-    private var isMusicPlaying = false
-    @JvmField
-    var isScreenOn = false
+    private var isScreenOn = false
     private var isOnKeyguard = false
     private var isExpandedPanel = false
     private val customLockScreen = File("/data/system/theme/lockscreen")
@@ -96,7 +99,6 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
     private var mOpaqueColor = Color.TRANSPARENT
     private var mColor = Color.TRANSPARENT
 
-    private var mArt: Bitmap? = null
     private var mProcessedArt: Bitmap? = null
 
     private val mRainbow = IntArray(mBandsNum)
@@ -167,7 +169,7 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
     }
 
     private fun startFrameScheduler() {
-        if (mFrameCallbackScheduled) return
+        if (mFrameCallbackScheduled || !mNewDataPending || detached || !mDisplaying) return
         mFrameCallbackScheduled = true
         Choreographer.getInstance().postFrameCallback(mFrameCallback)
     }
@@ -227,7 +229,7 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
                 updateColorMode()
             }
             "system_visualizer_animdur" ->
-                animDur = MainModule.mPrefs.getInt("system_visualizer_animdur", 65)
+                animDur = MainModule.mPrefs.getInt("system_visualizer_animdur", 65).coerceIn(50, 200)
             "system_visualizer_transp" -> {
                 transparency = (255f - 255f * MainModule.mPrefs.getInt("system_visualizer_transp", 40) / 100f).roundToInt()
                 setColor(mOpaqueColor)
@@ -261,7 +263,7 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
                 randomizeColorJob = null
                 updateColorMode()
             }
-            "system_visualizer_drawer", "system_visualizer_custom", "system_visualizer_controller" -> {
+            "system_visualizer", "system_visualizer_drawer", "system_visualizer_custom", "system_visualizer_controller" -> {
                 readVisibilityPreferences()
                 updatePlaying()
             }
@@ -273,7 +275,7 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
         private val ownerRef = java.lang.ref.WeakReference(owner)
 
         override fun onChange(key: String?) {
-            if (key != null && !key.startsWith("system_visualizer_")) return
+            if (key != null && key != "system_visualizer" && !key.startsWith("system_visualizer_")) return
             val owner = ownerRef.get() ?: return
             owner.viewScope.launch { owner.handlePreferenceChanged(key) }
         }
@@ -318,7 +320,7 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
     }
 
     private fun readPreferences() {
-        animDur = MainModule.mPrefs.getInt("system_visualizer_animdur", 65)
+        animDur = MainModule.mPrefs.getInt("system_visualizer_animdur", 65).coerceIn(50, 200)
         transparency = (255f - 255f * MainModule.mPrefs.getInt("system_visualizer_transp", 40) / 100f).roundToInt()
         colorMode = ColorMode.entries.getOrNull(MainModule.mPrefs.getStringAsInt("system_visualizer_color", 1)) ?: ColorMode.MATCH
         barStyle = BarStyle.entries.getOrNull(MainModule.mPrefs.getStringAsInt("system_visualizer_style", 1)) ?: BarStyle.SOLID
@@ -330,9 +332,6 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
     }
 
     private val mVisualizerListener = object : Visualizer.OnDataCaptureListener {
-        private var dbValue = 0
-        private var magnitude = 0f
-
         /** Capture-thread scratch buffer, published to [mPendingTargets] with a single lock. */
         private val scratchTargets = FloatArray(mBandsNum)
 
@@ -340,40 +339,38 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
 
         override fun onFftDataCapture(visualizer: Visualizer, fft: ByteArray, samplingRate: Int) {
             try {
-                if (detached || !mDisplaying) return
-
-                if (mFftSize != fft.size) {
-                    computeBandBinLimits(fft.size)
+                if (detached || !mDisplaying || visualizer !== mVisualizer || fft.size < 4) return
+                if (mFftSize != fft.size || mSamplingRate != samplingRate) {
+                    computeBandBinLimits(fft.size, samplingRate)
                 }
 
                 // A silent frame needs no separate pass: every bin is zero, so the band loop
                 // produces magnitude 0 and dbValue 0 on its own.
                 var band = 0
                 var i = 1
-                val maxHeight = min(0.85f * maxDp * mDensity, mHeight / 2.0f)
-
-                while (band < mBandsNum && i < mFftSize / 2) {
-                    magnitude = AudioFftBands.peakPower(fft, i, mBandBinLimits[band])
-                    i = maxOf(i, mBandBinLimits[band])
-
-                    dbValue = if (magnitude > 0) (10 * log10(magnitude)).toInt() else 0
-                    maxDb = max(maxDb, dbValue.toFloat())
-                    scratchTargets[band] = mFFTPoints[band * 4 + 1] - maxHeight * dbValue / maxDb
-
+                val height = mHeight
+                val maxHeight = min(0.85f * maxDp * mDensity, height / 2.0f)
+                while (band < mBandsNum) {
+                    val end = mBandBinLimits[band]
+                    val magnitude = if (i < end) AudioFftBands.peakPower(fft, i, end) else 0f
+                    i = end
+                    val dbValue = if (magnitude > 0) (10 * log10(magnitude)).toInt() else 0
+                    // Two signed bytes peak at 32768, below the original 50 dB scale.
+                    scratchTargets[band] = height - maxHeight * dbValue / 50f
                     band++
                 }
 
-                if (band > 0) {
-                    synchronized(mFrameLock) {
-                        System.arraycopy(scratchTargets, 0, mPendingTargets, 0, band)
-                        mNewDataPending = true
-                    }
+                synchronized(mFrameLock) {
+                    if (visualizer !== mVisualizer || height != mHeight || !mDisplaying ||
+                        scratchTargets.contentEquals(mPendingTargets)) return
+                    System.arraycopy(scratchTargets, 0, mPendingTargets, 0, band)
+                    if (mNewDataPending) return
+                    mNewDataPending = true
                 }
 
-                // Make sure the frame scheduler is running. Choreographer must be used
-                // from the main thread, so post to the view's handler.
                 if (!mFrameCallbackScheduled) {
-                    post { startFrameScheduler() }
+                    if (Looper.myLooper() === Looper.getMainLooper()) startFrameScheduler()
+                    else post { startFrameScheduler() }
                 }
             } catch (t: Throwable) {
                 XposedHelpers.log(t)
@@ -381,15 +378,14 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
         }
     }
 
-    private fun computeBandBinLimits(fftSize: Int) {
+    private fun computeBandBinLimits(fftSize: Int, samplingRate: Int) {
         mFftSize = fftSize
+        mSamplingRate = samplingRate
         val half = fftSize / 2
+        val hz = if (samplingRate > 0) samplingRate / 1000f else 44_100f
         for (band in 0 until mBandsNum) {
-            // FFT data contains fftSize/2 complex bins, so bin limits must be computed
-            // against the usable half. +1 converts the inclusive frequency bound to the
-            // exclusive bin index used by the inner while loop, matching the original <= logic.
-            val limit = ((mBands[band] * half / 22050f).toInt() + 1).coerceAtMost(half)
-            mBandBinLimits[band] = if (limit > 0) limit else 1
+            // The capture reports milli-Hz. Keep the upper bound inclusive, excluding Nyquist.
+            mBandBinLimits[band] = ((mBands[band] * fftSize / hz).toInt() + 1).coerceIn(1, half)
         }
     }
 
@@ -428,17 +424,17 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
         }
     }
 
-    fun setBitmap() {
+    internal fun updateMusicArt() {
         try {
             if (detached || !mDisplaying || colorMode != ColorMode.MATCH) return
-            if (mProcessedArt === mArt && mArt != null) return
+            val art = ModuleHelper.guarded<Bitmap?>(null) { currentArt() }?.takeUnless { it.isRecycled }
+            if (art != null && mProcessedArt === art) return
             cancelPaletteGeneration()
-            mProcessedArt = mArt
-            val art = mProcessedArt
             if (art != null) {
+                mProcessedArt = art
                 paletteGenerationJob = viewScope.launch {
                     val palette = withContext(Dispatchers.Default) { Palette.from(art).generate() }
-                    if (!isActive || detached || !mDisplaying || colorMode != ColorMode.MATCH || mArt !== art) return@launch
+                    if (!isActive || detached || !mDisplaying || colorMode != ColorMode.MATCH || mProcessedArt !== art) return@launch
                     onPaletteGenerated(palette)
                 }
             } else {
@@ -488,16 +484,16 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
     }
 
     private fun updateColorMode() {
-        if (colorMode != ColorMode.DYNAMIC || !isMusicPlaying || !mDisplaying || detached) {
+        if (colorMode != ColorMode.DYNAMIC || !mDisplaying || detached) {
             randomizeColorJob?.cancel()
             randomizeColorJob = null
         }
-        if (colorMode != ColorMode.MATCH || !isMusicPlaying || !mDisplaying || detached) {
+        if (colorMode != ColorMode.MATCH || !mDisplaying || detached) {
             cancelPaletteGeneration()
         }
-        if (!isMusicPlaying || !mDisplaying || detached) return
+        if (!mDisplaying || detached) return
         when (colorMode) {
-            ColorMode.MATCH -> setBitmap()
+            ColorMode.MATCH -> updateMusicArt()
             ColorMode.DYNAMIC -> if (randomizeColorJob?.isActive != true) {
                 randomizeColorJob = viewScope.launch { runRandomizeColor() }
             }
@@ -599,7 +595,6 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
         randomizeColorJob?.cancel()
         randomizeColorJob = null
         cancelPaletteGeneration()
-        mArt = null
         val callback = onDisposed
         onDisposed = null
         callback?.invoke(this)
@@ -617,13 +612,9 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
 
         for (i in 0 until mBandsNum) {
             mFFTPoints[i * 4] = i * barUnit + (barWidth / 2)
-            mFFTPoints[i * 4 + 1] = h.toFloat()
             mFFTPoints[i * 4 + 2] = mFFTPoints[i * 4]
-            mFFTPoints[i * 4 + 3] = h.toFloat()
-            mBandStarts[i] = h.toFloat()
-            mBandTargets[i] = h.toFloat()
-            mPendingTargets[i] = h.toFloat()
         }
+        resetBandsToBaseline()
     }
 
     override fun hasOverlappingRendering(): Boolean = mDisplaying
@@ -684,6 +675,7 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
     }
 
     private suspend fun linkVisualizer(generation: Long) = withContext(Dispatchers.IO) {
+        if (detached || !mDisplaying || generation != visualizerGeneration) return@withContext
         val candidate = createAndEnableVisualizer(resolveMediaAudioSessionIds()) ?: return@withContext
 
         withContext(NonCancellable) {
@@ -725,10 +717,10 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
                 }
                 if (usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME) {
                     val sessionId = getConfigSessionId(config)
-                    if (sessionId > 0) result.add(sessionId)
+                    if (sessionId > 0 && sessionId !in result) result.add(sessionId)
                 }
             }
-            if (result.isEmpty()) result.add(0)
+            result.add(0)
             return result
         } catch (t: Throwable) {
             XposedHelpers.log("AudioVisualizer", t)
@@ -737,18 +729,15 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
     }
 
     private fun createAndEnableVisualizer(sessionIds: List<Int>): Visualizer? {
-        val sessionsToTry = sessionIds.toMutableList()
-        if (!sessionsToTry.contains(0)) sessionsToTry.add(0)
-
-        for (session in sessionsToTry) {
+        for (session in sessionIds) {
             var visualizer: Visualizer? = null
             try {
                 visualizer = Visualizer(session)
                 visualizer.enabled = false
                 visualizer.captureSize = Visualizer.getCaptureSizeRange()[1]
                 visualizer.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
-                visualizer.setDataCaptureListener(mVisualizerListener, Visualizer.getMaxCaptureRate(), false, true)
-                visualizer.enabled = true
+                check(visualizer.setDataCaptureListener(mVisualizerListener, Visualizer.getMaxCaptureRate(), false, true) == Visualizer.SUCCESS)
+                check(visualizer.setEnabled(true) == Visualizer.SUCCESS)
                 return visualizer
             } catch (t: Throwable) {
                 FatalErrors.rethrowIfFatal(t)
@@ -779,10 +768,13 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
 
     private fun resetBandsToBaseline() {
         val baseline = mHeight.toFloat()
+        synchronized(mFrameLock) {
+            mPendingTargets.fill(baseline)
+            mNewDataPending = false
+        }
         for (i in 0 until mBandsNum) {
             mBandStarts[i] = baseline
             mBandTargets[i] = baseline
-            mPendingTargets[i] = baseline
             mFFTPoints[i * 4 + 1] = baseline
             mFFTPoints[i * 4 + 3] = baseline
         }
@@ -810,21 +802,18 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
         }
     }
 
-    fun updateViewState(isPlaying: Boolean, isKeyguard: Boolean, isExpanded: Boolean) {
-        isMusicPlaying = isPlaying
+    fun updateViewState(isOn: Boolean, isKeyguard: Boolean, isExpanded: Boolean) {
+        if (isScreenOn == isOn && isOnKeyguard == isKeyguard && isExpandedPanel == isExpanded) return
+        isScreenOn = isOn
         isOnKeyguard = isKeyguard
         isExpandedPanel = isExpanded
         updatePlaying()
     }
 
-    fun updateScreenOn(isOn: Boolean) {
-        isScreenOn = isOn
+    fun onMediaChanged() {
+        val wasDisplaying = mDisplaying
         updatePlaying()
-    }
-
-    fun updateMusicArt(art: Bitmap?) {
-        mArt = art
-        updateColorMode()
+        if (wasDisplaying && mDisplaying) updateMusicArt()
     }
 
     private fun readVisibilityPreferences() {
@@ -835,9 +824,11 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
     }
 
     private fun updatePlaying() {
-        setPlaying(isScreenOn && isMusicPlaying &&
+        setPlaying(isScreenOn && !detached && MainModule.mPrefs.getBoolean("system_visualizer") && ModuleHelper.guarded(false) {
             (if (isOnKeyguard) showOnCustom || !customLockScreen.exists() else showInDrawer && isExpandedPanel) &&
-            (!showWithControllerOnly || controllerPlaying()))
+                context.getSystemService(AudioManager::class.java)?.isMusicActive == true &&
+                (!showWithControllerOnly || controllerPlaying())
+        })
     }
 
     private fun checkStateChanged() {
@@ -847,7 +838,6 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
             if (!mDisplaying) {
                 val generation = ++visualizerGeneration
                 mDisplaying = true
-                startFrameScheduler()
                 resetBandsToBaseline()
                 viewScope.launch { linkVisualizer(generation) }
                 updateColorMode()
@@ -857,6 +847,8 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
             if (mDisplaying) {
                 mDisplaying = false
                 stopFrameScheduler()
+                mVisualizerColorAnimator?.takeIf { it.isStarted }?.end()
+                mVisualizerGlowColorAnimator?.takeIf { it.isStarted }?.end()
                 randomizeColorJob?.cancel()
                 randomizeColorJob = null
                 cancelPaletteGeneration()
@@ -866,7 +858,7 @@ class AudioVisualizer(context: Context, private val controllerPlaying: () -> Boo
                     mVisualizer = null
                     current
                 }
-                viewScope.launch { releaseVisualizer(visualizer) }
+                if (visualizer != null) viewScope.launch { releaseVisualizer(visualizer) }
                 animate().alpha(0.0f).withEndAction(null).setDuration((600 * animDur / 65f).roundToInt().toLong())
             }
         }

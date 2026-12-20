@@ -225,7 +225,7 @@
     <string name="system_volume_mode_button_colors_summ">自定义音量面板底部两个快捷按钮的背景色和图标色。修改颜色后需重启系统界面。</string>
     <string name="system_volumedialogdelay_collapsed_title">折叠时自动隐藏</string>
     <string name="system_visualizer_title">音乐可视化</string>
-    <string name="system_visualizer_lockscreen_summ">锁屏壁纸上层绘制可视化</string>
+    <string name="system_visualizer_lockscreen_summ">在锁屏壁纸上显示音频频谱。开启后请重启系统界面，关闭后停止采集。</string>
     <string name="system_visualizer_custom_title">在自定义锁屏上显示</string>
     <string name="system_visualizer_drawer_title">在通知中心显示</string>
     <string name="system_visualizer_controller_title">仅媒体控制器存在时显示</string>
@@ -575,7 +575,7 @@
     <string name="various_disableapp_title">应用状态控制</string>
     <string name="various_disableapp_summ">允许从应用信息页面禁用任何应用</string>
     <string name="various_disable_update_services_title">停用小米系统更新服务</string>
-    <string name="various_disable_update_services_summ">仅提取 com.android.updater 声明的服务；关闭时逐项恢复原组件状态</string>
+    <string name="various_disable_update_services_summ">仅停用 com.android.updater 声明的服务。关闭时只还原仍处于停用状态的服务。</string>
     <string name="various_disable_update_services_confirm">停用 %1$d 个小米系统更新后台服务？当前组件状态会保存，以便精确恢复。\n\n服务停用期间，打开系统更新可能闪退。检查更新前请先恢复服务。</string>
     <string name="various_disable_update_services_unavailable">未找到小米系统更新或其声明的服务。</string>
     <string name="various_disable_update_services_bridge_unavailable">系统服务桥未运行，请确认模块已启用并完整重启设备。</string>
@@ -811,7 +811,7 @@
     <string name="launcher_pinch_title">双指捏合</string>
     <string name="launcher_spread_title">双指展开</string>
     <string name="various_restrictapp_title">全限制</string>
-    <string name="various_restrictapp_summ">允许为系统应用配置省电策略和Wi-Fi接入</string>
+    <string name="various_restrictapp_summ">允许为系统应用配置省电策略和 Wi-Fi 访问权限。修改此开关后请重启设备。</string>
     <string name="launcher_horizwidgetmargin_title">小部件水平间距</string>
     <string name="various_hiddenfeatures_title">隐藏特性</string>
     <string name="various_hiddenfeatures_not_found">该设备不支持</string>
@@ -888,6 +888,7 @@
     <string name="restart_target_not_running">目标进程未运行</string>
     <string name="various_allow_untrusted_touch_title">允许不受信任的触摸操作</string>
     <string name="various_persist_batteryoptimization_settings_title">将电池优化设置持久化</string>
+    <string name="various_persist_batteryoptimization_settings_summ">阻止省电服务自动更改电池优化白名单。修改此开关后请重启设备。</string>
     <string name="various_disable_defraud_apps_detect_title">扫描时禁止应用远程检测</string>
     <string name="various_disable_access_devicelogs_title">关闭访问设备日志确认</string>
     <string name="various_skip_interceptperm_title">跳过开启特殊权限的倒计时</string>
@@ -911,6 +912,8 @@
     <string name="system_cc_hide_edit_title">隐藏编辑按钮</string>
     <string name="system_cc_hide_profile_monitoring_title">隐藏安全提示</string>
     <string name="system_cc_btandtorch_ascard_title">蓝牙和手电筒以大磁贴显示</string>
+    <string name="system_cc_battery_percent_title">始终显示电量百分比</string>
+    <string name="system_cc_battery_percent_summ">在新版控制中心的电池图标旁显示电量。Duo 使用自身设置。更改后重启系统界面。</string>
     <string name="system_cc_enable_style_switch_title">强制开启控制中心样式切换</string>
     <string name="system_cc_volume_showpct_title">显示声音百分比</string>
     <string name="system_cc_switch_ccandnotification_title">对调控制中心与通知中心</string>
@@ -930,7 +933,7 @@
     <string name="various_clear_update_state_success">已清除更新提醒。</string>
     <string name="various_open_system_update">打开系统更新</string>
     <string name="various_open_system_update_summ">先检查服务状态，再打开更新程序。发现停用的服务时，可查看恢复选项</string>
-    <string name="various_updater_restore_confirm">关闭“停用小米系统更新服务”，按记录逐项还原后打开系统更新？原先已停用的服务将保持停用。</string>
+    <string name="various_updater_restore_confirm">解除停用限制并在服务可用后打开系统更新？已手动启用的服务会保持启用。</string>
     <string name="various_updater_repair">修复更新服务</string>
     <string name="various_updater_repair_confirm">无法确认原状态。将以下已停用的服务恢复为系统默认？这可能撤销其他工具的停用设置。更新程序数据会保留。\n\n%1$s</string>
     <string name="various_updater_forget_confirm">更新服务已可用。仅清除米客中失效的停用记录？</string>
@@ -939,6 +942,7 @@
     <string name="various_reset_updater_confirm">永久清除更新程序数据和更新提醒？此操作无法撤销，也不会启用已停用的服务。下载或安装期间请勿重置。</string>
     <string name="various_reset_updater_requested">已请求重置，完成后请重新打开系统更新。</string>
     <string name="various_maintenance_missing">找不到可用的原状态记录，未更改组件。</string>
+    <string name="various_maintenance_upgrade_confirm">应用已更新，签名和用户未变。要按原记录恢复仍被停用的项目吗？不会改动新增项目。\n\n%1$s</string>
     <string name="various_clear_update_state_failed">无法清除澎湃 OS 更新状态。</string>
     <string name="various_disable_miui_daemon_title">强制停用系统质量服务</string>
     <string name="various_disable_miui_daemon_summ">停用常驻的 com.miui.daemon；可能失去诊断、性能调优、故障救援与质量上报功能</string>

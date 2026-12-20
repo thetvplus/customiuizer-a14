@@ -107,6 +107,8 @@ class SystemUIToastPresentationTest {
     private var foreheadHeightDp = 48
     private val base: Context get() = RuntimeEnvironment.getApplication()
     private val nativeContext get() = object : ContextWrapper(base) {
+        // This fixture overrides just the native dimensions without adding fake resources to the app.
+        @Suppress("DEPRECATION")
         private val nativeResources = object : Resources(base.assets, base.resources.displayMetrics, base.resources.configuration) {
             override fun getIdentifier(name: String, type: String?, pkg: String?): Int = when (name) {
                 "strong_toast_width" -> WIDTH
@@ -126,7 +128,8 @@ class SystemUIToastPresentationTest {
                 if (method.name != "getCurrentWindowMetrics") error(method.name)
                 WindowMetrics(Rect(0, 0, 1080, 2400), WindowInsets.Builder()
                     .setInsetsIgnoringVisibility(WindowInsets.Type.statusBars(),
-                        Insets.of(0, (foreheadHeightDp * nativeResources.displayMetrics.density).toInt(), 0, 0)).build())
+                        Insets.of(0, (foreheadHeightDp * nativeResources.displayMetrics.density).toInt(), 0, 0)).build(),
+                    nativeResources.displayMetrics.density)
             } as WindowManager
         }
     }
@@ -147,7 +150,7 @@ class SystemUIToastPresentationTest {
     @Test
     fun positionUsesTheSafeBottomAndPreservesHorizontalAndWindowBehavior() {
         val metrics = WindowMetrics(Rect(0, 0, 1080, 2400), WindowInsets.Builder()
-            .setInsets(WindowInsets.Type.systemBars(), Insets.of(0, 80, 0, 100)).build())
+            .setInsets(WindowInsets.Type.systemBars(), Insets.of(0, 80, 0, 100)).build(), base.resources.displayMetrics.density)
         val manager = Proxy.newProxyInstance(WindowManager::class.java.classLoader,
             arrayOf(WindowManager::class.java)) { _, method, _ ->
             if (method.name == "getCurrentWindowMetrics") metrics else error(method.name)
@@ -221,7 +224,8 @@ class SystemUIToastPresentationTest {
                 if (method.name != "getCurrentWindowMetrics") error(method.name)
                 WindowMetrics(display, WindowInsets.Builder()
                     .setInsetsIgnoringVisibility(WindowInsets.Type.statusBars(), Insets.of(0, top, 0, 0))
-                    .setInsetsIgnoringVisibility(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, bottom)).build())
+                    .setInsetsIgnoringVisibility(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, bottom)).build(),
+                    base.resources.displayMetrics.density)
             } as WindowManager
             val context = object : ContextWrapper(base) {
                 override fun getSystemService(name: String): Any? =
@@ -264,7 +268,7 @@ class SystemUIToastPresentationTest {
             .setVisible(WindowInsets.Type.systemBars(), false).build()
         val manager = Proxy.newProxyInstance(WindowManager::class.java.classLoader,
             arrayOf(WindowManager::class.java)) { _, method, _ ->
-            if (method.name == "getCurrentWindowMetrics") WindowMetrics(display, insets) else error(method.name)
+            if (method.name == "getCurrentWindowMetrics") WindowMetrics(display, insets, base.resources.displayMetrics.density) else error(method.name)
         } as WindowManager
         val context = object : ContextWrapper(base) {
             override fun getSystemService(name: String): Any? =

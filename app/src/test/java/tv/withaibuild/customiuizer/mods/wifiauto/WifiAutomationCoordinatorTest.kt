@@ -17,6 +17,7 @@ class WifiAutomationCoordinatorTest {
         var starts = 0; var stops = 0; var vpnReads = 0; var vpnInterfaces = 0
         var busy = false; var fail = false; var nativeDndRinger = false
         var duringWrite: ((Property) -> Unit)? = null
+        var afterStart: (() -> Unit)? = null
         var target = Target("system", "profile")
         override fun read(property: Property): Int? { reads.add(property); return values[property] }
         override fun write(property: Property, value: Int): Int? {
@@ -31,8 +32,10 @@ class WifiAutomationCoordinatorTest {
         override fun vpnBusy() = busy
         override fun vpnTarget() = target
         override fun snapshot(): Snapshot { vpnReads++; return state }
-        override fun start(target: Target): Boolean {
-            starts++; state = Snapshot(true, session = Session(target, Any())); return true
+        override fun start(target: Target): Snapshot {
+            starts++
+            state = Snapshot(true, session = Session(target, Any()))
+            return state.also { afterStart?.invoke() }
         }
         override fun stop(expected: Session): Boolean {
             stops++
@@ -105,6 +108,41 @@ class WifiAutomationCoordinatorTest {
         assertEquals(listOf(Property.DND to 2), b.writes)
         assertEquals(1, b.values[Property.DND])
     }
+
+    @Test fun manualOverrideStopsReadsUntilAllMatchingNetworksAreLeft() {
+        val b = Backend()
+        val c = WifiAutomationCoordinator(b)
+        c.network(home, true)
+        b.values[Property.DND] = 1
+        c.statesChanged(true)
+        b.reads.clear()
+        repeat(10) { c.statesChanged(true) }
+        c.network(home.copy(id = "office", dnd = 4, rotation = 1), true)
+        c.network(null, true)
+        assertFalse(Property.DND in b.reads)
+        assertEquals(listOf(2, 1, 0), b.writes.map { it.second })
+        c.network(home, true)
+        assertEquals(2, b.values[Property.DND])
+    }
+
+    @Test fun propertyNotificationsCannotStartVpnOrRecheckAnUnrelatedNetwork() {
+        val b = Backend().apply { state = Snapshot(false) }
+        val c = WifiAutomationCoordinator(b)
+        c.network(home.copy(dnd = -1, rotation = 1, vpn = 1), true)
+        assertFalse(c.watchesAudio)
+        assertTrue(c.watchesRotation)
+        val reads = b.vpnReads
+        b.state = Snapshot(true)
+        b.values[Property.ROTATION] = 0
+        c.statesChanged(true, propertiesOnly = true)
+        assertFalse(c.watchesRotation)
+        assertEquals(reads, b.vpnReads)
+        assertEquals(0, b.starts)
+        c.statesChanged(true)
+        assertEquals(1, b.starts)
+        c.network(null, true)
+        assertFalse(c.watchesAudio || c.watchesRotation)
+    }
     @Test fun alreadyMatchingStateIsObservedButNeverClaimedForRestore() {
         val b = Backend().apply { values[Property.DND] = 2 }; val c = WifiAutomationCoordinator(b)
         c.network(home, true)
@@ -136,6 +174,19 @@ class WifiAutomationCoordinatorTest {
         val broken = Backend().apply { fail = true }; val other = WifiAutomationCoordinator(broken)
         other.network(home, true); repeat(50) { other.sync() }; other.network(null, true)
         assertEquals(1, broken.writes.size)
+    }
+
+    @Test fun permissionRefreshOnTheSameNetworkPreservesOtherManualOverrides() {
+        val b = Backend().apply { values[Property.DND] = null }
+        val c = WifiAutomationCoordinator(b)
+        val rule = home.copy(rotation = 1)
+        c.network(rule, true)
+        b.values[Property.ROTATION] = 0
+        b.values[Property.DND] = 1
+        c.network(null, false)
+        c.statesChanged(false)
+        c.network(rule, true)
+        assertEquals(listOf(Property.ROTATION to 1, Property.DND to 2), b.writes)
     }
     @Test fun rebootStartsFreshAndNeverUsesThePreviousProcessSnapshot() {
         val b = Backend(); WifiAutomationCoordinator(b).network(home, true)
@@ -270,10 +321,81 @@ class WifiAutomationCoordinatorTest {
         c.network(null, true)
         assertEquals(1, b.starts); assertEquals(1, b.stops)
     }
+
+    @Test fun changingVpnTargetCannotOrphanTheWifiConnectionOnDisable() {
+        for (replacement in listOf(Target("system", "other"), Target("app", "client"), Target("system", ""))) {
+            val b = Backend()
+            val c = WifiAutomationCoordinator(b)
+            c.network(home.copy(vpn = 1), true)
+            b.target = replacement
+            c.statesChanged(true)
+            c.statesChanged(true)
+            c.close(true)
+            assertNull(b.state.session)
+            assertEquals(1, b.starts)
+            assertEquals(1, b.stops)
+        }
+    }
+
+    @Test fun targetEditAndDisableRespectAManualReconnectToTheSameProfile() {
+        val b = Backend()
+        val c = WifiAutomationCoordinator(b)
+        c.network(home.copy(vpn = 1), true)
+        val manual = Session(b.target, Any())
+        b.state = Snapshot(true, session = manual)
+        b.target = Target("system", "other")
+        c.statesChanged(true)
+        c.close(true)
+        assertSame(manual, b.state.session)
+        assertEquals(0, b.stops)
+    }
+
+    @Test fun reconnectImmediatelyAfterSystemStartCannotBeClaimedOnTheNextRead() {
+        val b = Backend()
+        val manual = Session(b.target, Any())
+        b.afterStart = { b.state = Snapshot(true, session = manual) }
+        val c = WifiAutomationCoordinator(b)
+        c.network(home.copy(vpn = 1), true)
+        c.close(true)
+        assertSame(manual, b.state.session)
+        assertEquals(0, b.stops)
+    }
+
+    @Test fun failedWifiRunnerIsReleasedOnceWithoutReconnectingOnSettingChanges() {
+        val b = Backend()
+        val c = WifiAutomationCoordinator(b)
+        val scene = home.copy(vpn = 1)
+        c.network(scene, true)
+        b.state = b.state.copy(connection = Connection.FAILED)
+        c.network(scene, true, vpnChanged = true)
+        c.statesChanged(true)
+        assertNull(b.state.session)
+        repeat(3) { c.statesChanged(true) }
+        c.network(null, true)
+        assertEquals(1, b.starts)
+        assertEquals(1, b.stops)
+        c.network(scene, true)
+        assertEquals(2, b.starts)
+    }
     @Test fun vpnOffRestoresOnlyItsVerifiedOriginalSystemProfile() {
         val b = Backend().apply { state = Snapshot(true, session = Session(target, Any())) }; val c = WifiAutomationCoordinator(b)
         c.network(home.copy(vpn = 0), true); c.network(null, true)
         assertEquals(1, b.starts); assertEquals(1, b.stops)
+    }
+
+    @Test fun leavingAReplacementProfileRestoresTheOneTurnedOffOnEntry() {
+        val b = Backend()
+        val original = b.target
+        b.state = Snapshot(true, session = Session(original, Any()))
+        val c = WifiAutomationCoordinator(b)
+        c.network(home.copy(vpn = 0), true)
+        b.target = Target("system", "other")
+        c.network(home.copy(id = "office", vpn = 1), true)
+        assertEquals(b.target, b.state.session?.target)
+        c.close(true)
+        assertEquals(original, b.state.session?.target)
+        assertEquals(2, b.stops)
+        assertEquals(2, b.starts)
     }
     @Test fun manualReplacementProtectedVpnAndApplicationAutomationAreUntouched() {
         for (mode in 0..2) {

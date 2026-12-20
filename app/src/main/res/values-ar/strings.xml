@@ -208,7 +208,7 @@
     <string name="system_volume_hide_dnd_shortcut_title">إخفاء DND اختصار</string>
     <string name="system_volumedialogdelay_collapsed_title">الإخفاء التلقائي: انهار</string>
     <string name="system_visualizer_title">مصوّر الموسيقى</string>
-    <string name="system_visualizer_lockscreen_summ">المصوّر هو يعمل أعلى من قفل شاشة جدار ورق</string>
+    <string name="system_visualizer_lockscreen_summ">اعرض طيف الصوت فوق خلفية شاشة القفل. أعد تشغيل واجهة النظام بعد التفعيل. يتوقف الالتقاط عند التعطيل.</string>
     <string name="system_visualizer_custom_title">اعرض على شاشة القفل المخصصة</string>
     <string name="system_visualizer_drawer_title">أظهر في درج الإخطار</string>
     <string name="system_visualizer_controller_title">أظهر فقط إذا كان متحكم الوسائط موجوداً</string>
@@ -570,14 +570,14 @@
     <string name="various_calluibright_night_start_title">ابدأ</string>
     <string name="various_calluibright_night_end_title">النهاية</string>
     <string name="various_restrictapp_title">القيود الكاملة</string>
-    <string name="various_restrictapp_summ">يسمح بإعداد حافظة البطارية والوصول إلى Wi-Fi لتطبيقات النظام</string>
+    <string name="various_restrictapp_summ">اضبط توفير البطارية والوصول إلى شبكة Wi-Fi لتطبيقات النظام. أعد تشغيل الجهاز بعد تغيير هذا الخيار.</string>
     <string name="various_native_clear_data_title">عرض «محو جميع البيانات» بدلاً من «إدارة المساحة»</string>
     <string name="various_native_clear_data_summ">استخدام تأكيد النظام في معلومات التطبيق ومساحة التخزين عند السماح بمحو البيانات. تفعيل الخيار لا يحذف أي بيانات. أعد تشغيل تطبيق الأمان بعد التغيير.</string>
     <string name="various_hide_report_ondetails_title">إخفاء تقرير زر يعمل تطبيق تفاصيل</string>
     <string name="various_disableapp_title">مراقبة الولاية</string>
     <string name="various_disableapp_summ">يسمح بتعطيل أي تطبيق تقريباً من صفحة معلوماته</string>
     <string name="various_disable_update_services_title">عطّل خدمات تحديث Xiaomi</string>
-    <string name="various_disable_update_services_summ">يعطّل الخدمات المعلنة فقط في com.android.updater، ويعيد كل خدمة إلى حالتها السابقة عند إيقاف الخيار.</string>
+    <string name="various_disable_update_services_summ">يعطّل فقط الخدمات المعلنة في com.android.updater. عند إيقاف الخيار، تُستعاد الحالة السابقة للخدمات التي ما زالت معطّلة فقط.</string>
     <string name="various_disable_update_services_confirm">هل تريد تعطيل %1$d من خدمات أداة تحديث Xiaomi التي تعمل في الخلفية؟ ستُحفظ حالاتها الحالية لاستعادتها كما كانت.\n\nقد يتعطل تطبيق التحديث عند فتحه أثناء تعطيل هذه الخدمات. استعد الخدمات قبل البحث عن تحديثات.</string>
     <string name="various_disable_update_services_unavailable">لم يتم العثور على أداة تحديث Xiaomi أو خدماتها المعلنة.</string>
     <string name="various_disable_update_services_bridge_unavailable">جسر خدمة النظام غير متاح. تأكّد من تفعيل الوحدة، ثم أعد تشغيل الجهاز بالكامل.</string>
@@ -875,6 +875,7 @@
     <string name="system_statusbaricons_clock_title">الساعة</string>
     <string name="various_allow_untrusted_touch_title">السماح بأحداث اللمس غير الموثوقة</string>
     <string name="various_persist_batteryoptimization_settings_title">ثبات إعدادات تحسين البطاريات</string>
+    <string name="various_persist_batteryoptimization_settings_summ">امنع خدمة توفير الطاقة من تغيير استثناءات تحسين البطارية تلقائيًا. أعد تشغيل الجهاز بعد تغيير هذا الخيار.</string>
     <string name="various_disable_defraud_apps_detect_title">عطّل تطبيقات الغشّ</string>
     <string name="various_disable_access_devicelogs_title">افصل سجلات أجهزة الدخول المطلوبة حوار</string>
     <string name="various_skip_interceptperm_title">تخطّي ترخيص اعتراض الوقت</string>
@@ -898,6 +899,8 @@
     <string name="system_cc_hide_edit_title">إخفاء حرّر زر</string>
     <string name="system_cc_hide_profile_monitoring_title">إخفاء نصائح الأمن</string>
     <string name="system_cc_btandtorch_ascard_title">عرض الBluetooth و البلاط المصباح الضوئي كبطاقات</string>
+    <string name="system_cc_battery_percent_title">إظهار نسبة البطارية دائمًا</string>
+    <string name="system_cc_battery_percent_summ">تظهر النسبة بجوار رمز البطارية في مركز التحكم الجديد. يستخدم Duo إعداداته الخاصة. أعد تشغيل واجهة النظام بعد التغيير.</string>
     <string name="system_cc_enable_style_switch_title">قوة مكّن نمط CC</string>
     <string name="system_cc_volume_showpct_title">إظهار النسبة المئوية لمستوى الصوت</string>
     <string name="system_cc_collapse_after_clicked_title">اصطدم بعد اللمس</string>
@@ -921,7 +924,7 @@
     <string name="various_clear_update_state_success">تم حذف تذكير التحديث.</string>
     <string name="various_open_system_update">فتح تحديث النظام</string>
     <string name="various_open_system_update_summ">يتم فحص الخدمات قبل فتح تطبيق التحديث. إذا كانت هناك خدمة معطلة، يمكنك عرض خيارات الاستعادة.</string>
-    <string name="various_updater_restore_confirm">هل تريد إزالة التقييد واستعادة حالات الخدمات المحفوظة وفتح تطبيق التحديث إذا كان متاحًا؟</string>
+    <string name="various_updater_restore_confirm">هل تريد رفع التقييد وفتح تطبيق التحديث إذا كان جاهزًا؟ ستظل الخدمات التي فعّلتها يدويًا مفعّلة.</string>
     <string name="various_updater_repair">إصلاح خدمات التحديث</string>
     <string name="various_updater_repair_confirm">تعذر التحقق من الحالة الأصلية. هل تريد إعادة الخدمات المعطلة أدناه إلى إعدادات النظام الافتراضية؟ قد يؤدي ذلك إلى إلغاء قيود فرضتها أدوات أخرى. سيتم الاحتفاظ ببيانات تطبيق التحديث.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">خدمات التحديث متاحة بالفعل. هل تريد حذف سجل التعطيل القديم في A14 فقط؟</string>
@@ -930,6 +933,7 @@
     <string name="various_reset_updater_confirm">هل تريد حذف بيانات المحدّث والتذكير نهائيًا؟ لن يتم تفعيل الخدمات المعطلة. تجنب إعادة الضبط أثناء التنزيل أو التثبيت.</string>
     <string name="various_reset_updater_requested">تم طلب إعادة الضبط. افتح المحدّث مجددًا بعد الانتهاء.</string>
     <string name="various_maintenance_missing">الحالات الأصلية غير متوفرة. لم تتغير المكونات.</string>
+    <string name="various_maintenance_upgrade_confirm">تم تحديث التطبيق ولم يتغيّر التوقيع أو المستخدم. هل تريد استعادة الإعدادات المحفوظة للعناصر التي ما زالت معطّلة؟ لن تتغيّر العناصر المضافة حديثًا.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">تعذّر مسح حالة تحديث HyperOS</string>
     <string name="various_disable_miui_daemon_title">دائرة جودة النظم المعاقة للقوة</string>
     <string name="various_disable_miui_daemon_summ">يعطّل تطبيق النظام الدائم com.miui.daemon. قد يؤدي ذلك إلى إيقاف وظائف التشخيص وضبط الأداء والاسترداد وإعداد تقارير الجودة.</string>

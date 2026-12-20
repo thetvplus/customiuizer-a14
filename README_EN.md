@@ -33,12 +33,12 @@ Enable one CustoMIUIzer module per device. Feature-specific prerequisites and re
 - Find settings declarations in [app/settings](app/settings) and host-process routing and hook installation in the [architecture guide](ARCHITECTURE.md#入口与进程路由).
 - Find feature references in the [documentation index](docs/README.md) and device coverage and outstanding checks in the [roadmap](docs/maintenance/A14_REFINEMENT_ROADMAP.md#待实机验收).
 
-Release names use the year, month and monthly sequence. The source version is `r2612.7` (versionCode 706), with application ID `tv.withaibuild.customiuizer.r14`. See the [release record](docs/RELEASE.md#当前正式版本) for the published APK and its source identity.
+Release names use the year, month and monthly sequence. The source version is `r2612.8` (versionCode 707), with application ID `tv.withaibuild.customiuizer.r14`. See the [release record](docs/RELEASE.md#当前正式版本) for the published APK and its source identity.
 
 ## Support and License
 
-Support continued maintenance through the code below or [online donations](https://paypal.me/Jinjitv).
+Support development and maintenance via [WeChat](app/src/main/res/drawable-nodpi/wechat_donation_code.webp) or [PayPal](https://paypal.me/Jinjitv). Select the code to view or save the full-size image.
 
-<img src="app/src/main/res/drawable-nodpi/wechat_donation_code.webp" alt="Project donation code" width="320">
+<img src="app/src/main/res/drawable-nodpi/wechat_donation_code.webp" alt="WeChat donation code" width="320">
 
 Distributed under GPL-3.0. The project derives from Mikanoshi's CustoMIUIzer and draws on MonwF's Android 14 work. [License](LICENSE) · [Mikanoshi/CustoMIUIzer](https://code.highspec.ru/Mikanoshi/CustoMIUIzer) · [MonwF/customiuizer](https://github.com/MonwF/customiuizer) · [Duo references and bundled licenses](docs/features/duo-status-bar.md)

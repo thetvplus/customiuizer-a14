@@ -37,8 +37,12 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         if (options.configured && updated.configured) {
             tasks.forEach { (key, owner) -> if (key.pkg in updated.apps) next.tasks[key] = owner }
             next.overflow = overflow
-            if (next.hasTasks && blocked == Status.PAUSED) next.blocked = Status.PAUSED
+            if (blocked == Status.PAUSED) next.pauseUntilExit()
         }
+    }
+
+    fun pauseUntilExit() {
+        if (hasTasks) blocked = Status.PAUSED
     }
 
     fun continuePendingStart(until: Long) {
@@ -107,19 +111,19 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         }
         if (snapshot.protected) {
             owned = null; pendingUntil = 0
-            if (hasTasks) blocked = Status.PAUSED
+            pauseUntilExit()
             status = Status.PROTECTED
             return Action.NONE
         }
         if (owned != null && !owned!!.same(snapshot.session)) {
             owned = null
-            if (hasTasks) blocked = Status.PAUSED
+            pauseUntilExit()
         }
         val systemFailure = snapshot.connection == Connection.FAILED && options.target.kind == "system"
         if (pendingUntil > 0) {
             if (snapshot.session != null) {
                 if (now <= pendingUntil && snapshot.session.target == options.target) owned = snapshot.session
-                else if (hasTasks) blocked = Status.PAUSED
+                else pauseUntilExit()
                 pendingUntil = 0
             } else if (now >= pendingUntil || systemFailure) {
                 startFailed()

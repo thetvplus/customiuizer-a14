@@ -10,7 +10,6 @@ import android.os.SystemClock
 import io.github.libxposed.api.XposedInterface
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ContextResolver
-import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.CustomMethodUnhooker
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -82,23 +81,30 @@ internal object VpnAutoSwitchHooks {
                 }
             })
             hook(removeMethod, object : MethodHook() {
-                override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
-                    val config = options ?: return@guarded
-                    if (!config.configured || callback.getThrowable() != null) return@guarded
-                    val removed = callback.getThisObject() ?: return@guarded
-                    if (taskUser.getInt(removed) != 0) return@guarded
-                    val id = taskId.getInt(removed)
-                    handler.post { ModuleHelper.guarded {
-                        runtime?.let {
-                            if (it.policy.removed(id, 0, SystemClock.elapsedRealtime(), removed)) it.check()
-                        }
-                    } }
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    val result = chain.proceed()
+                    if (options?.configured != true) return result
+                    ModuleHelper.guarded {
+                        val removed = chain.thisObject ?: return@guarded
+                        if (taskUser.getInt(removed) != 0) return@guarded
+                        val id = taskId.getInt(removed)
+                        handler.post { ModuleHelper.guarded {
+                            runtime?.let {
+                                if (it.policy.removed(id, 0, SystemClock.elapsedRealtime(), removed)) it.check()
+                            }
+                        } }
+                    }
+                    return result
                 }
             })
             hook(updateMethod, object : MethodHook() {
-                override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
-                    val value = runtime ?: return@guarded
-                    if (callback.getThrowable() == null && vpnUser.getInt(callback.getThisObject()) == 0) value.signal()
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    val result = chain.proceed()
+                    val value = runtime ?: return result
+                    ModuleHelper.guarded {
+                        if (vpnUser.getInt(chain.thisObject) == 0) value.signal()
+                    }
+                    return result
                 }
             })
         } catch (failure: Throwable) {

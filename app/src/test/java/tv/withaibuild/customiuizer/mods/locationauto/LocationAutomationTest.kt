@@ -16,6 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import tv.withaibuild.customiuizer.utils.PrefMap
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
@@ -321,6 +322,31 @@ class LocationAutomationTest {
         assertFalse(options.sameTriggers(options.copy(autoClose = false)))
         assertFalse(options.sameTriggers(options.copy(mode = "block")))
         assertFalse(options.sameTriggers(options.copy(apps = setOf("example.other"))))
+    }
+
+    @Test fun pendingWriteChecksPublishedRulesBeforeTheHandlerReceivesThem() {
+        val prefix = LocationAutomationOptions.PREFIX
+        val prefs = PrefMap().apply {
+            put(prefix + "enabled", true)
+            put(prefix + "apps", setOf("example.maps"))
+            put(prefix + "close", true)
+        }
+        val allow = LocationAutomationOptions.read(prefs)
+        assertTrue(allow.allowsWrite(true, prefs))
+        assertTrue(allow.allowsWrite(false, prefs))
+        prefs.put(prefix + "close", false)
+        assertFalse(allow.allowsWrite(false, prefs))
+        val keepOn = LocationAutomationOptions.read(prefs)
+        assertFalse(keepOn.allowsWrite(false, prefs))
+        prefs.put(prefix + "mode", "block")
+        assertFalse(keepOn.allowsWrite(true, prefs))
+        val block = LocationAutomationOptions.read(prefs)
+        assertTrue(block.allowsWrite(false, prefs))
+        prefs.put(prefix + "apps", setOf("example.other"))
+        assertFalse(block.allowsWrite(false, prefs))
+        val changed = LocationAutomationOptions.read(prefs)
+        prefs.put(prefix + "enabled", false)
+        assertFalse(changed.allowsWrite(false, prefs))
     }
 
     private class Location(var enabled: Boolean = false, var available: Boolean = true) {

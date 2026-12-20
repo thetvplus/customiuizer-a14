@@ -2,6 +2,7 @@ package tv.withaibuild.customiuizer.mods.utils
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tv.withaibuild.customiuizer.utils.FakeSharedPreferences
@@ -10,6 +11,25 @@ import tv.withaibuild.customiuizer.utils.PreferenceValueType
 import tv.withaibuild.customiuizer.utils.PreferenceValueTypes
 
 class PreferenceBootstrapSingleKeyTest {
+
+    @Test
+    fun duplicateRefreshesRetainTheSnapshotButStillDispatchEachEvent() {
+        val key = "pref_key_system_statusbarcolor"
+        val fake = primed(key, true)
+        val prefs = PrefMap()
+        val events = mutableListOf<String?>()
+        val bootstrap = PreferenceBootstrap.create(prefs, { fake }) { events.add(it) }
+        assertTrue(bootstrap.bootstrap())
+        val before = prefs.getAll()
+        bootstrap.refreshRemoteKey(key)
+        bootstrap.refreshRemoteKey(key, mapOf(key to true))
+        bootstrap.refreshRemoteKey("pref_key_already_removed")
+        assertSame(before, prefs.getAll())
+        assertEquals(listOf("system_statusbarcolor", "system_statusbarcolor", "already_removed"), events)
+        bootstrap.refreshRemoteKey(key, mapOf(key to false))
+        assertFalse(prefs.getBoolean("system_statusbarcolor", true))
+        assertEquals(true, before["system_statusbarcolor"])
+    }
 
     @Test
     fun knownBooleanDoesNotCopyFullMap() {

@@ -6,7 +6,8 @@ import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings as Settings
 internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val backend: Backend) {
     interface Backend {
         fun snapshot(): VpnAutoSwitchPolicy.Snapshot
-        fun start(target: Settings.Target): Boolean
+        /** Null means the command was rejected. An asynchronous client may not have a session yet. */
+        fun start(target: Settings.Target): VpnAutoSwitchPolicy.Snapshot?
         fun stop(expected: VpnAutoSwitchPolicy.Session): Boolean
     }
 
@@ -24,7 +25,10 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
             return
         }
         val next = policy.forOptions(updated)
-        if (updated.autoClose) policy.owned?.let(backend::stop)
+        policy.owned?.let { owned ->
+            // A manual disconnect can precede its updateState callback. Only our own stop permits a handoff.
+            if (!updated.autoClose || !backend.stop(owned)) next.pauseUntilExit()
+        }
         if (policy.pendingStartDeadline > now) {
             check(retiring == null) { "A retiring VPN start must finish before another start" }
             retiring = RetiringStart(policy.options.target, policy.pendingStartDeadline)
@@ -50,7 +54,7 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
                 policy.hasTasks && policy.options.target == lease.target -> policy.continuePendingStart(lease.until)
                 snapshot.known && session != null -> {
                     if (policy.options.autoClose) {
-                        backend.stop(session)
+                        if (!backend.stop(session)) policy.pauseUntilExit()
                         snapshot = backend.snapshot()
                     }
                 }
@@ -64,7 +68,8 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
         var action = policy.evaluate(snapshot, now)
         if (action == VpnAutoSwitchPolicy.Action.START) {
             // A synchronous system start can already have failed with a runner to release.
-            if (backend.start(policy.options.target)) action = policy.evaluate(backend.snapshot(), now)
+            val started = backend.start(policy.options.target)
+            if (started != null) action = policy.evaluate(started, now)
             else policy.startFailed()
         }
         if (action == VpnAutoSwitchPolicy.Action.STOP) {

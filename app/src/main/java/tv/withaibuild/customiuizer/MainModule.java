@@ -171,8 +171,8 @@ public class MainModule extends XposedModule {
             return;
         }
 
-        if (scope == ProcessScope.SECURITY_CENTER_POWER) {
-            SecurityCenterInstaller.installPowerWarning(lpparam, mPrefs);
+        if (scope == ProcessScope.SECURITY_CENTER_SERVICES) {
+            SecurityCenterInstaller.installServices(lpparam, mPrefs);
             HookDiagnostics.printSummaryForStage("onPackageReady");
             return;
         }

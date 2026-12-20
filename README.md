@@ -33,12 +33,12 @@
 - 设置声明见 [app/settings](app/settings)，宿主进程路由与 Hook 安装见[架构](ARCHITECTURE.md#入口与进程路由)。
 - 专题说明见[文档目录](docs/README.md)，设备覆盖与待验见[当前精修状态](docs/maintenance/A14_REFINEMENT_ROADMAP.md#待实机验收)。
 
-正式版按发行年月和当月序号命名。当前源码版本为 `r2612.7`（versionCode 706），应用 ID 为 `tv.withaibuild.customiuizer.r14`。正式 APK 和源码身份见[发布记录](docs/RELEASE.md#当前正式版本)。
+正式版按发行年月和当月序号命名。当前源码版本为 `r2612.8`（versionCode 707），应用 ID 为 `tv.withaibuild.customiuizer.r14`。正式 APK 和源码身份见[发布记录](docs/RELEASE.md#当前正式版本)。
 
 ## 支持与许可
 
-可以通过下方赞赏码或[在线捐赠](https://paypal.me/Jinjitv)支持后续开发与维护。
+可以通过[微信赞赏码](app/src/main/res/drawable-nodpi/wechat_donation_code.webp)或 [PayPal](https://paypal.me/Jinjitv) 支持后续开发与维护。点击赞赏码可查看或保存原图。
 
-<img src="app/src/main/res/drawable-nodpi/wechat_donation_code.webp" alt="项目赞赏码" width="320">
+<img src="app/src/main/res/drawable-nodpi/wechat_donation_code.webp" alt="微信赞赏码" width="320">
 
 依据 GPL-3.0 分发。项目派生自 Mikanoshi 的 CustoMIUIzer，并参考 MonwF 的 Android 14 工作。[许可证](LICENSE) · [Mikanoshi/CustoMIUIzer](https://code.highspec.ru/Mikanoshi/CustoMIUIzer) · [MonwF/customiuizer](https://github.com/MonwF/customiuizer) · [Duo 图形来源与随包许可](docs/features/duo-status-bar.md)

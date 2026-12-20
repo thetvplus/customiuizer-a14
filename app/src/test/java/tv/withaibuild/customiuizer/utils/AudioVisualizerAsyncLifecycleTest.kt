@@ -3,6 +3,8 @@ package tv.withaibuild.customiuizer.utils
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.AudioManager
+import android.media.audiofx.Visualizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -36,6 +39,8 @@ import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 class AudioVisualizerAsyncLifecycleTest {
     private val scheduler = TestCoroutineScheduler()
     private var controllerReads = 0
+    private var artReads = 0
+    private var artwork: Bitmap? = null
     private lateinit var view: AudioVisualizer
 
     @Before
@@ -113,10 +118,10 @@ class AudioVisualizerAsyncLifecycleTest {
     @Test
     fun removingArtCancelsTheQueuedPaletteBeforeItCanPublish() {
         create(AudioVisualizer.ColorMode.MATCH)
-        view.updateMusicArt(bitmap())
+        publishArt(bitmap())
         val palette = job("paletteGenerationJob")!!
 
-        view.updateMusicArt(null)
+        publishArt(null)
 
         assertTrue("old artwork must lose publication rights when media clears", palette.isCancelled)
         assertNull(get("mProcessedArt"))
@@ -127,7 +132,7 @@ class AudioVisualizerAsyncLifecycleTest {
     @Test
     fun leavingMatchModeCancelsTheQueuedPalette() {
         create(AudioVisualizer.ColorMode.MATCH)
-        view.updateMusicArt(bitmap())
+        publishArt(bitmap())
         val palette = job("paletteGenerationJob")!!
         change("system_visualizer_colorval", Color.GREEN)
 
@@ -143,25 +148,27 @@ class AudioVisualizerAsyncLifecycleTest {
     fun hiddenViewsDeferPaletteWorkUntilTheyCanDisplayIt() {
         create(AudioVisualizer.ColorMode.MATCH, displaying = false)
         val art = bitmap()
-        view.updateMusicArt(art)
+        publishArt(art)
         assertNull("hidden art must not start background extraction", job("paletteGenerationJob"))
+        assertEquals(0, artReads)
 
         set("mDisplaying", true)
-        view.updateMusicArt(art)
+        publishArt(art)
         assertTrue(job("paletteGenerationJob")?.isActive == true)
+        assertEquals(1, artReads)
     }
 
     @Test
     fun aCancelledPaletteCanBeRetriedForTheSameBitmap() {
         create(AudioVisualizer.ColorMode.MATCH)
         val art = bitmap()
-        view.updateMusicArt(art)
+        publishArt(art)
         val first = job("paletteGenerationJob")!!
         view.setPlaying(false)
         assertTrue("hiding must cancel color extraction", first.isCancelled)
 
         set("mDisplaying", true)
-        view.updateMusicArt(art)
+        publishArt(art)
         val retry = job("paletteGenerationJob")
         assertNotSame(first, retry)
         assertTrue("the same source must remain retryable after cancellation", retry?.isActive == true)
@@ -199,8 +206,7 @@ class AudioVisualizerAsyncLifecycleTest {
     @Test fun visibilityOptionsReevaluateTheCurrentPanelWithoutAnotherNativeEvent() {
         create(AudioVisualizer.ColorMode.STATIC, displaying = false)
         set("viewAttached", false) // Keep the native capture outside this visibility test.
-        view.updateScreenOn(true)
-        view.updateViewState(isPlaying = true, isKeyguard = false, isExpanded = true)
+        view.updateViewState(isOn = true, isKeyguard = false, isExpanded = true)
         assertFalse(get("mPlaying") as Boolean)
         change("system_visualizer_drawer", true)
         assertTrue(get("mPlaying") as Boolean)
@@ -213,17 +219,105 @@ class AudioVisualizerAsyncLifecycleTest {
         change("system_visualizer_drawer", false)
         assertFalse(get("mPlaying") as Boolean)
         assertEquals(1, controllerReads)
-        MainModule.mPrefs.replaceSnapshot(mapOf("system_visualizer_drawer" to true))
+        MainModule.mPrefs.replaceSnapshot(mapOf("system_visualizer" to true, "system_visualizer_drawer" to true))
         (get("preferenceObserver") as ModuleHelper.PreferenceObserver).onChange(null)
         scheduler.runCurrent()
         assertTrue(get("mPlaying") as Boolean)
     }
 
+    @Test fun masterSwitchStopsActiveCaptureAndColorWorkAndRespectsPlaybackOnReenable() {
+        create(AudioVisualizer.ColorMode.DYNAMIC)
+        change("system_visualizer_dyntime", 3)
+        scheduler.runCurrent()
+        val job = job("randomizeColorJob")!!
+        set("isScreenOn", true)
+        set("isExpandedPanel", true)
+        MainModule.mPrefs.put("system_visualizer_drawer", true)
+        val observer = get("preferenceObserver") as ModuleHelper.PreferenceObserver
+        MainModule.mPrefs.put("system_visualizer", false)
+        observer.onChange("system_visualizer")
+        scheduler.runCurrent()
+        assertTrue(job.isCancelled)
+        assertFalse(get("mDisplaying") as Boolean)
+        assertFalse(get("mFrameCallbackScheduled") as Boolean)
+        view.onMediaChanged()
+        assertFalse(get("mDisplaying") as Boolean)
+        assertEquals(0, artReads)
+        set("viewAttached", false)
+        shadowOf(view.context.getSystemService(AudioManager::class.java)).setIsMusicActive(false)
+        change("system_visualizer", true)
+        assertFalse(get("mPlaying") as Boolean)
+        shadowOf(view.context.getSystemService(AudioManager::class.java)).setIsMusicActive(true)
+        view.onMediaChanged()
+        assertTrue(get("mPlaying") as Boolean)
+    }
+
+    @Test fun repeatedSilenceAndStaleSessionsStayIdleAndNewRatesRecomputeBandEdges() {
+        create(AudioVisualizer.ColorMode.STATIC)
+        val source = Visualizer(0)
+        val listener = get("mVisualizerListener") as Visualizer.OnDataCaptureListener
+        val fft = ByteArray(512)
+        try {
+            view.layout(0, 0, 1080, 2400)
+            set("mVisualizer", source)
+            repeat(120) { listener.onFftDataCapture(source, fft, 44_100_000) }
+            assertFalse(get("mNewDataPending") as Boolean)
+            assertFalse(get("mFrameCallbackScheduled") as Boolean)
+            fft[2] = 80 // Bin 1 is 86 Hz at 44.1 kHz and 93.75 Hz at 48 kHz.
+            listener.onFftDataCapture(source, fft, 44_100_000)
+            val levels = get("mPendingTargets") as FloatArray
+            assertTrue(levels[1] < 2400f)
+            assertTrue(get("mFrameCallbackScheduled") as Boolean)
+            listener.onFftDataCapture(source, fft, 48_000_000)
+            assertEquals(2400f, levels[1], 0f)
+            assertTrue(levels[2] < 2400f)
+            set("mVisualizer", null)
+            view.setPlaying(false)
+            set("mDisplaying", true)
+            listener.onFftDataCapture(source, fft, 48_000_000)
+            assertFalse(get("mNewDataPending") as Boolean)
+            assertFalse(get("mFrameCallbackScheduled") as Boolean)
+        } finally {
+            set("mVisualizer", null)
+            source.release()
+        }
+    }
+
+    @Test fun screenOffDropsPendingArtAndStaticPlaybackDoesNotReadIt() {
+        create(AudioVisualizer.ColorMode.MATCH)
+        set("isScreenOn", true)
+        set("isExpandedPanel", true)
+        set("showInDrawer", true)
+        artwork = bitmap()
+        view.onMediaChanged()
+        val pending = job("paletteGenerationJob")!!
+        view.updateViewState(isOn = false, isKeyguard = false, isExpanded = true)
+        assertTrue(pending.isCancelled)
+        assertNull(get("mProcessedArt"))
+        assertFalse(get("mDisplaying") as Boolean)
+        repeat(5) { view.onMediaChanged() }
+        assertEquals(1, artReads)
+        change("system_visualizer_color", AudioVisualizer.ColorMode.STATIC.ordinal.toString())
+        set("isScreenOn", true)
+        set("mPlaying", true)
+        set("mDisplaying", true)
+        view.onMediaChanged()
+        assertTrue(get("mDisplaying") as Boolean)
+        assertEquals(1, artReads)
+    }
+
+    private fun publishArt(art: Bitmap?) {
+        artwork = art
+        view.updateMusicArt()
+    }
+
     private fun create(mode: AudioVisualizer.ColorMode, displaying: Boolean = true) {
+        MainModule.mPrefs.put("system_visualizer", true)
         MainModule.mPrefs.put("system_visualizer_color", mode.ordinal.toString())
-        view = AudioVisualizer(RuntimeEnvironment.getApplication()) { controllerReads++; false }
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context.getSystemService(AudioManager::class.java)).setIsMusicActive(true)
+        view = AudioVisualizer(context, { artReads++; artwork }) { controllerReads++; false }
         // Only emulate visibility; native Visualizer linking is outside this scheduler test.
-        set("isMusicPlaying", true)
         set("mPlaying", displaying)
         set("mDisplaying", displaying)
         set("viewAttached", true)
@@ -240,6 +334,6 @@ class AudioVisualizerAsyncLifecycleTest {
 
     private fun job(name: String) = get(name) as Job?
     private fun get(name: String): Any? = field(name).get(view)
-    private fun set(name: String, value: Any) = field(name).set(view, value)
+    private fun set(name: String, value: Any?) = field(name).set(view, value)
     private fun field(name: String) = AudioVisualizer::class.java.getDeclaredField(name).apply { isAccessible = true }
 }

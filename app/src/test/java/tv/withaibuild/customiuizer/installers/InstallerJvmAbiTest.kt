@@ -121,7 +121,7 @@ class InstallerJvmAbiTest(
             ),
             MethodAbi(
                 "tv.withaibuild.customiuizer.installers.SecurityCenterInstaller",
-                "installPowerWarning",
+                "installServices",
                 listOf(packageReadyParam, prefMap),
                 Void.TYPE,
             ),

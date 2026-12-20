@@ -198,7 +198,7 @@
     <string name="system_volumebar_blur_mtk_title">Включить поддержку размытия панели громкости для устройств MTK</string>
     <string name="system_volumedialogdelay_collapsed_title">Скрытие в свёрнутом виде</string>
     <string name="system_visualizer_title">Визуализация музыки</string>
-    <string name="system_visualizer_lockscreen_summ">Визуализация по умолчанию рисуется на обоях экрана блокировки</string>
+    <string name="system_visualizer_lockscreen_summ">Показывает спектр звука поверх обоев экрана блокировки. После включения перезапустите интерфейс системы. При отключении захват звука прекращается.</string>
     <string name="system_visualizer_custom_title">Отображать на стороннем локскрине</string>
     <string name="system_visualizer_drawer_title">Отображать в панели уведомлений</string>
     <string name="system_visualizer_controller_title">Отображать только при наличии медиа контроллера</string>
@@ -530,7 +530,7 @@
     <string name="various_calluibright_night_start_title">Начало</string>
     <string name="various_calluibright_night_end_title">Конец</string>
     <string name="various_restrictapp_title">Полноценные ограничения</string>
-    <string name="various_restrictapp_summ">Позволяет настраивать контроль активности и доступ к Wi-Fi для системных приложений</string>
+    <string name="various_restrictapp_summ">Позволяет настроить энергосбережение и доступ к Wi-Fi для системных приложений. После изменения этого параметра перезагрузите устройство.</string>
     <string name="various_native_clear_data_title">Показывать «Очистить все данные» вместо «Управление местом»</string>
     <string name="various_native_clear_data_summ">В сведениях о приложении и в разделе памяти используется системный диалог подтверждения, если очистка разрешена. Включение настройки не удаляет данные. Перезапустите приложение «Безопасность».</string>
     <string name="various_hide_report_ondetails_title">Скрыть кнопку отчета о подробностях приложения</string>
@@ -801,6 +801,7 @@
     <string name="system_statusbaricons_clock_title">Часы</string>
     <string name="various_allow_untrusted_touch_title">Разрешить нежелательные касания</string>
     <string name="various_persist_batteryoptimization_settings_title">Сохранить настройки оптимизации батареи</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Запрещает службе энергосбережения автоматически менять список исключений оптимизации батареи. После изменения этого параметра перезагрузите устройство.</string>
     <string name="various_disable_defraud_apps_detect_title">Отключение обнаружения неисправных приложений</string>
     <string name="various_disable_access_devicelogs_title">Отключить диалог запроса журнала доступа устройства</string>
     <string name="various_skip_interceptperm_title">Пропустить таймер перехвата разрешений</string>
@@ -823,6 +824,8 @@
     <string name="system_cc_hide_edit_title">Скрыть кнопку изменения</string>
     <string name="system_cc_hide_profile_monitoring_title">Скрыть советы безопасности</string>
     <string name="system_cc_btandtorch_ascard_title">Отображать bluetooth и фонарик как карты</string>
+    <string name="system_cc_battery_percent_title">Всегда показывать заряд в процентах</string>
+    <string name="system_cc_battery_percent_summ">Показывает заряд рядом со значком батареи в новом центре управления. У Duo своя настройка. После изменения перезапустите системный интерфейс.</string>
     <string name="system_cc_enable_style_switch_title">Принудительно включить переключатель стиля CC</string>
     <string name="system_cc_volume_showpct_title">Показывать проценты громкости</string>
     <string name="system_cc_collapse_after_clicked_title">Свернуть после касания</string>
@@ -861,7 +864,7 @@
     <string name="various_clear_update_state_confirm">Убрать версию из настроек? Данные сохранятся. При следующей проверке напоминание может появиться снова.</string>
     <string name="various_open_system_update">Открыть обновление системы</string>
     <string name="various_open_system_update_summ">Перед запуском проверяются службы обновления. Если они отключены, можно выбрать способ восстановления.</string>
-    <string name="various_updater_restore_confirm">Снять ограничение, восстановить сохранённые состояния служб и открыть обновление системы, если оно доступно?</string>
+    <string name="various_updater_restore_confirm">Снять ограничение и открыть обновление системы, если оно доступно? Включённые вручную службы останутся включёнными.</string>
     <string name="various_updater_repair">Восстановить службы обновления</string>
     <string name="various_updater_repair_confirm">Исходные состояния неизвестны. Вернуть системные настройки указанных ниже отключённых служб? Это может отменить ограничения других программ. Данные обновления сохранятся.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Службы обновления уже доступны. Удалить только устаревшую запись об отключении в A14?</string>
@@ -870,6 +873,7 @@
     <string name="various_reset_updater_confirm">Удалить данные приложения обновления и напоминание без возможности восстановления? Отключённые службы не включатся. Не выполняйте сброс во время загрузки или установки.</string>
     <string name="various_reset_updater_requested">Сброс запрошен. После завершения снова откройте обновление системы.</string>
     <string name="various_maintenance_missing">Исходные состояния недоступны. Компоненты не изменены.</string>
+    <string name="various_maintenance_upgrade_confirm">Приложение обновлено. Подпись и пользователь не изменились. Восстановить сохранённые настройки для всё ещё отключённых элементов? Новые элементы не изменятся.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">Не удалось очистить состояние обновления HyperOS.</string>
     <string name="various_clear_update_state_success">Напоминание удалено.</string>
     <string name="various_clear_update_state_summ">Убирает версию из настроек. Сброс приложения обновления подтверждается отдельно.</string>
@@ -883,7 +887,7 @@
     <string name="various_disable_update_services_bridge_unavailable">Мост системных служб недоступен. Убедитесь, что модуль включён, затем полностью перезагрузите устройство.</string>
     <string name="various_disable_update_services_confirm">Отключить %1$d фоновых служб обновления Xiaomi? Текущие состояния компонентов будут сохранены для точного восстановления.\n\nПри отключённых службах приложение обновления может аварийно завершиться. Восстановите службы перед проверкой обновлений.</string>
     <string name="various_disable_update_services_failed">Не удалось подтвердить изменение служб обновления.</string>
-    <string name="various_disable_update_services_summ">Обрабатывает только службы, объявленные в com.android.updater, и при выключении восстанавливает прежнее состояние каждой службы</string>
+    <string name="various_disable_update_services_summ">Отключает только службы, объявленные в com.android.updater. При выключении восстанавливает прежнее состояние только тех служб, которые всё ещё отключены.</string>
     <string name="various_disable_update_services_title">Отключить службы обновления Xiaomi</string>
     <string name="various_disable_update_services_unavailable">Приложение обновления Xiaomi или объявленные им службы не найдены.</string>
     <string name="various_disable_xiaomi_analytics_confirm">Отключить %1$d установленных пакетов аналитики или системной рекламы Xiaomi? Их текущие состояния будут сохранены для точного восстановления.</string>

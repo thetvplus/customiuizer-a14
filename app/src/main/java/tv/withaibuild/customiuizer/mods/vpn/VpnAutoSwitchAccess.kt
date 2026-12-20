@@ -70,46 +70,45 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
         } ?: false
     } }
 
-    override fun start(target: Settings.Target): Boolean = ModuleHelper.guarded(false) { identity {
-        if (!target.valid) return@identity false
+    override fun start(target: Settings.Target): VpnAutoSwitchPolicy.Snapshot? = ModuleHelper.guarded(null) { identity {
+        if (!target.valid) return@identity null
         if (target.kind == "system") {
-            val manager = serviceManager.invoke(null, "vpn_management")?.takeIf(managerClass::isInstance) ?: return@identity false
+            val manager = serviceManager.invoke(null, "vpn_management")?.takeIf(managerClass::isInstance) ?: return@identity null
             // Store I/O and network Binder calls must finish before taking native VPN locks.
-            val profile = profiles.load(manager, target.id) ?: return@identity false
+            val profile = profiles.load(manager, target.id) ?: return@identity null
             val start = startLegacy
             val connectivity = context.getSystemService(ConnectivityManager::class.java)
-            val network = connectivity.activeNetwork ?: return@identity false
-            val egress = connectivity.getLinkProperties(network) ?: return@identity false
+            val network = connectivity.activeNetwork ?: return@identity null
+            val egress = connectivity.getLinkProperties(network) ?: return@identity null
             withVpn { manager, vpn ->
                 val state = snapshotOf(manager, vpn)
-                if (state.protected || state.session != null) false
-                else {
-                    start.invoke(vpn, profile, null, egress)
-                    true
-                }
-            } ?: false
+                if (state.protected || state.session != null) return@withVpn null
+                start.invoke(vpn, profile, null, egress)
+                // The native runner is installed synchronously. Capture it before a manual reconnect can replace it.
+                snapshotOf(manager, vpn)
+            }
         } else {
             val pm = context.packageManager
             val uid = pm.getApplicationInfo(target.id, 0).uid
             if (uid / 100000 != 0 || context.getSystemService(AppOpsManager::class.java)
-                    .checkOpNoThrow("android:activate_vpn", uid, target.id) != AppOpsManager.MODE_ALLOWED) return@identity false
+                    .checkOpNoThrow("android:activate_vpn", uid, target.id) != AppOpsManager.MODE_ALLOWED) return@identity null
             val intent = Intent("${target.id}.action.START_CLASH").setPackage(target.id).addCategory(Intent.CATEGORY_DEFAULT)
             val activity = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
             if (activity != null && activity.exported && activity.enabled && activity.packageName == target.id) {
                 intent.component = ComponentName(activity.packageName, activity.name)
                 val latest = snapshot()
-                if (!latest.known || latest.protected || latest.session != null) return@identity false
+                if (!latest.known || latest.protected || latest.session != null) return@identity null
                 context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_ANIMATION))
-                true
             } else {
                 val services = pm.queryIntentServices(Intent(VpnService.SERVICE_INTERFACE).setPackage(target.id), PackageManager.GET_META_DATA)
                     .mapNotNull { it.serviceInfo }.filter { it.enabled && it.permission == "android.permission.BIND_VPN_SERVICE" }
-                val service = services.singleOrNull() ?: return@identity false
-                if (service.metaData?.getBoolean(VpnService.SERVICE_META_DATA_SUPPORTS_ALWAYS_ON, true) == false) return@identity false
+                val service = services.singleOrNull() ?: return@identity null
+                if (service.metaData?.getBoolean(VpnService.SERVICE_META_DATA_SUPPORTS_ALWAYS_ON, true) == false) return@identity null
                 val latest = snapshot()
-                if (!latest.known || latest.protected || latest.session != null) return@identity false
-                context.startService(Intent(VpnService.SERVICE_INTERFACE).setComponent(ComponentName(target.id, service.name))) != null
+                if (!latest.known || latest.protected || latest.session != null) return@identity null
+                context.startService(Intent(VpnService.SERVICE_INTERFACE).setComponent(ComponentName(target.id, service.name))) ?: return@identity null
             }
+            snapshot()
         }
     } }
 

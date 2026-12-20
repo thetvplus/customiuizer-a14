@@ -21,8 +21,10 @@ import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
-import tv.withaibuild.customiuizer.mods.utils.HookInstallStateMachine
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.AudioVisualizer
@@ -188,260 +190,171 @@ object SystemAudioHooks {
         return if (handled) true else chain.proceed()
     }
 
-    private var audioViz: AudioVisualizer? = null
-
     private const val AUDIO_VISUALIZER_TAG = "customiuizer_audio_visualizer"
-
-    private var isKeyguardShowing = false
-
-    private var isNotificationPanelExpanded = false
-
-    private var mMediaController: MediaController? = null
-
-    private fun updateAudioVisualizerState() {
-        val view = audioViz ?: return
-        val audio = view.context.getSystemService(AudioManager::class.java)
-        view.updateViewState(audio?.isMusicActive == true, isKeyguardShowing, isNotificationPanelExpanded)
-    }
 
     @JvmStatic
     fun AudioVisualizerHook(lpparam: PackageReadyParam) {
-        val screenOffHooks = ConcurrentHashMap<Class<*>, HookInstallStateMachine>()
-        val screenOnHooks = ConcurrentHashMap<Class<*>, HookInstallStateMachine>()
+        VisualizerHost().install(lpparam.classLoader, lpparam.packageName)
+    }
 
-        val screenAndDoze = booleanArrayOf(false, false)
-        ModuleHelper.findAndHookMethod("com.android.systemui.shade.MiuiNotificationPanelViewController", lpparam.classLoader, "onViewAttachedToWindow", View::class.java, object : MethodHook() {
+    private class VisualizerHost {
+        private val screenHooks = ConcurrentHashMap<Class<*>, PreparedHookBatch>()
+        private var screenOn = false
+        private var dozing = false
+        private var keyguard = false
+        private var expanded = false
+        private var owner: AudioVisualizer? = null
+        private var media: WeakReference<Any>? = null
+
+        private fun updateVisibility() {
+            owner?.updateViewState(screenOn && !dozing, keyguard, expanded)
+        }
+
+        private fun currentArt(context: Context): Bitmap? {
+            val metadata = media?.get()?.let { XposedHelpers.getObjectField(it, "mMediaMetadata") as? MediaMetadata }
+            return metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                ?: run {
+                    @SuppressLint("MissingPermission")
+                    val wallpaper = WallpaperManager.getInstance(context).drawable
+                    (wallpaper as? BitmapDrawable)?.bitmap
+                }
+        }
+
+        private fun screenHook(on: Boolean) = object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                var createdVisualizer: AudioVisualizer? = null
-                try {
-                    val thisObject = chain.thisObject
-
-                    val mNotificationPanel = XposedHelpers.getObjectField(thisObject, "panelView") as FrameLayout?
-                    if (mNotificationPanel == null) {
-                        XposedHelpers.log("AudioVisualizerHook", "Cannot find mNotificationPanel")
-                        return XposedHelpers.throwOrReturn(throwable, result)
-                    }
-
-                    val mContext = mNotificationPanel.context
-                    val existingVisualizer =
-                        mNotificationPanel.findViewWithTag<AudioVisualizer>(AUDIO_VISUALIZER_TAG)
-                    if (existingVisualizer != null) {
-                        if (!existingVisualizer.isDisposed) {
-                            audioViz = existingVisualizer
-                            return XposedHelpers.throwOrReturn(throwable, result)
-                        }
-                        val oldParent = existingVisualizer.parent as? ViewGroup
-                        if (oldParent?.parent === mNotificationPanel) {
-                            mNotificationPanel.removeView(oldParent)
-                        } else {
-                            oldParent?.removeView(existingVisualizer)
-                        }
-                    }
-                    val visFrame = FrameLayout(mContext)
-                    visFrame.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                    val audioVizLocal = AudioVisualizer(mContext) {
-                        mMediaController?.playbackState?.state == PlaybackState.STATE_PLAYING
-                    }
-                    createdVisualizer = audioVizLocal
-                    audioVizLocal.tag = AUDIO_VISUALIZER_TAG
-                    audioVizLocal.onDisposed = { disposed ->
-                        if (audioViz === disposed) audioViz = null
-                    }
-                    audioVizLocal.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM)
-                    audioVizLocal.isClickable = false
-                    visFrame.addView(audioVizLocal)
-                    visFrame.isClickable = false
-                    val themebkg = mNotificationPanel.findViewById<View>(HookUtils.getResId(mContext.resources, "keyguard_background_layer", "id", lpparam.packageName))
-
-                    var order = 0
-                    if (themebkg != null) order = Math.max(order, mNotificationPanel.indexOfChild(themebkg))
-                    mNotificationPanel.addView(visFrame, order + 1)
-                    audioViz = audioVizLocal
-                    createdVisualizer = null
-
-                } catch (t: Throwable) {
-                    createdVisualizer?.dispose()
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                val result = chain.proceed()
+                screenOn = on
+                ModuleHelper.guarded { updateVisibility() }
+                return result
             }
-        })
+        }
 
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.CentralSurfacesImpl", lpparam.classLoader, "start", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
+        // SystemUI can restart while the screen is already on and media is playing.
+        private fun readInitialState(host: Any) {
+            val manager = XposedHelpers.getObjectField(host, "mMediaManager")
+            if (manager != null) media = WeakReference(manager)
+            val lockscreen = XposedHelpers.getObjectField(host, "mKeyguardStateController")
+            if (lockscreen != null) keyguard = XposedHelpers.getBooleanField(lockscreen, "mShowing")
+            dozing = XposedHelpers.getBooleanField(host, "mDozing")
+            val lifecycle = XposedHelpers.getObjectField(host, "mScreenLifecycle")
+            screenOn = XposedHelpers.getIntField(lifecycle, "mScreenState") == 2
+            updateVisibility()
+        }
 
-                    val mScreenObserver = XposedHelpers.getObjectField(thisObject, "mScreenObserver")
-                    val ScreenObserverCls = mScreenObserver.javaClass
-                    screenOffHooks.getOrPut(ScreenObserverCls) { HookInstallStateMachine() }.install {
-                        ModuleHelper.findAndHookMethod(ScreenObserverCls, "onScreenTurnedOff", object : MethodHook() {
-                        override fun intercept(chain: XposedInterface.Chain): Any? {
-                            var result: Any?
-                            var throwable: Throwable? = null
-                            try {
-                                result = chain.proceed()
-                            } catch (t: Throwable) {
-                                throwable = t
-                                result = null
+        fun install(loader: ClassLoader, packageName: String) {
+            val panelClass = "com.android.systemui.shade.MiuiNotificationPanelViewController"
+            val surfaces = "com.android.systemui.statusbar.phone.CentralSurfacesImpl"
+            ModuleHelper.findAndHookMethod(panelClass, loader, "onViewAttachedToWindow", View::class.java, object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    val result = chain.proceed()
+                    var created: AudioVisualizer? = null
+                    try {
+                        val panel = XposedHelpers.getObjectField(chain.thisObject, "panelView") as? FrameLayout ?: return result
+                        expanded = XposedHelpers.getBooleanField(chain.thisObject, "mPanelExpanded")
+                        val existing = panel.findViewWithTag<AudioVisualizer>(AUDIO_VISUALIZER_TAG)
+                        if (existing != null) {
+                            if (!existing.isDisposed) {
+                                owner = existing
+                                updateVisibility()
+                                return result
                             }
-                            try {
-
-                                screenAndDoze[0] = false
-                                if (audioViz != null) audioViz?.updateScreenOn(false)
-
-                            } catch (t: Throwable) {
-                                XposedHelpers.log(t)
-                            }
-                            return XposedHelpers.throwOrReturn(throwable, result)
+                            val parent = existing.parent as? ViewGroup
+                            if (parent?.parent === panel) panel.removeView(parent) else parent?.removeView(existing)
                         }
-                    }) != null
-                    }
-
-                    screenOnHooks.getOrPut(ScreenObserverCls) { HookInstallStateMachine() }.install {
-                        ModuleHelper.findAndHookMethod(ScreenObserverCls, "onScreenTurnedOn", object : MethodHook() {
-                        override fun intercept(chain: XposedInterface.Chain): Any? {
-                            var result: Any?
-                            var throwable: Throwable? = null
-                            try {
-                                result = chain.proceed()
-                            } catch (t: Throwable) {
-                                throwable = t
-                                result = null
-                            }
-                            try {
-
-                                screenAndDoze[0] = true
-                                if (audioViz != null) audioViz?.updateScreenOn(!screenAndDoze[1])
-
-                            } catch (t: Throwable) {
-                                XposedHelpers.log(t)
-                            }
-                            return XposedHelpers.throwOrReturn(throwable, result)
+                        val context = panel.context
+                        val frame = FrameLayout(context)
+                        frame.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        val view = AudioVisualizer(context, { currentArt(context) }) {
+                            val manager = media?.get() ?: return@AudioVisualizer false
+                            val controller = XposedHelpers.getObjectField(manager, "mMediaController") as? MediaController
+                            controller?.playbackState?.state == PlaybackState.STATE_PLAYING
                         }
-                    }) != null
+                        created = view
+                        view.tag = AUDIO_VISUALIZER_TAG
+                        view.onDisposed = { if (owner === it) owner = null }
+                        frame.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.BOTTOM))
+                        val background = panel.findViewById<View>(HookUtils.getResId(context.resources, "keyguard_background_layer", "id", packageName))
+                        val index = if (background == null) 1 else (panel.indexOfChild(background) + 1).coerceAtLeast(1)
+                        panel.addView(frame, index.coerceAtMost(panel.childCount))
+                        if (owner !== view) owner?.dispose()
+                        owner = view
+                        updateVisibility()
+                    } catch (t: Throwable) {
+                        created?.dispose()
+                        XposedHelpers.log(t)
                     }
+                    return result
+                }
+            })
 
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.CentralSurfacesImpl", lpparam.classLoader, "updateDozingState", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
-
-                    val mDozing = XposedHelpers.getBooleanField(thisObject, "mDozing")
-                    screenAndDoze[1] = mDozing
-                    if (audioViz != null) audioViz?.updateScreenOn(!mDozing && screenAndDoze[0])
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.policy.KeyguardStateControllerImpl", lpparam.classLoader, "notifyKeyguardState", Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val isKeyguardShowingNew = chain.getArg(0) as Boolean
-                    if (isKeyguardShowing != isKeyguardShowingNew) {
-                        isKeyguardShowing = isKeyguardShowingNew
-                        isNotificationPanelExpanded = false
-                        updateAudioVisualizerState()
+            ModuleHelper.findAndHookMethod(surfaces, loader, "start", object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    val result = chain.proceed()
+                    ModuleHelper.guarded {
+                        val host = chain.thisObject ?: return@guarded
+                        val observer = XposedHelpers.getObjectField(host, "mScreenObserver").javaClass
+                        val batch = screenHooks.getOrPut(observer) { PreparedHookBatch() }
+                        if (!batch.isActive) {
+                            val hooks = listOf(
+                                checkNotNull(XposedHelpers.findMethodExactIfExists(observer, "onScreenTurnedOff")) to screenHook(false),
+                                checkNotNull(XposedHelpers.findMethodExactIfExists(observer, "onScreenTurnedOn")) to screenHook(true),
+                            )
+                            if (batch.install(hooks) == FeatureInstallResult.FAILED_TRANSIENT) screenHooks.remove(observer, batch)
+                        }
+                        if (batch.isActive) readInitialState(host)
                     }
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
+                    return result
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-
-        ModuleHelper.findAndHookMethod("com.android.systemui.shade.MiuiNotificationPanelViewController", lpparam.classLoader, "updatePanelExpanded", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
-
-                    val isNotificationPanelExpandedNew = XposedHelpers.getBooleanField(thisObject, "mPanelExpanded")
-                    if (isNotificationPanelExpanded != isNotificationPanelExpandedNew) {
-                        isNotificationPanelExpanded = isNotificationPanelExpandedNew
-                        updateAudioVisualizerState()
+            })
+            ModuleHelper.findAndHookMethod(surfaces, loader, "updateDozingState", object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    val result = chain.proceed()
+                    ModuleHelper.guarded {
+                        dozing = XposedHelpers.getBooleanField(chain.thisObject, "mDozing")
+                        updateVisibility()
                     }
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
+                    return result
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.NotificationMediaManager", lpparam.classLoader, "updateMediaMetaData", Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun before(callback: BeforeHookCallback) {
-                val view = audioViz ?: return
-                if (!screenAndDoze[0] || screenAndDoze[1]) {
-                    view.updateScreenOn(false)
-                    return
-                }
-                view.isScreenOn = true
-                val manager = callback.getThisObject() ?: return
-                mMediaController = XposedHelpers.getObjectField(manager, "mMediaController") as MediaController?
-                updateAudioVisualizerState()
-
-                val metadata = XposedHelpers.getObjectField(manager, "mMediaMetadata") as MediaMetadata?
-                val art = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                    ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                    ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-                    ?: run {
-                        @SuppressLint("MissingPermission")
-                        val wallpaper = WallpaperManager.getInstance(view.context).drawable
-                        (wallpaper as? BitmapDrawable)?.bitmap
+            })
+            ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.policy.KeyguardStateControllerImpl", loader,
+                "notifyKeyguardState", Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
+                    override fun intercept(chain: XposedInterface.Chain): Any? {
+                        val result = chain.proceed()
+                        ModuleHelper.guarded {
+                            val showing = chain.getArg(0) as Boolean
+                            if (keyguard != showing) {
+                                keyguard = showing
+                                expanded = false
+                                updateVisibility()
+                            }
+                        }
+                        return result
                     }
-                view.updateMusicArt(art)
-            }
-        })
+                })
+            ModuleHelper.findAndHookMethod(panelClass, loader, "updatePanelExpanded", object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    val result = chain.proceed()
+                    ModuleHelper.guarded {
+                        val current = XposedHelpers.getBooleanField(chain.thisObject, "mPanelExpanded")
+                        if (expanded != current) {
+                            expanded = current
+                            updateVisibility()
+                        }
+                    }
+                    return result
+                }
+            })
+            ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.NotificationMediaManager", loader,
+                "updateMediaMetaData", Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
+                    override fun before(callback: BeforeHookCallback) {
+                        val manager = callback.getThisObject() ?: return
+                        if (media?.get() !== manager) media = WeakReference(manager)
+                        if (screenOn && !dozing) owner?.onMediaChanged()
+                    }
+                })
+        }
     }
 
     private const val PHONE_FOCUS_CLIENT = "AudioFocus_For_Phone_Ring_And_Calls"

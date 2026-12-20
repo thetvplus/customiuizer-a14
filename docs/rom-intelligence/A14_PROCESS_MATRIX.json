@@ -2673,9 +2673,9 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "SecurityCenterFeatures",
-      "installHook": "Various.AppsRestrictHook(lpparam)",
+      "installHook": "AppRestrictionHooks.installSecurityCenter(lpparam.classLoader, mPrefs, firewallOnly)",
       "enableCondition": "prefs.getBoolean(\"various_restrictapp\")",
-      "allowedProcess": "com.miui.securitycenter",
+      "allowedProcess": "com.miui.securitycenter; com.miui.securitycenter.remote",
       "deniedProcess": "com.miui.securitycenter.bootaware"
     },
     {
@@ -2894,9 +2894,9 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "PowerKeeperFeatures",
-      "installHook": "Various.AppsRestrictPowerHook(lpparam)",
+      "installHook": "AppRestrictionHooks.installPowerKeeper(lpparam.classLoader, mPrefs, HookDiagnostics.currentProcessName)",
       "enableCondition": "prefs.getBoolean(\"various_restrictapp\")",
-      "allowedProcess": "com.miui.powerkeeper",
+      "allowedProcess": "com.miui.powerkeeper; com.miui.powerkeeper:ui",
       "deniedProcess": ""
     },
     {
@@ -2907,7 +2907,7 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "PowerKeeperFeatures",
-      "installHook": "Various.PersistBatteryOptimizationHook(lpparam)",
+      "installHook": "BatteryOptimizationHooks.install(lpparam.classLoader, mPrefs, HookDiagnostics.currentProcessName)",
       "enableCondition": "prefs.getBoolean(\"various_persist_batteryoptimization\")",
       "allowedProcess": "com.miui.powerkeeper",
       "deniedProcess": ""
@@ -3496,6 +3496,19 @@
       "enableCondition": "{ prefs -> prefs.getBoolean(AppClearDataHooks.KEY) }",
       "allowedProcess": "com.miui.securitycenter",
       "deniedProcess": "com.miui.securitycenter.bootaware"
+    },
+    {
+      "featureIdInt": 277,
+      "featureIdName": "system_cc_battery_percent",
+      "name": "Control Center battery percentage",
+      "preferenceKey": "system_cc_battery_percent",
+      "target": "SYSTEM_UI",
+      "phase": "PACKAGE_READY",
+      "installer": "SystemUiFeatures",
+      "installHook": "SystemUIControlCenterHooks.installBatteryPercent(lpparam.classLoader)",
+      "enableCondition": "{ prefs -> ControlCenterBatteryPercentFeature.evaluateEnabled(prefs) }",
+      "allowedProcess": "com.android.systemui",
+      "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     }
   ],
   "scope": [

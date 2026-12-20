@@ -15,7 +15,6 @@ import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.appbehavior.AppWindowBehaviorHooks.field
 import tv.withaibuild.customiuizer.mods.appbehavior.AppWindowBehaviorHooks.method
 import tv.withaibuild.customiuizer.mods.utils.ContextResolver
-import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
@@ -73,17 +72,21 @@ internal object LocationAutomationHooks {
         }))
         try {
             checkNotNull(ModuleHelper.hookMethod(removedFromRecents, object : MethodHook() {
-                override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
-                    val options = runtime.options ?: return@guarded
-                    if (!options.tracksTasks || callback.getThrowable() != null) return@guarded
-                    val owner = callback.getThisObject() ?: return@guarded
-                    if (taskUser.getInt(owner) != 0) return@guarded
-                    val id = taskId.getInt(owner)
-                    val basePackage = (getBaseIntent.invoke(owner) as? Intent)?.component?.packageName
-                    runtime.handler.post { ModuleHelper.guarded {
-                        val current = runtime.options ?: return@guarded
-                        if (current === options || current.sameTriggers(options)) runtime.removeTask(id, owner, basePackage, current)
-                    } }
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    val result = chain.proceed()
+                    val options = runtime.options ?: return result
+                    if (!options.tracksTasks) return result
+                    ModuleHelper.guarded {
+                        val owner = chain.thisObject ?: return@guarded
+                        if (taskUser.getInt(owner) != 0) return@guarded
+                        val id = taskId.getInt(owner)
+                        val basePackage = (getBaseIntent.invoke(owner) as? Intent)?.component?.packageName
+                        runtime.handler.post { ModuleHelper.guarded {
+                            val current = runtime.options ?: return@guarded
+                            if (current === options || current.sameTriggers(options)) runtime.removeTask(id, owner, basePackage, current)
+                        } }
+                    }
+                    return result
                 }
             }))
         } catch (failure: Throwable) {
@@ -131,8 +134,8 @@ internal object LocationAutomationHooks {
             val context = ContextResolver.findContext(null) ?: return false
             val location = context.getSystemService(LocationManager::class.java) ?: return false
             if (location.isLocationEnabled == desired) return false
-            // A queued close may run before the handler consumes the preference notification.
-            if (!MainModule.mPrefs.getBoolean(LocationAutomationOptions.PREFIX + "enabled")) return false
+            // The preference snapshot can change before the handler consumes its notification.
+            if (options?.allowsWrite(desired, MainModule.mPrefs) != true) return false
             setLocation.invoke(location, desired, Process.myUserHandle())
             return location.isLocationEnabled == desired
         }
@@ -144,6 +147,7 @@ internal object LocationAutomationHooks {
         }
 
         fun removeTask(id: Int, owner: Any, basePackage: String?, options: LocationAutomationOptions) {
+            if (tracking == null && basePackage !in options.apps) return
             if (!isPrimaryUser()) return
             tracking?.let { active ->
                 val delay = if (claimedRevision == null) 0 else options.closeDelaySeconds

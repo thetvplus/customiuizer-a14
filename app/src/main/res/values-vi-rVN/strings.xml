@@ -203,7 +203,7 @@
     <string name="system_volumebar_blur_mtk_title">Bật hỗ trợ làm mờ thanh âm lượng cho các thiết bị MTK</string>
     <string name="system_volumedialogdelay_collapsed_title">Tự ẩn khi thu gọn</string>
     <string name="system_visualizer_title">Sóng âm nhạc</string>
-    <string name="system_visualizer_lockscreen_summ">Vẽ sóng trên hình nền màn hình khóa</string>
+    <string name="system_visualizer_lockscreen_summ">Hiển thị phổ âm thanh trên hình nền màn hình khóa. Sau khi bật, hãy khởi động lại giao diện hệ thống. Khi tắt, quá trình thu âm thanh sẽ dừng.</string>
     <string name="system_visualizer_custom_title">Hiển thị trên màn hình khóa tùy chỉnh</string>
     <string name="system_visualizer_drawer_title">Hiển thị trong ngăn thông báo</string>
     <string name="system_visualizer_controller_title">Chỉ hiển thị nếu bộ điều khiển phương tiện tồn tại</string>
@@ -545,7 +545,7 @@
     <string name="various_calluibright_night_start_title">Bắt đầu</string>
     <string name="various_calluibright_night_end_title">Kết thúc</string>
     <string name="various_restrictapp_title">Đầy đủ giới hạn</string>
-    <string name="various_restrictapp_summ">Cho phép cấu hình các chính sách tiết kiệm năng lượng và truy cập Wi-Fi cho các ứng dụng hệ thống</string>
+    <string name="various_restrictapp_summ">Cho phép thiết lập chế độ tiết kiệm pin và quyền truy cập Wi-Fi cho ứng dụng hệ thống. Hãy khởi động lại thiết bị sau khi thay đổi tùy chọn này.</string>
     <string name="various_native_clear_data_title">Hiện “Xóa tất cả dữ liệu” thay cho “Quản lý dung lượng”</string>
     <string name="various_native_clear_data_summ">Dùng hộp thoại xác nhận của hệ thống trong phần Thông tin ứng dụng và Bộ nhớ khi được phép xóa dữ liệu. Bật tùy chọn này sẽ không xóa dữ liệu. Hãy khởi động lại ứng dụng Bảo mật sau khi thay đổi.</string>
     <string name="various_hide_report_ondetails_title">Ẩn nút báo cáo về chi tiết ứng dụng</string>
@@ -824,6 +824,7 @@
     <string name="system_statusbaricons_clock_title">Đồng hồ</string>
     <string name="various_allow_untrusted_touch_title">Cho phép chạm không đáng tin cậy</string>
     <string name="various_persist_batteryoptimization_settings_title">Cài đặt tối ưu hóa pin liên tục</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Ngăn dịch vụ tiết kiệm pin tự động thay đổi danh sách ngoại lệ tối ưu hóa pin. Hãy khởi động lại thiết bị sau khi thay đổi tùy chọn này.</string>
     <string name="various_disable_defraud_apps_detect_title">Tắt tính năng phát hiện ứng dụng lừa đảo</string>
     <string name="various_disable_access_devicelogs_title">Bỏ qua hộp thoại yêu cầu nhật ký thiết bị truy cập</string>
     <string name="various_skip_interceptperm_title">Bỏ qua đếm ngược để bật các quyền đặc biệt</string>
@@ -847,6 +848,8 @@
     <string name="system_cc_hide_edit_title">Ẩn nút sửa</string>
     <string name="system_cc_hide_profile_monitoring_title">Ẩn mẹo bảo mật</string>
     <string name="system_cc_btandtorch_ascard_title">Hiển thị các ô bluetooth và đèn pin dưới dạng thẻ</string>
+    <string name="system_cc_battery_percent_title">Luôn hiện phần trăm pin</string>
+    <string name="system_cc_battery_percent_summ">Hiện mức pin bên cạnh biểu tượng pin trong Trung tâm điều khiển mới. Duo dùng cài đặt riêng. Hãy khởi động lại giao diện hệ thống sau khi thay đổi.</string>
     <string name="system_cc_enable_style_switch_title">Bật chuyển đổi kiểu CC</string>
     <string name="system_cc_volume_showpct_title">Hiện phần trăm âm lượng</string>
     <string name="system_cc_collapse_after_clicked_title">Thu gọn sau khi chạm</string>
@@ -885,7 +888,7 @@
     <string name="various_clear_update_state_confirm">Xóa phiên bản trong Cài đặt? Dữ liệu được giữ lại. Lời nhắc có thể xuất hiện khi kiểm tra lại.</string>
     <string name="various_open_system_update">Mở cập nhật hệ thống</string>
     <string name="various_open_system_update_summ">Kiểm tra các dịch vụ trước khi mở trình cập nhật. Bạn có thể xem cách khôi phục nếu có dịch vụ bị tắt.</string>
-    <string name="various_updater_restore_confirm">Gỡ hạn chế, khôi phục trạng thái dịch vụ đã lưu và mở trình cập nhật nếu có thể?</string>
+    <string name="various_updater_restore_confirm">Gỡ hạn chế và mở trình cập nhật hệ thống nếu khả dụng? Các dịch vụ bạn đã bật thủ công sẽ vẫn bật.</string>
     <string name="various_updater_repair">Sửa dịch vụ cập nhật</string>
     <string name="various_updater_repair_confirm">Không xác minh được trạng thái ban đầu. Đặt lại các dịch vụ bị tắt dưới đây về mặc định hệ thống? Thao tác này có thể gỡ hạn chế của công cụ khác. Dữ liệu của trình cập nhật vẫn được giữ lại.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Các dịch vụ cập nhật đã khả dụng. Chỉ xóa bản ghi hạn chế cũ trong A14?</string>
@@ -894,6 +897,7 @@
     <string name="various_reset_updater_confirm">Xóa vĩnh viễn dữ liệu trình cập nhật và lời nhắc? Thao tác này không bật lại dịch vụ. Không đặt lại khi đang tải hoặc cài đặt.</string>
     <string name="various_reset_updater_requested">Đã yêu cầu đặt lại. Mở lại trình cập nhật khi hoàn tất.</string>
     <string name="various_maintenance_missing">Không tìm thấy trạng thái gốc. Không thay đổi thành phần nào.</string>
+    <string name="various_maintenance_upgrade_confirm">Ứng dụng đã được cập nhật. Chữ ký và người dùng không thay đổi. Khôi phục các cài đặt đã lưu cho những mục vẫn đang bị tắt? Các mục mới sẽ được giữ nguyên.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">Không thể xóa trạng thái cập nhật HyperOS.</string>
     <string name="various_clear_update_state_success">Đã xóa lời nhắc cập nhật.</string>
     <string name="various_clear_update_state_summ">Chỉ xóa phiên bản trong Cài đặt. Đặt lại trình cập nhật cần xác nhận riêng.</string>
@@ -907,7 +911,7 @@
     <string name="various_disable_update_services_bridge_unavailable">Cầu nối dịch vụ hệ thống không khả dụng. Hãy xác nhận mô-đun đã được bật rồi khởi động lại hoàn toàn thiết bị.</string>
     <string name="various_disable_update_services_confirm">Tắt %1$d dịch vụ nền của trình cập nhật Xiaomi? Trạng thái hiện tại của các thành phần sẽ được lưu để khôi phục chính xác.\n\nTrình cập nhật có thể bị đóng đột ngột khi các dịch vụ này bị tắt. Hãy khôi phục dịch vụ trước khi kiểm tra cập nhật.</string>
     <string name="various_disable_update_services_failed">Không xác minh được thay đổi dịch vụ cập nhật.</string>
-    <string name="various_disable_update_services_summ">Chỉ trích xuất các dịch vụ được khai báo trong com.android.updater và khôi phục từng dịch vụ về trạng thái trước đó khi tắt tùy chọn</string>
+    <string name="various_disable_update_services_summ">Chỉ tắt các dịch vụ do com.android.updater khai báo. Khi tắt tùy chọn này, chỉ những dịch vụ vẫn đang tắt mới được khôi phục về trạng thái trước đó.</string>
     <string name="various_disable_update_services_title">Tắt dịch vụ cập nhật Xiaomi</string>
     <string name="various_disable_update_services_unavailable">Không tìm thấy trình cập nhật Xiaomi hoặc các dịch vụ đã khai báo của nó.</string>
     <string name="various_disable_xiaomi_analytics_confirm">Tắt %1$d gói phân tích Xiaomi hoặc quảng cáo hệ thống đã cài đặt? Trạng thái ứng dụng hiện tại sẽ được lưu để khôi phục chính xác.</string>

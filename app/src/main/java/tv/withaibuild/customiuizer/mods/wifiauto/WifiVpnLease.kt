@@ -1,11 +1,14 @@
 package tv.withaibuild.customiuizer.mods.wifiauto
 
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchCoordinator
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.Connection
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.Session
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.Snapshot
+import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.Target
 
 /** VPN ownership uses the native runner/connection token, never only package or connected=true. */
 internal class WifiVpnLease {
-    private var original: Session? = null
+    private var original: Target? = null
     private var last: Session? = null
     private var tracked = false
     private var owned = false
@@ -21,29 +24,43 @@ internal class WifiVpnLease {
         // Only retry an initial connect on a later signal. Never defer a stop or guess ownership.
         if (!state.known && !tracked && action == 1) return
         if (!state.known || state.protected) { abandon(true); return }
-        if (!owned && state.session != null && state.connection == Connection.FAILED) { abandon(true); return }
         if (tracked && !same(last, state.session)) { abandon(true); return }
-        if (observeOnly) return
-        if (action == null) {
-            if (owned && !same(original, state.session)) {
-                if (original == null) state.session?.let(backend::stop)
-                else if (state.session == null && original!!.target.kind == "system") backend.start(original!!.target)
-            }
-            abandon(false)
+        if (releaseFailed(backend, state) || observeOnly) return
+        val target = if (action == null) null else access.vpnTarget()
+        if (target == null || !target.valid || (state.session != null && state.session.target != target)) {
+            // Editing the target ends the old action. The edit alone must not launch the replacement.
+            if (owned) restore(backend, state.session)
+            abandon(action != null)
             return
         }
-        val target = access.vpnTarget()
-        if (!target.valid || (state.session != null && state.session.target != target)) { abandon(true); return }
-        if (!tracked) { original = state.session; last = state.session; tracked = true }
+        if (!tracked) { original = state.session?.target; last = state.session; tracked = true }
         if ((action == 1) == (state.session != null)) return
         // The reused manager's app-start paths may open UI or lack a connect contract. Do not automate them.
         if (target.kind != "system") { abandon(true); return }
-        val success = if (action == 1) backend.start(target) else state.session?.let(backend::stop) == true
-        val after = backend.snapshot()
-        if (success && after.known && !after.protected &&
-            (if (action == 1) after.session?.target == target else after.session == null)) {
-            last = after.session; owned = true
-        } else abandon(true)
+        val after = if (action == 1) backend.start(target)
+            else if (state.session != null && backend.stop(state.session)) backend.snapshot() else null
+        if (after == null || !after.known || after.protected ||
+            (if (action == 1) after.session?.target != target else after.session != null)) {
+            abandon(true)
+            return
+        }
+        last = after.session
+        owned = true
+        releaseFailed(backend, after)
+    }
+
+    private fun releaseFailed(backend: VpnAutoSwitchCoordinator.Backend, state: Snapshot): Boolean {
+        if (state.session == null || state.connection != Connection.FAILED) return false
+        // IKEv2 may leave its failed runner installed. Never release a pre-existing runner.
+        if (owned) backend.stop(state.session)
+        abandon(true)
+        return true
+    }
+
+    private fun restore(backend: VpnAutoSwitchCoordinator.Backend, current: Session?) {
+        if (original == current?.target) return
+        if (current != null && !backend.stop(current)) return
+        original?.takeIf { it.kind == "system" }?.let(backend::start)
     }
 
     private fun same(a: Session?, b: Session?) = if (a == null) b == null else a.same(b)

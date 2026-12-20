@@ -2,6 +2,7 @@ package tv.withaibuild.customiuizer.mods.utils.feature
 
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import tv.withaibuild.customiuizer.mods.AppClearDataHooks
+import tv.withaibuild.customiuizer.mods.AppRestrictionHooks
 import tv.withaibuild.customiuizer.mods.SystemLockScreenHooks
 import tv.withaibuild.customiuizer.mods.SystemWindowHooks
 import tv.withaibuild.customiuizer.mods.Various
@@ -229,7 +230,8 @@ internal class SecurityCenterAppsDisableFeature(
 
 internal class SecurityCenterAppsRestrictFeature(
     lpparam: PackageReadyParam,
-    mPrefs: PrefMap
+    mPrefs: PrefMap,
+    private val firewallOnly: Boolean = false,
 ) : BasePackageReadyFeature(
     lpparam,
     mPrefs,
@@ -244,7 +246,7 @@ internal class SecurityCenterAppsRestrictFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = Various.AppsRestrictHook(lpparam)
+    override fun install() = AppRestrictionHooks.installSecurityCenter(lpparam.classLoader, mPrefs, firewallOnly)
 }
 
 internal class SecurityCenterHideReportButtonFeature(

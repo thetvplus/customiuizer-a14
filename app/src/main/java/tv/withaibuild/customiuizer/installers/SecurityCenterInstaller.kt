@@ -5,6 +5,7 @@ import tv.withaibuild.customiuizer.mods.utils.FeatureInstallRegistry
 import tv.withaibuild.customiuizer.mods.utils.FeatureSpec
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
+import tv.withaibuild.customiuizer.mods.utils.feature.SecurityCenterAppsRestrictFeature
 import tv.withaibuild.customiuizer.mods.utils.feature.SecurityCenterFeatures
 import tv.withaibuild.customiuizer.mods.utils.feature.SecurityCenterNoLowBatteryWarningFeature
 import tv.withaibuild.customiuizer.utils.PrefMap
@@ -19,12 +20,12 @@ import tv.withaibuild.customiuizer.utils.PrefMap
  */
 object SecurityCenterInstaller {
 
-    /** HyperOS owns its power warning in this exact auxiliary process. It receives only
-     * the existing warning policy, never the main-process UI or generic-app features. */
+    /** Only the warning policy and FirewallService live in com.miui.securitycenter.remote. */
     @JvmStatic
-    fun installPowerWarning(lpparam: PackageReadyParam, mPrefs: PrefMap) {
+    fun installServices(lpparam: PackageReadyParam, mPrefs: PrefMap) {
         val registry = FeatureInstallRegistry()
         registry.register(SecurityCenterNoLowBatteryWarningFeature(lpparam, mPrefs))
+        registry.register(SecurityCenterAppsRestrictFeature(lpparam, mPrefs, firewallOnly = true))
         registry.installAll(FeatureTarget.SYSTEM_PACKAGE, InstallPhase.PACKAGE_READY, mPrefs)
     }
 

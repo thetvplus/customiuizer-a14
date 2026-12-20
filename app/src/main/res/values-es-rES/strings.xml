@@ -191,7 +191,7 @@
     <string name="system_volumebar_blur_mtk_title">Habilitar soporte de desenfoque a la barra de volumen para dispositivos MTK</string>
     <string name="system_volumedialogdelay_collapsed_title">Ocultar al contraer</string>
     <string name="system_visualizer_title">Visualizador de música </string>
-    <string name="system_visualizer_lockscreen_summ">Visualizador se muestra encima del fondo de pantalla de la pantalla de bloqueo</string>
+    <string name="system_visualizer_lockscreen_summ">Muestra el espectro de audio sobre el fondo de la pantalla de bloqueo. Reinicia la interfaz del sistema tras activarlo. Al desactivarlo se detiene la captura.</string>
     <string name="system_visualizer_custom_title">Mostrar en pantalla de bloqueo personalizada</string>
     <string name="system_visualizer_drawer_title">Mostrar en panel de notificaciones</string>
     <string name="system_visualizer_controller_title">Mostrar únicamente si los controles de media están disponibles</string>
@@ -509,7 +509,7 @@
     <string name="various_calluibright_night_start_title">Inicio</string>
     <string name="various_calluibright_night_end_title">Fin</string>
     <string name="various_restrictapp_title">Restricciones completas</string>
-    <string name="various_restrictapp_summ">Permitir configurar el ahorro de batería y acceso a Wi-Fi para aplicaciones del sistema</string>
+    <string name="various_restrictapp_summ">Permite configurar el ahorro de batería y el acceso a Wi-Fi para las aplicaciones del sistema. Reinicia el dispositivo tras cambiar esta opción.</string>
     <string name="various_disableapp_title">Control de estado de la app</string>
     <string name="various_disableapp_summ">Permitir deshabilitar casi cualquier app desde la página de información</string>
     <string name="various_securitycenter_unlock_title">Seguridad</string>
@@ -770,6 +770,7 @@
     <string name="system_statusbaricons_clock_title">Reloj</string>
     <string name="various_allow_untrusted_touch_title">Permitir toques no confiables</string>
     <string name="various_persist_batteryoptimization_settings_title">Mantener los ajustes de optimización de batería</string>
+    <string name="various_persist_batteryoptimization_settings_summ">Evita que el servicio de ahorro de batería cambie automáticamente las excepciones de optimización de batería. Reinicia el dispositivo tras cambiar esta opción.</string>
     <string name="various_disable_access_devicelogs_title">Descartar diálogo de solicitud de acceso a los registros del dispositivo</string>
     <string name="various_skip_interceptperm_title">Saltar el contador de tiempo</string>
     <string name="various_open_by_default_title">Abrir por defecto</string>
@@ -781,6 +782,8 @@
     <string name="various_swipe_expand_sidebar_title">Permitir deslizar para expandir barra lateral</string>
     <string name="system_lockscreenshortcuts_left_tapaction_title">Pulsación larga en acceso directo de la izquierda para encender/apagar la linterna</string>
     <string name="system_cc_tile_roundedrect_title">Interruptor rectángulo redondeado</string>
+    <string name="system_cc_battery_percent_title">Mostrar siempre el porcentaje de batería</string>
+    <string name="system_cc_battery_percent_summ">Muestra la carga junto al icono de batería en el nuevo centro de control. Duo usa su propio ajuste. Reinicia la interfaz del sistema tras el cambio.</string>
     <string name="system_cc_enable_style_switch_title">Forzar el interruptor de estilo CC</string>
     <string name="system_cc_volume_showpct_title">Mostrar el porcentaje del volumen</string>
     <string name="system_cc_collapse_after_clicked_title">Cerrar después de tocar</string>
@@ -818,7 +821,7 @@
     <string name="various_clear_update_state_confirm">¿Borrar la versión de Ajustes? Se conservarán los datos. El aviso podría volver al buscar actualizaciones.</string>
     <string name="various_open_system_update">Abrir actualización del sistema</string>
     <string name="various_open_system_update_summ">Se comprueban los servicios antes de abrir el actualizador. Si están desactivados, puedes ver las opciones de recuperación.</string>
-    <string name="various_updater_restore_confirm">¿Quitar la restricción, restaurar los estados guardados de los servicios y abrir el actualizador si está disponible?</string>
+    <string name="various_updater_restore_confirm">¿Quitar la restricción y abrir el actualizador si está disponible? Los servicios que hayas activado manualmente seguirán activos.</string>
     <string name="various_updater_repair">Reparar servicios de actualización</string>
     <string name="various_updater_repair_confirm">No se pudo verificar el estado original. ¿Restablecer los valores del sistema de estos servicios desactivados? Esto puede anular las restricciones de otras herramientas. Se conservarán los datos del actualizador.\n\n%1$s</string>
     <string name="various_updater_forget_confirm">Los servicios ya están disponibles. ¿Borrar solo el registro de desactivación obsoleto de A14?</string>
@@ -827,6 +830,7 @@
     <string name="various_reset_updater_confirm">¿Borrar definitivamente los datos del actualizador y el aviso? No se activarán los servicios deshabilitados. No lo hagas durante una descarga o instalación.</string>
     <string name="various_reset_updater_requested">Se ha solicitado el restablecimiento. Vuelve a abrir el actualizador cuando termine.</string>
     <string name="various_maintenance_missing">Estados originales no disponibles. No se ha modificado ningún componente.</string>
+    <string name="various_maintenance_upgrade_confirm">La aplicación se ha actualizado. La firma y el usuario no han cambiado. ¿Restaurar los ajustes guardados de los elementos que siguen desactivados? Los elementos nuevos no se modificarán.\n\n%1$s</string>
     <string name="various_clear_update_state_failed">No se puede borrar el estado de actualización de HyperOS.</string>
     <string name="various_clear_update_state_success">Aviso de actualización eliminado.</string>
     <string name="various_clear_update_state_summ">Solo borra la versión que aparece en Ajustes. Restablecer el actualizador requiere otra confirmación.</string>
@@ -840,7 +844,7 @@
     <string name="various_disable_update_services_bridge_unavailable">El puente del servicio del sistema no está disponible. Confirma que el módulo esté activado y reinicia por completo el dispositivo.</string>
     <string name="various_disable_update_services_confirm">¿Desactivar %1$d servicios en segundo plano del actualizador de Xiaomi? Se conservarán los estados actuales de sus componentes para restaurarlos con exactitud.\n\nEl actualizador podría cerrarse al abrirlo con estos servicios desactivados. Restáuralos antes de buscar actualizaciones.</string>
     <string name="various_disable_update_services_failed">No se pudo verificar el cambio de los servicios de actualización.</string>
-    <string name="various_disable_update_services_summ">Extrae solo los servicios declarados en com.android.updater y restaura cada servicio a su estado anterior al desactivar la opción</string>
+    <string name="various_disable_update_services_summ">Desactiva solo los servicios declarados por com.android.updater. Al desactivar la opción, solo se restaura el estado de los servicios que siguen desactivados.</string>
     <string name="various_disable_update_services_title">Desactivar servicios del actualizador de Xiaomi</string>
     <string name="various_disable_update_services_unavailable">No se encontró el actualizador de Xiaomi ni sus servicios declarados.</string>
     <string name="various_disable_xiaomi_analytics_confirm">¿Desactivar %1$d paquetes instalados de análisis de Xiaomi o anuncios del sistema? Sus estados actuales se guardarán para restaurarlos con exactitud.</string>
