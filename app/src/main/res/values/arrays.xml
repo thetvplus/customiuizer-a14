@@ -1,4 +1,18 @@
 <resources>
+    <string-array name="external_link_apps">
+        <item>@string/external_link_wechat</item>
+        <item>QQ</item>
+        <item>TIM</item>
+        <item>@string/external_link_tieba</item>
+        <item>@string/external_link_dingtalk</item>
+    </string-array>
+    <string-array name="external_link_packages" translatable="false">
+        <item>com.tencent.mm</item>
+        <item>com.tencent.mobileqq</item>
+        <item>com.tencent.tim</item>
+        <item>com.baidu.tieba</item>
+        <item>com.alibaba.android.rimet</item>
+    </string-array>
     <string-array name="volume_pct_presentation_entries">
         <item>@string/volume_pct_presentation_native</item>
         <item>@string/volume_pct_presentation_auto</item>

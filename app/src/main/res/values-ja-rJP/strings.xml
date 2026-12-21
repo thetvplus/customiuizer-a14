@@ -1433,4 +1433,11 @@
     <string name="system_statusbar_single_height_custom">1段表示の高さを変更</string>
     <string name="system_statusbar_single_height_title">1段表示の高さ</string>
     <string name="system_weather_tq_source_summary">通知センターの日付や時計のカスタム書式で tq を使用できるようにします。</string>
+    <string name="system_external_links_title">既定のブラウザで外部リンクを開く</string>
+    <string name="system_external_links_summary">選択したアプリのチャットや投稿にある通常のウェブリンクを開きます。初回有効化後は端末を再起動してください。</string>
+    <string name="system_card_nfc_title">Xiaomi のカード利用時に NFC を自動でオン</string>
+    <string name="system_card_nfc_summary">カードのクイック画面で NFC を一時的にオンにします。既定のウォレットは変更しません。初回有効化後は端末を再起動してください。</string>
+    <string name="external_link_wechat">WeChat</string>
+    <string name="external_link_tieba">百度貼吧</string>
+    <string name="external_link_dingtalk">DingTalk</string>
 </resources>

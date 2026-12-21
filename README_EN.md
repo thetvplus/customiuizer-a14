@@ -15,7 +15,7 @@ CustoMIUIzer A14 is an Xposed module for customizing the system UI, launcher, an
 | System | Status bar, Duo icon, Dynamic Island, notifications, Control Center, display and lock screen |
 | Home screen | Layout, Dock materials, folders, DECK Recents, floating windows and launcher gestures |
 | Sound & controls | Volume styles, vibration, hardware keys, fingerprint actions, full-screen gestures and navigation bar |
-| Apps & tools | App management, installer, Wi-Fi and VPN automation, per-app location switching, maintenance and privacy |
+| Apps & tools | App management, installer, external links, Wi-Fi and VPN automation, per-app location switching, automatic NFC for Xiaomi cards, maintenance and privacy |
 
 See the [compact feature map](docs/FEATURE_MAP_SIMPLE.md) for page paths and the [detailed feature map](docs/FEATURE_MAP.md) for settings keys and visibility conditions.
 

@@ -38,7 +38,10 @@ class CommittedSystemPreferencesTest {
         }
         val snapshot = read(committed)
         assertEquals(1, committed.getAllCount)
-        assertEquals(35, snapshot.size)
+        assertEquals(38, snapshot.size)
+        assertEquals(false, snapshot["pref_key_system_external_links"])
+        assertEquals(emptySet<String>(), snapshot["pref_key_system_external_links_apps"])
+        assertEquals(false, snapshot["pref_key_system_card_nfc"])
         assertFalse(snapshot.containsKey("pref_key_system_chargeanimtime")) // SystemUI only
         assertEquals(30, snapshot["pref_key_system_appbehavior_block_limit"])
         assertEquals("[]", snapshot[rules])

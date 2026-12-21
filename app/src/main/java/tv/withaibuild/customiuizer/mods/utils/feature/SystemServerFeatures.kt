@@ -2,6 +2,8 @@ package tv.withaibuild.customiuizer.mods.utils.feature
 
 import io.github.libxposed.api.XposedModuleInterface
 import tv.withaibuild.customiuizer.mods.Controls
+import tv.withaibuild.customiuizer.mods.CardNfcHooks
+import tv.withaibuild.customiuizer.mods.ExternalLinkHooks
 import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
 import tv.withaibuild.customiuizer.mods.System as ModsSystem
 import tv.withaibuild.customiuizer.mods.SystemAudioHooks
@@ -1465,7 +1467,39 @@ object SystemServerFeatures {
             enabled = { prefs -> prefs.getBoolean("system_locationauto_enabled") },
             factory = { LocationAutomationFeature(lpparam) },
         ),
+        LazyFeatureSpec(
+            id = ExternalLinksFeatureId,
+            name = "External Links",
+            preferenceKey = "system_external_links",
+            target = FeatureTarget.SYSTEM_SERVER,
+            phase = InstallPhase.SYSTEM_SERVER_STARTING,
+            enabled = { prefs -> prefs.getBoolean("system_external_links") },
+            factory = { ExternalLinksFeature(lpparam) },
+        ),
+        LazyFeatureSpec(
+            id = CardNfcFeatureId,
+            name = "Quick Card NFC",
+            preferenceKey = "system_card_nfc",
+            target = FeatureTarget.SYSTEM_SERVER,
+            phase = InstallPhase.SYSTEM_SERVER_STARTING,
+            enabled = { prefs -> prefs.getBoolean("system_card_nfc") },
+            factory = { CardNfcFeature(lpparam) },
+        ),
 )
+}
+
+internal class ExternalLinksFeature(lpparam: XposedModuleInterface.SystemServerStartingParam) : BaseSystemServerFeature(
+    lpparam, ExternalLinksFeatureId, "External Links", "system_external_links"
+) {
+    override fun isEnabledCondition(prefs: PrefMap) = prefs.getBoolean("system_external_links")
+    override fun installHook() = ExternalLinkHooks.install(lpparam.classLoader)
+}
+
+internal class CardNfcFeature(lpparam: XposedModuleInterface.SystemServerStartingParam) : BaseSystemServerFeature(
+    lpparam, CardNfcFeatureId, "Quick Card NFC", "system_card_nfc"
+) {
+    override fun isEnabledCondition(prefs: PrefMap) = prefs.getBoolean("system_card_nfc")
+    override fun installHook() = CardNfcHooks.install(lpparam.classLoader)
 }
 
 internal class LocationAutomationFeature(lpparam: XposedModuleInterface.SystemServerStartingParam) : BaseSystemServerFeature(

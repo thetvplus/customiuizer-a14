@@ -1427,4 +1427,11 @@
     <string name="system_statusbar_dualrows_lower">下排</string>
     <string name="system_statusbar_dualrows_notifications_row_title">通知圖示所在欄</string>
     <string name="system_statusbar_dualrows_upper">上排</string>
+    <string name="system_external_links_title">用預設瀏覽器開啟外部連結</string>
+    <string name="system_external_links_summary">以瀏覽器開啟所選應用程式聊天或貼文中的一般網頁連結。首次啟用後請重新啟動裝置。</string>
+    <string name="system_card_nfc_title">小米刷卡時自動開啟 NFC</string>
+    <string name="system_card_nfc_summary">進入小米智慧卡快捷刷卡頁時暫時開啟，離開時僅關閉這次自動開啟的 NFC。保留預設錢包，首次啟用後請重新啟動裝置。</string>
+    <string name="external_link_wechat">微信</string>
+    <string name="external_link_tieba">百度貼吧</string>
+    <string name="external_link_dingtalk">釘釘</string>
 </resources>

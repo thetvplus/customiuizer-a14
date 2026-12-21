@@ -991,6 +991,8 @@ class PreferenceNavigationUiTest {
             assertNull(connections.findPreference<Preference>("pref_key_system_${suffix}_cat"))
         assertTrue(requireNotNull(connections.findPreference<Preference>("pref_key_system_wifipassword")).isVisible)
         assertTrue(requireNotNull(connections.findPreference<Preference>("pref_key_system_usb_default_function")).isVisible)
+        val nfc = requireNotNull(connections.findPreference<CheckBoxPreferenceEx>("pref_key_system_card_nfc"))
+        assertTrue(nfc.isVisible && !nfc.isChecked && !nfc.isEnabled)
         pressToolbarBack()
         assertSame(directory, currentPage())
         for (suffix in listOf("appbehavior", "wifiauto", "vpnauto"))
@@ -999,6 +1001,31 @@ class PreferenceNavigationUiTest {
         settleNavigation()
         assertNull((currentPage() as SubFragment).findPreference<Preference>("pref_key_system_wifiauto_cat"))
         assertNull((currentPage() as SubFragment).findPreference<Preference>("pref_key_system_vpnauto_cat"))
+        val sharing = currentPage() as SubFragment
+        val links = requireNotNull(sharing.findPreference<CheckBoxPreferenceEx>("pref_key_system_external_links"))
+        val sources = requireNotNull(sharing.findPreference<androidx.preference.MultiSelectListPreference>(
+            "pref_key_system_external_links_apps"))
+        assertFalse(links.isChecked || sources.isEnabled)
+        links.isChecked = true
+        assertTrue(sources.isEnabled && sources.values.isEmpty())
+        assertEquals(5, sources.entries.size)
+        assertEquals(sources.entries.size, sources.entryValues.size)
+        sources.values = setOf("com.tencent.mm")
+        links.isChecked = false
+        assertFalse(sources.isEnabled)
+        assertEquals(setOf("com.tencent.mm"), sources.values)
+    }
+
+    @Test fun cardNfcIsAvailableOnTheSystemQuickCardHost() {
+        val pkg = "com.miui.tsmclient"
+        val pm = shadowOf(activity.packageManager)
+        pm.setSystemFeature(PackageManager.FEATURE_NFC, true)
+        val target = pm.addActivityIfNotPresent(ComponentName(pkg, "$pkg.ui.quick.DoubleClickActivity"))
+        target.applicationInfo.flags = target.applicationInfo.flags or ApplicationInfo.FLAG_SYSTEM
+        openSettingsPage("pref_key_various", "pref_key_system_cat_automation")
+        val nfc = requireNotNull((currentPage() as SubFragment)
+            .findPreference<CheckBoxPreferenceEx>("pref_key_system_card_nfc"))
+        assertTrue(nfc.isEnabled && !nfc.isChecked)
     }
 
     @Test fun wifiAutomaticSettingsEditsIndependentRulesWithoutActivatingDefaultActions() {

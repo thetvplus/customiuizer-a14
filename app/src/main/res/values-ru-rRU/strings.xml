@@ -1432,4 +1432,11 @@
     <string name="system_statusbar_single_height_custom">Настроить высоту одной строки</string>
     <string name="system_statusbar_single_height_title">Высота одной строки</string>
     <string name="system_weather_tq_source_summary">Разрешает использовать tq в дате центра уведомлений и в пользовательских форматах часов.</string>
+    <string name="system_external_links_title">Открывать ссылки в браузере по умолчанию</string>
+    <string name="system_external_links_summary">Открывать обычные веб-ссылки из чатов или публикаций выбранных приложений. После первого включения перезагрузите устройство.</string>
+    <string name="system_card_nfc_title">Авто-NFC для карт Xiaomi</string>
+    <string name="system_card_nfc_summary">Временно включает NFC на экране быстрого доступа к картам Xiaomi. Кошелёк по умолчанию сохраняется. После первого включения перезагрузите устройство.</string>
+    <string name="external_link_wechat">WeChat</string>
+    <string name="external_link_tieba">Baidu Tieba</string>
+    <string name="external_link_dingtalk">DingTalk</string>
 </resources>

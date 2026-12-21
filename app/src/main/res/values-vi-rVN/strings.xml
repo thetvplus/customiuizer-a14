@@ -1433,4 +1433,11 @@
     <string name="system_statusbar_single_height_custom">Tùy chỉnh chiều cao một hàng</string>
     <string name="system_statusbar_single_height_title">Chiều cao một hàng</string>
     <string name="system_weather_tq_source_summary">Cho phép dùng tq trong ngày tháng của trung tâm thông báo và định dạng đồng hồ tùy chỉnh.</string>
+    <string name="system_external_links_title">Mở liên kết trong trình duyệt mặc định</string>
+    <string name="system_external_links_summary">Mở liên kết web trong tin nhắn hoặc bài đăng của ứng dụng đã chọn. Khởi động lại thiết bị sau lần bật đầu tiên.</string>
+    <string name="system_card_nfc_title">NFC tự động cho thẻ Xiaomi</string>
+    <string name="system_card_nfc_summary">Tạm bật NFC trên màn hình truy cập nhanh thẻ Xiaomi. Giữ nguyên ví mặc định. Khởi động lại thiết bị sau lần bật đầu tiên.</string>
+    <string name="external_link_wechat">WeChat</string>
+    <string name="external_link_tieba">Baidu Tieba</string>
+    <string name="external_link_dingtalk">DingTalk</string>
 </resources>

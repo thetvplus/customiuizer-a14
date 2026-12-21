@@ -1437,4 +1437,11 @@
     <string name="array_battery_voltage">电压</string>
     <string name="array_battery_current_voltage">电流和电压</string>
     <string name="system_statusbar_dualrows_restart_device">切换单排或双排后需重启手机。</string>
+    <string name="system_external_links_title">用默认浏览器打开外链</string>
+    <string name="system_external_links_summary">接管所选应用中聊天或帖子里的普通网页链接。首次开启后需重启设备。</string>
+    <string name="system_card_nfc_title">小米刷卡时自动开启 NFC</string>
+    <string name="system_card_nfc_summary">进入小米智能卡快捷刷卡页时临时开启，退出时仅关闭本次自动开启的 NFC。保留默认钱包，首次开启后需重启设备。</string>
+    <string name="external_link_wechat">微信</string>
+    <string name="external_link_tieba">百度贴吧</string>
+    <string name="external_link_dingtalk">钉钉</string>
 </resources>

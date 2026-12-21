@@ -1464,4 +1464,11 @@
     <string name="array_battery_voltage">Voltage</string>
     <string name="array_battery_current_voltage">Current and voltage</string>
     <string name="system_statusbar_dualrows_restart_device">Restart the device after switching between single and dual rows.</string>
+    <string name="system_external_links_title">Open links in the default browser</string>
+    <string name="system_external_links_summary">Select the apps whose chat or post links should open in your browser. Restart the device after first enabling.</string>
+    <string name="system_card_nfc_title">Auto NFC for Xiaomi cards</string>
+    <string name="system_card_nfc_summary">Temporarily turn on NFC on the Xiaomi quick card screen. Keeps your default wallet. Restart the device after first enabling.</string>
+    <string name="external_link_wechat">WeChat</string>
+    <string name="external_link_tieba">Baidu Tieba</string>
+    <string name="external_link_dingtalk">DingTalk</string>
 </resources>
