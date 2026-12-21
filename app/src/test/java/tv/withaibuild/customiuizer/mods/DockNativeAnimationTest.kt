@@ -43,6 +43,7 @@ class DockNativeAnimationTest {
                 }
                 settle()
                 assertEquals("A panel created after Overview's callback must remain hidden", View.INVISIBLE, panel().visibility)
+                assertEquals(0, DockWindowManagerShadow.listenerCount())
                 assertFalse((panel().getChildAt(0) as DockBackgroundTest.NativeMaterial).appliedEnabled)
                 repeat(2) {
                     root.removeView(host)
@@ -51,6 +52,7 @@ class DockNativeAnimationTest {
                     settle()
                     val visible = panel()
                     assertEquals(View.VISIBLE, visible.visibility)
+                    assertEquals(1, DockWindowManagerShadow.listenerCount())
                     assertTrue((visible.getChildAt(0) as DockBackgroundTest.NativeMaterial).appliedEnabled)
                     manager.current = com.miui.home.recents.OverviewState()
                     visible.setSceneVisible(false)
@@ -58,6 +60,7 @@ class DockNativeAnimationTest {
                     root.addView(host, params)
                     settle()
                     assertEquals("Reattaching within Overview must not flash a new strip", View.INVISIBLE, panel().visibility)
+                    assertEquals(0, DockWindowManagerShadow.listenerCount())
                     assertFalse((panel().getChildAt(0) as DockBackgroundTest.NativeMaterial).appliedEnabled)
                     assertSame(host.mContent, host.getChildAt(if (full) 0 else 1))
                 }
