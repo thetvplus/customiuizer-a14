@@ -70,25 +70,34 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
         return Snapshot(targets, originals)
     }
 
-    /** A confirmed reset is independent of an unusable snapshot. Keep it intact until readback. */
-    inner class UpdaterRepair(private val disabled: List<String>) {
-        private val previous = storage.all[UpdaterServices.KEY]
-        private val identity = backend.identity(UpdaterServices.PACKAGE)
+    /** Never parse the old record for a reset. Its opaque value only guards against a newer operation. */
+    inner class ComponentRepair(private val key: String, private val pkg: String, private val names: List<String>) {
+        private val previous = storage.all[key]
+        private val identity = backend.identity(pkg)
 
-        fun current() = storage.all[UpdaterServices.KEY] == previous && backend.identity(UpdaterServices.PACKAGE) == identity
+        fun current() = storage.all[key] == previous && backend.identity(pkg) == identity
 
-        fun request() = Intent(GlobalActions.REPAIR_UPDATER_SERVICES_ACTION).apply {
+        fun request(before: IntArray? = null) = Intent().apply {
             setPackage("android")
-            putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES, disabled.toTypedArray())
-            putExtra(EXTRA_IDENTITY, JSONObject().put(UpdaterServices.PACKAGE, identity).toString())
+            putExtra(EXTRA_IDENTITY, JSONObject().put(pkg, identity).toString())
+            if (key == UpdaterServices.KEY) {
+                action = GlobalActions.REPAIR_UPDATER_SERVICES_ACTION
+                putExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES, names.toTypedArray())
+                if (before != null) putExtra(EXTRA_BEFORE_RESTORE, before)
+            } else {
+                action = GlobalActions.SET_XIAOMI_COMPONENTS_ACTION
+                putExtra(GlobalActions.EXTRA_PACKAGE_NAMES, Array(names.size) { pkg })
+                putExtra(GlobalActions.EXTRA_COMPONENT_NAMES, names.toTypedArray())
+                putExtra(GlobalActions.EXTRA_COMPONENT_STATES, IntArray(names.size))
+                putExtra(EXTRA_BEFORE_RESTORE, IntArray(names.size) { PackageManager.COMPONENT_ENABLED_STATE_DISABLED })
+            }
         }
 
         fun finish(save: () -> Unit) {
             check(current())
-            for (name in disabled) check(backend.state(Target(UpdaterServices.PACKAGE, name)) ==
-                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+            for (name in names) check(backend.state(Target(pkg, name)) == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
             save()
-            if (previous != null) check(storage.edit().remove(UpdaterServices.KEY).commit())
+            if (previous != null) check(storage.edit().remove(key).commit())
         }
     }
 
@@ -166,7 +175,7 @@ internal class MaintenanceJournal(private val storage: SharedPreferences, privat
     }
 
     inner class Attempt(private val key: String, private val encoded: String, private val identities: JSONObject,
-        private val targets: List<Target>, val originals: IntArray, private val requested: IntArray,
+        private val targets: List<Target>, private val originals: IntArray, private val requested: IntArray,
         private val enable: Boolean, val alreadyRestored: Boolean, private val upgradeFrom: String?) {
         val needsConfirmation get() = upgradeFrom != null
         val packageNames get() = identities.keys().asSequence().joinToString("\n")

@@ -216,12 +216,6 @@ object GlobalActionSystemServerHooks {
                                         )
                                     ) return@guarded
                                     val scoped = maintenanceContext(context, getSentFromUid()) ?: return@guarded
-                                    val action = intent.action
-                                    if (action == GlobalActions.CLEAR_UPDATER_REMINDER_ACTION ||
-                                        action == GlobalActions.CLEAR_UPDATER_STATE_ACTION) {
-                                        handled = clearUpdaterState(scoped, action == GlobalActions.CLEAR_UPDATER_STATE_ACTION)
-                                        return@guarded
-                                    }
                                     handled = applyMaintenanceState(scoped, intent)
                                 }
                                 if (isOrderedBroadcast) {
@@ -238,7 +232,6 @@ object GlobalActionSystemServerHooks {
                         IntentFilter(GlobalActions.SET_UPDATER_SERVICES_ACTION).apply {
                             addAction(GlobalActions.REPAIR_UPDATER_SERVICES_ACTION)
                             addAction(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION)
-                            addAction(GlobalActions.CLEAR_UPDATER_STATE_ACTION)
                             addAction(GlobalActions.SET_MIUI_DAEMON_STATE_ACTION)
                             addAction(GlobalActions.SET_XIAOMI_COMPONENTS_ACTION)
                             addAction(GlobalActions.SET_XIAOMI_PACKAGES_ACTION)
@@ -299,48 +292,23 @@ object GlobalActionSystemServerHooks {
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
     }
 
-    internal fun clearUpdaterState(context: Context, resetData: Boolean): Boolean {
+    private fun clearUpdaterReminder(context: Context): Boolean {
+        if (!isSystemApplication(context.packageManager, XIAOMI_UPDATER_PACKAGE)) return false
         val resolver = context.contentResolver
         // Settings reads this badge independently of the updater's download and install state.
-        if (!resetData) {
-            if (!isSystemApplication(context.packageManager, XIAOMI_UPDATER_PACKAGE)) return false
-            if (Settings.Global.getString(resolver, "miui_new_version").isNullOrEmpty()) return true
-            return Settings.Global.putString(resolver, "miui_new_version", null) &&
-                Settings.Global.getString(resolver, "miui_new_version").isNullOrEmpty()
-        }
-        return try {
-            // Clearing data cancels pending jobs without enabling their components. The next
-            // Application.onCreate would have to schedule the daily job again.
-            if (UpdaterServices.status(context.packageManager)?.canResetData != true) return false
-            val activityManager = XposedHelpers.callStaticMethod(ActivityManager::class.java, "getService")
-                ?: return false
-            val userId = XposedHelpers.callMethod(context, "getUserId") as? Int
-                ?: return false
-            val accepted = XposedHelpers.callMethod(
-                activityManager,
-                "clearApplicationUserData",
-                XIAOMI_UPDATER_PACKAGE,
-                false,
-                null,
-                userId
-            ) as? Boolean ?: false
-            if (!accepted) return false
-            Settings.Global.putString(resolver, "miui_new_version", null) &&
-                Settings.Global.putInt(resolver, "miui_update_ready", 0)
-        } catch (t: Throwable) {
-            tv.withaibuild.customiuizer.mods.utils.FatalErrors.unwrapAndRethrowIfFatal(t)
-            XposedHelpers.log(t)
-            false
-        }
+        if (Settings.Global.getString(resolver, "miui_new_version").isNullOrEmpty()) return true
+        return Settings.Global.putString(resolver, "miui_new_version", null) &&
+            Settings.Global.getString(resolver, "miui_new_version").isNullOrEmpty()
     }
 
     /** Called only after the receiver verifies the caller and resolves its user context. */
     internal fun applyMaintenanceState(context: Context, intent: Intent): Boolean {
+        if (intent.action == GlobalActions.CLEAR_UPDATER_REMINDER_ACTION) return clearUpdaterReminder(context)
         if (!MaintenanceJournal.matches(context, intent)) return false
         val before = if (intent.hasExtra(MaintenanceJournal.EXTRA_BEFORE_RESTORE))
             intent.getIntArrayExtra(MaintenanceJournal.EXTRA_BEFORE_RESTORE) ?: return false else null
         return when (intent.action) {
-            GlobalActions.REPAIR_UPDATER_SERVICES_ACTION -> repairUpdaterServices(context, intent)
+            GlobalActions.REPAIR_UPDATER_SERVICES_ACTION -> repairUpdaterServices(context, intent, before)
             GlobalActions.SET_UPDATER_SERVICES_ACTION -> applyUpdaterServiceStates(context,
                 intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES) ?: return false,
                 intent.getIntArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_STATES) ?: return false, before)
@@ -528,15 +496,17 @@ object GlobalActionSystemServerHooks {
         }
     }
 
-    internal fun repairUpdaterServices(context: Context, intent: Intent): Boolean {
+    internal fun repairUpdaterServices(context: Context, intent: Intent, before: IntArray? = null): Boolean {
         val names = intent.getStringArrayExtra(GlobalActions.EXTRA_UPDATER_SERVICE_NAMES) ?: return false
         val pm = context.packageManager
         val live = UpdaterServices.status(pm) ?: return false
-        if (names.isEmpty() || live.disabled != names.asList()) return false
+        // Only an explicit defaults request includes the complete set and its current states.
+        val expected = if (before == null) live.disabled else live.states.keys.toList()
+        if (names.isEmpty() || expected != names.asList()) return false
         val components = names.map { ComponentName(XIAOMI_UPDATER_PACKAGE, it) }
         // Zero is COMPONENT_ENABLED_STATE_DEFAULT, which removes the per-service override.
         return applyComponentStates(pm, components, IntArray(names.size),
-            IntArray(names.size) { PackageManager.COMPONENT_ENABLED_STATE_DISABLED })
+            before ?: IntArray(names.size) { PackageManager.COMPONENT_ENABLED_STATE_DISABLED })
     }
 
     private fun applyUpdaterServiceStates(

@@ -250,29 +250,13 @@ class Various : SubFragment() {
         val preference = findPreference<PreferenceEx>(CLEAR_UPDATE_PREF) ?: return
         preference.setOnPreferenceClickListener {
             val activity = activity ?: return@setOnPreferenceClickListener false
-            fun clear(action: String, success: Int) = requestMaintenanceAction(
-                preference, Intent(action).setPackage("android"), success, R.string.various_clear_update_state_failed
-            )
             AlertDialog.Builder(activity)
                 .setTitle(R.string.various_clear_update_state_title)
                 .setMessage(R.string.various_clear_update_state_confirm)
                 .setPositiveButton(android.R.string.ok) { _, _ ->
-                    // An older system_server must never interpret a reminder-only request as a reset.
-                    clear(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION, R.string.various_clear_update_state_success)
-                }
-                .setNeutralButton(R.string.various_reset_updater) { _, _ ->
-                    if (updaterStatus()?.canResetData != true) {
-                        updaterMessage(R.string.various_updater_reset_blocked)
-                        return@setNeutralButton
-                    }
-                    AlertDialog.Builder(activity)
-                        .setTitle(R.string.various_reset_updater)
-                        .setMessage(R.string.various_reset_updater_confirm)
-                        .setPositiveButton(R.string.various_reset_updater) { _, _ ->
-                            clear(GlobalActions.CLEAR_UPDATER_STATE_ACTION, R.string.various_reset_updater_requested)
-                        }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
+                    requestMaintenanceAction(preference,
+                        Intent(GlobalActions.CLEAR_UPDATER_REMINDER_ACTION).setPackage("android"),
+                        R.string.various_clear_update_state_success, R.string.various_clear_update_state_failed)
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
@@ -319,16 +303,7 @@ class Various : SubFragment() {
                     R.string.various_disable_miui_daemon_success,
                     R.string.various_disable_miui_daemon_failed,
                     profileEnabled = disable
-                ) { originals ->
-                    checkNotNull(AppHelper.appPrefs).edit().apply {
-                        putBoolean(MIUI_DAEMON_PREF, disable)
-                        if (disable) {
-                            putInt(MIUI_DAEMON_STATE_SNAPSHOT, originals.single())
-                        } else {
-                            remove(MIUI_DAEMON_STATE_SNAPSHOT)
-                        }
-                    }.let { check(it.commit()) }
-                }
+                )
             }
             if (disable) {
                 val activity = activity ?: return@setOnPreferenceChangeListener false
@@ -367,8 +342,14 @@ class Various : SubFragment() {
         preference.setOnPreferenceChangeListener { _, value ->
             val enable = value == true
             if (enable == preference.isChecked) return@setOnPreferenceChangeListener false
-            val snapshot = if (enable) null else readComponentProfileSnapshot(preferenceKey)
-                ?: return@setOnPreferenceChangeListener missingSnapshot(preference)
+            val snapshot = if (enable) null else ModuleHelper.guarded<Pair<List<ComponentName>, IntArray>?>(null) {
+                readComponentProfileSnapshot(preferenceKey)
+            }
+            if (!enable && snapshot == null) {
+                if (!ModuleHelper.guarded(false) { offerComponentDefaults(preference, available); true })
+                    missingSnapshot(preference)
+                return@setOnPreferenceChangeListener false
+            }
             val targets = snapshot?.first ?: available
             if (!enable && targets.any { it !in knownComponents }) return@setOnPreferenceChangeListener missingSnapshot(preference)
             val requestedStates = snapshot?.second ?: IntArray(targets.size) { PackageManager.COMPONENT_ENABLED_STATE_DISABLED }
@@ -391,14 +372,47 @@ class Various : SubFragment() {
                     R.string.various_xiaomi_trim_success,
                     R.string.various_xiaomi_trim_failed,
                     profileEnabled = enable
-                ) { originals ->
-                    persistComponentProfileSnapshot(preferenceKey, enable, targets, originals)
-                }
+                )
             }
             if (enable) showTrimConfirmation(confirmation, targets.size, runAction)
             else runAction()
             false
         }
+    }
+
+    // Only a checked component group without a usable record reaches this path.
+    // Never infer an original package state or reset a manually enabled component.
+    private fun offerComponentDefaults(preference: CheckBoxPreferenceEx, available: List<ComponentName>) {
+        val activity = activity ?: return
+        val pm = activity.packageManager
+        val pkg = available.first().packageName
+        val disabled = available.mapNotNull {
+            require(it.packageName == pkg)
+            val state = pm.getComponentEnabledSetting(it)
+            require(isComponentState(state))
+            it.className.takeIf { state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED }
+        }
+        val repair = maintenanceJournal.ComponentRepair(preference.key, pkg, disabled)
+        fun finish() = repair.finish { saveMaintenanceSwitch(preference.key, false) }
+        if (disabled.isEmpty()) {
+            finish()
+            configureMaintenancePreference(preference)
+            return
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(preference.title)
+            .setMessage(getString(R.string.various_maintenance_defaults_confirm, disabled.joinToString("\n")))
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                if (!isResumed || !preference.isEnabled || !preference.isChecked) return@setPositiveButton
+                if (!ModuleHelper.guarded(false) { repair.current() }) {
+                    missingSnapshot(preference)
+                    return@setPositiveButton
+                }
+                requestMaintenanceAction(preference, repair.request(), R.string.various_xiaomi_trim_success,
+                    R.string.various_xiaomi_trim_failed, onVerified = ::finish)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun setupPackageTrimProfile(
@@ -464,9 +478,7 @@ class Various : SubFragment() {
                     R.string.various_xiaomi_trim_success,
                     R.string.various_xiaomi_trim_failed,
                     profileEnabled = enable
-                ) { originals ->
-                    persistPackageProfileSnapshot(preferenceKey, enable, targets, originals)
-                }
+                )
             }
             if (enable) showTrimConfirmation(confirmation, targets.size, runAction)
             else runAction()
@@ -484,30 +496,17 @@ class Various : SubFragment() {
             .show()
     }
 
-    private fun persistComponentProfileSnapshot(
-        key: String,
-        enabled: Boolean,
-        components: List<ComponentName>,
-        states: IntArray
-    ) {
-        checkNotNull(AppHelper.appPrefs).edit().apply {
-            putBoolean(key, enabled)
-            if (enabled) {
-                putString(
-                    key + PROFILE_PACKAGES_SUFFIX,
-                    components.joinToString("\n") { it.packageName }
-                )
-                putString(
-                    key + PROFILE_COMPONENTS_SUFFIX,
-                    components.joinToString("\n") { it.className }
-                )
-                putString(key + PROFILE_STATES_SUFFIX, states.joinToString(","))
-            } else {
-                remove(key + PROFILE_PACKAGES_SUFFIX)
-                remove(key + PROFILE_COMPONENTS_SUFFIX)
-                remove(key + PROFILE_STATES_SUFFIX)
-            }
-        }.let { check(it.commit()) }
+    // MaintenanceJournal already owns the original states until a verified restore.
+    // Retire the old preference copies only after a successful change.
+    private fun saveMaintenanceSwitch(key: String, enabled: Boolean) {
+        val edit = checkNotNull(AppHelper.appPrefs).edit().putBoolean(key, enabled)
+        when (key) {
+            UPDATE_SERVICES_PREF -> edit.remove(UPDATE_SERVICE_NAMES_SNAPSHOT).remove(UPDATE_SERVICE_STATES_SNAPSHOT)
+            MIUI_DAEMON_PREF -> edit.remove(MIUI_DAEMON_STATE_SNAPSHOT)
+            else -> edit.remove(key + PROFILE_PACKAGES_SUFFIX).remove(key + PROFILE_COMPONENTS_SUFFIX)
+                .remove(key + PROFILE_STATES_SUFFIX)
+        }
+        check(edit.commit())
     }
 
     private fun readComponentProfileSnapshot(
@@ -525,24 +524,6 @@ class Various : SubFragment() {
         val states = readProfileStates(key) ?: return null
         if (packages.isEmpty() || packages.size != names.size || names.size != states.size) return null
         return names.indices.map { ComponentName(packages[it], names[it]) } to states
-    }
-
-    private fun persistPackageProfileSnapshot(
-        key: String,
-        enabled: Boolean,
-        packages: List<String>,
-        states: IntArray
-    ) {
-        checkNotNull(AppHelper.appPrefs).edit().apply {
-            putBoolean(key, enabled)
-            if (enabled) {
-                putString(key + PROFILE_PACKAGES_SUFFIX, packages.joinToString("\n"))
-                putString(key + PROFILE_STATES_SUFFIX, states.joinToString(","))
-            } else {
-                remove(key + PROFILE_PACKAGES_SUFFIX)
-                remove(key + PROFILE_STATES_SUFFIX)
-            }
-        }.let { check(it.commit()) }
     }
 
     private fun readPackageProfileSnapshot(key: String): Pair<List<String>, IntArray>? {
@@ -569,7 +550,6 @@ class Various : SubFragment() {
         failedMessage: Int,
         profileEnabled: Boolean? = null,
         onVerified: (() -> Unit)? = null,
-        onSuccess: ((IntArray) -> Unit)? = null
     ) {
         val context = context ?: return
         val journal = maintenanceJournal
@@ -584,7 +564,7 @@ class Various : SubFragment() {
         fun complete(handled: Boolean, failure: Int = failedMessage) {
             val verified = handled && ModuleHelper.guarded(false) {
                 if (attempt?.verify() == false) return@guarded false
-                onSuccess?.invoke(checkNotNull(attempt).originals)
+                if (profileEnabled != null) saveMaintenanceSwitch(preference.key, profileEnabled)
                 attempt?.finish()
                 onVerified?.invoke()
                 true
@@ -672,8 +652,8 @@ class Various : SubFragment() {
         val preference = findPreference<CheckBoxPreferenceEx>(UPDATE_SERVICES_PREF) ?: return
         configureMaintenancePreference(preference)
         val current = declaredUpdaterServices()
-        findPreference<Preference>("pref_key_various_check_update_services")?.setOnPreferenceClickListener {
-            showUpdaterStatus()
+        findPreference<Preference>("pref_key_various_restore_update_services")?.setOnPreferenceClickListener {
+            if (preference.isEnabled || current == null) showUpdaterDefaults(preference)
             true
         }
         findPreference<Preference>("pref_key_various_open_system_update")?.setOnPreferenceClickListener {
@@ -742,31 +722,40 @@ class Various : SubFragment() {
         UpdaterServices.status(maintenanceContext.packageManager)
     }
 
-    private fun showUpdaterStatus() {
+    private fun showUpdaterDefaults(preference: CheckBoxPreferenceEx) {
         val activity = activity ?: return
         val status = updaterStatus() ?: return updaterMessage(R.string.various_disable_update_services_unavailable)
+        val changed = status.states.values.any { it != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }
+        val canRestore = preference.isEnabled && status.states.isNotEmpty() && (changed || preference.isChecked)
         val message = buildString {
             append(UPDATER_PACKAGE).append(' ').append(status.version)
-            for (name in status.available) append("\n✓ ").append(name.removePrefix("$UPDATER_PACKAGE."))
-            if (status.disabled.isNotEmpty()) {
-                append("\n\n").append(getString(R.string.various_updater_check_disabled))
-                for (name in status.disabled) append("\n− ").append(name.removePrefix("$UPDATER_PACKAGE."))
+            for ((name, state) in status.states) {
+                val label = when (state) {
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> R.string.array_disable
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> R.string.array_enable
+                    else -> R.string.array_default
+                }
+                append("\n").append(name.removePrefix("$UPDATER_PACKAGE.")).append(" · ").append(getString(label))
             }
             if (status.blocked.isNotEmpty()) {
                 append("\n\n").append(getString(R.string.various_updater_blocked))
                 for (name in status.blocked) append("\n× ").append(name.removePrefix("$UPDATER_PACKAGE."))
             }
-            if (status.disabled.isEmpty() && status.blocked.isEmpty()) {
-                val summary = if (status.available.isEmpty()) R.string.various_disable_update_services_unavailable
-                    else R.string.various_updater_check_ok
+            if (canRestore) append("\n\n").append(getString(R.string.various_updater_defaults_confirm))
+            else if (status.blocked.isEmpty()) {
+                val summary = if (status.states.isEmpty()) R.string.various_disable_update_services_unavailable
+                    else R.string.various_updater_defaults_done
                 append("\n\n").append(getString(summary))
             }
         }
-        AlertDialog.Builder(activity)
-            .setTitle(R.string.various_check_update_services)
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.various_restore_update_services)
             .setMessage(message)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        if (!canRestore) {
+            dialog.setPositiveButton(android.R.string.ok, null).show()
+            return
+        }
+        confirmUpdaterRepair(preference, status, dialog, open = false, defaults = true)
     }
 
     private fun openUpdater(status: UpdaterServices.Status? = updaterStatus()) {
@@ -814,43 +803,54 @@ class Various : SubFragment() {
         val activity = activity ?: return
         if (!isResumed) return
         val status = updaterStatus() ?: return updaterMessage(R.string.various_disable_update_services_unavailable)
-        if (status.disabled.isEmpty()) {
-            if (!status.readyToOpen) return updaterMessage(R.string.various_updater_blocked)
-            if (!staleRecord) {
-                if (open) openUpdater(status)
-                return
-            }
+        if (status.readyToOpen && !staleRecord) {
+            if (open) openUpdater(status)
+            return
         }
+        val disabled = status.disabled
+        if (disabled.isEmpty() && !status.readyToOpen) return updaterMessage(R.string.various_updater_blocked)
+        val message = if (disabled.isEmpty()) getString(R.string.various_updater_forget_confirm)
+            else getString(R.string.various_updater_repair_confirm, disabled.joinToString("\n"))
+        val dialog = AlertDialog.Builder(activity).setTitle(R.string.various_updater_repair).setMessage(message)
+        confirmUpdaterRepair(preference, status, dialog, open, defaults = false)
+    }
+
+    private fun confirmUpdaterRepair(
+        preference: CheckBoxPreferenceEx,
+        status: UpdaterServices.Status,
+        dialog: AlertDialog.Builder,
+        open: Boolean,
+        defaults: Boolean,
+    ) {
         val failed = R.string.various_disable_update_services_failed
-        val repair = ModuleHelper.guarded<MaintenanceJournal.UpdaterRepair?>(null) {
-            maintenanceJournal.UpdaterRepair(status.disabled)
+        val targets = if (defaults) status.states.keys.toList() else status.disabled
+        val repair = ModuleHelper.guarded<MaintenanceJournal.ComponentRepair?>(null) {
+            maintenanceJournal.ComponentRepair(UPDATE_SERVICES_PREF, UPDATER_PACKAGE, targets)
         } ?: return updaterMessage(failed)
-        fun finish() {
-            val verified = checkNotNull(updaterStatus())
-            if (!verified.readyToOpen) return updaterMessage(R.string.various_updater_blocked)
-            repair.finish(::clearUpdaterRecord)
+        fun finish(verified: UpdaterServices.Status) {
+            if (!verified.readyToOpen || !targets.all { it in verified.states })
+                return updaterMessage(R.string.various_updater_blocked)
+            repair.finish { saveMaintenanceSwitch(UPDATE_SERVICES_PREF, false) }
             if (open) openUpdater(verified)
+            else if (defaults) updaterMessage(R.string.various_updater_defaults_done)
         }
-        val forgetOnly = status.disabled.isEmpty()
-        val message = if (forgetOnly) getString(R.string.various_updater_forget_confirm)
-            else getString(R.string.various_updater_repair_confirm, status.disabled.joinToString("\n"))
-        AlertDialog.Builder(activity)
-            .setTitle(R.string.various_updater_repair)
-            .setMessage(message)
-            .setPositiveButton(if (forgetOnly) android.R.string.ok else R.string.various_updater_repair) { _, _ ->
-                if (!isResumed || !preference.isEnabled) return@setPositiveButton
-                if (forgetOnly) {
-                    // The ROM already restored every service. Only retire our stale local marker.
-                    if (!ModuleHelper.guarded(false) { finish(); true }) updaterMessage(failed)
-                    configureMaintenancePreference(preference)
-                } else if (ModuleHelper.guarded(false) { repair.current() && updaterStatus() == status }) {
-                    requestMaintenanceAction(preference, repair.request(), 0, failed, onVerified = ::finish)
-                } else {
-                    updaterMessage(failed)
-                }
+        dialog.setPositiveButton(if (targets.isEmpty()) android.R.string.ok else R.string.various_updater_repair) { _, _ ->
+            if (!isResumed || !preference.isEnabled) return@setPositiveButton
+            if (!ModuleHelper.guarded(false) { repair.current() && updaterStatus() == status }) {
+                updaterMessage(failed)
+                return@setPositiveButton
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            // After page recreation the restriction can still be queued even at DEFAULT.
+            val pending = defaults && preference.isChecked && AppHelper.appPrefs?.getBoolean(UPDATE_SERVICES_PREF, false) != true
+            if (!pending && targets.all { status.states[it] == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT }) {
+                if (!ModuleHelper.guarded(false) { finish(status); true }) updaterMessage(failed)
+                configureMaintenancePreference(preference)
+            } else {
+                val before = if (defaults) status.states.values.toIntArray() else null
+                requestMaintenanceAction(preference, repair.request(before), 0, failed,
+                    onVerified = { finish(checkNotNull(updaterStatus())) })
+            }
+        }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun requestUpdaterServiceState(
@@ -869,24 +869,6 @@ class Various : SubFragment() {
             if (!enabled) finishUpdaterRestore(preference, open)
         }
         requestMaintenanceAction(preference, intent, 0, R.string.various_disable_update_services_failed,
-            profileEnabled = enabled, onVerified = ::afterRestore) { originals ->
-            if (enabled) {
-                val prefs = checkNotNull(AppHelper.appPrefs)
-                check(prefs.edit()
-                    .putBoolean(UPDATE_SERVICES_PREF, true)
-                    .putString(UPDATE_SERVICE_NAMES_SNAPSHOT, names.joinToString("\n"))
-                    .putString(UPDATE_SERVICE_STATES_SNAPSHOT, originals.joinToString(","))
-                    .commit())
-            } else clearUpdaterRecord()
-        }
-    }
-
-    private fun clearUpdaterRecord() {
-        val prefs = checkNotNull(AppHelper.appPrefs)
-        check(prefs.edit()
-            .putBoolean(UPDATE_SERVICES_PREF, false)
-            .remove(UPDATE_SERVICE_NAMES_SNAPSHOT)
-            .remove(UPDATE_SERVICE_STATES_SNAPSHOT)
-            .commit())
+            profileEnabled = enabled, onVerified = ::afterRestore)
     }
 }

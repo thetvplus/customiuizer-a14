@@ -652,17 +652,18 @@
                 {
                   "type": "action",
                   "attributes": {
-                    "android:key": "pref_key_various_clear_update_state",
-                    "android:title": "@string/various_clear_update_state_title",
-                    "android:summary": "@string/various_clear_update_state_summ",
+                    "android:key": "pref_key_various_restore_update_services",
+                    "android:title": "@string/various_restore_update_services",
+                    "android:summary": "@string/various_restore_update_services_summ",
                     "android:persistent": "false"
                   }
                 },
                 {
                   "type": "action",
                   "attributes": {
-                    "android:key": "pref_key_various_check_update_services",
-                    "android:title": "@string/various_check_update_services",
+                    "android:key": "pref_key_various_clear_update_state",
+                    "android:title": "@string/various_clear_update_state_title",
+                    "android:summary": "@string/various_clear_update_state_summ",
                     "android:persistent": "false"
                   }
                 },

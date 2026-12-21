@@ -88,7 +88,6 @@ object GlobalActions {
     const val SET_UPDATER_SERVICES_ACTION = ACTION_PREFIX + "SetUpdaterServices"
     const val REPAIR_UPDATER_SERVICES_ACTION = ACTION_PREFIX + "RepairUpdaterServices"
     const val CLEAR_UPDATER_REMINDER_ACTION = ACTION_PREFIX + "ClearUpdaterReminder"
-    const val CLEAR_UPDATER_STATE_ACTION = ACTION_PREFIX + "ClearUpdaterState"
     const val SET_MIUI_DAEMON_STATE_ACTION = ACTION_PREFIX + "SetMiuiDaemonState"
     const val SET_XIAOMI_COMPONENTS_ACTION = ACTION_PREFIX + "SetXiaomiComponents"
     const val SET_XIAOMI_PACKAGES_ACTION = ACTION_PREFIX + "SetXiaomiPackages"

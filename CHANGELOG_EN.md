@@ -4,7 +4,8 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
-- Use “Check update services” to see the Updater version, service status and job permissions. If known services remain disabled after restoring the saved settings, you can confirm a separate reset to system defaults. A blocked daily check prevents data resets. You can still clear the update reminder.
+- “Restore update service defaults” lets you review and restore services even when the switch is off or the original record is missing. Clearing the reminder removes only the version shown in Settings. The option to erase Updater data has been removed.
+- When turning off restrictions on Daemon cloud sync and uploads, Security marketing or virus scans, you can confirm a reset of disabled components in that group if the original record is unavailable. Valid records still restore the saved states.
 
 ## r2612.8 — 2026-12-20
 

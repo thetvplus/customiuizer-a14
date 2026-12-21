@@ -19,18 +19,16 @@ internal object UpdaterServices {
 
     data class Status(
         val version: String,
-        val available: List<String>,
-        val disabled: List<String>,
+        // Current per-user overrides, sorted by component name. Only verified,
+        // manifest-enabled services can be reset without an original snapshot.
+        val states: Map<String, Int>,
         val blocked: List<String>,
     ) {
-        // The upload caller handles scheduling failures. Report a hidden upload job,
-        // but don't prevent startup solely because that optional lookup failed.
-        val readyToOpen get() = disabled.isEmpty() && blocked.all { it == UPLOAD_JOB }
+        val disabled get() = states.filterValues { it == PackageManager.COMPONENT_ENABLED_STATE_DISABLED }.keys.toList()
 
-        // Data reset cancels the persisted daily job. Only its prerequisites matter here.
-        val canResetData get() = DAILY_JOB !in disabled && blocked.none {
-            it == PACKAGE || it == DAILY_JOB || it == Manifest.permission.RECEIVE_BOOT_COMPLETED ||
-                it == Manifest.permission.ACCESS_NETWORK_STATE
+        // Upload scheduling failures are caught separately, including a disabled upload job.
+        val readyToOpen get() = blocked.all { it == UPLOAD_JOB } && states.none { (name, state) ->
+            name != UPLOAD_JOB && state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
     }
 
@@ -70,25 +68,24 @@ internal object UpdaterServices {
         val app = info.applicationInfo ?: return null
         val version = info.versionName ?: info.longVersionCode.toString()
         if (!app.enabled || app.flags and ApplicationInfo.FLAG_SUSPENDED != 0)
-            return Status(version, emptyList(), emptyList(), listOf(PACKAGE))
+            return Status(version, emptyMap(), listOf(PACKAGE))
         val services = info.updaterServices() ?: return null
-        val available = ArrayList<String>()
-        val disabled = ArrayList<String>()
+        val states = linkedMapOf<String, Int>()
         val blocked = ArrayList<String>()
         for (service in services) {
             val name = service.name
             val verified = name in known
             if (!service.enabled && !verified) continue
             val state = pm.getComponentEnabledSetting(ComponentName(PACKAGE, name))
-            when {
-                // Keep collecting known repair targets even if another service is restricted.
-                state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED && verified && service.enabled -> disabled.add(name)
-                state != PackageManager.COMPONENT_ENABLED_STATE_ENABLED &&
-                    (state != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || !service.enabled) -> blocked.add(name)
-                !verified -> continue
-                resolves(pm, name, app.uid) -> available.add(name)
-                else -> blocked.add(name)
+            if (verified && service.enabled && isComponentState(state)) {
+                states[name] = state
+                if (state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) continue
+            } else if (state != PackageManager.COMPONENT_ENABLED_STATE_ENABLED &&
+                (state != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || !service.enabled)) {
+                blocked.add(name)
+                continue
             }
+            if (verified && !resolves(pm, name, app.uid)) blocked.add(name)
         }
         // Persisted jobs need boot permission. Android 14 also checks network access
         // for apps targeting 34 when a job specifies a connectivity constraint.
@@ -99,6 +96,6 @@ internal object UpdaterServices {
             checkPermission(Manifest.permission.RECEIVE_BOOT_COMPLETED)
             if (app.targetSdkVersion >= 34) checkPermission(Manifest.permission.ACCESS_NETWORK_STATE)
         }
-        return Status(version, available, disabled, blocked)
+        return Status(version, states, blocked)
     }
 }
