@@ -8,6 +8,7 @@ English | [简体中文](CHANGELOG.md)
 - Xiaomi quick cards can now turn NFC on temporarily. The module only turns off NFC it enabled and leaves your default wallet unchanged. Both features are off by default and require a device restart after first enabling.
 - “Restore update service defaults” lets you review and restore services even when the switch is off or the original record is missing. Clearing the reminder removes only the version shown in Settings. The option to erase Updater data has been removed.
 - When turning off restrictions on Daemon cloud sync and uploads, Security marketing or virus scans, you can confirm a reset of disabled components in that group if the original record is unavailable. Valid records still restore the saved states.
+- Fixed notification swipe-down rules on devices with fixed-size app lists. Turning the switch off restores the system’s own rules.
 
 ## r2612.8 — 2026-12-20
 

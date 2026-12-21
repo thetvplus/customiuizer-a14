@@ -21,6 +21,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowNfcAdapter
+import org.robolectric.shadows.ShadowProcess
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, shadows = [CardNfcSessionTest.Radio::class])
@@ -91,6 +92,39 @@ class CardNfcSessionTest {
         session.leave()
         assertEquals(1, radio.disables)
         assertTrue(receivers().isEmpty())
+    }
+
+    @Test fun switchingUsersBeforeTheBroadcastCannotTurnOffAnotherUsersRadio() {
+        val token = Binder()
+        session.enter(token)
+        val primary = Process.myUid()
+        try {
+            ShadowProcess.setUid(10 * 100000 + Process.FIRST_APPLICATION_UID)
+            session.leave(token)
+            assertEquals(0, radio.disables)
+            session.enter(Binder())
+            assertEquals(1, radio.enables)
+            assertTrue(receivers().isEmpty())
+        } finally { ShadowProcess.setUid(primary) }
+    }
+
+    @Test fun failedInitializationRollsBackTheSavedSwitchUnlessTheUserAlreadyEnabledIt() {
+        for (live in listOf(NfcAdapter.STATE_OFF, NfcAdapter.STATE_ON)) {
+            val expected = radio.disables + if (live == NfcAdapter.STATE_OFF) 1 else 0
+            radio.state = NfcAdapter.STATE_OFF
+            val token = Binder()
+            session.enter(token)
+            val receiver = receivers().single().broadcastReceiver
+            fun deliver(state: Int) = receiver.onReceive(app, Intent(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
+                .putExtra(NfcAdapter.EXTRA_ADAPTER_STATE, state))
+            deliver(NfcAdapter.STATE_TURNING_ON)
+            radio.state = live
+            deliver(NfcAdapter.STATE_OFF)
+            assertEquals(expected, radio.disables)
+            assertTrue(receivers().isEmpty())
+            session.leave(token)
+            assertEquals(expected, radio.disables)
+        }
     }
 
     @Test fun manualOffAndBackOnIsNotUndoneAndOldBroadcastCannotEndNewRequest() {

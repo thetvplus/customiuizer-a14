@@ -23,8 +23,10 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.ResourceConstants
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
-import java.util.ArrayList
+import tv.withaibuild.customiuizer.utils.PrefMap
+import java.lang.invoke.MethodHandles
 import java.lang.ref.WeakReference
+import java.util.ArrayList
 
 /**
  * Window, rotation and free-form hooks.
@@ -45,18 +47,18 @@ object SystemWindowHooks {
 
     private var windowObserverRegistered = false
 
-    private fun refreshWindowSnapshot() {
-        val prefs = MainModule.mPrefs
+    internal fun refreshWindowSnapshot(prefs: PrefMap) {
+        val allowFloat = prefs.getBoolean("system_betterpopups_allowfloat")
         windowConfig = WindowSnapshot(
             autoRotateState = prefs.getInt("qs_autorotate_state", 0),
             allowAllRotations = if (prefs.getStringAsInt("system_allrotations2", 1) == 2) 1 else 0,
-            floatApps = HashSet(prefs.getStringSet("system_betterpopups_allowfloat_apps")),
-            floatAppsBlack = HashSet(prefs.getStringSet("system_betterpopups_allowfloat_apps_black")),
+            floatApps = if (allowFloat) HashSet(prefs.getStringSet("system_betterpopups_allowfloat_apps")) else emptySet(),
+            floatAppsBlack = if (allowFloat) HashSet(prefs.getStringSet("system_betterpopups_allowfloat_apps_black")) else emptySet(),
         )
     }
 
     private fun installWindowSnapshot() {
-        refreshWindowSnapshot()
+        refreshWindowSnapshot(MainModule.mPrefs)
         if (windowObserverRegistered) return
         windowObserverRegistered = true
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
@@ -64,9 +66,10 @@ object SystemWindowHooks {
                 if (key == null ||
                     key == "qs_autorotate_state" ||
                     key == "system_allrotations2" ||
+                    key == "system_betterpopups_allowfloat" ||
                     key == "system_betterpopups_allowfloat_apps" ||
                     key == "system_betterpopups_allowfloat_apps_black"
-                ) refreshWindowSnapshot()
+                ) refreshWindowSnapshot(MainModule.mPrefs)
             }
         })
     }
@@ -265,81 +268,89 @@ object SystemWindowHooks {
 
     @JvmStatic
     fun BetterPopupsAllowFloatHook(lpparam: PackageReadyParam) {
+        val row = Class.forName("com.android.systemui.statusbar.notification.row.MiuiExpandableNotificationRow", false, lpparam.classLoader)
+        val hook = notificationSlideHook(row)
         installWindowSnapshot()
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.notification.row.MiuiExpandableNotificationRow", lpparam.classLoader, "updateMiniWindowBar", notificationSlideHook())
+        checkNotNull(ModuleHelper.findAndHookMethod(row, "updateMiniWindowBar", hook))
     }
 
-    internal fun notificationSlideHook(): MethodHook = object : MethodHook() {
+    // The resource list is fixed-size. Let the row supply its target (which may be null)
+    // to the native contains call and keep the host's split-screen and intent checks.
+    private class SlideList(val source: List<*>) : AbstractList<Any?>() {
+        override val size get() = source.size
+        override fun get(index: Int) = source[index]
+        override fun contains(element: Any?): Boolean {
+            val config = windowConfig
+            if (element is String) {
+                if (element in config.floatApps) return true
+                if (element in config.floatAppsBlack) return false
+            }
+            return source.contains(element)
+        }
+    }
+
+    internal fun notificationSlideHook(row: Class<*>): MethodHook {
+        val manager = row.getDeclaredMethod("getMAppMiniWindowManager").apply { isAccessible = true }
+        val settings = manager.returnType.getField("notificationSettingsManager")
+        val slot = MethodHandles.publicLookup().findVarHandle(settings.type, "mAllowNotificationSlide", List::class.java)
+        return object : MethodHook() {
+            private var cached: SlideList? = null
+
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val thisObject = chain.thisObject
+                val config = windowConfig
+                if (config.floatApps.isEmpty() && config.floatAppsBlack.isEmpty()) return chain.proceed()
+                val owner = ModuleHelper.guarded<Any?>(null) {
+                    settings.get(manager.invoke(chain.thisObject))
+                } ?: return chain.proceed()
+                val list = ModuleHelper.guarded<SlideList?>(null) {
+                    val source = slot.get(owner) as? List<*> ?: return@guarded null
+                    if (source is SlideList) return@guarded null
+                    val view = cached?.takeIf { it.source === source } ?: SlideList(source).also { cached = it }
+                    view.takeIf { slot.compareAndSet(owner, source, it) }
+                } ?: return chain.proceed()
                 try {
-
-                    val pkgName = XposedHelpers.callMethod(thisObject, "getMiniWindowTargetPkg") as String
-                    val selectedApps = windowConfig.floatApps
-                    val selectedAppsBlack = windowConfig.floatAppsBlack
-                    val mAppMiniWindowManager = XposedHelpers.callMethod(thisObject, "getMAppMiniWindowManager")
-                    val notificationSettingsManager = XposedHelpers.getObjectField(mAppMiniWindowManager, "notificationSettingsManager")
-                    val mAllowNotificationSlide = XposedHelpers.getObjectField(notificationSettingsManager, "mAllowNotificationSlide") as MutableList<String>
-                    if (selectedApps.contains(pkgName) == true) {
-                        if (!mAllowNotificationSlide.contains(pkgName)) mAllowNotificationSlide.add(pkgName)
-                    } else if (selectedAppsBlack.contains(pkgName) == true) {
-                        mAllowNotificationSlide.remove(pkgName)
-                    }
-
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
+                    return chain.proceed()
+                } finally {
+                    // A cloud refresh may have replaced the list during the host call.
+                    ModuleHelper.guarded { slot.compareAndSet(owner, list, list.source) }
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
             }
+        }
     }
 
-    internal fun floatingWindowBlacklistHook(): MethodHook = object : MethodHook() {
+    private val cameraOnly = listOf("com.android.camera")
+
+    internal fun floatingWindowBlacklistHook(shared: Boolean): MethodHook = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
-            // Native failures retain their identity; only a successful result is edited.
             val result = chain.proceed()
-            ModuleHelper.guarded {
-                val blackList = result as MutableList<String>?
-                if (blackList != null) {
-                    blackList.clear()
-                    blackList.add("com.android.camera")
+            if (result !is List<*>) return result
+            // The local getter can return a shared list after releasing the framework lock.
+            // Only the two cloud readers create a new ArrayList for the caller.
+            if (shared || result !is ArrayList<*>) return cameraOnly
+            return ModuleHelper.guarded<List<*>>(cameraOnly) {
+                if (result.size != 1 || result[0] != cameraOnly[0]) {
+                    result.clear()
+                    @Suppress("UNCHECKED_CAST")
+                    (result as ArrayList<String>).add(cameraOnly[0])
                 }
+                result
             }
-            return result
         }
     }
 
     @JvmStatic
     private fun DisableFloatingWindowBlacklistHook(cl: ClassLoader) {
-        val clearHook = floatingWindowBlacklistHook()
-        ModuleHelper.hookAllMethodsSilently("android.util.MiuiMultiWindowAdapter", cl, "getListFromCloudData", clearHook)
-        ModuleHelper.hookAllMethodsSilently("android.util.MiuiMultiWindowAdapter", cl, "getStartFromFreeformBlackListFromCloud", clearHook)
-        ModuleHelper.hookAllMethods("android.util.MiuiMultiWindowAdapter", cl, "getFreeformBlackList", clearHook)
-        ModuleHelper.hookAllMethods("android.util.MiuiMultiWindowAdapter", cl, "getFreeformBlackListFromCloud", clearHook)
-        ModuleHelper.hookAllMethods("android.util.MiuiMultiWindowAdapter", cl, "setFreeformBlackList", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val args = XposedHelpers.getArgsArray(chain)
-                try {
-
-                    val blackList = ArrayList<String>()
-                    blackList.add("com.android.camera")
-                    args[0] = blackList
-
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
+        val adapter = "android.util.MiuiMultiWindowAdapter"
+        val cloud = floatingWindowBlacklistHook(shared = false)
+        ModuleHelper.findAndHookMethodSilently(adapter, cl, "getStartFromFreeformBlackListFromCloud", Context::class.java, cloud)
+        ModuleHelper.findAndHookMethod(adapter, cl, "getFreeformBlackList", floatingWindowBlacklistHook(shared = true))
+        ModuleHelper.findAndHookMethod(adapter, cl, "getFreeformBlackListFromCloud", Context::class.java, cloud)
+        ModuleHelper.findAndHookMethod(adapter, cl, "setFreeformBlackList", List::class.java, object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? = chain.proceed(arrayOf<Any?>(cameraOnly))
         })
-        ModuleHelper.findAndHookMethod("android.util.MiuiMultiWindowUtils", cl, "isForceResizeable", HookerClassHelper.returnConstant(true))
-        ModuleHelper.hookAllMethodsSilently("android.util.MiuiMultiWindowUtils", cl, "isPkgMainActivityResizeable", HookerClassHelper.returnConstant(true))
+        val utils = "android.util.MiuiMultiWindowUtils"
+        ModuleHelper.findAndHookMethod(utils, cl, "isForceResizeable", HookerClassHelper.returnConstant(true))
+        ModuleHelper.findAndHookMethodSilently(utils, cl, "isPkgMainActivityResizeable", Context::class.java, String::class.java, HookerClassHelper.returnConstant(true))
     }
 
     @JvmStatic

@@ -36,7 +36,6 @@ internal object CardNfcHooks {
         val user = field(record, "mUserId")
         val launchedBy = field(record, "launchedFromUid")
         val handler = backgroundHandler(loader)
-        val currentUser = method(ActivityManager::class.java, "getCurrentUser")
         val runtime = object : PreferenceObserverRegistry.PreferenceObserver {
             @Volatile var enabled = false
             private var session: CardNfcSession? = null
@@ -53,7 +52,7 @@ internal object CardNfcHooks {
                 handler.post {
                     ModuleHelper.guarded {
                         if (!entering) session?.leave(id)
-                        else if (enabled && currentUser.invoke(null) == 0) {
+                        else if (enabled) {
                             val active = session ?: ContextResolver.findContext(null)?.let {
                                 CardNfcSession(it, handler).also { created -> session = created }
                             }
@@ -65,24 +64,27 @@ internal object CardNfcHooks {
         }
         val hook = object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                val result = chain.proceed()
-                if (!runtime.enabled) return result
-                val next = chain.getArg(0) as? Enum<*> ?: return result
+                if (!runtime.enabled) return chain.proceed()
+                val next = chain.getArg(0) as? Enum<*> ?: return chain.proceed()
                 // PAUSED can be the notification shade. Wait until the card is actually hidden.
                 val entering = when (next.name) {
                     "RESUMED" -> true
                     "STOPPED", "FINISHING", "DESTROYING", "DESTROYED" -> false
-                    else -> return result
+                    else -> return chain.proceed()
                 }
-                ModuleHelper.guarded {
-                    val owner = chain.thisObject ?: return@guarded
-                    val activity = info.get(owner) as? ActivityInfo ?: return@guarded
+                val owner = chain.thisObject ?: return chain.proceed()
+                val id = ModuleHelper.guarded<IBinder?>(null) {
+                    val activity = info.get(owner) as? ActivityInfo ?: return@guarded null
+                    // A14 setState returns early on a duplicate, including repeated RESUMED.
                     if (activity.name != ACTIVITY || activity.packageName != PACKAGE || user.getInt(owner) != 0 ||
-                        current.get(owner) !== next) return@guarded
+                        current.get(owner) === next) return@guarded null
                     // The page is exported. An arbitrary app launching it must not turn on a radio.
-                    if (entering && !trustedLaunch(activity.applicationInfo, launchedBy.getInt(owner))) return@guarded
-                    val id = token.get(owner) as? IBinder ?: return@guarded
-                    runtime.update(id, entering)
+                    if (entering && !trustedLaunch(activity.applicationInfo, launchedBy.getInt(owner))) return@guarded null
+                    token.get(owner) as? IBinder
+                }
+                val result = chain.proceed()
+                if (id != null) ModuleHelper.guarded {
+                    if (current.get(owner) === next) runtime.update(id, entering)
                 }
                 return result
             }
@@ -99,6 +101,7 @@ internal object CardNfcHooks {
 /** Confined to the system background handler. The singleInstance page owns at most one enable. */
 internal class CardNfcSession(private val context: Context, private val handler: Handler) {
     private companion object { const val USER_SWITCHED = "android.intent.action.USER_SWITCHED" }
+    private val currentUser = method(ActivityManager::class.java, "getCurrentUser")
     private val state = method(NfcAdapter::class.java, "getAdapterState")
     private val enable = method(NfcAdapter::class.java, "enable")
     private val disable = method(NfcAdapter::class.java, "disable")
@@ -106,7 +109,7 @@ internal class CardNfcSession(private val context: Context, private val handler:
     private var owned: Activation? = null
 
     fun enter(token: IBinder) {
-        if (visible === token) return
+        if (visible === token || currentUser.invoke(null) != 0) return
         visible = token
         if (owned != null) return
         val adapter = NfcAdapter.getDefaultAdapter(context) ?: return
@@ -128,10 +131,13 @@ internal class CardNfcSession(private val context: Context, private val handler:
         val request = owned ?: return
         request.release()
         // The NFC service serializes enable/disable. A quick exit can precede the first ON broadcast.
-        disable.invoke(request.adapter)
+        // The current user changes before USER_SWITCHED is delivered.
+        if (currentUser.invoke(null) == 0) disable.invoke(request.adapter)
     }
 
     private inner class Activation(val adapter: NfcAdapter) : BroadcastReceiver() {
+        private var starting = false
+
         fun release() {
             owned = null
             context.unregisterReceiver(this)
@@ -143,7 +149,16 @@ internal class CardNfcSession(private val context: Context, private val handler:
                 visible = null
                 release()
             } else when (intent.getIntExtra(NfcAdapter.EXTRA_ADAPTER_STATE, -1)) {
-                NfcAdapter.STATE_TURNING_OFF, NfcAdapter.STATE_OFF -> release()
+                NfcAdapter.STATE_TURNING_ON -> starting = true
+                NfcAdapter.STATE_ON -> starting = false
+                NfcAdapter.STATE_TURNING_OFF -> release()
+                NfcAdapter.STATE_OFF -> {
+                    release()
+                    // NQNfcNci persists nfc_on before starting the controller. Initialization
+                    // failure goes straight from TURNING_ON to OFF without undoing that write.
+                    if (starting && currentUser.invoke(null) == 0 && state.invoke(adapter) == NfcAdapter.STATE_OFF)
+                        disable.invoke(adapter)
+                }
             }
         }
     }
