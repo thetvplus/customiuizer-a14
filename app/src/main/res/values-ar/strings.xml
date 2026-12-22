@@ -1408,10 +1408,7 @@
     <string name="array_battery_current_voltage">التيار والجهد</string>
     <string name="system_statusbar_dualrows_restart_device">أعد تشغيل الجهاز بعد التبديل بين سطر واحد وسطرين.</string>
     <string name="system_external_links_title">فتح الروابط في المتصفح الافتراضي</string>
-    <string name="system_external_links_summary">فتح روابط الويب العادية في المحادثات أو المنشورات في التطبيقات المحددة. أعد تشغيل الجهاز بعد التفعيل لأول مرة.</string>
+    <string name="system_external_links_summary">اختر تطبيقات النظام أو تطبيقات الجهات الخارجية. تدعم الميزة روابط الويب العادية وبعض الصفحات داخل التطبيقات. أعد تشغيل الجهاز بعد التفعيل لأول مرة.</string>
     <string name="system_card_nfc_title">تشغيل NFC تلقائيًا لبطاقات شاومي</string>
     <string name="system_card_nfc_summary">تشغيل NFC مؤقتًا عند فتح شاشة بطاقات شاومي السريعة مع الاحتفاظ بالمحفظة الافتراضية. أعد تشغيل الجهاز بعد التفعيل لأول مرة.</string>
-    <string name="external_link_wechat">وي تشات</string>
-    <string name="external_link_tieba">بايدو تيبا</string>
-    <string name="external_link_dingtalk">دينغ توك</string>
 </resources>

@@ -326,13 +326,13 @@
                   }
                 },
                 {
-                  "type": "multi",
+                  "type": "action",
                   "attributes": {
                     "android:key": "pref_key_system_external_links_apps",
                     "android:title": "@string/select_apps",
                     "android:dependency": "pref_key_system_external_links",
-                    "android:entries": "@array/external_link_apps",
-                    "android:entryValues": "@array/external_link_packages",
+                    "app:dynamic": "true",
+                    "app:countAsSummary": "true",
                     "app:indentLevel": "1"
                   }
                 },

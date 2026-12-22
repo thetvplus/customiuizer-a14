@@ -11,12 +11,12 @@ versionCode 708. Changes since r2612.8:
 ### Release summary
 
 - If System update stopped opening after you disabled services in an earlier version, use “Restore update service defaults” to review restrictions and confirm the reset. It works without a saved record and keeps Updater data.
-- Open selected links in your default browser or turn NFC on temporarily for Xiaomi quick cards. Both options are off by default. Restart the device after first enabling them.
+- Choose which system and third-party apps open web links in your default browser. Search by app or package name. Xiaomi quick cards can also turn NFC on temporarily. Both options are off by default. Restart the device after first enabling them.
 - Fixed floating windows opened from notifications and tiles, and multi-window controls in Recents. Turning off orientation lock or removing its tile returns rotation control to the system.
 
 ### User changes
 
-- Under Apps & tools, choose which apps open ordinary chat or post links in your default browser. The feature recognizes specific screens in WeChat, QQ, TIM, Baidu Tieba and DingTalk.
+- Under Apps & tools, enable opening external links in the default browser and select the source apps. Filter by system or third-party apps. Existing selections are preserved. Standard web requests and some in-app web screens are supported. Pages loaded directly within the current screen stay in the app.
 - Xiaomi quick cards can now turn NFC on temporarily. The module only turns off NFC it enabled and leaves your default wallet unchanged. Both features are off by default and require a device restart after first enabling.
 - “Restore update service defaults” lets you review services even when the switch is off or the original record is missing. Confirming the reset also removes changes other tools made to the listed services. Clearing the reminder removes only the version shown in Settings. The option to erase Updater data has been removed.
 - When turning off restrictions on Daemon cloud sync and uploads, Security marketing or virus scans, you can confirm a reset of disabled components in that group if the original record is unavailable. Valid records still restore the saved states.

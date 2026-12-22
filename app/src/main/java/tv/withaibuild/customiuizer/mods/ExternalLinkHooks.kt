@@ -19,8 +19,9 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import tv.withaibuild.customiuizer.utils.isSystemApplication
 
-/** Intercept only ordinary, same-app activity launches before ATMS resolves the intent. */
+/** Route opt-in web launches before ATMS resolves the intent. Never launch as system_server. */
 internal object ExternalLinkHooks {
     private const val KEY = "system_external_links"
     private const val APPS = "system_external_links_apps"
@@ -56,11 +57,10 @@ internal object ExternalLinkHooks {
                 val replacement = ModuleHelper.guarded<Intent?>(null) {
                     val uri = externalUri(caller, original) {
                         val uid = Binder.getCallingUid()
-                        if (uid !in Process.FIRST_APPLICATION_UID..Process.LAST_APPLICATION_UID) return@guarded null
                         val token = chain.getArg(5) as? IBinder ?: return@guarded null
                         val source = forToken.invoke(null, token) ?: return@guarded null
                         val activity = info.get(source) as? ActivityInfo ?: return@guarded null
-                        if (activity.applicationInfo.uid != uid || activity.packageName != caller) return@guarded null
+                        if (!verifiedCaller(caller, uid, activity)) return@guarded null
                         activity.name
                     } ?: return@guarded null
                     val pm = (context.get(chain.thisObject) as Context).packageManager
@@ -85,12 +85,34 @@ internal object ExternalLinkHooks {
         options.onChange(null)
     }
 
+    // The selector stores package names for the primary user. A shared system
+    // UID alone cannot identify the caller: the activity token must match too.
+    internal fun verifiedCaller(pkg: String, uid: Int, activity: ActivityInfo): Boolean {
+        val app = activity.applicationInfo ?: return false
+        if (activity.packageName != pkg || app.uid != uid) return false
+        return uid in Process.FIRST_APPLICATION_UID..Process.LAST_APPLICATION_UID ||
+            (uid in 1 until Process.FIRST_APPLICATION_UID && isSystemApplication(app.flags))
+    }
+
     internal fun browserIntent(pm: PackageManager, pkg: String, uri: Uri): Intent? {
         val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(pkg)
         val target = pm.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo ?: return null
         return view.takeIf { target.exported && target.packageName == pkg && target.permission.isNullOrEmpty() }
     }
 
+    private val webScreens = arrayOf("WebViewActivity", "BrowserActivity", "WebActivity",
+        "WebPageActivity", "WebContainerActivity", "WebViewUI", "H5Activity")
+    private val privateScreens = arrayOf("Login", "SignIn", "Auth", "Passport", "Pay", "Wallet",
+        "Checkout", "Scan", "QrCode", "Verify", "Captcha")
+    private val urlKeys = arrayOf("url", "rawUrl", "webUrl", "web_url", "targetUrl", "target_url")
+
+    private fun privateScreen(name: String): Boolean {
+        val screen = name.substringAfterLast('.')
+        return privateScreens.any { screen.contains(it, ignoreCase = true) }
+    }
+
+    // Keep the five known apps on their exact container and source pairs.
+    // Other packages may supply a URL to their own recognizable web activity.
     private fun webContainer(pkg: String, web: String) = when (pkg) {
         "com.tencent.mm" -> web == "com.tencent.mm.plugin.webview.ui.tools.WebViewUI" ||
             web == "com.tencent.mm.plugin.webview.ui.tools.MMWebViewUI"
@@ -98,36 +120,49 @@ internal object ExternalLinkHooks {
             web == "com.tencent.mobileqq.activity.QQBrowserDelegationActivity"
         "com.baidu.tieba" -> web == "com.baidu.tbadk.browser.TBWebContainerActivity"
         "com.alibaba.android.rimet" -> web == "com.alibaba.lightapp.runtime.activity.CommonWebViewActivity"
-        else -> false
+        else -> webScreens.any { web.endsWith(it, ignoreCase = true) } && !privateScreen(web)
     }
 
-    // A named web container alone is insufficient: the same activities host login, QR and payment flows.
+    private fun allowedSource(pkg: String, source: String) = when (pkg) {
+        "com.tencent.mm" -> source == "com.tencent.mm.ui.LauncherUI" || source == "com.tencent.mm.ui.chatting.ChattingUI" ||
+            source == "com.tencent.mm.plugin.sns.ui.improve.ImproveSnsTimelineUI"
+        "com.tencent.mobileqq", "com.tencent.tim" -> source == "com.tencent.mobileqq.activity.ChatActivity" ||
+            source == "com.tencent.mobileqq.activity.miniaio.MiniChatActivity"
+        "com.baidu.tieba" -> source == "com.baidu.tieba.pb.pb.main.PbActivity"
+        "com.alibaba.android.rimet" -> source == "com.alibaba.android.dingtalkim.activities.ChatMsgActivity"
+        else -> !privateScreen(source)
+    }
+
     internal inline fun externalUri(pkg: String, intent: Intent, sourceActivity: () -> String): Uri? {
-        val target = intent.component ?: return null
-        if (target.packageName != pkg || !webContainer(pkg, target.className) ||
-            intent.selector != null || intent.clipData != null ||
-            intent.flags and (Intent.FLAG_ACTIVITY_FORWARD_RESULT or Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0 ||
-            (intent.action != null && intent.action != Intent.ACTION_VIEW)) return null
-        val source = sourceActivity()
-        val allowed = when (pkg) {
-            "com.tencent.mm" -> source == "com.tencent.mm.ui.LauncherUI" || source == "com.tencent.mm.ui.chatting.ChattingUI" ||
-                source == "com.tencent.mm.plugin.sns.ui.improve.ImproveSnsTimelineUI"
-            "com.tencent.mobileqq", "com.tencent.tim" -> source == "com.tencent.mobileqq.activity.ChatActivity" ||
-                source == "com.tencent.mobileqq.activity.miniaio.MiniChatActivity"
-            "com.baidu.tieba" -> source == "com.baidu.tieba.pb.pb.main.PbActivity"
-            "com.alibaba.android.rimet" -> source == "com.alibaba.android.dingtalkim.activities.ChatMsgActivity"
-            else -> false
+        val target = intent.component
+        if (target == null) {
+            // An explicit recipient, non-web scheme or result flow has its own routing contract.
+            if (intent.action != Intent.ACTION_VIEW || intent.`package` != null ||
+                (intent.scheme != "https" && intent.scheme != "http")) return null
+        } else if (target.packageName != pkg || (intent.`package` != null && intent.`package` != pkg) ||
+            (intent.action != null && intent.action != Intent.ACTION_VIEW) || !webContainer(pkg, target.className)) {
+            return null
         }
-        if (!allowed) return null
-        val extra = if (pkg == "com.tencent.mm") "rawUrl" else "url"
-        val data = intent.dataString
-        val url = intent.getStringExtra(extra) ?: data ?: return null
-        if (url.length !in 10..8192 || data != null && data != url) return null
-        return publicWebUri(url)
+        if (intent.type != null || intent.selector != null || intent.clipData != null ||
+            intent.flags and (Intent.FLAG_ACTIVITY_FORWARD_RESULT or Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER or
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0) return null
+        val source = sourceActivity()
+        val allowed = if (target == null) !privateScreen(source) else allowedSource(pkg, source)
+        if (!allowed || intent.hasExtra("android.support.customtabs.extra.SESSION")) return null
+        var url = intent.dataString
+        // Reject conflicting destinations. Do not guess from arbitrary extras or
+        // treat a URL in an ordinary native screen as a web navigation.
+        for (key in urlKeys) {
+            val extra = intent.getStringExtra(key) ?: continue
+            if (url != null && url != extra) return null
+            url = extra
+        }
+        return publicWebUri(url ?: return null)
     }
 
     private fun publicWebUri(url: String): Uri? {
+        if (url.length !in 10..8192) return null
         val parsed = try { URI(url) } catch (_: URISyntaxException) { return null }
         if (parsed.scheme != "https" && parsed.scheme != "http" || parsed.rawUserInfo != null) return null
         val host = parsed.host?.lowercase()?.trimEnd('.') ?: return null
@@ -143,5 +178,6 @@ internal object ExternalLinkHooks {
         "servicewechat.com", "baidu.com", "dingtalk.com", "dingtalkapps.com", "aliwork.com", "alipay.com",
         "localhost", "local")
     private val sensitive = listOf("oauth", "login", "passport", "authorize", "redirect_uri", "access_token",
-        "token=", "ticket=", "session=", "code=", "wechat_redirect", "/pay", "/sso", "/signin", "/qrcode")
+        "token=", "ticket=", "session=", "code=", "wechat_redirect", "/pay", "/sso", "/signin", "/qrcode",
+        "/checkout", "/auth/", "/sign-in", "/captcha", "/scan/")
 }

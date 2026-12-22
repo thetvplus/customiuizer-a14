@@ -208,6 +208,7 @@ class AppSelector : SubFragmentWithSearch() {
         val black = if (bwlist) AppHelper.getStringSetOfAppPrefs(key + "_black", emptySet()) else emptySet()
         val selectedApp = if (standalone && !multi) AppHelper.getStringOfAppPrefs(key, "") else ""
         val selectedUser = AppHelper.getIntOfAppPrefs(key + "_user", 0)
+        val showPackage = key == "pref_key_system_external_links_apps"
         val rows = sourceApps.map { app ->
             val identifier = if (share || openwith) "${app.pkgName}|${app.user}" else app.pkgName
             val checked = when {
@@ -218,7 +219,11 @@ class AppSelector : SubFragmentWithSearch() {
                 else -> null
             }
             AppSelectionRow(app,
-                if (customTitles) AppHelper.getStringOfAppPrefs("$key:${app.pkgName}|${app.actName}|${app.user}", "").orEmpty() else "",
+                when {
+                    customTitles -> AppHelper.getStringOfAppPrefs("$key:${app.pkgName}|${app.actName}|${app.user}", "").orEmpty()
+                    showPackage && app.label != app.pkgName -> app.pkgName
+                    else -> ""
+                },
                 if (bwlist) null else checked,
                 if (bwlist) getString(when { app.pkgName in selected -> R.string.a14_selection_allow; app.pkgName in black -> R.string.a14_selection_block; else -> R.string.array_default }) else "",
                 !applock || app.pkgName != "com.miui.securitycenter")

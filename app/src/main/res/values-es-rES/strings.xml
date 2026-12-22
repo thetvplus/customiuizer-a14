@@ -1433,10 +1433,7 @@
     <string name="system_statusbar_single_height_title">Altura de una fila</string>
     <string name="system_weather_tq_source_summary">Permite usar tq en la fecha del centro de notificaciones y en los formatos de reloj personalizados.</string>
     <string name="system_external_links_title">Abrir enlaces en el navegador predeterminado</string>
-    <string name="system_external_links_summary">Abre enlaces web de chats o publicaciones de las aplicaciones seleccionadas. Reinicia el dispositivo tras la primera activación.</string>
+    <string name="system_external_links_summary">Elige aplicaciones del sistema o de terceros. Se admiten enlaces web normales y algunas páginas integradas. Reinicia el dispositivo tras la primera activación.</string>
     <string name="system_card_nfc_title">NFC automático para tarjetas Xiaomi</string>
     <string name="system_card_nfc_summary">Activa temporalmente el NFC en la pantalla de acceso rápido a tarjetas Xiaomi. Conserva la cartera predeterminada. Reinicia el dispositivo tras la primera activación.</string>
-    <string name="external_link_wechat">WeChat</string>
-    <string name="external_link_tieba">Baidu Tieba</string>
-    <string name="external_link_dingtalk">DingTalk</string>
 </resources>
