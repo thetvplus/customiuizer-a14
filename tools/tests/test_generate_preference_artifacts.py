@@ -311,7 +311,7 @@ class GeneratePreferenceArtifactsTest(unittest.TestCase):
             self.assertEqual(f"@id/prefs_system_{suffix}", matches[0]["page"])
             self.assertEqual(controller, matches[0]["pageFragment"])
         automation = self.pages["prefs_system_automation"]
-        self.assertEqual({"pref_key_system_wifipassword", "pref_key_system_usb_default_function"},
+        self.assertEqual({"pref_key_system_wifipassword", "pref_key_system_usb_default_function", "pref_key_system_card_nfc"},
                          {e.get(ANDROID_KEY) for e in automation.iter() if e is not automation and e.tag != PREFERENCE_CATEGORY and e.get(ANDROID_KEY)})
 
     def test_category_aliases_are_shared_without_overwriting_local_aliases(self) -> None:

@@ -208,7 +208,7 @@ class MaintenanceJournalTest {
             assertNull(journal.snapshot(key, pkg))
             assertTrue(journal.contains(key))
         }
-        journal.UpdaterRepair(listOf(service)).finish {}
+        journal.ComponentRepair(key, pkg, listOf(service)).finish {}
         assertFalse(journal.contains(key))
     }
 
@@ -225,12 +225,12 @@ class MaintenanceJournalTest {
         assertEquals(1, journal.snapshot(key, pkg)!!.original.single())
         backend.id = "sdk34|user0|certA|version2"
         assertNull(journal.snapshot(key, pkg))
-        val repair = journal.UpdaterRepair(listOf(service))
+        val repair = journal.ComponentRepair(key, pkg, listOf(service))
         assertThrows(IllegalStateException::class.java) { repair.finish { fail() } }
         backend.states[target] = 0
         backend.id = "sdk34|user0|certA|version3"
         assertFalse(repair.current())
-        val stale = journal.UpdaterRepair(listOf(service))
+        val stale = journal.ComponentRepair(key, pkg, listOf(service))
         storage.edit().putString(key, "newer").commit()
         assertThrows(IllegalStateException::class.java) { stale.finish { fail() } }
         assertEquals("newer", storage.getString(key, null))

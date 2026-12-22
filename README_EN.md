@@ -15,7 +15,7 @@ CustoMIUIzer A14 is an Xposed module for customizing the system UI, launcher, an
 | System | Status bar, Duo icon, Dynamic Island, notifications, Control Center, display and lock screen |
 | Home screen | Layout, Dock materials, folders, DECK Recents, floating windows and launcher gestures |
 | Sound & controls | Volume styles, vibration, hardware keys, fingerprint actions, full-screen gestures and navigation bar |
-| Apps & tools | App management, installer, Wi-Fi and VPN automation, per-app location switching, maintenance and privacy |
+| Apps & tools | App management, installer, external links, Wi-Fi and VPN automation, per-app location switching, automatic NFC for Xiaomi cards, maintenance and privacy |
 
 See the [compact feature map](docs/FEATURE_MAP_SIMPLE.md) for page paths and the [detailed feature map](docs/FEATURE_MAP.md) for settings keys and visibility conditions.
 
@@ -33,7 +33,7 @@ Enable one CustoMIUIzer module per device. Feature-specific prerequisites and re
 - Find settings declarations in [app/settings](app/settings) and host-process routing and hook installation in the [architecture guide](ARCHITECTURE.md#入口与进程路由).
 - Find feature references in the [documentation index](docs/README.md) and device coverage and outstanding checks in the [roadmap](docs/maintenance/A14_REFINEMENT_ROADMAP.md#待实机验收).
 
-Release names use the year, month and monthly sequence. The source version is `r2612.8` (versionCode 707), with application ID `tv.withaibuild.customiuizer.r14`. See the [release record](docs/RELEASE.md#当前正式版本) for the published APK and its source identity.
+Release names use the year, month and monthly sequence. The source version is `r2612.9` (versionCode 708), with application ID `tv.withaibuild.customiuizer.r14`. See the [release record](docs/RELEASE.md#当前正式版本) for the published APK and its source identity.
 
 ## Support and License
 

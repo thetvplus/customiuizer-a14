@@ -141,6 +141,29 @@ class DockBackgroundTest {
         assertEquals(0, DockWindowManagerShadow.listenerCount())
     }
 
+    @Test fun queuedBlurPolicyChangeCannotRetireTheHiddenDock() {
+        LauncherDockBackground.attach(host, DockBackgroundConfig(material = 2), materialConstructor, visualEvents = true)
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
+        layout()
+        val panel = host.getChildAt(0) as DockBackgroundView
+        val material = panel.getChildAt(0) as NativeMaterial
+        assertTrue(material.appliedEnabled)
+        DockWindowManagerShadow.change(false)
+        panel.setSceneVisible(false)
+        assertEquals(0, DockWindowManagerShadow.listenerCount())
+        val reads = DockWindowManagerShadow.policyReads
+        main.idle()
+        assertEquals("Overview has already released the listener", reads, DockWindowManagerShadow.policyReads)
+        assertFalse(material.appliedEnabled)
+        DockWindowManagerShadow.change(true)
+        panel.setSceneVisible(true)
+        main.idle()
+        layout()
+        assertSame(material, panel.getChildAt(0))
+        assertTrue(material.appliedEnabled)
+    }
+
     @Test fun materialEnabledAfterParentLayoutCommitsWhenItsOwnLayoutArrives() {
         DockWindowManagerShadow.change(false)
         NativeMaterial.googleSupported = true
@@ -365,6 +388,10 @@ class DockBackgroundTest {
         assertEquals(0, DockWindowManagerShadow.listenerCount())
         assertNull(ReflectionHelpers.getField<Any?>(panel, "pendingObserver"))
         assertTrue(panel.foreground.alpha > 0)
+        panel.alpha = 0.6f
+        panel.translationY = 12f
+        assertNull("Native properties already transform the solid panel",
+            ReflectionHelpers.getField<Any?>(panel, "pendingObserver"))
         panel.onVisibilityAggregated(false)
         panel.onVisibilityAggregated(true)
         assertEquals(0, panel.childCount)

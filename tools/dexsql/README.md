@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `definition_sources.sql` | 宿主、插件 / split、必要 boot framework | 统一记录 DEX 定义来源；跨目标比较使用完整描述符和样本哈希，不比较局部索引。 |
 | `share_menu_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / SecurityCoreAdd.apk | 分享和打开方式的查询重载、分身启动目标与选择框。结合 Manifest、对话框类型和资源表核对进程、控件及用户映射。 |
-| `display_power_contract.sql` | services.jar / framework.jar / MiuiSystemUI.apk | 屏幕动画、自动亮度、变暗时长、充电与状态栏读数。解码确认亮度限制顺序、熄屏复位消息、唤醒原因、动画清理入口及电池温度和电压的广播条件。 |
+| `display_power_contract.sql` | services.jar / framework.jar / MiuiSystemUI.apk | 屏幕旋转、动画、自动亮度、变暗时长、充电与状态栏读数。解码确认方向参数与系统默认值的读取、亮度限制顺序、熄屏复位消息、唤醒原因、动画清理入口及电池温度和电压的广播条件。 |
 | `key_power_contract.sql` | services.jar / miui-services.jar / framework.jar / MiuiSystemUI.apk | 电源键、音量键与手电筒。核对双击来源、相机键共用调用、显式开关灯和抬起唤醒的参数传递。 |
 | `app_clear_data_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 应用详情和存储占用的管理空间分支。核对应用信息刷新、菜单和选择回调、系统应用与设备管理检查及原生确认框。 |
 | `app_restriction_contract.sql` | SecurityCenter / PowerKeeper | 核对「全限制」的页面初始化、应用信息副本、防火墙服务进程和 Wi-Fi 规则加载顺序，以及省电策略分组与图标查询。核对电池优化白名单的 UID 批处理、休眠进出与恢复。 |
@@ -21,8 +21,8 @@
 | `wallpaper_dimming_contract.sql` | WallpaperT.apk | 静态壁纸压暗。核对桌面和锁屏传给 `updateMaskLayerStatus` 的参数顺序、渲染器重绘与销毁入口，以及着色器的 `uDarkMode` 和 `uDarken`。 |
 | `wallpaper_zoom_contract.sql` | MiuiHome / MiLauncherGlobal / framework.jar / WallpaperT.apk | 壁纸缩放。核对桌面反射入口、窗口令牌和缩放量、POCO 动画、系统能力标记与壁纸进程的解锁判断。 |
 | `app_behavior_contract.sql` | services.jar / miui-services.jar / framework.jar | 按应用旋转、窗口亮度和媒体音量记忆。解码主屏配置重算、手动亮度记录的创建与清理及音频焦点交接，核对关闭后的系统处理和输出切换。 |
-| `automation_contract.sql` | services.jar / framework.jar / SettingsProvider.apk / framework-connectivity.jar | VPN、定位和 Wi-Fi 自动化。核对前台切换、最近任务移除、定位设置行 ID 和网络回调顺序。对照 IKEv2 失败与正常退出时的会话清理，不能只用 runner 是否存在判断连接状态。联网框架以设备实际加载的 APEX 为准，缺失时保留待验。 |
-| `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 更新提醒与安装就绪状态、启动时的任务调度与服务校验、服务批量切换、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对系统更新入口、服务声明与默认状态。 |
+| `automation_contract.sql` | services / miui-services / framework / MITSMClient / NQNfcNci / SettingsProvider / framework-connectivity | 外链核对启动参数、来源令牌和默认浏览器，刷卡核对小米快捷入口、页面状态与 NFC 开关。VPN、定位和 Wi-Fi 核对前台切换、最近任务移除、设置行 ID 和网络回调顺序。对照 IKEv2 失败与正常退出时的会话清理。联网框架以设备实际加载的 APEX 为准。 |
+| `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 「我的设备」触发更新的条件、版本提示与安装就绪状态、启动时的任务调度与服务校验、组件默认值恢复、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对服务声明与默认状态。 |
 | `apk_hook_api_definitions.sql` | 最终 R8 模块 APK | 应为零行：检查 compileOnly Hook API 未被打包，Service SDK 不在禁止范围。 |
 | `apk_settings_api_refs.sql` | 最终 R8 模块 APK | 检查 Manifest 入口的直接 Hook API 指令引用；结合 mapping、类加载回归及设备启动复核间接路径。 |
 | `screenshot_candidates.sql` | MIUIScreenshot APK | 当前 DexKit 子串、排除包和第 5 个参数约束；生产入口要求唯一候选。 |

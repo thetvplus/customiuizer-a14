@@ -2263,31 +2263,46 @@ object SystemUIControlCenterHooks {
 
     @JvmStatic
     fun LongClickTileOpenInFreeFormHook(lpparam: PackageReadyParam) {
-        ModuleHelper.findAndHookMethod("com.android.systemui.qs.tileimpl.QSTileImpl", lpparam.classLoader, "handleLongClick", View::class.java, object : MethodHook() {
-            override fun before(callback: BeforeHookCallback) {
-                val longClickIntent = XposedHelpers.callMethod(callback.getThisObject(), "getLongClickIntent") as Intent?
-                if (longClickIntent != null) {
-                    val action = longClickIntent.action
-                    val isSettings = action?.startsWith("android.settings") == true
-                    if (!isSettings && longClickIntent.component != null) {
-                        val foregroundInfo = ProcessManager.getForegroundInfo()
-                        if (foregroundInfo != null) {
-                            val topPackage = foregroundInfo.mForegroundPackageName
-                            if ("com.miui.home" == topPackage) {
-                                return
-                            }
-                        }
-                        val bIntent = Intent(GlobalActions.ACTION_PREFIX + "SetFreeFormPackage")
-                        bIntent.putExtra("package", longClickIntent.component!!.packageName)
-                        bIntent.putExtra("user", ModuleHelper.getUserId())
-                        bIntent.putExtra("component", longClickIntent.component!!.flattenToString())
-                        bIntent.setPackage("android")
-                        val mContext = XposedHelpers.getObjectField(callback.getThisObject(), "mContext") as Context
-                        mContext.sendBroadcast(bIntent)
-                    }
-                }
+        val tile = XposedHelpers.findClass("com.android.systemui.qs.tileimpl.QSTileImpl", lpparam.classLoader)
+        val utils = XposedHelpers.findClass("com.android.systemui.controlcenter.utils.ControlCenterUtils", lpparam.classLoader)
+        val click = tile.getDeclaredMethod("handleLongClick", View::class.java)
+        val context = XposedHelpers.findField(tile, "mContext")
+        val split = utils.getDeclaredMethod("getSettingsSplitIntent", Context::class.java, Intent::class.java)
+        check(split.returnType == Intent::class.java)
+        val scope = NotificationLaunchScope<Context>()
+        val state = object : ModuleHelper.PreferenceObserver {
+            @Volatile var enabled = false
+            override fun onChange(key: String?) {
+                if (key == null || key == "system_cc_freeform_when_longclick")
+                    enabled = MainModule.mPrefs.getBoolean("system_cc_freeform_when_longclick")
             }
-        })
+        }
+        val longClick = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                if (!state.enabled) return chain.proceed()
+                val owner = ModuleHelper.guarded<Context?>(null) { context.get(chain.thisObject) as? Context }
+                return scope.within(owner) { chain.proceed() }
+            }
+        }
+        // The tile already resolved this intent. Bluetooth, hotspot and Wi-Fi also use
+        // this helper outside long clicks and must never arm a freeform request.
+        val resolved = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val result = chain.proceed()
+                val owner = scope.consumeIf { it === chain.getArg(0) } ?: return result
+                if (!state.enabled || result !is Intent) return result
+                ModuleHelper.guarded {
+                    val component = result.component ?: return@guarded
+                    if (result.action?.startsWith("android.settings") == true ||
+                        ProcessManager.getForegroundInfo()?.mForegroundPackageName == "com.miui.home") return@guarded
+                    owner.sendBroadcast(FreeformRequest.intent(component, ModuleHelper.getUserId()))
+                }
+                return result
+            }
+        }
+        check(PreparedHookBatch().install(listOf(click to longClick, split to resolved)).isActive)
+        ModuleHelper.observePreferenceChange(state)
+        state.onChange(null)
     }
 
     @JvmStatic

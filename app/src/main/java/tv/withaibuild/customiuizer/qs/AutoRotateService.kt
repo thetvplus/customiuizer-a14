@@ -8,75 +8,51 @@ import tv.withaibuild.customiuizer.utils.AppHelper
 
 class AutoRotateService : TileService() {
 
-    private fun updateTile() {
+    private companion object { const val STATE = "pref_key_qs_autorotate_state" }
+
+    private fun tileState(): Int = try {
+        AppHelper.appPrefs?.getInt(STATE, 0) ?: 0
+    } catch (_: ClassCastException) {
+        0
+    }
+
+    private fun updateTile(state: Int) {
         val tile = qsTile ?: return
-        val state = getTileState()
-
-        val (newIcon, newLabel, newState) = when (state) {
-            0 -> Triple(
-                Icon.createWithResource(applicationContext, R.drawable.ic_qs_autorotate_disabled),
-                getString(R.string.qs_toggle_autorotate_off),
-                Tile.STATE_INACTIVE
-            )
-            1 -> Triple(
-                Icon.createWithResource(applicationContext, R.drawable.ic_qs_autorotate_lock_portrait),
-                getString(R.string.qs_toggle_autorotate_portrait),
-                Tile.STATE_ACTIVE
-            )
-            2 -> Triple(
-                Icon.createWithResource(applicationContext, R.drawable.ic_qs_autorotate_lock_landscape),
-                getString(R.string.qs_toggle_autorotate_landscape),
-                Tile.STATE_ACTIVE
-            )
-            else -> Triple(
-                Icon.createWithResource(applicationContext, R.drawable.ic_qs_autorotate_disabled),
-                getString(R.string.qs_toggle_autorotate),
-                Tile.STATE_UNAVAILABLE
-            )
+        tile.icon = Icon.createWithResource(applicationContext, when (state) {
+            1 -> R.drawable.ic_qs_autorotate_lock_portrait
+            2 -> R.drawable.ic_qs_autorotate_lock_landscape
+            else -> R.drawable.ic_qs_autorotate_disabled
+        })
+        tile.label = getString(when (state) {
+            0 -> R.string.qs_toggle_autorotate_off
+            1 -> R.string.qs_toggle_autorotate_portrait
+            2 -> R.string.qs_toggle_autorotate_landscape
+            else -> R.string.qs_toggle_autorotate
+        })
+        tile.state = when (state) {
+            0 -> Tile.STATE_INACTIVE
+            1, 2 -> Tile.STATE_ACTIVE
+            else -> Tile.STATE_UNAVAILABLE
         }
-
-        tile.label = newLabel
-        tile.icon = newIcon
-        tile.state = newState
         tile.updateTile()
     }
 
-    private fun switchTileState() {
-        try {
-            val prefs = AppHelper.getSharedPrefs(this, false)
-            var state = prefs.getInt("pref_key_qs_autorotate_state", 0)
-            state++
-            if (state > 2) state = 0
-            prefs.edit().putInt("pref_key_qs_autorotate_state", state).apply()
-        } catch (t: Throwable) {
-            t.printStackTrace()
-        }
-    }
-
-    private fun getTileState(): Int {
-        return try {
-            val prefs = AppHelper.getSharedPrefs(this, false)
-            prefs.getInt("pref_key_qs_autorotate_state", 0)
-        } catch (t: Throwable) {
-            t.printStackTrace()
-            0
-        }
-    }
-
-    override fun onTileAdded() {
-        updateTile()
-    }
-
-    override fun onTileRemoved() {}
-
     override fun onClick() {
-        switchTileState()
-        updateTile()
+        val prefs = AppHelper.appPrefs ?: return
+        val next = when (tileState()) {
+            0 -> 1
+            1 -> 2
+            else -> 0
+        }
+        prefs.edit().putInt(STATE, next).apply()
+        updateTile(next)
     }
 
-    override fun onStartListening() {
-        updateTile()
+    override fun onTileRemoved() {
+        AppHelper.appPrefs?.edit()?.remove(STATE)?.apply()
     }
 
-    override fun onStopListening() {}
+    override fun onTileAdded() = updateTile(tileState())
+
+    override fun onStartListening() = updateTile(tileState())
 }

@@ -6,7 +6,7 @@ import org.junit.Test
 import java.lang.reflect.Proxy
 
 class FloatingWindowBlacklistTest {
-    private fun run(value: Any? = null, failure: Throwable? = null): Any? {
+    private fun run(value: Any? = null, failure: Throwable? = null, shared: Boolean = false): Any? {
         var calls = 0
         val chain = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(XposedInterface.Chain::class.java)) { _, method, _ ->
             check(method.name == "proceed") { "Unexpected chain access: ${method.name}" }
@@ -14,7 +14,7 @@ class FloatingWindowBlacklistTest {
             failure?.let { throw it }
             value
         } as XposedInterface.Chain
-        return try { SystemWindowHooks.floatingWindowBlacklistHook().intercept(chain) }
+        return try { SystemWindowHooks.floatingWindowBlacklistHook(shared).intercept(chain) }
         finally { assertEquals(1, calls) }
     }
 
@@ -34,5 +34,21 @@ class FloatingWindowBlacklistTest {
         assertEquals(listOf("com.android.camera"), list)
     }
 
-    @Test fun nativeNullRemainsNull() { assertNull(run()) }
+    @Test fun localReadsNeverEditSharedListsAndFixedSizeCloudListsAreSupported() {
+        val source = arrayListOf("stock.example")
+        val expected = listOf("com.android.camera")
+        val result = run(source, shared = true)
+        assertEquals(expected, result)
+        assertSame(result, run(source, shared = true))
+        assertEquals(listOf("stock.example"), source)
+        val empty = arrayListOf<String>()
+        assertEquals(expected, run(empty, shared = true))
+        assertTrue(empty.isEmpty())
+        assertEquals(expected, run(java.util.Arrays.asList("stock.example")))
+    }
+
+    @Test fun nativeNullRemainsNull() {
+        assertNull(run())
+        assertNull(run(shared = true))
+    }
 }

@@ -65,8 +65,8 @@ class SystemServerFeaturesWiringTest {
         val features = SystemServerFeatures.all(fakeSystemServerStartingParam())
 
         assertEquals(
-            "All 59 supported system_server features should be present",
-            59,
+            "All 61 supported system_server features should be present",
+            61,
             features.size
         )
         val uniqueIds = features.map { it.id }.toSet()
@@ -80,6 +80,15 @@ class SystemServerFeaturesWiringTest {
         assertFalse(location.isEnabled(locationPrefs))
         locationPrefs.put("system_locationauto_enabled", true)
         assertTrue(location.isEnabled(locationPrefs))
+        val clicks = features.single { it.id == ExternalLinksFeatureId }
+        val nfc = features.single { it.id == CardNfcFeatureId }
+        val options = PrefMap().apply { put("system_external_links_apps", setOf("com.tencent.mm")) }
+        assertFalse(clicks.isEnabled(options))
+        options.put("system_external_links", true)
+        assertTrue(clicks.isEnabled(options))
+        assertFalse(nfc.isEnabled(options))
+        options.put("system_card_nfc", true)
+        assertTrue(nfc.isEnabled(options))
         assertTrue(features.any { it.id == AppWindowBehaviorFeatureId })
         assertTrue(features.any { it.id == AppVolumeMemoryFeatureId })
         assertEquals("Every feature must have a unique FeatureId", features.size, uniqueIds.size)

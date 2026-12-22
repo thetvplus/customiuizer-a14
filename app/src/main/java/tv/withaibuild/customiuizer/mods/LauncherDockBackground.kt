@@ -61,9 +61,11 @@ object LauncherDockBackground {
         val hotseats = XposedHelpers.findClass("com.miui.home.launcher.hotseats.HotSeats", lpparam.classLoader)
         check(FrameLayout::class.java.isAssignableFrom(hotseats))
         val content = DockContentAccess.resolve(lpparam.classLoader)
-        val material = XposedHelpers.findClassIfExists(
+        val material = if (config.material == 2 && config.opacity > 0) XposedHelpers.findClassIfExists(
             "com.miui.blur.sdk.backdrop.BackdropBlurRelativeLayout", lpparam.classLoader
-        )?.constructors?.firstOrNull { it.parameterTypes.contentEquals(arrayOf(Context::class.java)) }
+        )?.constructors?.firstOrNull { it.parameterTypes.contentEquals(arrayOf(Context::class.java)) } else null
+        // A solid panel inside HotSeats inherits the host's transforms, including legacy animations.
+        val followTransforms = config.opacity > 0 && (config.fullWidth || material != null)
         // Resolve every declaration before registering any callback. Attachment is last so
         // no decoration can activate with an incomplete native frame/lifecycle mesh.
         val hooks = ArrayList<Pair<Method, MethodHook>>()
@@ -87,13 +89,14 @@ object LauncherDockBackground {
                 })
             }
         }
-        val sceneAlpha = XposedHelpers.findMethodExactIfExists(launcher, "setScreenContentAlpha", Float::class.javaPrimitiveType)
-        val sceneTransforms = listOf("setTranslationX", "setTranslationY", "setScaleY").map {
+        val sceneAlpha = if (followTransforms && content != null)
+            XposedHelpers.findMethodExactIfExists(launcher, "setScreenContentAlpha", Float::class.javaPrimitiveType) else null
+        val sceneTransforms = if (sceneAlpha == null) emptyList() else listOf("setTranslationX", "setTranslationY", "setScaleY").map {
             XposedHelpers.findMethodExactIfExists(hotseats, it, Float::class.javaPrimitiveType)
                 ?.takeIf { method -> method.declaringClass === hotseats }
         }
         // These Launcher/HotSeats declarations carry native scene changes. Never hook View setters.
-        val visualEvents = config.opacity > 0 && content != null && sceneAlpha != null && sceneTransforms.all { it != null }
+        val visualEvents = content != null && sceneAlpha != null && sceneTransforms.all { it != null }
         if (visualEvents) {
             hooks.add(sceneAlpha to object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
@@ -143,7 +146,7 @@ object LauncherDockBackground {
                 callback.setResult(userPresentChildren(children, background))
             }
         })
-        if (config.opacity > 0) {
+        if (followTransforms) {
             // Only the two native editing AnimationSets receive an owner. Read their already-computed
             // transformation; do not invoke getTransformation again or replace a native listener.
             prepare(AnimationSet::class.java, "getTransformation",
@@ -467,9 +470,9 @@ internal class DockBackgroundView(
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val powerManager = context.getSystemService(PowerManager::class.java)
     private var observingBlur = false
-    private val blurChanged = Consumer<Boolean> { ModuleHelper.guarded { materialUnavailable = false; refreshBlurPolicy() } }
+    private val blurChanged = Consumer<Boolean> { onBlurPolicyChanged() }
     private val powerChanged = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) { ModuleHelper.guarded { materialUnavailable = false; refreshBlurPolicy() } }
+        override fun onReceive(context: Context, intent: Intent) = onBlurPolicyChanged()
     }
 
     init {
@@ -490,7 +493,7 @@ internal class DockBackgroundView(
             readScreenRadius(insets)
             navigationInsets = insets?.getInsets(WindowInsets.Type.navigationBars()) ?: Insets.NONE
             materialUnavailable = false
-            observeBlurPolicy(true)
+            observeBlurPolicy(isShown)
             reconcileNativeMaterial(prepareOnAttach = true)
             syncNativeMaterialVisibility(isShown)
             refreshAppearance()
@@ -697,6 +700,12 @@ internal class DockBackgroundView(
     private fun blurAllowed(): Boolean = powerManager?.isPowerSaveMode != true &&
         windowManager?.isCrossWindowBlurEnabled == true
 
+    private fun onBlurPolicyChanged() {
+        // Removing the listener cannot retract work already queued on the main executor.
+        if (!observingBlur) return
+        ModuleHelper.guarded { materialUnavailable = false; refreshBlurPolicy() }
+    }
+
     private fun refreshBlurPolicy() {
         if (!isAttachedToWindow) return
         reconcileNativeMaterial()
@@ -734,6 +743,7 @@ internal class DockBackgroundView(
     }
 
     internal fun scheduleVisualSync() {
+        if (!config.fullWidth && nativeMaterial == null) return
         if (visualReady && isAttachedToWindow && windowVisibility == VISIBLE && (isShown || editingAnimation != null)) observeFrames()
     }
 
@@ -962,7 +972,7 @@ internal class DockBackgroundView(
         if (!geometryPending) return true
         geometryPending = false
         if (!isShown || host.height <= 0) return true
-        val dragging = contentAccess?.isDragging(host) == true
+        val dragging = !config.fullWidth && contentAccess?.isDragging(host) == true
         val sceneActive = editingAnimation != null || host.animation?.hasEnded() == false ||
             widthAnimation?.isStarted != true && (alpha != 1f || scaleX != 1f || scaleY != 1f ||
                 translationX != 0f || translationY != 0f)
@@ -998,7 +1008,7 @@ internal class DockBackgroundView(
             minOf(host.height - host.paddingBottom, root.height - navigationInsets.bottom - scratch.top))
         // Also honor every clipping ancestor in layout space. Do not use animation-transformed
         // global visible rects to feed geometry back into native launch/return transitions.
-        var ancestor = host.parent as? ViewGroup
+        var ancestor = if (config.fullWidth) null else host.parent as? ViewGroup
         while (ancestor != null) {
             if (ancestor.clipChildren) {
                 targetBounds.set(if (ancestor.clipToPadding) ancestor.paddingLeft else 0,
@@ -1078,6 +1088,7 @@ internal class DockBackgroundView(
     }
 
     private fun readScreenRadius(insets: WindowInsets?) {
+        if (config.fullWidth) return
         val panelId = resources.getIdentifier("enforced_rounded_corner_max_radius", "dimen", "com.miui.home")
         panelRadius = if (panelId != 0) resources.getDimension(panelId) else 20f * resources.displayMetrics.density
         // Display corners survive window/Insets clipping and follow display resolution/rotation.

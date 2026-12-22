@@ -1157,3 +1157,13 @@ data object ControlCenterBatteryPercentFeatureId : FeatureId {
     override val id = 277
     override val name = "system_cc_battery_percent"
 }
+
+data object ExternalLinksFeatureId : FeatureId {
+    override val id = 278
+    override val name = "system_external_links"
+}
+
+data object CardNfcFeatureId : FeatureId {
+    override val id = 279
+    override val name = "system_card_nfc"
+}

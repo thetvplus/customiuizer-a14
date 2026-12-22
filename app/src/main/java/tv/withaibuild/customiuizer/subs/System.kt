@@ -19,6 +19,7 @@ import miui.os.Build
 import tv.withaibuild.customiuizer.PrefsProvider
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
+import tv.withaibuild.customiuizer.mods.CardNfcHooks
 import tv.withaibuild.customiuizer.mods.GlobalActions
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -491,6 +492,21 @@ class System : SubFragment() {
                 }
             }
             "pref_key_system_lockscreenshortcuts_cat" -> findPreference<Preference>("pref_key_system_lockscreenshortcuts_right")?.setOnPreferenceClickListener(openLockScreenActions)
+            "pref_key_system_cat_automation" -> {
+                val nfc = findPreference<CheckBoxPreferenceEx>("pref_key_system_card_nfc") ?: return
+                val pm = requireContext().packageManager
+                val available = try {
+                    pm.hasSystemFeature(PackageManager.FEATURE_NFC) && pm.getActivityInfo(
+                        ComponentName(CardNfcHooks.PACKAGE, CardNfcHooks.ACTIVITY), 0
+                    ).applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+                } catch (_: PackageManager.NameNotFoundException) { false }
+                if (!available) {
+                    nfc.setSummary(R.string.preference_unavailable)
+                    // A restore from a different ROM must still allow turning the switch off.
+                    if (!nfc.isChecked) nfc.setUnsupported(true)
+                    else nfc.setOnPreferenceChangeListener { _, _ -> nfc.setUnsupported(true); true }
+                }
+            }
             "pref_key_system_cat_other" -> {
                 findPreference<Preference>("pref_key_system_forceclose_apps")?.setOnPreferenceClickListener(openAppsEdit)
                 findPreference<Preference>("pref_key_system_cleanshare_apps")?.setOnPreferenceClickListener(openShareEdit)

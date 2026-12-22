@@ -1030,7 +1030,7 @@ internal class LauncherMultiWindowPlusFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemWindowHooks.MultiWindowPlusHook(lpparam)
+    override fun install() = SystemWindowHooks.MultiWindowPlusHook(lpparam)
 }
 
 internal class LauncherFixAnimFeature(
