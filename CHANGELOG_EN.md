@@ -9,6 +9,7 @@ English | [简体中文](CHANGELOG.md)
 - “Restore update service defaults” lets you review and restore services even when the switch is off or the original record is missing. Clearing the reminder removes only the version shown in Settings. The option to erase Updater data has been removed.
 - When turning off restrictions on Daemon cloud sync and uploads, Security marketing or virus scans, you can confirm a reset of disabled components in that group if the original record is unavailable. Valid records still restore the saved states.
 - Fixed notification swipe-down rules on devices with fixed-size app lists. Turning the switch off restores the system’s own rules.
+- Multi-window now updates the split-screen and floating window buttons as the Recents menu opens on Xiaomi and POCO launchers. App sharing lists no longer override long-press tile settings. Turning off the tile option discards pending requests.
 
 ## r2612.8 — 2026-12-20
 

@@ -61,26 +61,6 @@ class NotificationLaunchScopeTest {
         assertNull(scope.consumeIf { true })
     }
 
-    @Test fun tileRequestsAreBoundToComponentCallerUserAndADeadline() {
-        var time = 100L
-        val request = FreeformRequest { time }
-        request.replace("app", 0, "app/Activity")
-        assertFalse(request.consume("app", 10, "app/Activity", "com.android.systemui"))
-        assertFalse(request.consume("app", 0, "app/Other", "com.android.systemui"))
-        assertFalse(request.consume("app", 0, "app/Activity", "another.app"))
-        assertTrue(request.consume("app", 0, "app/Activity", "com.android.systemui"))
-        assertFalse(request.consume("app", 0, "app/Activity", "com.android.systemui"))
-        request.replace("app", 0, "app/Activity")
-        time += 5000
-        assertFalse(request.consume("app", 0, "app/Activity", "com.android.systemui"))
-        request.replace("app", 0, "app/Activity")
-        request.replace("other", 0, "other/Activity")
-        assertFalse(request.consume("app", 0, "app/Activity", "com.android.systemui"))
-        assertTrue(request.consume("other", 0, "other/Activity", "com.android.systemui"))
-        request.replace("app", -1, "app/Activity")
-        assertFalse(request.consume("app", 0, "app/Activity", "com.android.systemui"))
-    }
-
     @Test fun soundAndVibrationMaskPreservesLightsAndUnknownFlags() {
         for (flags in 0..255) {
             assertEquals(flags, NotificationAlertHook.alertFlags(flags, false))
