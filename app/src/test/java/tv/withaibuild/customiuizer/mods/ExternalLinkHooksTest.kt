@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.*
@@ -63,6 +65,66 @@ class ExternalLinkHooksTest {
         val ding = "com.alibaba.android.rimet"
         val message = Intent().setClassName(ding, "com.alibaba.lightapp.runtime.activity.CommonWebViewActivity").putExtra("url", url)
         assertEquals(url, route(ding, "com.alibaba.android.dingtalkim.activities.ChatMsgActivity", message).toString())
+    }
+
+    @Test fun systemUidNeedsTheMatchingSystemActivityAndAppUidsStayInThePrimaryUser() {
+        val pkg = "example.settings"
+        val source = ActivityInfo().apply {
+            packageName = pkg
+            applicationInfo = ApplicationInfo().apply { uid = 1000 }
+        }
+        assertFalse(ExternalLinkHooks.verifiedCaller(pkg, 1000, source))
+        for (flag in listOf(ApplicationInfo.FLAG_SYSTEM, ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) {
+            source.applicationInfo.flags = flag
+            assertTrue(ExternalLinkHooks.verifiedCaller(pkg, 1000, source))
+            assertFalse(ExternalLinkHooks.verifiedCaller("other.package", 1000, source))
+            assertFalse(ExternalLinkHooks.verifiedCaller(pkg, 1001, source))
+        }
+        source.applicationInfo.uid = 101000
+        assertFalse(ExternalLinkHooks.verifiedCaller(pkg, 101000, source))
+        source.applicationInfo.flags = 0
+        source.applicationInfo.uid = 10234
+        assertTrue(ExternalLinkHooks.verifiedCaller(pkg, 10234, source))
+        source.applicationInfo.uid = 110234
+        assertFalse(ExternalLinkHooks.verifiedCaller(pkg, 110234, source))
+    }
+
+    @Test fun selectedAppsCanSendOrdinaryWebRequestsOrOpenTheirOwnWebContainers() {
+        val pkg = "example.reader"
+        val source = "example.reader.ArticlesActivity"
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+        assertEquals(url, route(pkg, source, view).toString())
+        assertEquals(url, route("com.android.settings", "com.android.settings.Settings", view).toString())
+        assertEquals(url, route(wx, chat, view).toString())
+        for ((screen, key) in listOf("ArticleWebViewActivity" to "url", "BrowserActivity" to "rawUrl",
+            "WebActivity" to "webUrl", "H5Activity" to "web_url")) {
+            val web = Intent().setClassName(pkg, "$pkg.$screen").putExtra(key, url)
+            assertEquals(screen, url, route(pkg, source, web).toString())
+            assertNull(route(pkg, source, web.putExtra("targetUrl", "https://other.example.org/")))
+        }
+        assertEquals(url, route(pkg, source, view.setClassName(pkg, "$pkg.WebContainerActivity")).toString())
+    }
+
+    @Test fun genericRulesLeaveNativeTargetsPrivateFlowsAndUnrelatedLaunchesAlone() {
+        val pkg = "example.reader"
+        fun view() = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        for (intent in listOf(
+            view().setClassName(pkg, "$pkg.ArticleActivity"), view().setClassName("example.other", "WebViewActivity"),
+            view().setPackage("example.other"), view().setAction(Intent.ACTION_SEND),
+            view().setDataAndType(Uri.parse(url), "text/plain"), view().addFlags(Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER),
+            view().addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), view().apply { selector = Intent(Intent.ACTION_VIEW) },
+            Intent().putExtra("url", url), Intent(Intent.ACTION_VIEW, Uri.parse("content://example.org/doc"))
+        )) {
+            assertNull(ExternalLinkHooks.externalUri(pkg, intent) { error("Unexpected token lookup for $intent") })
+        }
+        for (screen in listOf("QrScannerActivity", "SignInActivity", "PaymentActivity", "OAuthActivity")) {
+            assertNull(route(pkg, "$pkg.$screen", view()))
+        }
+        assertNull(route(pkg, "$pkg.Home", view().setClassName(pkg, "$pkg.PaymentWebViewActivity")))
+        assertNull(route(pkg, "$pkg.Home", view().putExtra("android.support.customtabs.extra.SESSION", "callback")))
+        assertNull(route(pkg, "$pkg.Home", view().putExtra("url", "https://other.example.org/")))
+        assertNull(route(pkg, "$pkg.Home", view().setData(Uri.parse("https://example.org/login?token=secret"))))
+        assertNull(route(wx, "com.tencent.mm.plugin.scanner.ui.BaseScanUI", view()))
     }
 
     @Test fun serviceAndSensitiveUrlsStayInApp() {

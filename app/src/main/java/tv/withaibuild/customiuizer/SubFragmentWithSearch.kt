@@ -162,7 +162,8 @@ internal fun filterAppSelectionRows(
         val app = row.app
         val reset = app.pkgName.isEmpty() && app.actName.isEmpty()
         val matchesType = type == AppTypeFilter.ALL || app.isSystemApp == (type == AppTypeFilter.SYSTEM)
-        reset || matchesType &&
-            (filter.isEmpty() || app.labelLower.contains(filter) || activities && app.actNameLower.contains(filter))
+        reset || matchesType && (filter.isEmpty() || app.labelLower.contains(filter) ||
+            (activities && app.actNameLower.contains(filter)) ||
+            (!activities && app.pkgName.contains(filter, ignoreCase = true)))
     }
 }

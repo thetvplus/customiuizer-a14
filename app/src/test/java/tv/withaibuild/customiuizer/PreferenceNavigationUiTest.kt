@@ -1003,17 +1003,64 @@ class PreferenceNavigationUiTest {
         assertNull((currentPage() as SubFragment).findPreference<Preference>("pref_key_system_vpnauto_cat"))
         val sharing = currentPage() as SubFragment
         val links = requireNotNull(sharing.findPreference<CheckBoxPreferenceEx>("pref_key_system_external_links"))
-        val sources = requireNotNull(sharing.findPreference<androidx.preference.MultiSelectListPreference>(
-            "pref_key_system_external_links_apps"))
+        val key = "pref_key_system_external_links_apps"
+        val sources = requireNotNull(sharing.findPreference<Preference>(key))
         assertFalse(links.isChecked || sources.isEnabled)
         links.isChecked = true
-        assertTrue(sources.isEnabled && sources.values.isEmpty())
-        assertEquals(5, sources.entries.size)
-        assertEquals(sources.entries.size, sources.entryValues.size)
-        sources.values = setOf("com.tencent.mm")
+        assertTrue(sources.isEnabled && AppHelper.getStringSetOfAppPrefs(key, emptySet()).isEmpty())
+        AppHelper.appPrefs!!.edit().putStringSet(key, setOf("com.tencent.mm")).apply()
         links.isChecked = false
         assertFalse(sources.isEnabled)
-        assertEquals(setOf("com.tencent.mm"), sources.values)
+        assertEquals(setOf("com.tencent.mm"), AppHelper.getStringSetOfAppPrefs(key, emptySet()))
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun externalLinksPickInstalledSystemAndUserAppsWithoutLosingExistingSelections() {
+        val key = "pref_key_system_external_links_apps"
+        val originalApps = AppHelper.installedAppsList
+        fun app(pkg: String, title: String, system: Boolean) = tv.withaibuild.customiuizer.utils.AppData().apply {
+            pkgName = pkg
+            label = title
+            isSystemApp = system
+            enabled = true
+        }
+        try {
+            AppHelper.installedAppsList = arrayListOf(app("com.tencent.mm", "Chat", false),
+                app("example.system", "Reader", true), app("example.third", "News", false))
+            AppHelper.appPrefs!!.edit().putStringSet(key, setOf("com.tencent.mm")).apply()
+            openSettingsPage("pref_key_various", "pref_key_system_cat_other")
+            val page = currentPage() as SubFragment
+            requireNotNull(page.findPreference<CheckBoxPreferenceEx>("pref_key_system_external_links")).isChecked = true
+            requireNotNull(page.findPreference<Preference>(key)).performClick()
+            settleNavigation()
+            assertTrue(currentPage() is tv.withaibuild.customiuizer.subs.AppSelector)
+            fun waitForRow(label: String, selected: Boolean) {
+                val matcher = hasText(label) and if (selected) isSelected() else isNotSelected()
+                compose.waitUntil(timeoutMillis = 5_000) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    compose.onAllNodes(matcher).fetchSemanticsNodes().size == 1
+                }
+            }
+            waitForRow("Chat", true)
+            compose.onNodeWithText(activity.getString(R.string.a14_app_filter_system)).performClick()
+            waitForRow("Reader", false)
+            compose.onNodeWithText("News").assertDoesNotExist()
+            compose.onNodeWithText("example.system").performClick()
+            waitForRow("Reader", true)
+            compose.onNodeWithText(activity.getString(R.string.a14_app_filter_third_party)).performClick()
+            compose.onNodeWithTag("selector.search").performTextInput("example.third")
+            waitForRow("News", false)
+            compose.onNodeWithText("Chat").assertDoesNotExist()
+            compose.onNodeWithText("News").performClick()
+            waitForRow("News", true)
+            assertEquals(setOf("com.tencent.mm", "example.system", "example.third"),
+                AppHelper.getStringSetOfAppPrefs(key, emptySet()))
+            compose.onNodeWithText("News").performClick()
+            pressToolbarBack()
+            assertEquals(setOf("com.tencent.mm", "example.system"), AppHelper.getStringSetOfAppPrefs(key, emptySet()))
+        } finally {
+            AppHelper.installedAppsList = originalApps
+        }
     }
 
     @Test fun cardNfcIsAvailableOnTheSystemQuickCardHost() {

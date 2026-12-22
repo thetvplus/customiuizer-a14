@@ -508,6 +508,7 @@ class System : SubFragment() {
                 }
             }
             "pref_key_system_cat_other" -> {
+                findPreference<Preference>("pref_key_system_external_links_apps")?.setOnPreferenceClickListener(openAppsEdit)
                 findPreference<Preference>("pref_key_system_forceclose_apps")?.setOnPreferenceClickListener(openAppsEdit)
                 findPreference<Preference>("pref_key_system_cleanshare_apps")?.setOnPreferenceClickListener(openShareEdit)
                 findPreference<Preference>("pref_key_system_cleanshare_test")?.setOnPreferenceClickListener {

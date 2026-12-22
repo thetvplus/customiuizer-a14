@@ -16,6 +16,13 @@ class SubFragmentWithSearchFilterTest {
         assertTrue(filterAppSelectionRows(rows, "absent", false).isEmpty())
         assertEquals(3, rows.size)
     }
+    @Test fun packageSearchDisambiguatesLabelsAndRespectsAppType() {
+        val rows = listOf(row("News", pkg = "org.reader.News"), row("News", pkg = "com.example.news"))
+        rows[0].app.isSystemApp = true
+        assertEquals(rows.take(1), filterAppSelectionRows(rows, "reader.news", false, AppTypeFilter.SYSTEM))
+        assertTrue(filterAppSelectionRows(rows, "reader.news", false, AppTypeFilter.THIRD_PARTY).isEmpty())
+        assertEquals(rows, filterAppSelectionRows(rows, "news", false))
+    }
     @Test fun activitySearchAlsoMatchesClassAndSyntheticDefaultSurvivesEveryQuery() {
         val rows = listOf(row("Default", pkg = ""), row("App", "example.Scanner"), row("Else"))
         assertEquals(listOf(rows[0]), filterAppSelectionRows(rows, "scanner", false))
