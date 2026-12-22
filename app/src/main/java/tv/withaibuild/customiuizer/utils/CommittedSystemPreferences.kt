@@ -39,6 +39,8 @@ internal object CommittedSystemPreferences {
         put("pref_key_system_external_links", false)
         put("pref_key_system_external_links_apps", emptySet<String>())
         put("pref_key_system_card_nfc", false)
+        put("pref_key_system_orientationlock", false)
+        put("pref_key_qs_autorotate_state", 0)
         put("pref_key_system_screenanim_duration", 0)
         put("pref_key_system_other_wallpaper_scale", 6)
         put("pref_key_system_force_darken_allapps", false)

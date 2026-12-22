@@ -3,6 +3,8 @@
 SELECT file_id, method_descriptor, access_flags FROM class_methods
 WHERE (class_descriptor='Lcom/android/server/display/DisplayPowerController;'
        AND method_name IN ('initialize','setScreenState','readyToUpdateDisplayState','animateScreenStateChange','updatePowerStateInternal'))
+   OR (class_descriptor='Lcom/android/server/wm/DisplayRotation;'
+       AND method_name IN ('<init>','rotationForOrientation','getAllowAllRotations','resetAllowAllRotations'))
    OR (class_descriptor='Lcom/android/server/display/AutomaticBrightnessController;'
        AND method_name IN ('getAutomaticScreenBrightness','nextAmbientLightBrighteningTransition','nextAmbientLightDarkeningTransition'))
    OR (class_descriptor='Lcom/android/server/display/ScreenOffBrightnessSensorController;' AND method_name='getAutomaticScreenBrightness')
@@ -19,6 +21,7 @@ ORDER BY file_id, method_descriptor;
 SELECT file_id, field_descriptor, access_flags FROM class_fields
 WHERE (class_descriptor='Lcom/android/server/display/DisplayPowerController;'
        AND field_name IN ('mColorFadeOffAnimator','MSG_RESET_SHORT_MODEL','mPowerState','mHandler','mUseAutoBrightness'))
+   OR (class_descriptor='Lcom/android/server/wm/DisplayRotation;' AND field_name='mAllowAllRotations')
    OR (class_descriptor='Lcom/android/server/display/DisplayPowerState;' AND field_name='mScreenState')
    OR (class_descriptor='Lcom/android/server/display/AutomaticBrightnessController;'
        AND field_name IN ('mDisplayPolicy','mScreenBrightnessRangeMinimum','mScreenBrightnessRangeMaximum',

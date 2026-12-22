@@ -4,12 +4,31 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.9 — 2026-12-22
+
+versionCode 708. Changes since r2612.8:
+
+### Release summary
+
+- If System update stopped opening after you disabled services in an earlier version, use “Restore update service defaults” to review restrictions and confirm the reset. It works without a saved record and keeps Updater data.
+- Open selected links in your default browser or turn NFC on temporarily for Xiaomi quick cards. Both options are off by default. Restart the device after first enabling them.
+- Fixed floating windows opened from notifications and tiles, and multi-window controls in Recents. Turning off orientation lock or removing its tile returns rotation control to the system.
+
+### User changes
+
 - Under Apps & tools, choose which apps open ordinary chat or post links in your default browser. The feature recognizes specific screens in WeChat, QQ, TIM, Baidu Tieba and DingTalk.
 - Xiaomi quick cards can now turn NFC on temporarily. The module only turns off NFC it enabled and leaves your default wallet unchanged. Both features are off by default and require a device restart after first enabling.
-- “Restore update service defaults” lets you review and restore services even when the switch is off or the original record is missing. Clearing the reminder removes only the version shown in Settings. The option to erase Updater data has been removed.
+- “Restore update service defaults” lets you review services even when the switch is off or the original record is missing. Confirming the reset also removes changes other tools made to the listed services. Clearing the reminder removes only the version shown in Settings. The option to erase Updater data has been removed.
 - When turning off restrictions on Daemon cloud sync and uploads, Security marketing or virus scans, you can confirm a reset of disabled components in that group if the original record is unavailable. Valid records still restore the saved states.
 - Fixed notification swipe-down rules on devices with fixed-size app lists. Turning the switch off restores the system’s own rules.
 - Multi-window now updates the split-screen and floating window buttons as the Recents menu opens on Xiaomi and POCO launchers. App sharing lists no longer override long-press tile settings. Turning off the tile option discards pending requests.
+- Disabling orientation lock stops the tile’s saved choice from affecting rotation. Removing the tile clears that choice. Apps that request a specific orientation keep it.
+
+### Engineering notes
+
+- Reused system activity launches and card screen lifecycle events with caller and target checks. Only the web address goes to the default browser. NFC state monitoring lasts only for the automatic activation.
+- Removed unnecessary Dock animation listeners and ignored queued blur policy updates while hidden. The shared overscroll hooks preserve native initialization exceptions.
+- Checked rotation, Recents and floating window interfaces across five Android 14 ROMs. Added regression coverage for component recovery, switch deactivation and native failures. Static checks do not measure transitions or power use on a device.
 
 ## r2612.8 — 2026-12-20
 

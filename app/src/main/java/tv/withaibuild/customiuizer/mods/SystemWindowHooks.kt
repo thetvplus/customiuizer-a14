@@ -34,7 +34,7 @@ object SystemWindowHooks {
 
     internal data class WindowSnapshot(
         val autoRotateState: Int = 0,
-        val allowAllRotations: Int = 0,
+        val allowAllRotations: Int = -1,
         val floatApps: Set<String> = emptySet(),
         val floatAppsBlack: Set<String> = emptySet(),
     )
@@ -47,8 +47,12 @@ object SystemWindowHooks {
     internal fun refreshWindowSnapshot(prefs: PrefMap) {
         val allowFloat = prefs.getBoolean("system_betterpopups_allowfloat")
         windowConfig = WindowSnapshot(
-            autoRotateState = prefs.getInt("qs_autorotate_state", 0),
-            allowAllRotations = if (prefs.getStringAsInt("system_allrotations2", 1) == 2) 1 else 0,
+            autoRotateState = if (prefs.getBoolean("system_orientationlock")) prefs.getInt("qs_autorotate_state", 0) else 0,
+            allowAllRotations = when (prefs.getStringAsInt("system_allrotations2", 1)) {
+                2 -> 1
+                3 -> 0
+                else -> -1 // Leave the display's native resource lookup intact.
+            },
             floatApps = if (allowFloat) HashSet(prefs.getStringSet("system_betterpopups_allowfloat_apps")) else emptySet(),
             floatAppsBlack = if (allowFloat) HashSet(prefs.getStringSet("system_betterpopups_allowfloat_apps_black")) else emptySet(),
         )
@@ -61,6 +65,7 @@ object SystemWindowHooks {
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
             override fun onChange(key: String?) = ModuleHelper.guarded {
                 if (key == null ||
+                    key == "system_orientationlock" ||
                     key == "qs_autorotate_state" ||
                     key == "system_allrotations2" ||
                     key == "system_betterpopups_allowfloat" ||
@@ -74,40 +79,22 @@ object SystemWindowHooks {
     @JvmStatic
     fun OrientationLockHook(lpparam: SystemServerStartingParam) {
         installWindowSnapshot()
-        val windowClass = "com.android.server.wm.DisplayRotation"
-        val rotMethod = "rotationForOrientation"
-        ModuleHelper.hookAllMethods(windowClass, lpparam.classLoader, rotMethod, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val args = chain.args
+        ModuleHelper.findAndHookMethod("com.android.server.wm.DisplayRotation", lpparam.classLoader,
+            "rotationForOrientation", Integer.TYPE, Integer.TYPE, OrientationLock)
+    }
 
-                    if ((args[0] as Int) == -1) {
-                        val opt = windowConfig.autoRotateState
-                        var prevOrient = args[1] as Int
-                        val res = result as Int
-                        if (opt == 1) {
-                            if (prevOrient != 0 && prevOrient != 2) prevOrient = 0
-                            if (res == 1 || res == 3) { result = prevOrient; throwable = null }
-                        } else if (opt == 2) {
-                            if (prevOrient != 1 && prevOrient != 3) prevOrient = 1
-                            if (res == 0 || res == 2) { result = prevOrient; throwable = null }
-                        }
-                    }
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+    internal object OrientationLock : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            val mode = windowConfig.autoRotateState
+            if (mode == 0 || result !is Int || chain.getArg(0) != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
+                return result
+            return when {
+                mode == 1 && (result == 1 || result == 3) -> if (chain.getArg(1) == 2) 2 else 0
+                mode == 2 && (result == 0 || result == 2) -> if (chain.getArg(1) == 3) 3 else 1
+                else -> result
             }
-        })
+        }
     }
 
     @JvmStatic
@@ -115,125 +102,52 @@ object SystemWindowHooks {
         installWindowSnapshot()
         ModuleHelper.hookAllConstructors("com.android.server.wm.DisplayRotation", lpparam.classLoader, object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
+                val result = chain.proceed()
+                val allowed = windowConfig.allowAllRotations
+                if (allowed >= 0) ModuleHelper.guarded {
+                    XposedHelpers.setIntField(chain.thisObject, "mAllowAllRotations", allowed)
                 }
-                try {
-                    val thisObject = chain.thisObject
-
-                    XposedHelpers.setIntField(thisObject, "mAllowAllRotations", windowConfig.allowAllRotations)
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                return result
             }
         })
     }
 
     @JvmStatic
     fun NoOverscrollAppHook(lpparam: PackageReadyParam) {
-        val hookParam = object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val args = XposedHelpers.getArgsArray(chain)
-                try {
-
-                    args[0] = false
-
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
+        val disable = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? =
+                if (chain.getArg(0) == false) chain.proceed() else chain.proceed(arrayOf<Any?>(false))
         }
 
-        val sblCls = XposedHelpers.findClassIfExists("miuix.springback.view.SpringBackLayout", lpparam.classLoader)
-        if (sblCls != null) {
-            ModuleHelper.hookAllConstructors(sblCls, object : MethodHook() {
+        fun hookSpring(className: String, setter: String, field: String, recycler: Boolean = false) {
+            val target = XposedHelpers.findClassIfExists(className, lpparam.classLoader) ?: return
+            ModuleHelper.hookAllConstructors(target, object : MethodHook() {
                 override fun intercept(chain: XposedInterface.Chain): Any? {
-                    var result: Any?
-                    var throwable: Throwable? = null
+                    val result = chain.proceed()
+                    val view = chain.thisObject
+                    if (recycler) ModuleHelper.guarded { (view as View).overScrollMode = View.OVER_SCROLL_NEVER }
                     try {
-                        result = chain.proceed()
+                        XposedHelpers.callMethod(view, setter, false)
                     } catch (t: Throwable) {
-                        throwable = t
-                        result = null
-                    }
-                    try {
-                        val thisObject = chain.thisObject
-
+                        FatalErrors.unwrapAndRethrowIfFatal(t)
                         try {
-                            XposedHelpers.callMethod(thisObject, "setSpringBackEnable", false)
-                        } catch (t: Throwable) {
-                            FatalErrors.unwrapAndRethrowIfFatal(t)
-                            try { XposedHelpers.setBooleanField(thisObject, "mSpringBackEnable", false) } catch (t: Throwable) { FatalErrors.unwrapAndRethrowIfFatal(t) }
+                            XposedHelpers.setBooleanField(view, field, false)
+                        } catch (missing: Throwable) {
+                            FatalErrors.unwrapAndRethrowIfFatal(missing)
                         }
-
-                    } catch (t: Throwable) {
-                        XposedHelpers.log(t)
                     }
-                    return XposedHelpers.throwOrReturn(throwable, result)
+                    return result
                 }
             })
-            ModuleHelper.findAndHookMethodSilently(sblCls, "setSpringBackEnable", Boolean::class.javaPrimitiveType!!, hookParam)
+            ModuleHelper.findAndHookMethodSilently(target, setter, java.lang.Boolean.TYPE, disable)
         }
-
-        val rrvCls = XposedHelpers.findClassIfExists("androidx.recyclerview.widget.RemixRecyclerView", lpparam.classLoader)
-        if (rrvCls != null) {
-            ModuleHelper.hookAllConstructors(rrvCls, object : MethodHook() {
-                override fun intercept(chain: XposedInterface.Chain): Any? {
-                    var result: Any?
-                    var throwable: Throwable? = null
-                    try {
-                        result = chain.proceed()
-                    } catch (t: Throwable) {
-                        throwable = t
-                        result = null
-                    }
-                    try {
-                        val thisObject = chain.thisObject
-
-                        (thisObject as View).overScrollMode = View.OVER_SCROLL_NEVER
-                        try {
-                            XposedHelpers.callMethod(thisObject, "setSpringEnabled", false)
-                        } catch (t: Throwable) {
-                            FatalErrors.unwrapAndRethrowIfFatal(t)
-                            try { XposedHelpers.setBooleanField(thisObject, "mSpringEnabled", false) } catch (t: Throwable) { FatalErrors.unwrapAndRethrowIfFatal(t) }
-                        }
-
-                    } catch (t: Throwable) {
-                        XposedHelpers.log(t)
-                    }
-                    return XposedHelpers.throwOrReturn(throwable, result)
-                }
-            })
-            ModuleHelper.findAndHookMethodSilently(rrvCls, "setSpringEnabled", Boolean::class.javaPrimitiveType!!, hookParam)
-        }
+        hookSpring("miuix.springback.view.SpringBackLayout", "setSpringBackEnable", "mSpringBackEnable")
+        hookSpring("androidx.recyclerview.widget.RemixRecyclerView", "setSpringEnabled", "mSpringEnabled", recycler = true)
 
         ModuleHelper.findAndHookMethod("android.widget.AbsListView", lpparam.classLoader, "initAbsListView", object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val thisObject = chain.thisObject
-                try {
-
-                    (thisObject as AbsListView).overScrollMode = View.OVER_SCROLL_NEVER
-
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                ModuleHelper.guarded { (chain.thisObject as AbsListView).overScrollMode = View.OVER_SCROLL_NEVER }
+                return chain.proceed()
             }
         })
     }

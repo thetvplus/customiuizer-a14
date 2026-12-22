@@ -9,6 +9,7 @@ import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.mods.appbehavior.AppBehaviorPolicy
 import tv.withaibuild.customiuizer.mods.locationauto.LocationAutomationOptions
 import tv.withaibuild.customiuizer.mods.utils.PreferenceBootstrap
+import tv.withaibuild.customiuizer.qs.AutoRotateService
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -38,7 +39,7 @@ class CommittedSystemPreferencesTest {
         }
         val snapshot = read(committed)
         assertEquals(1, committed.getAllCount)
-        assertEquals(38, snapshot.size)
+        assertEquals(40, snapshot.size)
         assertEquals(false, snapshot["pref_key_system_external_links"])
         assertEquals(emptySet<String>(), snapshot["pref_key_system_external_links_apps"])
         assertEquals(false, snapshot["pref_key_system_card_nfc"])
@@ -81,8 +82,23 @@ class CommittedSystemPreferencesTest {
         }
     }
 
+    @Test fun removingRotationTileClearsTheLockAndPublishesUnrestrictedRotation() {
+        val key = "pref_key_qs_autorotate_state"
+        val prefs = FakeSharedPreferences().apply { put(key, 2) }
+        val original = AppHelper.appPrefs
+        try {
+            AppHelper.appPrefs = prefs
+            AutoRotateService().onTileRemoved()
+            assertFalse(prefs.contains(key))
+            assertEquals(0, read(prefs, key)[key])
+        } finally {
+            AppHelper.appPrefs = original
+        }
+    }
+
     @Test fun clearingDisplayOverridesReleasesStaleSettingsBeforeDispatch() {
         val defaults = mapOf(
+            "pref_key_system_orientationlock" to false, "pref_key_qs_autorotate_state" to 0,
             "pref_key_system_screenanim_duration" to 0, "pref_key_system_dimtime" to 0,
             "pref_key_system_other_wallpaper_scale" to 6, "pref_key_system_force_darken_allapps" to false,
             "pref_key_system_nolightuponcharges" to "1", "pref_key_system_autobrightness" to false,

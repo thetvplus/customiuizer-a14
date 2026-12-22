@@ -2,7 +2,6 @@ package tv.withaibuild.customiuizer.utils
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.content.res.Configuration
 import android.text.InputType
 import android.util.Log
 import android.util.Pair
@@ -75,12 +74,6 @@ object AppHelper {
     }
 
     @JvmStatic
-    fun getSharedPrefs(context: Context, protectedStorage: Boolean): SharedPreferences {
-        val ctx = if (protectedStorage) getProtectedContext(context) else context
-        return ctx.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
-    }
-
-    @JvmStatic
     fun getIntOfAppPrefs(key: String?, defValue: Int): Int {
         if (key == null) return defValue
         return appPrefs?.getInt(prefixKey(key), defValue) ?: defValue
@@ -110,18 +103,6 @@ object AppHelper {
     fun getBooleanOfAppPrefs(key: String?, defValue: Boolean = false): Boolean {
         if (key == null) return defValue
         return appPrefs?.getBoolean(prefixKey(key), defValue) ?: defValue
-    }
-
-    @JvmStatic
-    @JvmOverloads
-    fun getProtectedContext(context: Context, config: Configuration? = null): Context {
-        return try {
-            val mContext = if (context.isDeviceProtectedStorage) context else context.createDeviceProtectedStorageContext()
-            if (config == null) mContext else mContext.createConfigurationContext(config)
-        } catch (t: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(t)
-            context
-        }
     }
 
     @JvmStatic

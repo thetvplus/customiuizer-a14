@@ -7,7 +7,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.SharedPreferences
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.AppLocaleController
@@ -18,8 +17,7 @@ import tv.withaibuild.customiuizer.utils.XposedServiceManager
 class MainApplication : Application() {
 
     override fun attachBaseContext(base: Context) {
-        val sp: SharedPreferences = AppHelper.getSharedPrefs(base, false)
-        AppHelper.appPrefs = sp
+        AppHelper.appPrefs = base.getSharedPreferences(AppHelper.prefsName, Context.MODE_PRIVATE)
         super.attachBaseContext(base)
     }
 
