@@ -35,7 +35,7 @@ MiuiHome 样本版本为 `RELEASE-4.39.30.8604-08262248`。现有 Catalog 中 fu
 
 | 入口 | 必须处理的实际合同 |
 | --- | --- |
-| `TaskStackViewLayoutStyleHorizontal` | 同时创建 current / stable 两份布局算法；不得只改一份 |
+| `TaskStackViewLayoutStyleHorizontal` | current 负责卡片变换与滚动，stable 保留给桌面测量和布局 |
 | `TaskStackViewsAlgorithmHorizontal.getTaskViewTransform` | 原固定间距与半屏预载需要换成一致的 Deck 几何和可见性 |
 | `TaskStackView.computeVisibleTaskTransforms` / `bindVisibleTaskViews` | 可见标记决定还池，保留当前/目标双位置及删除邻卡 |
 | `TaskViewTransform.applyToTaskView` | 当前更新链主要应用 LTRB，未直接消费 scale/alpha，且调用方关闭 z 更新 |
@@ -46,7 +46,7 @@ MiuiHome 样本版本为 `RELEASE-4.39.30.8604-08262248`。现有 Catalog 中 fu
 | 原生窗口衔接 | 新版含 `TaskViewsElement`；上述 POCO 样本不含此类，使用 `getRecentsWindowAnimatorNew` → `getTaskViewStartRectF` → `RectFSpringAnim` → `ClipAnimationHelper`，必须同步原生 Surface 起止矩形 |
 | `TaskView.resetViewProperties` / detach | 恢复自持属性和命中状态，避免还池后污染 |
 
-不能只在 TaskView 上后置缩放；这样会漏卡、点错对象或与真实应用 Surface 脱节。实现使用独立开关、默认关闭，支持普通手机横向最近任务的横竖屏；分屏、组合任务、小窗及接口不兼容的场景保留原生回退。继续沿用米客的 Feature 安装、API 102、ClassLoader 与生命周期合同，不每帧读取偏好、查类或重建任务表。
+只在 TaskView 上后置缩放会漏卡、点错对象或与真实应用 Surface 脱节。Deck 使用独立开关，默认关闭，支持手机横向最近任务的横竖屏。桌面为普通任务和单任务小窗分配相同的卡片槽位。Deck 按本次布局传入的任务栈排列卡片，小窗的启动方式仍由桌面决定。分屏、组合任务、画中画及未知窗口模式沿用原生布局。任务索引只在桌面更新布局时重建。
 
 同一原生方法的前后置处理使用一次拦截；成功后更新与异常时清理分别准入，本地跳过不进入后置处理。窗口对齐直接使用卡片已绑定的标题 View，标题 getter 仅在卡片绑定时调用；回收和重新绑定仍由卡片 owner 处理。窗口票据、旋转代次和嵌套调用范围用于拒绝迟到或串属结果，不能用“少状态”替代这些边界。
 
@@ -148,9 +148,9 @@ Nav 可在当前滚动位置尚未变化时，用目标 q 查询窗口矩形。�
 
 A14 保留 DeviceConfig / RotationHelper 的原生方向策略，以视觉 viewport、mVisualRotationSystemInsets 和卡片宽高计算横屏安全区；手机可以在竖向 Window 内旋转任务容器。卡片几何、命中与窗口共用展示矩阵，原生 root scale 和删除资格不变。当前原件依据见[方向合同](#a14-横屏原件重新分析2026-11-08)，不要求 Display / Configuration 与视觉方向相等。180°、平板、RTL、分屏及不满足接口合同的路径保留既有回退。
 
-视觉方向变化先撤销几何准入，清空旧端点、插值和窗口票据，归还卡片与两份原生滚动边界，再等待两份原生视觉 viewport 准备。Transform 的 `copyFrom` 不得把旧代际重新标成当前；旧矩形也必须整份拒绝，不能只丢掉 Deck 缩放后交回原生应用。无 owner 引用的失效标记沿缓存复制传播，新几何计算或原生 reset 才解除。WindowElement 的参数保留弱归属收据，每次邻卡 / Surface 修正必须匹配原 owner、票据及几何代际。原生 spring、Surface 与 finish 仍继续执行。连续方向交错、迟到复制和旧窗口收据有 Host 回归，实机快速旋转及首合成帧仍待验。
+容器旋转、视觉方向和窗口尺寸可能分批到达。首次方向变化或尺寸不符时，清空旧端点与插值、结束旧窗口动画的接管、归还卡片和滚动边界。当前布局恢复有效前不重复清理。Transform 的 `copyFrom` 不得把旧代际重新标成当前；旧矩形也必须整份拒绝，不能只丢掉 Deck 缩放后交回原生应用。无 owner 引用的失效标记沿缓存复制传播，新几何计算或原生 reset 才解除。WindowElement 的参数保留弱归属收据，每次邻卡 / Surface 修正必须匹配原 owner、票据及几何代际。原生 spring、Surface 与 finish 仍继续执行。连续方向交错、迟到复制和旧窗口收据有 Host 回归，实机快速旋转及首合成帧仍待验。
 
-方向融合点为原生 `RecentsContainer.updateRotation(I)V`、`TaskViewTransform` 与窗口参数提交：在原生容器布局前撤销旧几何，包含宽高和 landscape 布尔值均不变的 90→270°；新窗口票据只需两份原生视觉 viewport 已准备，不要求 Display 与 View Configuration 相等。手机原生固定旋转可能保持竖向 Activity / Window，再交换容器测量宽高并旋转呈现横屏。`setInOverviewState` 已沿 reloadStackView / setTasks 请求布局，模块只刷新准入，不重复请求布局。没有新增方向监听、手势分类器或动画时钟。
+`RecentsContainer.updateRotation(I)V` 在原生容器布局前撤销旧几何，覆盖宽高和 landscape 布尔值均不变的 90° → 270°。只有本次 `performAppToRecents` 内尚未采集端点、未绑定弹簧的新手势可以等待当前布局就绪。异常、布局未就绪或新的点击取代手势时，旧回调不能接管新窗口。手机原生固定旋转可能保持竖向 Activity / Window，再交换容器测量宽高并旋转呈现横屏。`setInOverviewState` 已沿 reloadStackView / setTasks 请求布局，模块只刷新准入，不重复请求布局。没有新增方向监听、手势分类器或动画时钟。
 
 卡片与窗口内容框统一使用原生完整 TaskView frame 的中心。原生 TaskViewsElement 在窗口更新时重写 pivot，其他入场和滑动路径也会改变 pivot；旧展示矩阵取用临时 pivot 后缓存，可能与窗口按 frame 中心计算的落点不同。现在自持矩阵固定使用 frame 中心，滑动期间仅在自持矩阵补偿原生 pivot / scale 的组合，保留原生根属性和删除资格。实际屏幕内容框、逆变换命中和窗口模型有同一中心的行为回归，包含 pivot 迟到改变及非均匀原生缩放。原生截图、Surface 提交和 finish 继续由原对象持有。
 
@@ -205,6 +205,10 @@ A14 的旧入场把随窗口宽度持续缩短的原生页间距，再向按同�
 
 本轮不复用 ROM 索引，逐一从四份 A14 Launcher APK 及各自 overlay 提取选定类的 Java / Smali。三份 MIUI 为逐字节相同的 8604，POCO 为 7603；overlay 未定义额外横屏几何策略。DeviceConfig、RotationHelper、Launcher、RecentsContainer 的链路确认：普通手机原生固定旋转与视觉横屏可以同时成立。此前全局强制 isKeepRecentsViewPortrait=false 的策略已撤销，历史实机结果不能替代本次策略的验收。
 
+[DexSQL 查询](../../tools/dexsql/launcher_recents_deck_contract.sql)复核了五份 A14 桌面样本。首次从应用进入时，`NavStubView.performAppToRecents(Z)` 先更新方向，再由 `TaskStackView.initLayoutAlgorithm` 准备 `mLayoutAlgorithm`，用它计算滚动位置和 `getTaskViewWithoutHeaderRectF(IF)`。已有布局可复用。只有后续测量才同时初始化 `mStableLayoutAlgorithm`，它的 `getTaskViewBounds` 不生成卡片变换。Deck 只接管当前算法，拖动与直接回桌面保留原生窗口动画。
+
 WindowElement 更新同时传递 Window 原始矩形与已旋转 Surface 矩形。邻卡展开将原始 Window 矩形逆映射到任务栈局部空间，保留实际卡片中心，再消除展示缩放对位移的二次缩小；收回时原生布局参考框已是局部坐标，只转换移动窗口。Surface 遮挡按同一局部卡片矩形一次投影到应用方向，复用每 owner 的 Matrix，不逐卡追溯祖先矩阵。旧版最终对齐传递同一个局部 RectF 的情形不做第二次转换；原生四分之一转交换端点宽高时，圆角仍按同一 owner / ticket / spring 的缩放交接。
+
+窗口交给缩略图时，桌面可能连续测量任务栈。`TaskStackLayoutAlgorithm.update` 已对非空栈调用 `calculateMinScrollP`，空栈直接清零。测量后仅在接管条件或几何代际变化时补算。卡片保留原生自动中心，标题、图标和角标的布局变化由任务栈现有的绘制前回调一次处理。
 
 TaskView.mFullscreenProgress 的原生写入与截图绘制也已从两类原件核对，全屏为 1，任务堆叠为 0。横屏持续 HOLD、反向、松手、点击恢复的真实帧时间与功耗仍待设备验收。

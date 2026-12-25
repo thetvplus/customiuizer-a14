@@ -1,6 +1,8 @@
 package tv.withaibuild.customiuizer.utils
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
 import androidx.appcompat.app.AppCompatActivity
@@ -8,9 +10,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.compose.runtime.MutableState
 import org.robolectric.Robolectric
 import org.robolectric.util.ReflectionHelpers
+import tv.withaibuild.customiuizer.ActionSenderBoundaryTest
 import tv.withaibuild.customiuizer.AppSelectionRow
 import tv.withaibuild.customiuizer.AppTypeFilter
 import tv.withaibuild.customiuizer.filterAppSelectionRows
+import tv.withaibuild.customiuizer.mods.GlobalActions
 import tv.withaibuild.customiuizer.subs.AppSelector
 import tv.withaibuild.customiuizer.R
 import org.junit.After
@@ -63,6 +67,39 @@ class AppDataOrderingUiTest {
         AppHelper.appPrefs = null; AppHelper.installedAppsList = null
         Helpers.launchableAppsList = null; Helpers.shareAppsList = null
         Helpers.openWithAppsList = null
+    }
+
+    @Test
+    @Config(shadows = [ActionSenderBoundaryTest.Sender::class])
+    fun recreatedPrivacyViewRequestsMissingConfigAndWaitsForTheLauncher() {
+        AppHelper.appPrefs = context.getSharedPreferences("privacy", 0)
+        AppHelper.installedAppsList = apps()
+        val page = AppSelector().apply { arguments = Bundle().apply {
+            putInt("settingsType", AppHelper.SettingsType.Edit.ordinal)
+            putInt("contentResId", R.id.prefs_app_selector)
+            putBoolean("privacy", true)
+        } }
+        // The Fragment survived but its old view left before the launcher replied.
+        ReflectionHelpers.setField(page, "appsLoaded", true)
+        fun requests() = shadowOf(context).broadcastIntents.count {
+            it.action == GlobalActions.EVENT_PREFIX + "FETCHAPPCONFIG" && it.getStringExtra("DATATYPE") == "privacy"
+        }
+        val before = requests()
+        activity.supportFragmentManager.beginTransaction().replace(android.R.id.content, page).commitNow()
+        assertEquals(before + 1, requests())
+        val receiver = ReflectionHelpers.getField<BroadcastReceiver>(page, "configReceiver")
+        val reply = Intent(GlobalActions.EVENT_PREFIX + "PUSHAPPCONFIG")
+            .putExtra("DATATYPE", "privacy")
+            .putExtra("privacyAppsMap", hashMapOf(999 to arrayListOf("app.8")))
+        try {
+            ActionSenderBoundaryTest.Sender.identity = "synthetic.untrusted"
+            receiver.onReceive(context, reply)
+            assertTrue(items(page).isEmpty())
+            ActionSenderBoundaryTest.Sender.identity = "com.miui.home"
+            receiver.onReceive(context, reply)
+            assertEquals("app.8", items(page).first().pkgName)
+            assertEquals(999, items(page).first().user)
+        } finally { ActionSenderBoundaryTest.Sender.identity = null }
     }
 
     @Test fun openWithSelectionIsCommittedOnlyAfterConfirmingTheMimeDialog() {

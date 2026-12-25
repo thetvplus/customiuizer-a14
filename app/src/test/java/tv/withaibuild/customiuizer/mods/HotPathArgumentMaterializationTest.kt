@@ -27,16 +27,10 @@ class HotPathArgumentMaterializationTest {
     fun screenshotPassThroughDoesNotMaterializeArguments() {
         val system = source("app/src/main/java/tv/withaibuild/customiuizer/mods/System.kt")
         val binding = system.section("internal fun installScreenshotHooks", "internal fun screenshotUpdateHook")
-        assertTrue(binding.contains("save to screenshotSaveFormatHook()"))
-        assertTrue(binding.contains("val compressHook = screenshotCompressHook()"))
-        assertTrue(binding.contains("compressions.map { it to compressHook }"))
-        val dexKitHook = system.section("internal fun screenshotSaveFormatHook", "internal fun screenshotCompressHook")
-        assertAfter(dexKitHook, "if (chain.args.size < 7)", "val args = XposedHelpers.getArgsArray(chain)")
-
-        val bitmapHook = system.section(
-            "internal fun screenshotCompressHook",
-            "fun ToastTimeHook"
-        )
+        assertTrue(binding.contains("save to encoder.save, compress to encoder.compress"))
+        val saver = system.section("val save = object : MethodHook()", "val compress = object : MethodHook()")
+        assertAfter(saver, "if (chain.getArg(4) == format)", "XposedHelpers.getArgsArray(chain)")
+        val bitmapHook = system.section("val compress = object : MethodHook()", "fun ToastTimeHook")
         assertAfter(bitmapHook, "chain.getArg(2) is ByteArrayOutputStream", "val args = XposedHelpers.getArgsArray(chain)")
     }
 

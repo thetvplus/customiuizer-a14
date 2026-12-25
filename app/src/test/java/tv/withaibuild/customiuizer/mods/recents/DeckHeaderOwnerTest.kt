@@ -21,6 +21,26 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk=[34],application=android.app.Application::class,qualifiers="mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DeckHeaderOwnerTest {
+    @Test fun repeatedChildLayoutsUseTheFinalBoundsAndScaleOnTheSameDraw() {
+        val root=FrameLayout(RuntimeEnvironment.getApplication())
+        val icon=View(root.context);val title=TextView(root.context);val badge=View(root.context)
+        for(child in listOf(icon,title,badge)) root.addView(child)
+        val owner=DeckHeaderOwner(root,icon,title,badge,DeckHeaderConfig(0,0))
+        try {
+            owner.pose(1f)
+            root.layout(0,0,380,84)
+            icon.layout(8,10,48,50);title.layout(56,12,194,56);badge.layout(204,16,232,44)
+            owner.pose(1.4f)
+            icon.layout(8,10,60,62);title.layout(68,12,205,56)
+            assertEquals("No intermediate frame",1f,icon.scaleX,0f)
+            owner.beforeDraw()
+            assertEquals(26f,icon.width*icon.scaleX*1.4f,.001f)
+            assertEquals(8f,(title.x-icon.x-icon.width*icon.scaleX)*1.4f,.001f)
+            icon.layout(8,10,48,50)
+        } finally { owner.close() }
+        owner.beforeDraw()
+        assertEquals(1f,icon.scaleX,0f)
+    }
     @Test fun unmeasuredLandscapeHeaderGetsItsDepthOpacityBeforeTheFirstGeometryFrame() {
         val root=FrameLayout(RuntimeEnvironment.getApplication())
         val icon=View(root.context);val title=TextView(root.context);val badge=View(root.context)

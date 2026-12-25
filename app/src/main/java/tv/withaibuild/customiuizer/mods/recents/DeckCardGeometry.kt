@@ -183,10 +183,15 @@ internal class DeckCardGeometry(val view: View, val parent: ViewGroup) {
      * callbacks drive this and reset the pose; no independently retained motion. */
     fun alignClosing(input: RectF,header: Float) {
         val s=input.width()/view.width
-        view.pivotX=view.width*.5f;view.pivotY=view.height*.5f
+        val x=view.width*.5f;val y=view.height*.5f
+        // Leave an automatic pivot free to follow the final thumbnail layout.
+        if(view.isPivotSet) {
+            if(view.pivotX!=x) view.pivotX=x
+            if(view.pivotY!=y) view.pivotY=y
+        }
         view.scaleX=s;view.scaleY=s
-        view.translationX=input.centerX()-(view.left+view.width*.5f)
-        view.translationY=input.top+(view.height-header)*s*.5f-header*s*.5f-(view.top+view.height*.5f)
+        view.translationX=input.centerX()-(view.left+x)
+        view.translationY=input.top+(y-header)*s-(view.top+y)
     }
 
     fun release() {

@@ -34,8 +34,9 @@ class DeckOrientationTest {
         @JvmField var gap=30f
         @JvmField var minimum=-99f
         @JvmField var header=52
+        var minimumCalls=0
         fun isLandscapeVisually()=visual
-        fun calculateMinScrollP()=-7f
+        fun calculateMinScrollP(): Float { minimumCalls++; return -7f }
     }
     class Transform {
         @JvmField var rect=RectF()
@@ -73,7 +74,7 @@ class DeckOrientationTest {
             setField(owner,"baseAllowed",true);setField(owner,"tasksAllowed",true);setField(owner,"transition",1L)
             val algorithm=Algorithm()
             val scope=owner.Scope(algorithm)
-            setField(owner,"current",scope);setField(owner,"stable",scope)
+            setField(owner,"current",scope)
             setField(owner,"geometryReady",true)
             val transform=Transform()
             assertTrue("Portrait host, landscape visual window",scope.write(0,0f,transform))
@@ -149,14 +150,19 @@ class DeckOrientationTest {
                 algorithm.visual=turn%2==0
                 container.mRecentsContainerRotation=if(algorithm.visual) 1 else 0
                 // Visual direction arrives before matching native window bounds.
+                val generation=owner.geometryGeneration
+                val calls=algorithm.minimumCalls
                 owner.refreshGeometry()
                 assertFalse(owner.allowed)
+                assertEquals(generation+1,owner.geometryGeneration)
+                assertEquals(calls+1,algorithm.minimumCalls)
                 assertEquals(0L,owner.transition)
                 assertFalse(receipt.matches(owner))
                 assertFalse(previous.copyTo(Transform()))
                 if(algorithm.visual) algorithm.window.set(0,0,2400,1080)
                 else algorithm.window.set(0,0,1080,2400)
                 owner.refreshGeometry()
+                assertEquals(generation+1,owner.geometryGeneration)
                 setField(owner,"transition",(turn+3).toLong())
                 assertTrue(owner.allowed)
                 assertTrue(scope.write(0,0f,transform))

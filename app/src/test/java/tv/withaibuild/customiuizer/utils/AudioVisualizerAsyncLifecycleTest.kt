@@ -283,6 +283,28 @@ class AudioVisualizerAsyncLifecycleTest {
         }
     }
 
+    @Test fun lastSpectrumFramePublishesTheExactTargetAndParksWithoutAnExtraFrame() {
+        create(AudioVisualizer.ColorMode.STATIC)
+        view.layout(0, 0, 1080, 2400)
+        val callback = get("mFrameCallback") as android.view.Choreographer.FrameCallback
+        val points = get("mFFTPoints") as FloatArray
+        val targets = get("mBandTargets") as FloatArray
+        targets[0] = 2187.5f
+        set("mFrameCallbackScheduled", true)
+        callback.doFrame(1_000_000_000L)
+        assertEquals(targets[0], points[3], 0f)
+        assertFalse(get("mFrameCallbackScheduled") as Boolean)
+    }
+
+    @Test fun unchangedColorIntervalDoesNotRestartTheTimer() {
+        create(AudioVisualizer.ColorMode.STATIC)
+        change("system_visualizer_color", AudioVisualizer.ColorMode.DYNAMIC.ordinal.toString())
+        scheduler.runCurrent()
+        val timer = job("randomizeColorJob")!!
+        change("system_visualizer_dyntime", 10)
+        assertSame(timer, job("randomizeColorJob"))
+    }
+
     @Test fun screenOffDropsPendingArtAndStaticPlaybackDoesNotReadIt() {
         create(AudioVisualizer.ColorMode.MATCH)
         set("isScreenOn", true)

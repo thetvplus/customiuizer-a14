@@ -4,6 +4,31 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
+## r2612.10 — 2026-12-25
+
+versionCode 709. Changes since r2612.9:
+
+### Release summary
+
+- iOS Deck now stays stacked when a floating window opens. Cards use the correct positions after rotation and need fewer layout passes as they settle.
+- Turning off screenshot customization restores system defaults for new screenshots. Custom quality applies only to the screenshot being saved.
+- The music visualizer stops requesting frames sooner when idle. The hidden apps page requests the list again if the launcher has yet to respond when the page is recreated.
+
+### User changes
+
+- Fixed iOS Deck losing its stacked layout when a floating window was open.
+- Fixed an issue where rotating the screen while entering iOS Deck could interrupt the gesture or reuse card positions from the previous orientation.
+- Reduced repeated scroll calculations and header layout work as Deck cards settle.
+- Simplified app selection for the clock and calendar. The hidden apps page requests the list again if the view is recreated before the launcher replies.
+- Turning off screenshot customization restores the system format, quality and folder for subsequent saves. The quality slider now works with the default JPEG selection. Changing formats preserves extension-like text inside file names.
+- The music visualizer stops requesting frames once the bars reach their targets. Reapplying the same color interval preserves the current timer.
+
+### Engineering notes
+
+- Deck follows the launcher's active layout and the task list supplied during the gesture. It hands off animations as orientation and window state change. Split-screen and grouped tasks keep their native layout.
+- Screenshot hooks now target specific method signatures. The quality override applies only when the native saver synchronously compresses the same bitmap. References are released even if saving fails.
+- Updated AndroidX Core to 1.20.0 and Lifecycle to 2.11.1. Platform and module API requirements stay the same.
+
 ## r2612.9 — 2026-12-22
 
 versionCode 708. Changes since r2612.8:

@@ -494,6 +494,29 @@ class PreferenceNavigationUiTest {
         }
     }
 
+    @Test fun screenshotOptionsFollowTheSelectedFormatAndFolder() {
+        AppHelper.appPrefs!!.edit().putBoolean("pref_key_system_screenshot", true).apply()
+        openSettingsPage("pref_key_system", "pref_key_system_cat_capture")
+        requireNotNull((currentPage() as SubFragment).findPreference<Preference>("pref_key_system_screenshot_cat")).performClick()
+        settleNavigation()
+        val page = currentPage() as SubFragment
+        val format = requireNotNull(page.findPreference<ListPreference>("pref_key_system_screenshot_format"))
+        val quality = requireNotNull(page.findPreference<Preference>("pref_key_system_screenshot_quality"))
+        assertEquals("2", format.value)
+        assertTrue(quality.isEnabled)
+        assertTrue(format.callChangeListener("3"))
+        assertFalse(quality.isEnabled)
+        assertTrue(format.callChangeListener("4"))
+        assertTrue(quality.isEnabled)
+        val path = requireNotNull(page.findPreference<ListPreference>("pref_key_system_screenshot_path"))
+        val directory = requireNotNull(page.findPreference<Preference>("pref_key_system_screenshot_mypath"))
+        assertFalse(directory.isEnabled)
+        assertTrue(path.callChangeListener("4"))
+        assertTrue(directory.isEnabled)
+        directory.performClick()
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, shadowOf(activity).nextStartedActivity.action)
+    }
+
     @Test fun screenOffersSmallestWidthAndNativeContrastWithDeveloperOptionsOff() {
         val developerMode = Settings.Global.DEVELOPMENT_SETTINGS_ENABLED
         Settings.Global.putInt(activity.contentResolver, developerMode, 0)
@@ -1146,6 +1169,43 @@ class PreferenceNavigationUiTest {
         assertTrue(requireNotNull(picker.arguments).getBoolean("multi"))
         pressToolbarBack()
         assertTrue(currentPage() is tv.withaibuild.customiuizer.subs.System_AppBehavior)
+    }
+
+    @Test fun clockAndCalendarPickersPersistTheirOwnComponentAndUserAndResetToDefault() {
+        val clock = "pref_key_system_clock_app"
+        val calendar = "pref_key_system_calendar_app"
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        val original = Helpers.launchableAppsList
+        val app = tv.withaibuild.customiuizer.utils.AppData().apply {
+            pkgName = "fixture.clock"; actName = "fixture.clock.Main"; user = 999
+            label = "Fixture Clock"; enabled = true; prepareForList()
+        }
+        fun choose(key: String, label: String) {
+            requireNotNull((currentPage() as SubFragment).findPreference<Preference>(key)).performClick()
+            settleNavigation()
+            val row = hasText(label) and hasAnyAncestor(hasTestTag("selector.list"))
+            compose.waitUntil(timeoutMillis = 5_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                compose.onAllNodes(row).fetchSemanticsNodes().size == 1
+            }
+            compose.onNode(row).performClick()
+            settleNavigation()
+        }
+        try {
+            Helpers.launchableAppsList = arrayListOf(app)
+            openSettingsPage("pref_key_system", "pref_key_system_cat_drawer")
+            choose(clock, app.label)
+            assertEquals("fixture.clock|fixture.clock.Main", prefs.getString(clock, null))
+            assertEquals(999, prefs.getInt("${clock}_user", -1))
+            choose(calendar, app.label)
+            choose(clock, activity.getString(R.string.array_default))
+            assertEquals("", prefs.getString(clock, null))
+            assertEquals(0, prefs.getInt("${clock}_user", -1))
+            assertEquals("fixture.clock|fixture.clock.Main", prefs.getString(calendar, null))
+            assertEquals(999, prefs.getInt("${calendar}_user", -1))
+        } finally {
+            Helpers.launchableAppsList = original
+        }
     }
 
     @Test fun vpnRulesUseOneClientOrProfileAndAMultiAppSelector() {

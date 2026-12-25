@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Matrix
-import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
@@ -63,6 +62,7 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
         const val SCOPE="a14.recents.deck.scope"
         const val FRAME="a14.recents.deck.frame"
         const val CARD="a14.recents.deck.card"
+        private const val WINDOWING_MODE_FREEFORM=5
     }
     class Card(val owner: DeckOwner,val geometry: DeckCardGeometry,val task: Any,val taskId: Int,var index: Int,val header: DeckHeaderOwner,var depthScale: Float,val shadow: DeckCardShadow) {
         val view get()=geometry.view
@@ -126,7 +126,7 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
             val deckAllowed=allowed
             if(!deckAllowed || index !in 0 until taskCount || !q.isFinite()) {
                 XposedHelpers.removeAdditionalInstanceField(out,FRAME)
-                if(!deckAllowed && !suspended) restoreCards()
+                if(!deckAllowed && geometryReady && !suspended) restoreCards()
                 return false
             }
             val bounds=base
@@ -138,13 +138,8 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
             // RecentsContainer. All rectangles/insets here use native visual axes.
             if(bounds.isEmpty || window.isEmpty || usableWidth<=0f || usableHeight<=0f ||
                 landscape!=(window.width()>window.height())) {
-                geometryReady=false
                 XposedHelpers.removeAdditionalInstanceField(out,FRAME)
-                val cleanup=CleanupActions()
-                cleanup.run { if(!suspended) restoreCards() }
-                cleanup.run { current.updateMinimum() }
-                cleanup.run { stable.updateMinimum() }
-                cleanup.finish()
+                retireGeometry()
                 return false
             }
             if(metrics==null || screenWidth!=usableWidth || cardWidth!=bounds.width() || safeHeight!=usableHeight || cardHeight!=bounds.height()) {
@@ -204,8 +199,9 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
             if(base.width()>0f) api.minimum.setFloat(algorithm,api.minimumScroll.invoke(algorithm) as Float)
         }
     }
+    // NavStubView prepares only the active algorithm before querying the target.
+    // The launcher's stable measurement bounds can still describe the last turn.
     val current=Scope(requireNotNull(api.current.get(stack)))
-    private val stable=Scope(requireNotNull(api.stable.get(stack)))
     val handler=api.touch.get(stack)
     private val scroller=api.scroller.get(stack)
     var flingVelocity=0
@@ -238,6 +234,7 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
     var transition=0L
         private set
     private var sequence=0L
+    private var enteringGesture=0L
     var geometryGeneration=0L
         private set
     private val ticketTimeout=Runnable { ModuleHelper.guarded { endTransition(transition,cancelled=true) } }
@@ -276,7 +273,7 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
     init {
         try {
             XposedHelpers.setAdditionalInstanceField(stack,OWNER,this)
-            for(scope in listOf(current,stable)) XposedHelpers.setAdditionalInstanceField(scope.algorithm,SCOPE,scope)
+            XposedHelpers.setAdditionalInstanceField(current.algorithm,SCOPE,current)
             XposedHelpers.setAdditionalInstanceField(handler,OWNER,this)
             XposedHelpers.setAdditionalInstanceField(scroller,OWNER,this)
             stack.addOnLayoutChangeListener(this)
@@ -293,32 +290,36 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
             config.smallestScreenWidthDp<600 && stack.layoutDirection==View.LAYOUT_DIRECTION_LTR &&
             accessibility?.isTouchExplorationEnabled!=true
         refreshGeometry()
-        if(!allowed) restoreCards()
-        else observeDepth()
-        current.updateMinimum(); stable.updateMinimum()
+        if(geometryReady) {
+            if(allowed) observeDepth() else restoreCards()
+            current.updateMinimum()
+        }
         if(requestLayout) stack.requestLayout()
     }
     private fun retireGeometry() {
+        // Container rotation, visual orientation and bounds may arrive separately.
+        if(!geometryReady) return
         geometryGeneration++
         geometryReady=false
-        current.invalidateGeometry();stable.invalidateGeometry()
+        current.invalidateGeometry()
         // A visual 90 -> 270 turn keeps the landscape boolean and dimensions,
         // but its old frames, window receipts and springs still own different axes.
+        val cancelWindow=transition!=0L && (transition!=enteringGesture || frozen.isNotEmpty() || linkedSprings.isNotEmpty())
         val cleanup=CleanupActions()
         cleanup.run { invalidateLayout() }
-        cleanup.run { endTransition(transition) }
-        cleanup.run { restoreCards() }
+        if(cancelWindow) cleanup.run { endTransition(transition,cancelled=true) }
+        else cleanup.run { restoreCards() }
         cleanup.run { current.updateMinimum() }
-        cleanup.run { stable.updateMinimum() }
         cleanup.finish()
     }
     // The launcher can rotate the overview inside a portrait window. Leave its
     // layout insets, navigation gestures and any pre-existing fullscreen request alone.
+    private fun misaligned(root: View)=current.landscape && (rotation==Surface.ROTATION_90 || rotation==Surface.ROTATION_270) &&
+        root.width>0 && root.width<root.height
     fun hideMisalignedStatusBar() {
-        if(hiddenStatusBar!=null || !allowed || !current.landscape ||
-            (rotation!=Surface.ROTATION_90 && rotation!=Surface.ROTATION_270)) return
+        if(hiddenStatusBar!=null || !allowed) return
         val root=container.rootView
-        if(root.width<=0 || root.width>=root.height) return
+        if(!misaligned(root)) return
         val bars=WindowInsets.Type.statusBars()
         if(root.rootWindowInsets?.isVisible(bars)!=true) return
         val controller=root.windowInsetsController ?: return
@@ -339,29 +340,39 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
     }
     fun refreshGeometry() {
         rotationChanged(api.recentsRotation.getInt(container))
-        current.refreshOrientation(); stable.refreshOrientation()
-        geometryReady=current.geometryValid() && stable.geometryValid()
+        current.refreshOrientation()
+        if(hiddenStatusBar!=null && !misaligned(container.rootView)) restoreStatusBar()
+        if(current.geometryValid()) geometryReady=true else retireGeometry()
     }
     fun invalidateLayout() { frozen.clear(); pairs.clear(); interpolation=null; clearOpening() }
-    fun tasksChanged() {
-        val tasks=api.getTasks.invoke(api.getStack.invoke(stack)) as? List<*> ?: return
-        tasksAllowed=true; depthIndices.clear()
+    private fun indexTasks(tasks: List<*>?): Boolean {
+        depthIndices.clear()
+        if(tasks==null) return false
         for(i in tasks.indices) {
-            val task=tasks[i]
-            if(task==null) { tasksAllowed=false; continue }
-            val key=api.key.get(task)
+            val task=tasks[i] ?: return false
+            val key=api.key.get(task) ?: return false
+            // MIUI lays out a single freeform task as a normal card. The launcher
+            // handles the floating window itself, including its launch mode.
+            val mode=api.windowMode.getInt(key)
+            if(mode !in 0..1 && mode!=WINDOWING_MODE_FREEFORM) return false
+            if(api.multiple.invoke(task) as Boolean) return false
             depthIndices.put(api.id.getInt(key),i)
-            if(api.multiple.invoke(task) as Boolean || api.windowMode.getInt(key) !in 0..1) tasksAllowed=false
         }
-        // Index belongs to the current layout, not to a task identity. Native
-        // deletion/reordering invalidates every previously frozen endpoint.
-        invalidateLayout()
+        return true
+    }
+    fun tasksChanged(tasks: List<*>?) {
+        // Native update has already written the scroll limit using the previous
+        // admission. Recalculate only if this pass changes who owns that limit.
+        val previous=geometryReady && tasksAllowed
+        val generation=geometryGeneration
+        refreshGeometry()
+        tasksAllowed=indexTasks(tasks)
+        if(!geometryReady) return
         // The real task list includes the pending dismissal. The layout map
         // temporarily ignores it, which would otherwise give two cards rank 0.
-        // Stable/interpolation frames and that simulated removal do not rank Z.
-        for(card in cards.values) card.depth.index=depthIndex(card.taskId,card.depth.index)
         if(!allowed) restoreCards()
-        current.updateMinimum(); stable.updateMinimum()
+        else for(card in cards.values) card.depth.index=depthIndex(card.taskId,card.depth.index)
+        if(previous!=tasksAllowed || generation!=geometryGeneration) current.updateMinimum()
     }
     fun putFrame(out: Any,index: Int,scale: Float,visible: Boolean,z: Float,depthScale: Float) {
         val old=XposedHelpers.getAdditionalInstanceField(out,FRAME) as? DeckFrame
@@ -557,7 +568,7 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
                         card.shadow.sync(fullscreen,api.thumbnailRadius.getInt(card.shadow.content),
                             current.contentHeader.toInt(),if(card===entryShadow) entryShadowProgress else 0f)
                     }
-                    card.header.refreshOpacity()
+                    card.header.beforeDraw()
                 }
                 if(dragging?.geometry?.updateSwipe()==false) suspend(true)
                 if(allowed) reapplyDepth()
@@ -709,17 +720,24 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
         openingSurfaceReady=false
         previous?.release()
     }
+    // performAppToRecents updates rotation inside the gesture. Reserve its intent
+    // across that call, but geometry must be ready before it can supply a target.
+    fun beginGestureEntry() { enteringGesture=startTransition() }
+    fun finishGestureEntry(failed: Boolean): Long {
+        val ticket=enteringGesture
+        enteringGesture=0L
+        if(ticket==0L || ticket!=transition) return 0L
+        if(!failed && allowed) return ticket
+        endTransition(ticket,cancelled=true)
+        return 0L
+    }
     fun beginTransition(force: Boolean=false): Long {
+        if(!geometryReady) return 0L
+        // Read-only queries may only reuse a live transition.
+        return if(force) startTransition() else if(transition!=0L && allowed) transition else 0L
+    }
+    private fun startTransition(): Long {
         if(closed || !baseAllowed || !tasksAllowed || suspended || gestureBoundary.quickSwitching || !ValueAnimator.areAnimatorsEnabled()) return 0L
-        // Native container rotation retires the viewport before its next measure.
-        // A portrait Activity may already contain a valid landscape viewport.
-        if(!geometryReady) {
-            if(transition!=0L) retireGeometry()
-            return 0L
-        }
-        // Queries and animation consumers only reuse an existing intent. Native
-        // Deck entry and an actual card click are the callers that create one.
-        if(!force) return transition
         clickedCard=null
         clearEntryShadow()
         val cleanup=CleanupActions()
@@ -859,9 +877,9 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
             if(XposedHelpers.getAdditionalInstanceField(value,OWNER)===this)
                 XposedHelpers.removeAdditionalInstanceField(value,OWNER)
         }
-        for(scope in listOf(current,stable)) cleanup.run {
-            if(XposedHelpers.getAdditionalInstanceField(scope.algorithm,SCOPE)===scope)
-                XposedHelpers.removeAdditionalInstanceField(scope.algorithm,SCOPE)
+        cleanup.run {
+            if(XposedHelpers.getAdditionalInstanceField(current.algorithm,SCOPE)===current)
+                XposedHelpers.removeAdditionalInstanceField(current.algorithm,SCOPE)
         }
         cleanup.finish()
     }

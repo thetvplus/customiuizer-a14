@@ -36,7 +36,7 @@ class AppSelector : SubFragmentWithSearch() {
     override val showAppTypeFilter = true
     private var sourceApps: List<AppData> = emptyList()
     private val lockedApps = HashSet<String>()
-    private var initialized = false
+    private var appsLoaded = false
     private var standalone = false
     private var multi = false
     private var bwlist = false
@@ -46,7 +46,6 @@ class AppSelector : SubFragmentWithSearch() {
     private var share = false
     private var openwith = false
     private var selectActivity = false
-    private var configFetched = false
     private var receiverContext: Context? = null
     private var key: String? = null
     private var mPrivacyAppsMap: HashMap<Int, ArrayList<String>>? = null
@@ -66,12 +65,8 @@ class AppSelector : SubFragmentWithSearch() {
                     if (user !is Int || apps !is List<*> || apps.any { it !is String }) return
                     validated[user] = ArrayList(apps.filterIsInstance<String>())
                 }
-                configFetched = true
-                initialized = true
                 mPrivacyAppsMap = validated
-                if (view != null) viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main) {
-                    if (isAdded) setupList()
-                }
+                if (appsLoaded && view != null) setupList()
             }
             if (isOrderedBroadcast) setResultCode(GlobalActions.ACTION_HANDLED)
         }
@@ -96,19 +91,16 @@ class AppSelector : SubFragmentWithSearch() {
     override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        if (initialized) {
+        if (privacy && mPrivacyAppsMap == null) requestPrivacyApps()
+        if (appsLoaded) {
             setupList()
         } else {
-            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            viewLifecycleOwner.lifecycleScope.launch {
                 delay(animDur.toLong())
-                loadApps()
-                if (privacy && !configFetched) return@launch
-                initialized = true
-                withContext(Dispatchers.Main) {
-                    if (isAdded) setupList()
-                }
+                withContext(Dispatchers.IO) { loadApps() }
+                appsLoaded = true
+                setupList()
             }
-            registerReceivers()
         }
     }
 
@@ -153,18 +145,20 @@ class AppSelector : SubFragmentWithSearch() {
 
     private fun setupList() {
         val context = context ?: return
-        if (!isAdded) return
+        // The app list and the launcher's privacy reply can arrive in either order.
+        if (!isAdded || privacy && mPrivacyAppsMap == null) return
 
         val currentKey = key ?: ""
-        if (multi && currentKey != "") {
-            val apps = when {
-                openwith -> Helpers.openWithAppsList ?: return
-                share -> Helpers.shareAppsList ?: return
-                else -> AppHelper.installedAppsList ?: return
-            }
+        val available = when {
+            openwith -> Helpers.openWithAppsList
+            share -> Helpers.shareAppsList
+            privacy || applock || selectActivity || multi -> AppHelper.installedAppsList
+            else -> Helpers.launchableAppsList
+        } ?: return
+        if (multi && currentKey.isNotEmpty()) {
             val multiUser = openwith || share
-            val availableIdentifiers = HashSet<String>(apps.size * 4 / 3 + 1)
-            for (app in apps) {
+            val availableIdentifiers = HashSet<String>(available.size * 4 / 3 + 1)
+            for (app in available) {
                 availableIdentifiers.add(
                     if (multiUser) "${app.pkgName}|${app.user}" else app.pkgName,
                 )
@@ -185,14 +179,7 @@ class AppSelector : SubFragmentWithSearch() {
                     AppHelper.getStringSetOfAppPrefs(currentKey, emptySet()),
                 )
             }
-
         }
-        val available = when {
-            openwith -> Helpers.openWithAppsList
-            share -> Helpers.shareAppsList
-            privacy || applock || selectActivity || multi -> AppHelper.installedAppsList
-            else -> Helpers.launchableAppsList
-        } ?: return
         sourceApps = available.filter { !(multi && !share && !openwith ||
             selectActivity && currentKey.contains("pref_key_system_applock_skip_activities")) || it.user == 0 }
         if (standalone && !multi && currentKey.isNotEmpty()) sourceApps = listOf(AppData().apply {
@@ -207,7 +194,7 @@ class AppSelector : SubFragmentWithSearch() {
         val selected = if (multi) AppHelper.getStringSetOfAppPrefs(key, emptySet()) else emptySet()
         val black = if (bwlist) AppHelper.getStringSetOfAppPrefs(key + "_black", emptySet()) else emptySet()
         val selectedApp = if (standalone && !multi) AppHelper.getStringOfAppPrefs(key, "") else ""
-        val selectedUser = AppHelper.getIntOfAppPrefs(key + "_user", 0)
+        val selectedUser = if (standalone) AppHelper.getIntOfAppPrefs(key + "_user", 0) else 0
         val showPackage = key == "pref_key_system_external_links_apps"
         val rows = sourceApps.map { app ->
             val identifier = if (share || openwith) "${app.pkgName}|${app.user}" else app.pkgName
@@ -254,8 +241,15 @@ class AppSelector : SubFragmentWithSearch() {
                 editor.apply(); refreshRows()
             }
         } else {
-            val intent = Intent().putExtra("app", if (app.pkgName.isEmpty() && app.actName.isEmpty()) "" else "${app.pkgName}|${app.actName}").putExtra("user", app.user)
-            targetFragment?.onActivityResult(targetRequestCode, Activity.RESULT_OK, intent)
+            val component = if (app.pkgName.isEmpty() && app.actName.isEmpty()) "" else "${app.pkgName}|${app.actName}"
+            if (standalone) {
+                val pref = key ?: return
+                val prefs = AppHelper.appPrefs ?: return
+                prefs.edit().putString(pref, component).putInt("${pref}_user", app.user).apply()
+            } else {
+                val intent = Intent().putExtra("app", component).putExtra("user", app.user)
+                targetFragment?.onActivityResult(targetRequestCode, Activity.RESULT_OK, intent)
+            }
             finish()
         }
     }
@@ -332,17 +326,15 @@ class AppSelector : SubFragmentWithSearch() {
         }
     }
 
-    private fun registerReceivers() {
-        if (privacy) {
-            val ctx = receiverContext ?: getValidContext().applicationContext.also {
-                it.registerReceiver(configReceiver, IntentFilter(GlobalActions.EVENT_PREFIX + "PUSHAPPCONFIG"), null, null, Context.RECEIVER_EXPORTED)
-                receiverContext = it
-            }
-            val intent = Intent(GlobalActions.EVENT_PREFIX + "FETCHAPPCONFIG")
-            intent.putExtra("DATATYPE", "privacy")
-            intent.setPackage("com.miui.home")
-            ModuleHelper.sendBroadcastWithIdentity(ctx, intent)
+    private fun requestPrivacyApps() {
+        val ctx = receiverContext ?: requireContext().applicationContext.also {
+            it.registerReceiver(configReceiver, IntentFilter(GlobalActions.EVENT_PREFIX + "PUSHAPPCONFIG"), null, null, Context.RECEIVER_EXPORTED)
+            receiverContext = it
         }
+        val intent = Intent(GlobalActions.EVENT_PREFIX + "FETCHAPPCONFIG")
+        intent.putExtra("DATATYPE", "privacy")
+        intent.setPackage("com.miui.home")
+        ModuleHelper.sendBroadcastWithIdentity(ctx, intent)
     }
 
     private fun unregisterReceivers() {
@@ -370,12 +362,8 @@ class AppSelector : SubFragmentWithSearch() {
         val map = mPrivacyAppsMap ?: return
         val user = app.user
         val privacyApps = map[user] ?: ArrayList<String>().also { map[user] = it }
-        val isPrivate = !privacyApps.contains(app.pkgName)
-        if (privacyApps.contains(app.pkgName)) {
-            privacyApps.remove(app.pkgName)
-        } else {
-            privacyApps.add(app.pkgName)
-        }
+        val isPrivate = !privacyApps.remove(app.pkgName)
+        if (isPrivate) privacyApps.add(app.pkgName)
         val intent = Intent(GlobalActions.EVENT_PREFIX + "FETCHAPPCONFIG")
         intent.putExtra("DATATYPE", "privacy_change")
         intent.putExtra("app", app.pkgName)

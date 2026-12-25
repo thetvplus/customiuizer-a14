@@ -116,18 +116,18 @@ internal object IosRecentsDeckHooks {
             after={ bind(it.getThisObject() as ViewGroup) })
         before(api.updateRotation) {
             val active=latest.get().get() ?: return@before
-            if(active.stack.rootView===(it.getThisObject() as View).rootView)
+            if(active.container===it.getThisObject())
                 active.rotationChanged(it.getArg(0) as Int)
         }
         around(api.update,
             before={
+                // A reordered index must never reuse the previous layout's frozen endpoint.
                 (XposedHelpers.getAdditionalInstanceField(it.getThisObject(),DeckOwner.SCOPE) as? DeckOwner.Scope)?.owner?.invalidateLayout()
             },
-            after={
-                (XposedHelpers.getAdditionalInstanceField(it.getThisObject(),DeckOwner.SCOPE) as? DeckOwner.Scope)?.let { scope ->
-                    scope.owner.refreshGeometry()
-                    scope.owner.tasksChanged()
-                }
+            after=after@ {
+                val scope=XposedHelpers.getAdditionalInstanceField(it.getThisObject(),DeckOwner.SCOPE) as? DeckOwner.Scope ?: return@after
+                // initLayoutAlgorithm may supply a new stack before the view exposes it.
+                scope.owner.tasksChanged(api.getTasks.invoke(it.getArg(0)) as? List<*>)
             })
         around(api.fling,always=true,
             before={ owner(it.getThisObject())?.let { active ->
@@ -364,7 +364,7 @@ internal object IosRecentsDeckHooks {
             before={
                 quickSwitch(false)
                 val active=latest.get().get()
-                try { active?.beginTransition(true) }
+                try { active?.beginGestureEntry() }
                 finally {
                     val spring=api.navSpring?.get(it.getThisObject())
                     radius?.enter(active,active?.transition ?: 0L,spring)
@@ -372,10 +372,13 @@ internal object IosRecentsDeckHooks {
                 }
             },
             after={
-                try { if(it.getThrowable()==null && api.navSpring!=null) latest.get().get()?.let { active ->
-                    val spring=api.navSpring.get(it.getThisObject())
-                    motion?.mark(spring,active,DeckSpringScene.GESTURE)
-                    active.linkSpring(spring,active.transition)
+                try { latest.get().get()?.let { active ->
+                    val ticket=active.finishGestureEntry(it.getThrowable()!=null)
+                    if(ticket!=0L && api.navSpring!=null) {
+                        val spring=api.navSpring.get(it.getThisObject())
+                        motion?.mark(spring,active,DeckSpringScene.GESTURE,ticket)
+                        active.linkSpring(spring,ticket)
+                    }
                 } } finally { motion?.leave(); radius?.leave() }
             })
         // Native classifies DOWN before assigning mWindowMode and dispatching

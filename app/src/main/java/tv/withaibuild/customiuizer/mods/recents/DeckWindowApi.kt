@@ -43,14 +43,16 @@ internal class DeckWindowApi(element: Class<*>, private val params: Class<*>, pr
     fun scene(value: Any): Boolean? {
         // Native homeRotation defaults to zero. Fixed-window phone landscape
         // legitimately updates currentDisplayRotation to 1/3 after animTo starts.
-        if(!params.isInstance(value) || fields[10].getBoolean(value) || fields[19].getBoolean(value)) return null
-        val rotation=rotation(value)
-        if(rotation!=0 && rotation!=1 && rotation!=3) return null
-        return when((fields[7].get(value) as? Enum<*>)?.name) {
+        if(!params.isInstance(value)) return null
+        // Drag and Home frames never need the Deck window flags or rotation.
+        val opening=when((fields[7].get(value) as? Enum<*>)?.name) {
             "OPEN_FROM_RECENTS" -> true
             "CLOSE_TO_RECENTS" -> false
-            else -> null
+            else -> return null
         }
+        if(fields[10].getBoolean(value) || fields[19].getBoolean(value)) return null
+        val rotation=rotation(value)
+        return if(rotation==0 || rotation==1 || rotation==3) opening else null
     }
     fun view(value: Any)=fields[11].get(value) as? View
     fun rotation(value: Any)=fields[15].getInt(value)

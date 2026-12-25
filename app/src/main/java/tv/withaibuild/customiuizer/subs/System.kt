@@ -1,6 +1,5 @@
 package tv.withaibuild.customiuizer.subs
 
-import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.ComponentName
@@ -418,14 +417,14 @@ class System : SubFragment() {
             }
             "pref_key_system_statusbar_layout_cat" -> findPreference<Preference>("pref_key_system_statusbarcolor_apps")?.setOnPreferenceClickListener(openAppsEdit)
             "pref_key_system_cat_drawer" -> {
-                findPreference<Preference>("pref_key_system_clock_app")?.setOnPreferenceClickListener {
-                    openStandaloneApp(it, this, 1)
-                    true
+                val selectApp = Preference.OnPreferenceClickListener { pref ->
+                    openAppSelector(Bundle().apply {
+                        putString("key", pref.key)
+                        putBoolean("standalone", true)
+                    }, R.string.select_app)
                 }
-                findPreference<Preference>("pref_key_system_calendar_app")?.setOnPreferenceClickListener {
-                    openStandaloneApp(it, this, 2)
-                    true
-                }
+                findPreference<Preference>("pref_key_system_clock_app")?.setOnPreferenceClickListener(selectApp)
+                findPreference<Preference>("pref_key_system_calendar_app")?.setOnPreferenceClickListener(selectApp)
                 findPreference<Preference>("pref_key_system_cc_clocktweak_cat")?.setOnPreferenceClickListener { openSystemSubFragment(it, true, R.id.prefs_system_controlcenter_clock); true }
             }
             "pref_key_system_cat_notifications" -> {
@@ -438,14 +437,13 @@ class System : SubFragment() {
             }
             "pref_key_system_cat_recents" -> findPreference<Preference>("pref_key_system_hidefromrecents_apps")?.setOnPreferenceClickListener(openAppsEdit)
             "pref_key_system_cat_betterpopups" -> {
-                findPreference<Preference>("pref_key_system_betterpopups_allowfloat_apps")?.setOnPreferenceClickListener(openAppsBWEdit)
+                findPreference<Preference>("pref_key_system_betterpopups_allowfloat_apps")?.setOnPreferenceClickListener { openApps(it.key, "bw") }
                 findPreference<Preference>("pref_key_system_expandheadups_apps")?.setOnPreferenceClickListener(openAppsEdit)
             }
             "pref_key_system_cat_floatingwindows" -> findPreference<Preference>("pref_key_system_fw_forcein_actionsend_apps")?.setOnPreferenceClickListener(openAppsEdit)
             "pref_key_system_cat_applock" -> {
                 findPreference<Preference>("pref_key_system_applock_list")?.setOnPreferenceClickListener {
-                    openLockedAppEdit(this, 0)
-                    true
+                    openAppSelector(Bundle().apply { putBoolean("applock", true) })
                 }
                 findPreference<Preference>("pref_key_system_applock_skip_activities")?.setOnPreferenceClickListener(openActivitiesList)
             }
@@ -510,7 +508,7 @@ class System : SubFragment() {
             "pref_key_system_cat_other" -> {
                 findPreference<Preference>("pref_key_system_external_links_apps")?.setOnPreferenceClickListener(openAppsEdit)
                 findPreference<Preference>("pref_key_system_forceclose_apps")?.setOnPreferenceClickListener(openAppsEdit)
-                findPreference<Preference>("pref_key_system_cleanshare_apps")?.setOnPreferenceClickListener(openShareEdit)
+                findPreference<Preference>("pref_key_system_cleanshare_apps")?.setOnPreferenceClickListener { openApps(it.key, "share") }
                 findPreference<Preference>("pref_key_system_cleanshare_test")?.setOnPreferenceClickListener {
                     val sendIntent = Intent().apply {
                         action = Intent.ACTION_SEND
@@ -521,7 +519,7 @@ class System : SubFragment() {
                     true
                 }
 
-                findPreference<Preference>("pref_key_system_cleanopenwith_apps")?.setOnPreferenceClickListener(openOpenWithEdit)
+                findPreference<Preference>("pref_key_system_cleanopenwith_apps")?.setOnPreferenceClickListener { openApps(it.key, "openwith") }
                 findPreference<Preference>("pref_key_system_cleanopenwith_test")?.setOnPreferenceClickListener {
                     AlertDialog.Builder(requireActivity()).apply {
                         setTitle(R.string.system_cleanopenwith_testdata)
@@ -602,23 +600,6 @@ class System : SubFragment() {
                     ?: labels[index] else labels[index]
             findPreference<Preference>(key)?.summary = label
         }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (resultCode == Activity.RESULT_OK) {
-            val key = when (requestCode) {
-                1 -> "pref_key_system_clock_app"
-                2 -> "pref_key_system_calendar_app"
-                else -> null
-            }
-            if (key != null) {
-                AppHelper.appPrefs!!.edit()
-                    .putString(key, data?.getStringExtra("app"))
-                    .putInt(key + "_user", data?.getIntExtra("user", 0) ?: 0)
-                    .apply()
-            }
-        }
-        super.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun readAnimationScaleSteps(context: Context, scale: AnimationScale): Int {

@@ -48,7 +48,7 @@ class AudioVisualizerHotPathTest {
 
         assertTrue(
             "a settled animation with no pending data must stop rescheduling",
-            body.contains("if (fraction >= 1f && !needsInvalidate)"),
+            body.contains("if (fraction >= 1f) {"),
         )
         assertTrue(body.contains("if (!mNewDataPending) return"))
     }
