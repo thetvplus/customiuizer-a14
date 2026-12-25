@@ -139,7 +139,7 @@ class DeckContinuityTest {
         setField(owner.api,"minimumScroll",type.getMethod("calculateMinScrollP"))
         setField(owner,"headerConfig",DeckHeaderConfig(0,0))
         val scope=owner.Scope(algorithm)
-        setField(owner,"current",scope);setField(owner,"stable",scope)
+        setField(owner,"current",scope)
         return scope
     }
 
@@ -182,10 +182,13 @@ class DeckContinuityTest {
         setField(api,"multiple",Task::class.java.getMethod("hasMultipleTasks"))
         val floating=Task(Key(8))
         val tasks=listOf(Task(),floating,Task(Key(9,0)))
-        val scope=f.layoutScope(DeckOrientationTest.Algorithm().apply {
+        f.rotationContainer().mRecentsContainerRotation=Surface.ROTATION_0
+        setField(f.owner,"rotation",Surface.ROTATION_0)
+        val algorithm=DeckOrientationTest.Algorithm().apply {
             visual=false;count=tasks.size
             window.set(0,0,1080,2400);insets.setEmpty();base.set(0f,0f,588f,1280f)
-        })
+        }
+        val scope=f.layoutScope(algorithm)
         val front=Transform();val back=Transform()
         fun assertStacked() {
             f.owner.tasksChanged(tasks)
@@ -196,11 +199,13 @@ class DeckContinuityTest {
         assertStacked()
         floating.key.windowingMode=5
         assertStacked()
+        assertEquals("Reuse the native scroll calculation on repeated measures",0,algorithm.minimumCalls)
         recents.split=true
         assertFalse(f.owner.allowed)
         recents.split=false
         floating.grouped=true
         f.owner.tasksChanged(tasks);assertFalse(f.owner.allowed)
+        assertEquals("Restore the native scroll limit on fallback",1,algorithm.minimumCalls)
         floating.grouped=false
         for(mode in listOf(2,3,4,6,99)) {
             floating.key.windowingMode=mode
@@ -208,15 +213,99 @@ class DeckContinuityTest {
         }
         floating.key.windowingMode=1
         assertStacked()
+        assertEquals(2,algorithm.minimumCalls)
         f.owner.tasksChanged(null);assertFalse(f.owner.allowed)
         assertStacked()
+    }
+    private fun Fixture.rotationContainer(): DeckOrientationTest.Container {
+        val container=DeckOrientationTest.Container(stack.context)
+        setField(owner,"container",container)
+        setField(owner,"rotation",Surface.ROTATION_90)
+        setField(owner.api,"recentsRotation",container.javaClass.getField("mRecentsContainerRotation"))
+        return container
+    }
+    @Test fun boundsArrivingBeforeRotationCannotReviveAnOldFrameOrWindow() {
+        val f=fixture()
+        val owner=f.owner
+        f.rotationContainer()
+        val algorithm=DeckOrientationTest.Algorithm()
+        val scope=f.layoutScope(algorithm)
+        val old=Transform()
+        assertTrue(scope.write(0,0f,old))
+        val receipt=IosRecentsDeckHooks.WindowReceipt(owner,owner.transition)
+        algorithm.window.set(0,0,1080,2400)
+        owner.refreshGeometry()
+        assertFalse(owner.allowed)
+        assertFalse(scope.contentAt(0,0f,RectF()))
+        assertEquals(0L,owner.transition)
+        assertTrue(DeckFrame.isRetired(old))
+        // A cancelled rotation may return to the same dimensions and rotation.
+        algorithm.window.set(0,0,2400,1080)
+        owner.refreshGeometry()
+        assertFalse(receipt.matches(owner))
+        assertTrue(DeckFrame.isRetired(old))
+    }
+    @Test fun gestureOwnsOnlyItsFirstPreparedViewportInEitherDirection() {
+        val f=fixture()
+        val owner=f.owner
+        val container=f.rotationContainer()
+        val algorithm=DeckOrientationTest.Algorithm()
+        val scope=f.layoutScope(algorithm)
+        val transform=Transform()
+        val content=RectF()
+        setField(owner,"sequence",1L)
+        for(turn in intArrayOf(Surface.ROTATION_0,Surface.ROTATION_270,Surface.ROTATION_0,Surface.ROTATION_90)) {
+            val old=IosRecentsDeckHooks.WindowReceipt(owner,owner.transition)
+            // performAppToRecents can start on either side of updateRotation.
+            if(turn==Surface.ROTATION_0) owner.beginGestureEntry()
+            owner.rotationChanged(turn)
+            container.mRecentsContainerRotation=turn
+            if(turn!=Surface.ROTATION_0) owner.beginGestureEntry()
+            val ticket=owner.transition
+            assertNotEquals(0L,ticket)
+            algorithm.visual=turn!=Surface.ROTATION_0
+            owner.refreshGeometry()
+            assertFalse(owner.allowed)
+            assertEquals(0L,owner.beginTransition())
+            assertFalse(scope.contentAt(0,0f,content))
+            if(algorithm.visual) {
+                algorithm.window.set(0,0,2400,1080)
+                algorithm.base.set(0f,0f,1100f,600f)
+            } else {
+                algorithm.window.set(0,0,1080,2400)
+                algorithm.base.set(0f,0f,588f,1280f)
+            }
+            owner.refreshGeometry()
+            assertFalse(old.matches(owner))
+            assertTrue(scope.write(0,0f,transform))
+            val endpoint=RectF(transform.rect).apply { top+=algorithm.header }
+            scope.content(0,0f,endpoint)
+            assertTrue(scope.contentAt(0,0f,content))
+            assertEquals(content,endpoint)
+            assertEquals(ticket,owner.finishGestureEntry(false))
+        }
+        owner.beginGestureEntry()
+        assertEquals(0L,owner.finishGestureEntry(true))
+        assertEquals(0L,owner.transition)
+        owner.beginGestureEntry()
+        val replacement=owner.beginTransition(true)
+        assertNotEquals(0L,replacement)
+        assertEquals(0L,owner.finishGestureEntry(false))
+        assertEquals(replacement,owner.transition)
+        owner.endTransition(replacement)
+        owner.beginGestureEntry()
+        algorithm.window.setEmpty()
+        assertFalse(scope.write(0,0f,transform))
+        assertFalse(scope.contentAt(0,0f,content))
+        assertEquals(0L,owner.finishGestureEntry(false))
+        assertEquals(0L,owner.transition)
     }
     @Test fun onlyMisalignedLandscapeOwnsTheVisibleStatusBarUntilExit() {
         val bars=WindowInsets.Type.statusBars()
         for(rotation in intArrayOf(Surface.ROTATION_90,Surface.ROTATION_270)) {
-            val owner=fixture().owner
-            setField(owner.api,"visualLandscape",Visual::class.java.getMethod("isLandscapeVisually"))
-            setField(owner,"current",owner.Scope(Visual()))
+            val f=fixture()
+            val owner=f.owner
+            f.layoutScope(DeckOrientationTest.Algorithm())
             val requests=mutableListOf<Pair<String,Int>>()
             val controller=Proxy.newProxyInstance(javaClass.classLoader,arrayOf(WindowInsetsController::class.java)) {
                 _,method,args -> requests.add(method.name to args[0] as Int);null
@@ -226,10 +315,13 @@ class DeckContinuityTest {
                 override fun getWindowInsetsController()=controller
                 override fun getRootWindowInsets()=WindowInsets.Builder().setVisible(bars,shown).build()
             }
-            setField(owner,"container",root)
+            val container=f.rotationContainer()
+            root.addView(container)
+            setField(owner,"rotation",Surface.ROTATION_0)
             root.layout(0,0,1080,2400)
             owner.hideMisalignedStatusBar()
             setField(owner,"rotation",rotation)
+            container.mRecentsContainerRotation=rotation
             root.layout(0,0,2400,1080)
             owner.hideMisalignedStatusBar()
             root.layout(0,0,1080,2400)
@@ -240,6 +332,12 @@ class DeckContinuityTest {
             root.shown=true
             repeat(2) { owner.hideMisalignedStatusBar() }
             assertEquals(listOf("hide" to bars),requests)
+            owner.refreshGeometry()
+            assertEquals(1,requests.size)
+            // The host window can catch up without a second visual rotation.
+            root.layout(0,0,2400,1080)
+            owner.refreshGeometry()
+            assertEquals(listOf("hide" to bars,"show" to bars),requests)
             repeat(2) { owner.restoreStatusBar() }
             assertEquals(listOf("hide" to bars,"show" to bars),requests)
         }

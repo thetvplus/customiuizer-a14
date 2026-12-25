@@ -11,7 +11,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[34],application=android.app.Application::class)
 class DeckWindowApiTest {
-    enum class Type { OPEN_FROM_RECENTS,CLOSE_TO_RECENTS,CLOSE_TO_HOME }
+    enum class Type { OPEN_FROM_RECENTS,CLOSE_TO_RECENTS,CLOSE_TO_DRAG,CLOSE_TO_HOME }
     class Params(val targetApps: Any?,val startRect: RectF,val targetRect: RectF,
         val startRadius: Float,val endRadius: Float,val startAlpha: Float,val endAlpha: Float,
         val animType: Type,val ignoreIcon: Boolean,val showTask: Boolean,val isQuickSwitchMode: Boolean,
@@ -58,7 +58,10 @@ class DeckWindowApiTest {
         }
     }
     @Test fun otherWindowFlowsStayNative() {
-        assertNull(api.scene(params(Type.CLOSE_TO_HOME)))
+        for(rotation in intArrayOf(0,1,3)) {
+            assertNull(api.scene(params(Type.CLOSE_TO_DRAG,rotation)))
+            assertNull(api.scene(params(Type.CLOSE_TO_HOME,rotation)))
+        }
         assertNull(api.scene(params(Type.CLOSE_TO_RECENTS,split=true)))
     }
     @Test fun landscapeAdmissionFollowsDisplayRotationWithDefaultHomeMetadata() {

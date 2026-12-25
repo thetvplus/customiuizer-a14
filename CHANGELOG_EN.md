@@ -5,6 +5,8 @@ English | [简体中文](CHANGELOG.md)
 ## Unreleased
 
 - Fixed iOS Deck losing its stacked layout when a floating window was open.
+- Fixed an issue where rotating the screen while entering iOS Deck could interrupt the gesture or reuse card positions from the previous orientation.
+- Reduced repeated scroll calculations and header layout work as Deck cards settle.
 - Simplified app selection for the clock and calendar. The hidden apps page requests the list again if the view is recreated before the launcher replies.
 
 ## r2612.9 — 2026-12-22

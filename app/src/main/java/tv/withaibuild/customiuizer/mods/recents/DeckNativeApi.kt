@@ -50,7 +50,6 @@ internal class DeckNativeApi(private val loader: ClassLoader,val profile: DeckLa
     val spring=cls("recents.util.RectFSpringAnim")
     val props=XposedHelpers.findClass("com.android.systemui.shared.recents.utilities.AnimationProps",loader)
     val current=field(stack,"mLayoutAlgorithm",algorithm)
-    val stable=field(stack,"mStableLayoutAlgorithm",algorithm)
     val touch=field(stack,"mTouchHandler",handler)
     val scroller=field(stack,"mStackScroller",cls("recents.views.TaskStackViewScroller"))
     private val horizontalScroller=cls("recents.views.TaskStackViewHorizontalScroller")

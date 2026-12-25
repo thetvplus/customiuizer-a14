@@ -5,7 +5,6 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.graphics.RectF
 import tv.withaibuild.customiuizer.mods.utils.CleanupActions
-import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.utils.PrefMap
 
 internal class DeckHeaderConfig(val iconPercent: Int, val titlePercent: Int, val cardPercent: Int = 0) {
@@ -21,7 +20,7 @@ internal class DeckHeaderConfig(val iconPercent: Int, val titlePercent: Int, val
 
 /** Header ink has its own scale; Deck depth must not magnify native app identity.
  * Native icon/text objects, font scaling, actions and root gesture transform stay
- * native. All layout metrics are read on layout, then reused by finite frames. */
+ * native. Resolve child layouts together before the stack draws. */
 internal class DeckHeaderOwner(val view: View,private val icon: View, private val title: TextView,private val badge: View,
     private val config: DeckHeaderConfig) : View.OnLayoutChangeListener {
     private class Opacity(val view: View,private val hides: Boolean=false) {
@@ -79,6 +78,7 @@ internal class DeckHeaderOwner(val view: View,private val icon: View, private va
         15f,view.resources.displayMetrics)
     private var scale=1f
     private var closed=false
+    private var layoutPending=false
     private var badgeGap=0f
     private var depth=-.2f
     private var index=0
@@ -104,7 +104,7 @@ internal class DeckHeaderOwner(val view: View,private val icon: View, private va
         scale=deckScale; this.index=index; this.depth=depth; this.landscape=landscape
         // Depth is valid before the native children receive their first layout.
         refreshOpacity()
-        if(icon.width==0 || title.height==0) return
+        if(layoutPending || icon.width==0 || title.height==0) return
         // 22G100's standard 16 Pro branch: 26pt icon, 8pt gaps, title baseline
         // 16pt above the snapshot. Subheadline's default maps to Android 15sp;
         // retain the native font and Android font scaling instead of fixing px.
@@ -138,7 +138,14 @@ internal class DeckHeaderOwner(val view: View,private val icon: View, private va
         cleanup.run { image.release() }; cleanup.run { label.release() }; cleanup.run { lock.release() }
         cleanup.run { headerOpacity.close() }; cleanup.run { titleOpacity.close() }; cleanup.finish()
     }
-    override fun onLayoutChange(v: View,l: Int,t: Int,r: Int,b: Int,ol: Int,ot: Int,or: Int,ob: Int) = ModuleHelper.guarded {
-        metrics(); pose(scale)
+    override fun onLayoutChange(v: View,l: Int,t: Int,r: Int,b: Int,ol: Int,ot: Int,or: Int,ob: Int) {
+        layoutPending=true
+    }
+    fun beforeDraw() {
+        if(!layoutPending) return refreshOpacity()
+        if(closed) return
+        metrics()
+        layoutPending=false
+        pose(scale)
     }
 }

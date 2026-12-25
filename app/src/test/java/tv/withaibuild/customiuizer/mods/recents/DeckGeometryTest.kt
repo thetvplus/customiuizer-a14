@@ -94,6 +94,7 @@ class DeckGeometryTest {
                 // Both verified native horizontal consumers apply these same
                 // root properties before the owned presentation matrix.
                 geometry.alignClosing(input,header)
+                assertFalse("The final relayout must retain the automatic center",view.isPivotSet)
                 val shown=RectF();geometry.screenContent(shown,header)
                 assertEquals(window.left,shown.left,.002f);assertEquals(window.top,shown.top,.002f)
                 assertEquals(window.right,shown.right,.002f);assertEquals(window.bottom,shown.bottom,.002f)

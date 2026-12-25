@@ -47,6 +47,22 @@ SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE callee='Lcom/miui/home/recents/views/TaskStackView;->getTaskViewWithoutHeaderRectF(Lcom/android/systemui/shared/recents/model/Task;)Landroid/graphics/RectF;'
 ORDER BY file_id, method;
 
+-- Decode the gesture before judging readiness. It can request a target
+-- between initialization of the active layout and the next onMeasure.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE method='Lcom/miui/home/recents/NavStubView;->performAppToRecents(Z)V'
+ AND callee_name IN ('updateRotation','updateInsetsForLayoutAlgorithm','initLayoutAlgorithm',
+ 'getScrollForTaskView','getTaskViewWithoutHeaderRectF')
+ORDER BY file_id,callee;
+
+-- Native measure already computes the scroll limit before binding visible cards.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method='Lcom/miui/home/recents/views/TaskStackView;->onMeasure(II)V'
+ AND callee_name IN ('initialize','updateLayoutAlgorithm','bindVisibleTaskViews'))
+ OR (method='Lcom/miui/home/recents/views/TaskStackLayoutAlgorithm;->update(Lcom/android/systemui/shared/recents/model/TaskStack;Landroid/util/ArraySet;)V'
+ AND callee_name IN ('getVisibleTasks','calculateMinScrollP'))
+ORDER BY file_id,method,callee;
+
 SELECT file_id, descriptor, superclass_descriptor FROM classes
 WHERE descriptor IN ('Lcom/miui/home/recents/views/TaskStackView;',
  'Lcom/miui/home/recents/views/TaskStackLayoutAlgorithm;',
@@ -73,6 +89,7 @@ WHERE class_descriptor LIKE 'Lcom/miui/home/recents/%'
  'initTaskViews','animTo','onUpdate','reset','initAllAnimations',
  'calculateWindowCrop','startClosingWindowToRecentsAnimators',
  'isLandscapeVisually','getRecentsContainerRotation','onDisplayRotationChanged','updateRotation',
+ 'initLayoutAlgorithm','getTaskViewBounds','updateInsetsForLayoutAlgorithm',
  'updateTaskView','applyParams','setFullscreenProgress')
 ORDER BY method_descriptor;
 
@@ -104,6 +121,8 @@ ORDER BY method,callee;
 
 SELECT file_id, method, field, using_type FROM method_field_accesses
 WHERE (field_name='mCornerRadius' AND field_class LIKE 'Lcom/miui/home/recents/%')
+ OR (field_class='Lcom/miui/home/recents/views/TaskStackView;'
+ AND field_name IN ('mLayoutAlgorithm','mStableLayoutAlgorithm'))
  OR (field_class='Lcom/miui/home/recents/views/TaskStackLayoutAlgorithm;'
  AND field_name IN ('mWindowRect','mTaskViewRectF','mVisualRotationSystemInsets'))
  OR (field_class='Lcom/miui/home/recents/views/SwipeHelperForRecents;'
