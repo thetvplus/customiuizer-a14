@@ -121,13 +121,14 @@ internal object IosRecentsDeckHooks {
         }
         around(api.update,
             before={
+                // A reordered index must never reuse the previous layout's frozen endpoint.
                 (XposedHelpers.getAdditionalInstanceField(it.getThisObject(),DeckOwner.SCOPE) as? DeckOwner.Scope)?.owner?.invalidateLayout()
             },
-            after={
-                (XposedHelpers.getAdditionalInstanceField(it.getThisObject(),DeckOwner.SCOPE) as? DeckOwner.Scope)?.let { scope ->
-                    scope.owner.refreshGeometry()
-                    scope.owner.tasksChanged()
-                }
+            after=after@ {
+                val scope=XposedHelpers.getAdditionalInstanceField(it.getThisObject(),DeckOwner.SCOPE) as? DeckOwner.Scope ?: return@after
+                scope.owner.refreshGeometry()
+                // initLayoutAlgorithm may supply a new stack before the view exposes it.
+                scope.owner.tasksChanged(api.getTasks.invoke(it.getArg(0)) as? List<*>)
             })
         around(api.fling,always=true,
             before={ owner(it.getThisObject())?.let { active ->

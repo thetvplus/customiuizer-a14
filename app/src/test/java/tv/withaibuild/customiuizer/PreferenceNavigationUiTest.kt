@@ -1148,6 +1148,43 @@ class PreferenceNavigationUiTest {
         assertTrue(currentPage() is tv.withaibuild.customiuizer.subs.System_AppBehavior)
     }
 
+    @Test fun clockAndCalendarPickersPersistTheirOwnComponentAndUserAndResetToDefault() {
+        val clock = "pref_key_system_clock_app"
+        val calendar = "pref_key_system_calendar_app"
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        val original = Helpers.launchableAppsList
+        val app = tv.withaibuild.customiuizer.utils.AppData().apply {
+            pkgName = "fixture.clock"; actName = "fixture.clock.Main"; user = 999
+            label = "Fixture Clock"; enabled = true; prepareForList()
+        }
+        fun choose(key: String, label: String) {
+            requireNotNull((currentPage() as SubFragment).findPreference<Preference>(key)).performClick()
+            settleNavigation()
+            val row = hasText(label) and hasAnyAncestor(hasTestTag("selector.list"))
+            compose.waitUntil(timeoutMillis = 5_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                compose.onAllNodes(row).fetchSemanticsNodes().size == 1
+            }
+            compose.onNode(row).performClick()
+            settleNavigation()
+        }
+        try {
+            Helpers.launchableAppsList = arrayListOf(app)
+            openSettingsPage("pref_key_system", "pref_key_system_cat_drawer")
+            choose(clock, app.label)
+            assertEquals("fixture.clock|fixture.clock.Main", prefs.getString(clock, null))
+            assertEquals(999, prefs.getInt("${clock}_user", -1))
+            choose(calendar, app.label)
+            choose(clock, activity.getString(R.string.array_default))
+            assertEquals("", prefs.getString(clock, null))
+            assertEquals(0, prefs.getInt("${clock}_user", -1))
+            assertEquals("fixture.clock|fixture.clock.Main", prefs.getString(calendar, null))
+            assertEquals(999, prefs.getInt("${calendar}_user", -1))
+        } finally {
+            Helpers.launchableAppsList = original
+        }
+    }
+
     @Test fun vpnRulesUseOneClientOrProfileAndAMultiAppSelector() {
         openSettingsPage("pref_key_various", "pref_key_system_vpnauto_cat")
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch

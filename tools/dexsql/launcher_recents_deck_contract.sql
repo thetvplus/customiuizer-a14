@@ -24,6 +24,19 @@ WHERE (class_descriptor='Lcom/miui/home/recents/NavStubView;' AND field_name IN 
  OR (class_descriptor='Lcom/miui/home/recents/views/RecentsContainer;' AND field_name='mIsNeedSkipTouch')
 ORDER BY file_id, field_descriptor;
 
+-- Check the stack passed to update, the ignored-task filter and grouped tasks.
+-- Decode isFreeformTask: it can be a constant even with a freeform TaskKey.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE method_descriptor IN (
+ 'Lcom/miui/home/recents/views/TaskStackLayoutAlgorithm;->update(Lcom/android/systemui/shared/recents/model/TaskStack;Landroid/util/ArraySet;)V',
+ 'Lcom/miui/home/recents/views/TaskStackLayoutAlgorithm;->getVisibleTasks(Ljava/util/ArrayList;Landroid/util/ArraySet;)Ljava/util/ArrayList;',
+ 'Lcom/android/systemui/shared/recents/model/TaskStack;->getStackTasks()Ljava/util/ArrayList;',
+ 'Lcom/android/systemui/shared/recents/model/Task;->hasMultipleTasks()Z',
+ 'Lcom/android/systemui/shared/recents/model/GroupedRecentTaskInfoCompat;->hasMultipleTasks()Z',
+ 'Lcom/android/systemui/shared/recents/model/Task;->isFreeformTask()Z',
+ 'Lcom/miui/home/recents/views/TaskView;->checkIfNeedLaunchForegroundSmallWindow(Lcom/android/systemui/shared/recents/model/Task;Ljava/lang/String;)Z')
+ORDER BY method_descriptor;
+
 -- Card opening consumes this Task overload before the native direction conversion.
 -- Entry and predicted-scroll queries use the index overloads instead.
 SELECT file_id, method_descriptor, access_flags FROM class_methods
@@ -72,6 +85,7 @@ ORDER BY method_descriptor;
 
 SELECT file_id, class_descriptor, field_descriptor FROM class_fields
 WHERE (field_name='mCornerRadius' AND class_descriptor LIKE 'Lcom/miui/home/recents/%')
+ OR (class_descriptor='Lcom/android/systemui/shared/recents/model/Task$TaskKey;' AND field_name IN ('id','windowingMode'))
  OR (class_descriptor='Lcom/miui/home/recents/views/TaskView;' AND field_name='mFullscreenProgress')
  OR (class_descriptor='Lcom/miui/home/recents/views/RecentsContainer;' AND field_name='mRecentsContainerRotation')
  OR (class_descriptor='Lcom/miui/home/recents/views/TaskStackLayoutAlgorithm;'

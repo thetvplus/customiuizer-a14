@@ -46,7 +46,7 @@ MiuiHome 样本版本为 `RELEASE-4.39.30.8604-08262248`。现有 Catalog 中 fu
 | 原生窗口衔接 | 新版含 `TaskViewsElement`；上述 POCO 样本不含此类，使用 `getRecentsWindowAnimatorNew` → `getTaskViewStartRectF` → `RectFSpringAnim` → `ClipAnimationHelper`，必须同步原生 Surface 起止矩形 |
 | `TaskView.resetViewProperties` / detach | 恢复自持属性和命中状态，避免还池后污染 |
 
-不能只在 TaskView 上后置缩放；这样会漏卡、点错对象或与真实应用 Surface 脱节。实现使用独立开关、默认关闭，支持普通手机横向最近任务的横竖屏；分屏、组合任务、小窗及接口不兼容的场景保留原生回退。继续沿用米客的 Feature 安装、API 102、ClassLoader 与生命周期合同，不每帧读取偏好、查类或重建任务表。
+只在 TaskView 上后置缩放会漏卡、点错对象或与真实应用 Surface 脱节。Deck 使用独立开关，默认关闭，支持手机横向最近任务的横竖屏。桌面为普通任务和单任务小窗分配相同的卡片槽位。Deck 按本次布局传入的任务栈排列卡片，小窗的启动方式仍由桌面决定。分屏、组合任务、画中画及未知窗口模式沿用原生布局。任务索引只在桌面更新布局时重建。
 
 同一原生方法的前后置处理使用一次拦截；成功后更新与异常时清理分别准入，本地跳过不进入后置处理。窗口对齐直接使用卡片已绑定的标题 View，标题 getter 仅在卡片绑定时调用；回收和重新绑定仍由卡片 owner 处理。窗口票据、旋转代次和嵌套调用范围用于拒绝迟到或串属结果，不能用“少状态”替代这些边界。
 

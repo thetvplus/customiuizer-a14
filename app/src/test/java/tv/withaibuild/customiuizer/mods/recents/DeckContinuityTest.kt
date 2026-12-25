@@ -34,8 +34,11 @@ class DeckContinuityTest {
         @JvmField var visible=false
         @JvmField var z=0f
     }
-    class Key { @JvmField var id=7 }
-    class Task { @JvmField val key=Key() }
+    class Key(@JvmField var id: Int=7, @JvmField var windowingMode: Int=1)
+    class Task(@JvmField val key: Key=Key()) {
+        var grouped=false
+        fun hasMultipleTasks()=grouped
+    }
     class Header : FrameLayout(RuntimeEnvironment.getApplication()) {
         @JvmField val icon=View(context)
         @JvmField val title=TextView(context)
@@ -127,9 +130,24 @@ class DeckContinuityTest {
         setField(f.owner, "current", f.owner.Scope(Visual()))
     }
 
+    private fun Fixture.layoutScope(algorithm: DeckOrientationTest.Algorithm): DeckOwner.Scope {
+        val type=algorithm.javaClass
+        for((target,source) in mapOf("window" to "window","visualInsets" to "insets","base" to "base",
+            "padding" to "padding","count" to "count","gap" to "gap","headerHeight" to "header","minimum" to "minimum"))
+            setField(owner.api,target,type.getField(source))
+        setField(owner.api,"visualLandscape",type.getMethod("isLandscapeVisually"))
+        setField(owner.api,"minimumScroll",type.getMethod("calculateMinScrollP"))
+        setField(owner,"headerConfig",DeckHeaderConfig(0,0))
+        val scope=owner.Scope(algorithm)
+        setField(owner,"current",scope);setField(owner,"stable",scope)
+        return scope
+    }
+
     private fun fixture(): Fixture {
         val api=unconstructed(DeckNativeApi::class.java)
-        setField(api,"recents",Visual::class.java)
+        setField(api,"recents",Recents::class.java)
+        setField(api,"overview",Recents::class.java.getField("overview"))
+        setField(api,"split",Recents::class.java.getField("split"))
         for(name in listOf("rect","scale","visible","z")) setField(api,name,Transform::class.java.getField(name))
         setField(api,"getTask",TaskView::class.java.getMethod("getTask"))
         setField(api,"getHeader",TaskView::class.java.getMethod("getHeaderView"))
@@ -152,6 +170,46 @@ class DeckContinuityTest {
         setField(owner,"baseAllowed",true);setField(owner,"tasksAllowed",true)
         setField(owner,"geometryReady",true);setField(owner,"transition",1L)
         return Fixture(owner,handler,stack,cards)
+    }
+    @Test fun freeformKeepsSingleTaskCardsStackedAndOtherWindowModesStillFallBack() {
+        val f=fixture()
+        val api=f.owner.api
+        val recents=Recents().apply { addView(f.stack) }
+        setField(f.owner,"transition",0L)
+        setField(api,"key",Task::class.java.getField("key"))
+        setField(api,"id",Key::class.java.getField("id"))
+        setField(api,"windowMode",Key::class.java.getField("windowingMode"))
+        setField(api,"multiple",Task::class.java.getMethod("hasMultipleTasks"))
+        val floating=Task(Key(8))
+        val tasks=listOf(Task(),floating,Task(Key(9,0)))
+        val scope=f.layoutScope(DeckOrientationTest.Algorithm().apply {
+            visual=false;count=tasks.size
+            window.set(0,0,1080,2400);insets.setEmpty();base.set(0f,0f,588f,1280f)
+        })
+        val front=Transform();val back=Transform()
+        fun assertStacked() {
+            f.owner.tasksChanged(tasks)
+            assertTrue(scope.write(0,0f,front));assertTrue(scope.write(1,0f,back))
+            assertTrue(front.visible && back.visible && front.z>back.z)
+            assertTrue(back.rect.left<front.rect.left && RectF.intersects(front.rect,back.rect))
+        }
+        assertStacked()
+        floating.key.windowingMode=5
+        assertStacked()
+        recents.split=true
+        assertFalse(f.owner.allowed)
+        recents.split=false
+        floating.grouped=true
+        f.owner.tasksChanged(tasks);assertFalse(f.owner.allowed)
+        floating.grouped=false
+        for(mode in listOf(2,3,4,6,99)) {
+            floating.key.windowingMode=mode
+            f.owner.tasksChanged(tasks);assertFalse(scope.write(0,0f,front))
+        }
+        floating.key.windowingMode=1
+        assertStacked()
+        f.owner.tasksChanged(null);assertFalse(f.owner.allowed)
+        assertStacked()
     }
     @Test fun onlyMisalignedLandscapeOwnsTheVisibleStatusBarUntilExit() {
         val bars=WindowInsets.Type.statusBars()
@@ -188,11 +246,10 @@ class DeckContinuityTest {
     }
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun legacyOpeningHandsTheSettlingCardSpringsOverOnceBeforeCapturingTheirPose() {
-        val f=fixture();val api=getField<DeckNativeApi>(f.owner,"api")
+        val f=fixture();val api=f.owner.api
         setField(api,"profile",DeckLauncherProfile.LEGACY);setField(api,"cardSprings",DeckCardSpring(TaskView::class.java))
         setField(api,"springStart",OpeningSpring::class.java.getMethod("getStartRect"))
-        setField(api,"visualLandscape",Visual::class.java.getMethod("isLandscapeVisually"))
-        setField(f.owner,"current",f.owner.Scope(Visual()))
+        prepareCardScope(f)
         val view=TaskView();f.stack.addView(view);view.layout(100,200,700,1400)
         val header=DeckHeaderOwner(view.header,view.header.icon,view.header.title,view.header.badge,DeckHeaderConfig(0,0))
         val geometry=DeckCardGeometry(view,f.stack).apply { apply(.8f) }
@@ -239,15 +296,11 @@ class DeckContinuityTest {
     }
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun aRunningNativeSpringCannotWriteItsOldCoordinatesBackOnTheFirstFrameAfterRebase() {
-        val f=fixture();val api=getField<DeckNativeApi>(f.owner,"api")
+        val f=fixture();val api=f.owner.api
         val algorithm=RebaseAlgorithm()
-        for((target,source) in mapOf("window" to "window","visualInsets" to "insets","base" to "base",
-            "padding" to "padding","count" to "count","gap" to "gap","headerHeight" to "header"))
-            setField(api,target,algorithm.javaClass.getField(source))
-        setField(api,"visualLandscape",algorithm.javaClass.getMethod("isLandscapeVisually"))
+        val scope=f.layoutScope(algorithm);algorithm.scope=scope
         setField(api,"scroll",Scroller::class.java.getField("scroll"));val scroller=Scroller()
-        setField(f.owner,"scroller",scroller);setField(f.owner,"headerConfig",DeckHeaderConfig(0,0))
-        val scope=f.owner.Scope(algorithm);algorithm.scope=scope;setField(f.owner,"current",scope)
+        setField(f.owner,"scroller",scroller)
         setField(api,"taskTransform",algorithm.javaClass.getMethod("nativeTransform",Task::class.java,Float::class.javaPrimitiveType,Transform::class.java))
         setField(api,"updateView",NativeStack::class.java.getMethod("nativeUpdate",TaskView::class.java,Transform::class.java,Any::class.java))
         setField(api,"immediate",Any());setField(f.owner,"restoreTransform",Transform())
@@ -327,13 +380,13 @@ class DeckContinuityTest {
     }
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun aNewlyVisibleCardStartsAtItsDeckScaleBeforeTheFirstNativeComposition() {
-        val f=fixture();val api=getField<DeckNativeApi>(f.owner,"api")
+        val f=fixture();val api=f.owner.api
         setField(api,"getThumbnail",TaskView::class.java.getMethod("getThumbnailView"))
         setField(api,"key",Task::class.java.getField("key"));setField(api,"id",Key::class.java.getField("id"))
         for((target,source) in mapOf("headerIcon" to "icon","headerTitle" to "title","headerBadge" to "badge"))
             setField(api,target,Header::class.java.getField(source))
-        setField(api,"visualLandscape",Visual::class.java.getMethod("isLandscapeVisually"))
-        setField(f.owner,"current",f.owner.Scope(Visual()));setField(f.owner,"headerConfig",DeckHeaderConfig(0,0))
+        prepareCardScope(f)
+        setField(f.owner,"headerConfig",DeckHeaderConfig(0,0))
         val view=TaskView();f.stack.addView(view);view.layout(0,0,800,1400)
         val transform=Transform();f.owner.putFrame(transform,3,.72f,true,.25f,1f)
         val frame=XposedHelpers.getAdditionalInstanceField(transform,DeckOwner.FRAME) as DeckFrame
@@ -358,19 +411,15 @@ class DeckContinuityTest {
 
     private fun verifyGesturePose(reference: Int, windowMode: Int, admitted: Boolean) {
         for(profile in DeckLauncherProfile.entries) for(animate in listOf(false,true)) for(index in 0..1) {
-            val f=fixture();val api=getField<DeckNativeApi>(f.owner,"api")
+            val f=fixture();val api=f.owner.api
             val algorithm=DeckOrientationTest.Algorithm()
-            for((target,source) in mapOf("window" to "window","visualInsets" to "insets","base" to "base",
-                "padding" to "padding","count" to "count","gap" to "gap","headerHeight" to "header"))
-                setField(api,target,algorithm.javaClass.getField(source))
-            setField(api,"visualLandscape",algorithm.javaClass.getMethod("isLandscapeVisually"))
+            val scope=f.layoutScope(algorithm)
             setField(api,"profile",profile)
             setField(api,"gestureProgress",Gesture::class.java.getField("progress"))
             setField(api,"gestureQuickSwitch",Gesture::class.java.getMethod("quickSwitch"))
             setField(api,"navWindowMode",Gesture::class.java.getField("windowMode"))
             setField(api,"scroll",Scroller::class.java.getField("scroll"))
-            setField(f.owner,"scroller",Scroller());setField(f.owner,"headerConfig",DeckHeaderConfig(0,0))
-            val scope=f.owner.Scope(algorithm);setField(f.owner,"current",scope)
+            setField(f.owner,"scroller",Scroller())
             assertTrue(scope.write(0,0f,Transform()))
             f.stack.clipChildren=false
             val view=TaskView();f.stack.addView(view);view.layout(500,200,1600,800)
@@ -440,12 +489,7 @@ class DeckContinuityTest {
             recents.layout(0,0,container.width,container.height);f.stack.layout(36,48,1000,1030)
             setField(f.owner,"container",container)
             setField(f.owner,"depthObserver",f.stack.viewTreeObserver)
-            val api=getField<DeckNativeApi>(f.owner,"api")
-            setField(api,"recents",Recents::class.java)
-            setField(api,"overview",Recents::class.java.getField("overview"))
-            setField(api,"split",Recents::class.java.getField("split"))
-            setField(api,"visualLandscape",Visual::class.java.getMethod("isLandscapeVisually"))
-            setField(f.owner,"current",f.owner.Scope(Visual()))
+            prepareCardScope(f)
             val view=TaskView();f.stack.addView(view);view.layout(120,190,920,790)
             view.header.layout(0,0,800,50)
             view.pivotX=140f;view.pivotY=110f
@@ -495,14 +539,13 @@ class DeckContinuityTest {
             container.translationY=if(rotation==3) 2400f else 0f
             setField(f.owner,"container",container)
             setField(f.owner,"rotation",rotation)
-            val api=getField<DeckNativeApi>(f.owner,"api")
+            val api=f.owner.api
             setField(api,"profile",profile)
             if(profile==DeckLauncherProfile.LEGACY) {
                 setField(api,"cardSprings",DeckCardSpring(TaskView::class.java))
                 setField(api,"surfaceOcclusion",unconstructed(DeckSurfaceOcclusion::class.java))
             }
-            setField(api,"visualLandscape",Visual::class.java.getMethod("isLandscapeVisually"))
-            setField(f.owner,"current",f.owner.Scope(Visual()))
+            prepareCardScope(f)
             val cards=(0..1).map { index ->
                 val view=TaskView();f.stack.addView(view)
                 val left=400-index*200
@@ -623,10 +666,6 @@ class DeckContinuityTest {
     @Test fun backgroundGeometryQueriesCannotCreateADeckWindowIntent() {
         val f=fixture()
         setField(f.owner,"transition",0L)
-        val api=getField<DeckNativeApi>(f.owner,"api")
-        setField(api,"recents",Recents::class.java)
-        setField(api,"overview",Recents::class.java.getField("overview"))
-        setField(api,"split",Recents::class.java.getField("split"))
         Recents().addView(f.stack)
         // The audited Launcher initializes mInOverviewState to true even while
         // its shared task container is used by other window consumers.
@@ -645,22 +684,9 @@ class DeckContinuityTest {
         setField(f.owner,"sequence",1L)
         val boundary=DeckGestureBoundary()
         setField(f.owner,"gestureBoundary",boundary);setField(replacement.owner,"gestureBoundary",boundary)
-        for(active in listOf(f,replacement)) {
-            val bridge=getField<DeckNativeApi>(active.owner,"api")
-            setField(bridge,"recents",Recents::class.java)
-            setField(bridge,"overview",Recents::class.java.getField("overview"))
-            setField(bridge,"split",Recents::class.java.getField("split"))
-            Recents().addView(active.stack)
-        }
+        Recents().addView(f.stack);Recents().addView(replacement.stack)
         setField(f.owner,"callbacks",android.os.Handler(android.os.Looper.getMainLooper()))
-        val api=getField<DeckNativeApi>(f.owner,"api")
-        val algorithm=DeckOrientationTest.Algorithm()
-        for((target,source) in mapOf("base" to "base","window" to "window","visualInsets" to "insets","minimum" to "minimum"))
-            setField(api,target,DeckOrientationTest.Algorithm::class.java.getField(source))
-        setField(api,"visualLandscape",DeckOrientationTest.Algorithm::class.java.getMethod("isLandscapeVisually"))
-        setField(api,"minimumScroll",DeckOrientationTest.Algorithm::class.java.getMethod("calculateMinScrollP"))
-        val scope=f.owner.Scope(algorithm)
-        setField(f.owner,"current",scope);setField(f.owner,"stable",scope)
+        f.layoutScope(DeckOrientationTest.Algorithm())
         val view=TaskView();f.stack.addView(view);view.layout(0,0,800,1500)
         view.addView(view.header)
         val icon=View(view.context);val title=TextView(view.context);val badge=View(view.context)

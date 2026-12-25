@@ -4,11 +4,7 @@ import android.os.Bundle
 import android.view.View
 import tv.withaibuild.customiuizer.ui.SettingsActionBar as ActionBar
 import androidx.appcompat.app.AppCompatActivity
-import androidx.fragment.app.Fragment
 import androidx.preference.Preference
-
-
-
 import tv.withaibuild.customiuizer.prefs.PreferenceCategoryEx
 import tv.withaibuild.customiuizer.prefs.PreferenceState
 import tv.withaibuild.customiuizer.subs.AppSelector
@@ -33,29 +29,7 @@ open class SubFragment : PreferenceFragmentBase() {
     internal var settingsType = AppHelper.SettingsType.Preference
     internal var abType = AppHelper.ActionBarType.Edit
 
-    @JvmField
-    var openAppsEdit = Preference.OnPreferenceClickListener { preference ->
-        openApps(preference.key)
-        true
-    }
-
-    @JvmField
-    var openAppsBWEdit = Preference.OnPreferenceClickListener { preference ->
-        openAppsBW(preference.key)
-        true
-    }
-
-    @JvmField
-    var openShareEdit = Preference.OnPreferenceClickListener { preference ->
-        openShare(preference.key)
-        true
-    }
-
-    @JvmField
-    var openOpenWithEdit = Preference.OnPreferenceClickListener { preference ->
-        openOpenWith(preference.key)
-        true
-    }
+    protected val openAppsEdit = Preference.OnPreferenceClickListener { openApps(it.key) }
 
     @JvmField
     var openLauncherActions = Preference.OnPreferenceClickListener { preference ->
@@ -182,43 +156,15 @@ open class SubFragment : PreferenceFragmentBase() {
     open fun saveSharedPrefs() = Unit
     open fun loadSharedPrefs() = Unit
 
-    private fun openApps(key: String?) {
-        val args = Bundle()
-        args.putString("key", key)
-        args.putBoolean("multi", true)
-        val appSelector = AppSelector()
-        appSelector.setTargetFragment(this, 0)
-        openSubFragment(appSelector, args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.select_apps, R.id.prefs_app_selector)
-    }
+    protected fun openApps(key: String?, option: String? = null) = openAppSelector(Bundle().apply {
+        putString("key", key)
+        putBoolean("multi", true)
+        if (option != null) putBoolean(option, true)
+    })
 
-    private fun openAppsBW(key: String?) {
-        val args = Bundle()
-        args.putString("key", key)
-        args.putBoolean("multi", true)
-        args.putBoolean("bw", true)
-        val appSelector = AppSelector()
-        appSelector.setTargetFragment(this, 0)
-        openSubFragment(appSelector, args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.select_apps, R.id.prefs_app_selector)
-    }
-
-    private fun openShare(key: String?) {
-        val args = Bundle()
-        args.putString("key", key)
-        args.putBoolean("multi", true)
-        args.putBoolean("share", true)
-        val appSelector = AppSelector()
-        appSelector.setTargetFragment(this, 0)
-        openSubFragment(appSelector, args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.select_apps, R.id.prefs_app_selector)
-    }
-
-    private fun openOpenWith(key: String?) {
-        val args = Bundle()
-        args.putString("key", key)
-        args.putBoolean("multi", true)
-        args.putBoolean("openwith", true)
-        val appSelector = AppSelector()
-        appSelector.setTargetFragment(this, 0)
-        openSubFragment(appSelector, args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.select_apps, R.id.prefs_app_selector)
+    protected fun openAppSelector(args: Bundle, title: Int = R.string.select_apps): Boolean {
+        openSubFragment(AppSelector(), args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, title, R.id.prefs_app_selector)
+        return true
     }
 
     private fun openMultiAction(pref: Preference, actions: MultiAction.Actions) {
@@ -226,40 +172,6 @@ open class SubFragment : PreferenceFragmentBase() {
         args.putString("key", pref.key)
         args.putInt("actions", actions.ordinal)
         openSubFragment(MultiAction(), args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.Edit, pref.title.toString(), R.id.prefs_multiaction)
-    }
-
-    fun openStandaloneApp(pref: Preference, targetFrag: Fragment, resultId: Int) {
-        val args = Bundle()
-        args.putString("key", pref.key)
-        args.putBoolean("standalone", true)
-        val appSelector = AppSelector()
-        appSelector.setTargetFragment(targetFrag, resultId)
-        openSubFragment(appSelector, args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.select_app, R.id.prefs_app_selector)
-    }
-
-    fun openPrivacyAppEdit(targetFrag: Fragment, resultId: Int) {
-        val args = Bundle()
-        args.putBoolean("privacy", true)
-        val appSelector = AppSelector()
-        appSelector.setTargetFragment(targetFrag, resultId)
-        openSubFragment(appSelector, args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.select_apps, R.id.prefs_app_selector)
-    }
-
-    fun openLockedAppEdit(targetFrag: Fragment, resultId: Int) {
-        val args = Bundle()
-        args.putBoolean("applock", true)
-        val appSelector = AppSelector()
-        appSelector.setTargetFragment(targetFrag, resultId)
-        openSubFragment(appSelector, args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.select_apps, R.id.prefs_app_selector)
-    }
-
-    fun openLaunchableList(pref: Preference, targetFrag: Fragment, resultId: Int) {
-        val args = Bundle()
-        args.putString("key", pref.key)
-        args.putBoolean("custom_titles", true)
-        val appSelector = AppSelector()
-        appSelector.setTargetFragment(targetFrag, resultId)
-        openSubFragment(appSelector, args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.launcher_renameapps_list_title, R.id.prefs_app_selector)
     }
 
     fun openActivitiesItemList(pref: Preference) {

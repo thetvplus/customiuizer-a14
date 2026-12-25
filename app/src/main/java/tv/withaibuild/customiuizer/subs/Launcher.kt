@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.preference.Preference
 import androidx.preference.ListPreference
 import androidx.preference.TwoStatePreference
+import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.prefs.SeekBarPreference
 import tv.withaibuild.customiuizer.utils.AppHelper
@@ -17,16 +18,6 @@ class Launcher : SubFragment() {
 
     override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        val openPrivacyAppEdit = Preference.OnPreferenceClickListener {
-            openPrivacyAppEdit(this, 0)
-            true
-        }
-
-        val openLaunchableList = Preference.OnPreferenceClickListener {
-            openLaunchableList(it, this, 0)
-            true
-        }
 
         when (sub) {
             "pref_key_launcher_cat_dock" -> {
@@ -62,8 +53,15 @@ class Launcher : SubFragment() {
                 findPreference<Preference>("pref_key_launcher_pinch")?.setOnPreferenceClickListener(openLauncherActions)
                 findPreference<Preference>("pref_key_launcher_spread")?.setOnPreferenceClickListener(openLauncherActions)
             }
-            "pref_key_launcher_cat_privacyapps" -> findPreference<Preference>("pref_key_launcher_privacyapps_list")?.setOnPreferenceClickListener(openPrivacyAppEdit)
-            "pref_key_launcher_cat_titles" -> findPreference<Preference>("pref_key_launcher_renameapps_list")?.setOnPreferenceClickListener(openLaunchableList)
+            "pref_key_launcher_cat_privacyapps" -> findPreference<Preference>("pref_key_launcher_privacyapps_list")?.setOnPreferenceClickListener {
+                openAppSelector(Bundle().apply { putBoolean("privacy", true) })
+            }
+            "pref_key_launcher_cat_titles" -> findPreference<Preference>("pref_key_launcher_renameapps_list")?.setOnPreferenceClickListener { pref ->
+                openAppSelector(Bundle().apply {
+                    putString("key", pref.key)
+                    putBoolean("custom_titles", true)
+                }, R.string.launcher_renameapps_list_title)
+            }
         }
     }
 }

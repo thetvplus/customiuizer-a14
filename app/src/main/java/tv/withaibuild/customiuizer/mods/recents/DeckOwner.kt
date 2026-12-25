@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Matrix
-import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
 import android.view.ViewGroup
@@ -63,6 +62,7 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
         const val SCOPE="a14.recents.deck.scope"
         const val FRAME="a14.recents.deck.frame"
         const val CARD="a14.recents.deck.card"
+        private const val WINDOWING_MODE_FREEFORM=5
     }
     class Card(val owner: DeckOwner,val geometry: DeckCardGeometry,val task: Any,val taskId: Int,var index: Int,val header: DeckHeaderOwner,var depthScale: Float,val shadow: DeckCardShadow) {
         val view get()=geometry.view
@@ -343,24 +343,27 @@ internal class DeckOwner(val stack: ViewGroup,val api: DeckNativeApi,private val
         geometryReady=current.geometryValid() && stable.geometryValid()
     }
     fun invalidateLayout() { frozen.clear(); pairs.clear(); interpolation=null; clearOpening() }
-    fun tasksChanged() {
-        val tasks=api.getTasks.invoke(api.getStack.invoke(stack)) as? List<*> ?: return
-        tasksAllowed=true; depthIndices.clear()
+    private fun indexTasks(tasks: List<*>?): Boolean {
+        depthIndices.clear()
+        if(tasks==null) return false
         for(i in tasks.indices) {
-            val task=tasks[i]
-            if(task==null) { tasksAllowed=false; continue }
-            val key=api.key.get(task)
+            val task=tasks[i] ?: return false
+            val key=api.key.get(task) ?: return false
+            // MIUI lays out a single freeform task as a normal card. The launcher
+            // handles the floating window itself, including its launch mode.
+            val mode=api.windowMode.getInt(key)
+            if(mode !in 0..1 && mode!=WINDOWING_MODE_FREEFORM) return false
+            if(api.multiple.invoke(task) as Boolean) return false
             depthIndices.put(api.id.getInt(key),i)
-            if(api.multiple.invoke(task) as Boolean || api.windowMode.getInt(key) !in 0..1) tasksAllowed=false
         }
-        // Index belongs to the current layout, not to a task identity. Native
-        // deletion/reordering invalidates every previously frozen endpoint.
-        invalidateLayout()
+        return true
+    }
+    fun tasksChanged(tasks: List<*>?) {
+        tasksAllowed=indexTasks(tasks)
         // The real task list includes the pending dismissal. The layout map
         // temporarily ignores it, which would otherwise give two cards rank 0.
-        // Stable/interpolation frames and that simulated removal do not rank Z.
-        for(card in cards.values) card.depth.index=depthIndex(card.taskId,card.depth.index)
         if(!allowed) restoreCards()
+        else for(card in cards.values) card.depth.index=depthIndex(card.taskId,card.depth.index)
         current.updateMinimum(); stable.updateMinimum()
     }
     fun putFrame(out: Any,index: Int,scale: Float,visible: Boolean,z: Float,depthScale: Float) {
