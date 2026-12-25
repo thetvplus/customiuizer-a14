@@ -25,6 +25,7 @@ import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import androidx.palette.graphics.Palette
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -73,7 +74,6 @@ class AudioVisualizer(
     private var mVisualizerColorAnimator: ObjectAnimator? = null
     private var mVisualizerGlowColorAnimator: ObjectAnimator? = null
 
-    private val mFFTPoints = FloatArray(128)
     private val mBands = floatArrayOf(
         50f, 90f, 130f, 180f, 220f, 260f, 320f, 380f, 430f, 520f, 610f, 700f, 770f, 920f, 1080f,
         1270f, 1480f, 1720f, 2000f, 2320f, 2700f, 3135f, 3700f, 4400f, 5300f, 6400f, 7700f, 9500f,
@@ -81,6 +81,7 @@ class AudioVisualizer(
     )
     private val maxDp = 280
     private val mBandsNum = mBands.size
+    private val mFFTPoints = FloatArray(mBandsNum * 4)
     private var mFftSize = 0
     private var mSamplingRate = 0
     private val mBandBinLimits = IntArray(mBandsNum) { Int.MAX_VALUE }
@@ -124,13 +125,15 @@ class AudioVisualizer(
             }
             val elapsedMs = (frameTimeNanos - mFrameStartTime) / 1_000_000f
             val fraction = (elapsedMs / animDur).coerceIn(0f, 1f)
+            val rising = decel.getInterpolation(fraction)
+            val falling = accel.getInterpolation(fraction)
             var needsInvalidate = false
             for (i in 0 until mBandsNum) {
                 val start = mBandStarts[i]
                 val target = mBandTargets[i]
-                if (start == Float.MAX_VALUE || target == Float.MAX_VALUE) continue
-                val interp = if (target < start) decel.getInterpolation(fraction) else accel.getInterpolation(fraction)
-                val newVal = start + (target - start) * interp
+                if (start == target || start == Float.MAX_VALUE || target == Float.MAX_VALUE) continue
+                val interp = if (target < start) rising else falling
+                val newVal = if (fraction >= 1f) target else start + (target - start) * interp
                 if (mFFTPoints[i * 4 + 3] != newVal) {
                     mFFTPoints[i * 4 + 3] = newVal
                     needsInvalidate = true
@@ -141,7 +144,7 @@ class AudioVisualizer(
                 mFrameCallbackScheduled = false
                 return
             }
-            if (fraction >= 1f && !needsInvalidate) {
+            if (fraction >= 1f) {
                 // Every target has been reached and nothing new arrived: park the scheduler
                 // instead of waking up at the refresh rate on a static picture. The capture
                 // thread publishes mNewDataPending before reading mFrameCallbackScheduled and
@@ -258,7 +261,9 @@ class AudioVisualizer(
                 if (colorMode == ColorMode.STATIC) setColor(customColor)
             }
             "system_visualizer_dyntime" -> {
-                randomizeInterval = MainModule.mPrefs.getInt("system_visualizer_dyntime", 10).coerceIn(3, 60) * 1000
+                val interval = MainModule.mPrefs.getInt("system_visualizer_dyntime", 10).coerceIn(3, 60) * 1000
+                if (interval == randomizeInterval && randomizeColorJob?.isActive == true) return@guarded
+                randomizeInterval = interval
                 randomizeColorJob?.cancel()
                 randomizeColorJob = null
                 updateColorMode()
@@ -584,9 +589,12 @@ class AudioVisualizer(
             mVisualizer = null
             current
         }
-        viewScope.launch {
-            releaseVisualizer(visualizer)
-            viewScope.cancel()
+        viewScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                if (visualizer != null) releaseVisualizer(visualizer)
+            } finally {
+                viewScope.cancel()
+            }
         }
         resetBandsToBaseline()
         animate().cancel()
@@ -858,7 +866,8 @@ class AudioVisualizer(
                     mVisualizer = null
                     current
                 }
-                if (visualizer != null) viewScope.launch { releaseVisualizer(visualizer) }
+                // Enter the non-cancellable IO release before a following detach can cancel the scope.
+                if (visualizer != null) viewScope.launch(start = CoroutineStart.UNDISPATCHED) { releaseVisualizer(visualizer) }
                 animate().alpha(0.0f).withEndAction(null).setDuration((600 * animDur / 65f).roundToInt().toLong())
             }
         }

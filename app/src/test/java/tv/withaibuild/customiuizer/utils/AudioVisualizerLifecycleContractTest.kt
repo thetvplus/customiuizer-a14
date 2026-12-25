@@ -39,13 +39,14 @@ class AudioVisualizerLifecycleContractTest {
         val disposeBlock = source.section("internal fun dispose() {", "callback?.invoke(this)")
 
         val mVisualizerNulled = disposeBlock.indexOf("mVisualizer = null")
-        val releaseLaunch = disposeBlock.indexOf("viewScope.launch {")
+        val releaseLaunch = disposeBlock.indexOf("viewScope.launch(start = CoroutineStart.UNDISPATCHED)")
         val releaseCall = disposeBlock.indexOf("releaseVisualizer(visualizer)")
         val cancelCall = disposeBlock.indexOf("viewScope.cancel()")
 
-        assertTrue("mVisualizer owner reference must be cleared before release launch", mVisualizerNulled < releaseLaunch)
-        assertTrue("releaseVisualizer must be launched before the scope is cancelled", releaseCall < cancelCall)
-        assertTrue("viewScope.cancel() must live inside the release launch block", releaseLaunch < cancelCall)
+        assertTrue("clear the owner and start release before cancellation",
+            mVisualizerNulled >= 0 && mVisualizerNulled < releaseLaunch && releaseLaunch < releaseCall && releaseCall < cancelCall)
+        val hide = source.block("private fun checkStateChanged() {")
+        assertTrue(hide.contains("viewScope.launch(start = CoroutineStart.UNDISPATCHED) { releaseVisualizer(visualizer) }"))
     }
 
     @Test

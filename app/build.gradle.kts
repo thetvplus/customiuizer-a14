@@ -64,8 +64,8 @@ if (officialRelease) {
     }
 }
 
-val lastVersion = 708
-val lastVersionName = "r2612.9"
+val lastVersion = 709
+val lastVersionName = "r2612.10"
 
 val releaseSourceCommit = providers.exec {
     workingDir(rootDir)
@@ -351,6 +351,8 @@ dependencies {
 
     implementation(libs.libxposed.service)
     implementation(libs.commons.lang3)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.preference)
     implementation(libs.androidx.palette)
     implementation(libs.androidx.appcompat)

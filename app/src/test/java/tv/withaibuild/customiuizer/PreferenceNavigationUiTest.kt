@@ -494,6 +494,29 @@ class PreferenceNavigationUiTest {
         }
     }
 
+    @Test fun screenshotOptionsFollowTheSelectedFormatAndFolder() {
+        AppHelper.appPrefs!!.edit().putBoolean("pref_key_system_screenshot", true).apply()
+        openSettingsPage("pref_key_system", "pref_key_system_cat_capture")
+        requireNotNull((currentPage() as SubFragment).findPreference<Preference>("pref_key_system_screenshot_cat")).performClick()
+        settleNavigation()
+        val page = currentPage() as SubFragment
+        val format = requireNotNull(page.findPreference<ListPreference>("pref_key_system_screenshot_format"))
+        val quality = requireNotNull(page.findPreference<Preference>("pref_key_system_screenshot_quality"))
+        assertEquals("2", format.value)
+        assertTrue(quality.isEnabled)
+        assertTrue(format.callChangeListener("3"))
+        assertFalse(quality.isEnabled)
+        assertTrue(format.callChangeListener("4"))
+        assertTrue(quality.isEnabled)
+        val path = requireNotNull(page.findPreference<ListPreference>("pref_key_system_screenshot_path"))
+        val directory = requireNotNull(page.findPreference<Preference>("pref_key_system_screenshot_mypath"))
+        assertFalse(directory.isEnabled)
+        assertTrue(path.callChangeListener("4"))
+        assertTrue(directory.isEnabled)
+        directory.performClick()
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT_TREE, shadowOf(activity).nextStartedActivity.action)
+    }
+
     @Test fun screenOffersSmallestWidthAndNativeContrastWithDeveloperOptionsOff() {
         val developerMode = Settings.Global.DEVELOPMENT_SETTINGS_ENABLED
         Settings.Global.putInt(activity.contentResolver, developerMode, 0)

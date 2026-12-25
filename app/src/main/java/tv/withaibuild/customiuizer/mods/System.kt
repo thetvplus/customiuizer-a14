@@ -36,6 +36,7 @@ import tv.withaibuild.customiuizer.mods.utils.StatusBarHeightConfig
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.OutputStream
 import java.lang.reflect.Method
 import java.util.ArrayList
 import java.util.HashSet
@@ -45,6 +46,7 @@ object System {
 
     internal data class SystemMiscSnapshot(
         val forceCloseApps: Set<String> = emptySet(),
+        val screenshotEnabled: Boolean = false,
         val screenshotFormat: Int = 2,
         val screenshotPath: Int = 1,
         val screenshotMyPath: String = "",
@@ -61,6 +63,7 @@ object System {
 
     private val SYSTEM_MISC_KEYS = setOf(
         "system_forceclose_apps",
+        "system_screenshot",
         "system_screenshot_format",
         "system_screenshot_path",
         "system_screenshot_mypath",
@@ -74,10 +77,11 @@ object System {
         val prefs = MainModule.mPrefs
         systemMiscConfig = SystemMiscSnapshot(
             forceCloseApps = HashSet(prefs.getStringSet("system_forceclose_apps")),
+            screenshotEnabled = prefs.getBoolean("system_screenshot"),
             screenshotFormat = prefs.getStringAsInt("system_screenshot_format", 2),
             screenshotPath = prefs.getStringAsInt("system_screenshot_path", 1),
             screenshotMyPath = prefs.getString("system_screenshot_mypath", ""),
-            screenshotQuality = prefs.getInt("system_screenshot_quality", 100),
+            screenshotQuality = prefs.getInt("system_screenshot_quality", 100).coerceIn(0, 100),
             toastTime = prefs.getInt("system_toasttime", 0),
             blockToasts = prefs.getStringAsInt("system_blocktoasts", 1),
             blockToastsApps = HashSet(prefs.getStringSet("system_blocktoasts_apps")),
@@ -342,7 +346,9 @@ object System {
                 .excludePackages("android", "androidx", "com.xiaomi", "com.google.json", "kotlin", "kotlinx.coroutines", "miuix")
                 .matcher(MethodMatcher.create().usingStrings("saveBitmapToUri: external storage")))
             val compatible = candidates.filter { candidate ->
-                candidate.paramCount >= 7 && candidate.paramTypeNames[4] == Bitmap.CompressFormat::class.java.name
+                candidate.paramCount >= 7 && candidate.paramTypeNames.let {
+                    it[1] == Bitmap::class.java.name && it[4] == Bitmap.CompressFormat::class.java.name
+                }
             }
             compatible.singleOrNull()?.getMethodInstance(lpparam.classLoader)
         })
@@ -356,20 +362,21 @@ object System {
         val entries = try {
             // Every exposed format is dynamic: prepare its saver on the existing cold bridge.
             val save = resolveSave()
-            if (save == null || save.parameterCount < 7 || save.parameterTypes[4] != Bitmap.CompressFormat::class.java) {
+            val params = save?.parameterTypes
+            if (params == null || params.size < 7 || params[1] != Bitmap::class.java || params[4] != Bitmap.CompressFormat::class.java) {
                 HookDiagnostics.recordDexKit("com.miui.screenshot", "saveBitmapToUri", noMatch = true)
                 return FeatureInstallResult.FAILED_PERMANENT
             }
             val resolver = XposedHelpers.findClass("android.content.ContentResolver", loader)
             val bitmap = XposedHelpers.findClass("android.graphics.Bitmap", loader)
-            val updates = resolver.declaredMethods.filter { it.name == "update" }
-            val compressions = bitmap.declaredMethods.filter { it.name == "compress" }
+            val update = XposedHelpers.findMethodExact(resolver, "update", Uri::class.java, ContentValues::class.java,
+                String::class.java, Array<String>::class.java)
+            val compress = XposedHelpers.findMethodExact(bitmap, "compress", Bitmap.CompressFormat::class.java,
+                Int::class.javaPrimitiveType!!, OutputStream::class.java)
             val insert = XposedHelpers.findMethodExact(resolver, "insert", Uri::class.java, ContentValues::class.java)
-            if (updates.isEmpty() || compressions.isEmpty()) return FeatureInstallResult.FAILED_PERMANENT
-            val updateHook = screenshotUpdateHook()
-            val compressHook = screenshotCompressHook()
-            updates.map { it to updateHook } + listOf(insert to screenshotInsertHook(), save to screenshotSaveFormatHook()) +
-                compressions.map { it to compressHook }
+            val encoder = ScreenshotEncoder()
+            listOf(update to screenshotUpdateHook(), insert to screenshotInsertHook(),
+                save to encoder.save, compress to encoder.compress)
         } catch (t: Throwable) {
             FatalErrors.unwrapAndRethrowIfFatal(t)
             HookDiagnostics.recordDexKit("com.miui.screenshot", "saveBitmapToUri", exceptionType = t.javaClass.name)
@@ -378,46 +385,62 @@ object System {
         return PreparedHookBatch(installHook).install(entries)
     }
 
+    private enum class ScreenshotImage(val extension: String, val mime: String) {
+        JPEG(".jpg", "image/jpeg"), PNG(".png", "image/png"), WEBP(".webp", "image/webp");
+
+        fun rename(values: ContentValues, name: String): String {
+            val base = when (name.substringAfterLast('.', "").lowercase()) {
+                "png", "jpg", "jpeg", "webp" -> name.substringBeforeLast('.')
+                else -> name
+            }
+            val result = base + extension
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, result)
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            return result
+        }
+    }
+
+    private val SystemMiscSnapshot.image: ScreenshotImage
+        get() = when (screenshotFormat) {
+            3 -> ScreenshotImage.PNG
+            4 -> ScreenshotImage.WEBP
+            else -> ScreenshotImage.JPEG
+        }
+
     internal fun screenshotUpdateHook() = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
-            var result: Any? = null
-            var throwable: Throwable? = null
-            val args = chain.args
-            try {
-
-                if (args.size != 4) { return XposedHelpers.proceedOrThrow(chain, throwable) }
-                val contentValues = args[1] as ContentValues
-                var displayName = contentValues.getAsString("_display_name")
-                if (displayName != null && displayName.contains("Screenshot")) {
-                    val format = systemMiscConfig.screenshotFormat
-                    val ext = if (format <= 2) ".jpg" else if (format == 3) ".png" else ".webp"
-
-                    displayName = displayName.replace(".png", "").replace(".jpg", "").replace(".webp", "") + ext
-                    contentValues.put("_display_name", displayName)
-                    contentValues.put(MediaStore.MediaColumns.MIME_TYPE, if (format <= 2) "image/jpeg" else if (format == 3) "image/png" else "image/webp")
-                }
-
-                result = chain.proceed()
-            } catch (t: Throwable) {
-                throwable = t
-                result = null
+            val config = systemMiscConfig
+            if (!config.screenshotEnabled) return chain.proceed()
+            val prepared = ModuleHelper.guarded<Array<Any?>?>(null) {
+                val values = chain.getArg(1) as? ContentValues ?: return@guarded null
+                val name = values.getAsString(MediaStore.MediaColumns.DISPLAY_NAME) ?: return@guarded null
+                if (!name.contains("Screenshot")) return@guarded null
+                val uri = chain.getArg(0) as? Uri ?: return@guarded null
+                if (uri.host != MediaStore.AUTHORITY) return@guarded null
+                val path = uri.pathSegments
+                if (path.size < 3 || path[1] != "images" || path[2] != "media") return@guarded null
+                val updated = ContentValues(values)
+                config.image.rename(updated, name)
+                val args = XposedHelpers.getArgsArray(chain)
+                args[1] = updated
+                args
             }
-            return XposedHelpers.throwOrReturn(throwable, result)
+            return if (prepared == null) chain.proceed() else chain.proceed(prepared)
         }
     }
 
     internal fun screenshotInsertHook() = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
-            val original = chain.args
+            val config = systemMiscConfig
+            if (!config.screenshotEnabled) return chain.proceed()
             val prepared = ModuleHelper.guarded<Array<Any?>?>(null) {
-                val uri = original[0] as? Uri ?: return@guarded null
-                val values = original[1] as? ContentValues ?: return@guarded null
+                val uri = chain.getArg(0) as? Uri ?: return@guarded null
+                if (uri != MediaStore.Images.Media.EXTERNAL_CONTENT_URI) return@guarded null
+                val values = chain.getArg(1) as? ContentValues ?: return@guarded null
                 val name = values.getAsString(MediaStore.MediaColumns.DISPLAY_NAME) ?: return@guarded null
-                if (uri != MediaStore.Images.Media.EXTERNAL_CONTENT_URI || !name.contains("Screenshot")) return@guarded null
-                val config = systemMiscConfig
-                val ext = if (config.screenshotFormat <= 2) ".jpg" else if (config.screenshotFormat == 3) ".png" else ".webp"
-                val displayName = name.removeSuffix(".png").removeSuffix(".jpg").removeSuffix(".webp") + ext
+                if (!name.contains("Screenshot")) return@guarded null
                 val updated = ContentValues(values)
+                val displayName = config.image.rename(updated, name)
                 var destination = uri
                 if (config.screenshotPath > 1) {
                     val directory = if (config.screenshotPath == 4) config.screenshotMyPath else
@@ -427,68 +450,55 @@ object System {
                     if (location != null) {
                         destination = location.first
                         updated.put(MediaStore.MediaColumns.RELATIVE_PATH, location.second)
-                        // Preserve the privileged ROM's existing direct-path contract.
                         // Never add DATA to an insertion which only uses scoped storage.
                         if (values.containsKey(MediaStore.MediaColumns.DATA)) updated.put(MediaStore.MediaColumns.DATA, File(directory, displayName).path)
                     }
                 }
-                updated.put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-                updated.put(MediaStore.MediaColumns.MIME_TYPE, if (config.screenshotFormat <= 2) "image/jpeg" else if (config.screenshotFormat == 3) "image/png" else "image/webp")
                 arrayOf(destination, updated)
             }
-            // Preparation failure falls back to the untouched native request. A native
-            // provider failure retains its identity and is never retried or swallowed.
             return if (prepared == null) chain.proceed() else chain.proceed(prepared)
         }
     }
 
-    internal fun screenshotSaveFormatHook(): MethodHook {
-        return object : MethodHook() {
+    internal class ScreenshotEncoder {
+        // The native saver compresses this bitmap synchronously at 100. Only a custom
+        // quality needs an override. Other images in the process retain their encoder.
+        private val active = ThreadLocal<Pair<Bitmap, Int>>()
+
+        val save = object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    if (chain.args.size < 7) { return XposedHelpers.proceedOrThrow(chain, throwable) }
-                    val args = XposedHelpers.getArgsArray(chain)
-                    val format = systemMiscConfig.screenshotFormat
-                    val compress = if (format <= 2) Bitmap.CompressFormat.JPEG else if (format == 3) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.WEBP
-                    args[4] = compress
-
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
+                val config = systemMiscConfig
+                if (!config.screenshotEnabled) return chain.proceed()
+                val bitmap = chain.getArg(1) as? Bitmap ?: return chain.proceed()
+                val image = config.image
+                val quality = if (image == ScreenshotImage.PNG) 100 else config.screenshotQuality
+                val format = when (image) {
+                    ScreenshotImage.JPEG -> Bitmap.CompressFormat.JPEG
+                    ScreenshotImage.PNG -> Bitmap.CompressFormat.PNG
+                    ScreenshotImage.WEBP -> if (quality == 100) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                val args = if (chain.getArg(4) == format) null else XposedHelpers.getArgsArray(chain).also { args ->
+                    args[4] = format
+                }
+                val previous = active.get()
+                if (quality != 100) active.set(bitmap to quality) else if (previous != null) active.remove()
+                try {
+                    return if (args == null) chain.proceed() else chain.proceed(args)
+                } finally {
+                    if (previous != null) active.set(previous) else if (quality != 100) active.remove()
+                }
             }
         }
-    }
 
-    internal fun screenshotCompressHook() = object : MethodHook() {
-        override fun intercept(chain: XposedInterface.Chain): Any? {
-            var result: Any? = null
-            var throwable: Throwable? = null
-            try {
-
-                var quality = chain.getArg(1) as Int
-                if (quality != 100 || (chain.getArg(2) is ByteArrayOutputStream)) { return XposedHelpers.proceedOrThrow(chain, throwable) }
-                val format2 = systemMiscConfig.screenshotFormat
-                quality = systemMiscConfig.screenshotQuality
-                if (format2 == 3) {
-                    quality = 100
-                }
-                val compress = if (format2 <= 2) Bitmap.CompressFormat.JPEG else if (format2 == 3) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.WEBP
+        val compress = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val current = active.get() ?: return chain.proceed()
+                if (chain.thisObject !== current.first || chain.getArg(1) != 100 ||
+                    chain.getArg(2) is ByteArrayOutputStream) return chain.proceed()
                 val args = XposedHelpers.getArgsArray(chain)
-                args[0] = compress
-                args[1] = quality
-
-                result = chain.proceed(args)
-            } catch (t: Throwable) {
-                throwable = t
-                result = null
+                args[1] = current.second
+                return chain.proceed(args)
             }
-            return XposedHelpers.throwOrReturn(throwable, result)
         }
     }
 
