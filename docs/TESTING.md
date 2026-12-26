@@ -75,7 +75,7 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 
 已停用自动代码扫描和依赖告警。具体问题沿受影响的调用链取证，按[执行分级](#执行分级)选测。涉及现有功能取舍时遵循 [AGENTS 的产品规则](../AGENTS.md#产品与取舍)。
 
-Fast CI 在同一 runner 内复用 Gradle daemon。Full 成功时从 JUnit XML 汇总测试数、失败、错误和跳过数，从 Android lint XML 按严重程度计数，写入日志和 Actions 摘要。成功日志还列出各 lint 规则的命中数，额外的编译诊断分组可展开查看。
+Fast CI 在同一 runner 内复用 Gradle daemon。Full 逐份核对 JUnit XML 的类名、用例明细及汇总数，从 Android lint XML 按严重程度计数，写入日志和 Actions 摘要。报告不一致、测试失败或 lint 存在 Error / Fatal 都会使验证失败。成功日志还列出各 lint 规则的命中数，额外的编译诊断分组可展开查看。
 
 Full 的 Gradle 步骤失败时，摘要从本次生成的报告中列出最多 20 项失败用例或 lint 错误，附断言信息或源码位置。编译中断且没有当前报告时，查看 Gradle 日志中的失败任务。完整报告保存在失败诊断产物中。
 
@@ -97,7 +97,7 @@ python tools/brutal_test_runner.py --config tools/brutal_test_config.json mutate
 
 行为 mutation 按需执行，从已提交 HEAD 建临时 worktree，先运行相同命令的干净基线；基线失败不能计作检出。普通 CI 的 required-only 继续覆盖静态运行与构建契约，不以测试代码自身识别 mutation。
 
-底层 `verify.py behavior --tests <完整类名>` 强制重跑 JVM 任务并检查新 JUnit：0 执行通过，1 仅实际测试失败，2 整类未执行，3 编译 / 工具 / 环境 / 陈旧或矛盾报告。只有 1 计独立检出并保留失败摘要；不接收 mutation 名称。
+底层 `verify.py behavior --tests <完整类名>` 强制重跑 JVM 任务并检查新 JUnit：0 执行通过，1 仅已识别的 JUnit 断言失败，2 构建成功但有整类未执行，3 编译 / 工具 / 环境 / 陈旧或矛盾报告。Gradle 也会将初始化异常或运行时崩溃写为 `<failure>`，这类记录和未知异常类型归入 3。只有 1 计独立检出并保留失败摘要；不接收 mutation 名称。
 
 临时 worktree 只复制 `sdk.dir`，不复制签名。清理核对目录及 Git 注册均消失，Windows 锁仅有界重试；失败仍使任务失败，同时保留清理前结果。
 

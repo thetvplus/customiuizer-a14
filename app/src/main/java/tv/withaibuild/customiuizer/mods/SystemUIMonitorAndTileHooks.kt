@@ -103,11 +103,18 @@ object SystemUIMonitorAndTileHooks {
                 factory.getDeclaredMethod("createTile", String::class.java) to object : MethodHook() {
                     override fun before(callback: BeforeHookCallback) {
                         val definition = tiles[callback.getArg(0) as? String ?: return] ?: return
-                        val tile = XposedHelpers.callMethod(provider.get(callback.getThisObject()), "get")
-                        if (!nfc.isInstance(tile)) return
+                        val tile = XposedHelpers.callMethod(provider.get(callback.getThisObject()), "get") ?: return
+                        if (!nfc.isInstance(tile) || spec(tile) != null) return
                         XposedHelpers.setAdditionalInstanceField(tile, SPEC, definition)
-                        XposedHelpers.callMethod(tile, "handleInitialize")
-                        XposedHelpers.callMethod(tile, "handleStale")
+                        try {
+                            XposedHelpers.callMethod(tile, "handleInitialize")
+                            XposedHelpers.callMethod(tile, "handleStale")
+                        } catch (failure: Throwable) {
+                            XposedHelpers.removeAdditionalInstanceField(tile, SPEC)
+                            setListening(tile, definition.name, false)
+                            ModuleHelper.guarded { XposedHelpers.callMethod(tile, "destroy") }
+                            throw failure
+                        }
                         callback.returnAndSkip(tile)
                     }
                 },
@@ -201,33 +208,44 @@ object SystemUIMonitorAndTileHooks {
             return
         }
 
-        val resolver = context(tile).contentResolver
         if (!listening) {
-            val old = XposedHelpers.removeAdditionalInstanceField(tile, OBSERVER) as? ContentObserver ?: return
-            ReceiverRegistry.releaseOwnedRegistration(name) { resolver.unregisterContentObserver(old) }
+            val old = XposedHelpers.removeAdditionalInstanceField(tile, OBSERVER) as? TileObserver ?: return
+            old.release(name)
             return
         }
         if (XposedHelpers.getAdditionalInstanceField(tile, OBSERVER) != null) return
-        val owner = WeakReference(tile)
-        val observer = object : ContentObserver(Handler(Looper.myLooper() ?: Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) = ModuleHelper.guarded {
-                val current = owner.get() ?: return@guarded
-                if (XposedHelpers.getAdditionalInstanceField(current, OBSERVER) === this)
-                    XposedHelpers.callMethod(current, "refreshState")
-            }
-        }
+        val observer = TileObserver(tile)
         XposedHelpers.setAdditionalInstanceField(tile, OBSERVER, observer)
         try {
-            if (name == FIVE_G) {
-                resolver.registerContentObserver(Settings.Global.getUriFor("fiveg_user_enable"), false, observer)
-                resolver.registerContentObserver(Settings.Global.getUriFor("dual_nr_enabled"), false, observer)
-            } else {
-                resolver.registerContentObserver(Settings.System.getUriFor(TIME_SETTING), false, observer)
-            }
+            observer.register(name)
         } catch (failure: Throwable) {
             XposedHelpers.removeAdditionalInstanceField(tile, OBSERVER)
-            ReceiverRegistry.releaseOwnedRegistration(name) { resolver.unregisterContentObserver(observer) }
+            observer.release(name)
             throw failure
+        }
+    }
+
+    private class TileObserver(tile: Any) : ContentObserver(Handler(Looper.myLooper() ?: Looper.getMainLooper())) {
+        private val owner = WeakReference(tile)
+        private val resolver = context(tile).contentResolver
+
+        override fun onChange(selfChange: Boolean) = ModuleHelper.guarded {
+            val tile = owner.get() ?: return@guarded
+            XposedHelpers.callMethod(tile, "refreshState")
+        }
+
+        fun register(name: String) {
+            if (name == FIVE_G) {
+                resolver.registerContentObserver(Settings.Global.getUriFor("fiveg_user_enable"), false, this)
+                resolver.registerContentObserver(Settings.Global.getUriFor("dual_nr_enabled"), false, this)
+            } else {
+                resolver.registerContentObserver(Settings.System.getUriFor(TIME_SETTING), false, this)
+            }
+        }
+
+        fun release(name: String) {
+            owner.clear() // Invalidate queued notifications before the unregister IPC, including retries.
+            ReceiverRegistry.releaseOwnedRegistration(name) { resolver.unregisterContentObserver(this) }
         }
     }
 

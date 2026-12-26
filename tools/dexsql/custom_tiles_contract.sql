@@ -6,7 +6,7 @@ WHERE (class_descriptor='Lcom/android/systemui/SystemUIApplication;' AND method_
        ('isAvailable','getTileLabel','handleSetListening','handleShowStateMessage',
         'getLongClickIntent','handleClick','handleUpdateState'))
    OR (class_descriptor='Lcom/android/systemui/qs/tileimpl/QSTileImpl;' AND method_name IN
-       ('handleInitialize','handleStale','refreshState'))
+       ('handleInitialize','handleStale','refreshState','destroy'))
    OR (class_descriptor='Lcom/android/systemui/qs/tileimpl/QSTileImpl$ResourceIcon;' AND method_name='get')
 ORDER BY method_descriptor;
 

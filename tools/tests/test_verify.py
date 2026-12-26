@@ -108,10 +108,32 @@ class DiagnosticSummaryTests(unittest.TestCase):
             with temporary_env(GITHUB_STEP_SUMMARY=str(job_summary)), redirect_stderr(io.StringIO()):
                 self.assertEqual(1, _verify.report_full_results(build))
                 for name in ("One", "Two"):
-                    (results / f"TEST-{name}.xml").write_text('<testsuite tests="3" failures="0" errors="0" skipped="1"/>')
+                    (results / f"TEST-{name}.xml").write_text(
+                        f'<testsuite name="{name}" tests="3" failures="0" errors="0" skipped="1">'
+                        '<testcase name="a"/><testcase name="b"/><testcase name="c"><skipped/></testcase></testsuite>')
                 self.assertEqual(0, _verify.report_full_results(build))
             self.assertIn("JVM: 6 tests, 0 failures, 0 errors, 2 skipped", job_summary.read_text())
             self.assertIn("Android lint: 1 Warning", job_summary.read_text())
+
+    def test_full_rejects_counter_only_reports_hidden_failures_and_lint_errors(self):
+        with tempfile.TemporaryDirectory() as td, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), \
+                temporary_env(GITHUB_STEP_SUMMARY=""):
+            build = Path(td)
+            xml = build / "test-results/testDebugUnitTest/TEST-Sample.xml"
+            lint = build / "reports/lint-results-debug.xml"
+            xml.parent.mkdir(parents=True)
+            lint.parent.mkdir()
+            suite = '<testsuite name="Sample" tests="1" skipped="0" errors="0" failures="0">{}</testsuite>'
+            lint.write_text("<issues/>")
+            for case in ("", '<testcase name="a"><failure/></testcase>', '<testcase name="a"><skipped/></testcase>'):
+                with self.subTest(case=case):
+                    xml.write_text(suite.format(case))
+                    self.assertEqual(1, _verify.report_full_results(build))
+            xml.write_text(suite.format('<testcase name="a"/>'))
+            for report in ('<issues><issue severity="Error"/></issues>', '<issues><issue severity="Fatal"/></issues>', '<html/>'):
+                with self.subTest(report=report):
+                    lint.write_text(report)
+                    self.assertEqual(1, _verify.report_full_results(build))
 
     def test_short_output_and_failure_output_are_not_abbreviated(self):
         self.assertEqual("warning: short", _verify._summarize("warning: short\n"))
@@ -123,13 +145,18 @@ class DiagnosticSummaryTests(unittest.TestCase):
 
 
 class BehaviorGateTests(unittest.TestCase):
+    @staticmethod
+    def suite(cases="", *, tests=1, failures=0, errors=0, skipped=0, name="example.RealTest"):
+        return (f'<testsuite name="{name}" tests="{tests}" failures="{failures}" errors="{errors}" '
+                f'skipped="{skipped}">{cases}</testsuite>')
+
     def run_gate(self, code, report=None, stale=False):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             xml = root / "app/build/test-results/testDebugUnitTest/TEST-example.RealTest.xml"
             xml.parent.mkdir(parents=True)
             if stale:
-                xml.write_text('<testsuite name="example.RealTest" tests="1" failures="1"><testcase name="old"><failure/></testcase></testsuite>')
+                xml.write_text(self.suite('<testcase name="old"><failure type="java.lang.AssertionError"/></testcase>', failures=1))
             def execute(*args):
                 self.assertEqual(("testDebugUnitTest", "--rerun", "--tests", "example.RealTest"), args)
                 if report is not None:
@@ -140,25 +167,49 @@ class BehaviorGateTests(unittest.TestCase):
                 return _verify.behavior(["example.RealTest"])
 
     def test_only_fresh_executed_junit_failures_count_as_a_kill(self):
-        failing = '<testsuite name="example.RealTest" tests="1"><testcase name="cancel"><failure message="effect committed"/></testcase></testsuite>'
+        failing = self.suite('<testcase name="cancel"><failure type="java.lang.AssertionError" '
+                             'message="effect committed"/></testcase>', failures=1)
         self.assertEqual(1, self.run_gate(1, failing))
         self.assertEqual(3, self.run_gate(1))  # compilation/tool failure
         self.assertEqual(3, self.run_gate(1, stale=True))
         self.assertEqual(3, self.run_gate(0, failing))  # contradictory result
 
+    def test_gradle_failure_elements_are_not_necessarily_assertions(self):
+        for case, kind, expected in (
+            ("cancel", "org.junit.ComparisonFailure", 1),
+            ("cancel", "java.lang.NullPointerException", 3),
+            ("cancel", "java.lang.NoClassDefFoundError", 3),
+            ("initializationError", "java.lang.AssertionError", 3),
+            ("cancel", "", 3),
+        ):
+            with self.subTest(case=case, kind=kind):
+                report = self.suite(f'<testcase name="{case}"><failure type="{kind}"/></testcase>', failures=1)
+                self.assertEqual(expected, self.run_gate(1, report))
+
+    def test_contradictory_results_cannot_count_as_a_kill(self):
+        skipped = self.suite('<testcase name="a"/><testcase name="b"><skipped/>'
+                             '<failure type="java.lang.AssertionError"/></testcase>', tests=2, skipped=1, failures=1)
+        self.assertEqual(3, self.run_gate(1, skipped))
+        self.assertEqual(3, self.run_gate(1, self.suite(tests=0)))
+        self.assertEqual(2, self.run_gate(0, self.suite(tests=0)))
+
     def test_success_skip_and_invalid_reports_are_distinct(self):
-        self.assertEqual(0, self.run_gate(0, '<testsuite name="example.RealTest" tests="2"><testcase name="a"/><testcase name="b"/></testsuite>'))
-        self.assertEqual(2, self.run_gate(0, '<testsuite name="example.RealTest" tests="1" skipped="1"><testcase name="a"><skipped/></testcase></testsuite>'))
+        self.assertEqual(0, self.run_gate(0, self.suite('<testcase name="a"/><testcase name="b"/>', tests=2)))
+        self.assertEqual(2, self.run_gate(0, self.suite('<testcase name="a"><skipped/></testcase>', skipped=1)))
         self.assertEqual(3, self.run_gate(1, '<broken'))
 
     def test_wrong_identity_counts_and_execution_errors_are_not_kills(self):
+        case = '<testcase name="cancel"><failure type="java.lang.AssertionError"/></testcase>'
         for report in (
-            '<testsuite name="example.Other" tests="1"><testcase><failure/></testcase></testsuite>',
-            '<testsuite name="example.RealTest" tests="2"><testcase><failure/></testcase></testsuite>',
-            '<testsuite name="example.RealTest" tests="1"><testcase><error/></testcase></testsuite>',
-            '<testsuite name="example.RealTest" tests="1" failures="0"><testcase><failure/></testcase></testsuite>',
+            self.suite(case, name="example.Other", failures=1),
+            self.suite(case, tests=2, failures=1),
+            self.suite('<testcase name="cancel"><error/></testcase>', errors=1),
+            self.suite(case),
+            self.suite(case + '<testcase name="crash"><failure type="java.lang.LinkageError"/></testcase>',
+                       tests=2, failures=2),
         ):
-            self.assertEqual(3, self.run_gate(1, report))
+            with self.subTest(report=report):
+                self.assertEqual(3, self.run_gate(1, report))
 
 
 class VerifyChangedInputsTests(unittest.TestCase):
