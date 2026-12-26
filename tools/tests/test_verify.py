@@ -9,15 +9,10 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from tools import verify as _verify
 from tools.tests import temporary_env
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(_REPO_ROOT / "tools"))
-_VERIFY_PATH = _REPO_ROOT / "tools" / "verify.py"
-
-_spec_verify = importlib.util.spec_from_file_location("verify_local", _VERIFY_PATH)
-_verify = importlib.util.module_from_spec(_spec_verify)
-_spec_verify.loader.exec_module(_verify)
 
 
 class ManagedGradleTests(unittest.TestCase):
@@ -290,7 +285,7 @@ class VerifyChangedInputsTests(unittest.TestCase):
 class VerifyGitChangesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        import check_main_source_cleanliness
+        from tools import check_main_source_cleanliness
         cls.cleanliness = check_main_source_cleanliness
         spec = importlib.util.spec_from_file_location("invariants_git_test", _REPO_ROOT / "tools/check-invariants.py")
         cls.invariants = importlib.util.module_from_spec(spec)
@@ -400,23 +395,22 @@ class VerifyJvmTargetTests(unittest.TestCase):
             ):
                 return _verify.check_static_rules()
 
-    def test_build_uses_jdk27_and_aligned_java_kotlin26(self):
+    def test_build_uses_jdk27_and_aligned_java_kotlin27(self):
         self.assertEqual(0, self.check_config(_verify.read_build_gradle()))
 
-    def test_each_output_target_must_remain26(self):
+    def test_each_compiler_setting_must_remain27(self):
         build = _verify.read_build_gradle()
-        for setting in ("sourceCompatibility", "targetCompatibility", "jvmTarget"):
-            with self.subTest(setting=setting):
-                if setting == "jvmTarget":
-                    changed = build.replace("JvmTarget.JVM_26", "JvmTarget.JVM_21")
-                else:
-                    changed = build.replace(
-                        f"{setting} = JavaVersion.VERSION_26",
-                        f"{setting} = JavaVersion.VERSION_21",
-                    )
-                self.assertNotEqual(build, changed)
-                with self.assertRaises(SystemExit):
-                    self.check_config(changed)
+        for setting in (
+            "sourceCompatibility = JavaVersion.VERSION_27",
+            "targetCompatibility = JavaVersion.VERSION_27",
+            "jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_27)",
+        ):
+            for version in (21, 26):
+                with self.subTest(setting=setting, version=version):
+                    changed = build.replace(setting, f"// {setting}\n{setting.replace('27', str(version))}")
+                    self.assertNotEqual(build, changed)
+                    with self.assertRaises(SystemExit):
+                        self.check_config(changed)
 
     def test_build_jdk_is_independent_of_output_target(self):
         build = _verify.read_build_gradle()

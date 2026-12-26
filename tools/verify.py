@@ -26,11 +26,11 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import eol_check
-
 try:
+    from tools import eol_check
     from tools.git_changes import changed_paths
 except ModuleNotFoundError:
+    import eol_check
     from git_changes import changed_paths
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -91,7 +91,7 @@ def _summarize(output: str, tail_lines: int = 12, *, fold_diagnostics: bool = Fa
 def command_environment(source: dict[str, str] | None = None) -> dict[str, str]:
     """Use UTF-8 diagnostics and normalize legacy JAVA_HOME/bin for child tools."""
     env = dict(os.environ if source is None else source)
-    # Piped Python diagnostics must agree with Gradle/JDK's UTF-8 output on Windows.
+    # Piped Python diagnostics use UTF-8. Native JDK tools can use the Windows code page.
     env["PYTHONIOENCODING"] = "utf-8:backslashreplace"
     raw_home = env.get("JAVA_HOME", "").strip().strip('"')
     if not raw_home:
@@ -130,7 +130,8 @@ def check_java_runtime() -> int:
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,
-        text=True,
+        encoding="locale",
+        errors="backslashreplace",
     )
     output = (result.stdout or "") + (result.stderr or "")
     major = parse_java_major(output)
@@ -286,9 +287,9 @@ def check_static_rules() -> int:
     )
     require_in_text(build, r'minSdk\s*=\s*34', "minSdk 34")
     require_in_text(build, r'targetSdk\s*=\s*34', "targetSdk 34")
-    require_in_text(build, r'sourceCompatibility\s*=\s*JavaVersion\.VERSION_26', "Java source compatibility 26")
-    require_in_text(build, r'targetCompatibility\s*=\s*JavaVersion\.VERSION_26', "Java target compatibility 26")
-    require_in_text(build, r'jvmTarget\.set\(org\.jetbrains\.kotlin\.gradle\.dsl\.JvmTarget\.JVM_26\)', "Kotlin JVM target 26")
+    require_in_text(build, r'(?m)^\s*sourceCompatibility\s*=\s*JavaVersion\.VERSION_27\b', "Java source compatibility 27")
+    require_in_text(build, r'(?m)^\s*targetCompatibility\s*=\s*JavaVersion\.VERSION_27\b', "Java target compatibility 27")
+    require_in_text(build, r'(?m)^\s*jvmTarget\.set\(org\.jetbrains\.kotlin\.gradle\.dsl\.JvmTarget\.JVM_27\)', "Kotlin JVM target 27")
     require_in_text(build, r'languageVersion\s*=\s*JavaLanguageVersion\.of\(27\)', "Java toolchain 27")
 
     daemon_criteria = REPO_ROOT / "gradle" / "gradle-daemon-jvm.properties"
