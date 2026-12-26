@@ -1,81 +1,94 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.app.Application
-import android.content.ComponentName
-import android.os.Looper
 import android.provider.Settings
-import com.android.systemui.statusbar.policy.NetworkSpeedController
-import com.android.systemui.statusbar.phone.SystemBarAttributesListener
-import com.miui.systemui.functions.MiuiTopActivityObserver
+import com.android.systemui.statusbar.phone.CentralSurfacesImpl
 import io.github.libxposed.api.XposedInterface
-import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import java.lang.reflect.Executable
-import java.lang.reflect.Proxy
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
+import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
 import tv.withaibuild.customiuizer.MainModule
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class ForegroundMonitorInstallationTest {
-    @Test fun repeatedHostConstructionDoesNotInstallMoreHooksAndEventsKeepTheirValues() {
-        val previous = XposedHelpers.moduleInst
-        val config = Various.variousConfig
+    @Test fun onlyCurrentHostPublishesLatestFullscreenWhileRequested() {
+        val observers = PreferenceObserverRegistry.observers.toSet()
+        val app = RuntimeEnvironment.getApplication()
+        val key = "tv.withaibuild.customiuizer.r14.foreground.fullscreen"
+        val previousValue = Settings.Global.getString(app.contentResolver, key)
         val preferences = MainModule.mPrefs.getAll()
-        val installed = LinkedHashMap<Executable, XposedInterface.Hooker>()
         try {
             MainModule.mPrefs.replaceSnapshot(preferences + ("various_showcallui" to "1"))
-            XposedHelpers.moduleInst = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(XposedInterface::class.java)) { _, call, args ->
-                if (call.name != "hook") return@newProxyInstance null
-                val target = args!![0] as Executable
-                object : XposedInterface.HookBuilder {
-                    override fun setPriority(priority: Int): XposedInterface.HookBuilder = this
-                    override fun setExceptionMode(mode: XposedInterface.ExceptionMode): XposedInterface.HookBuilder = this
-                    override fun setId(id: String?): XposedInterface.HookBuilder = error("No new ID")
-                    override fun intercept(hooker: XposedInterface.Hooker): XposedInterface.HookHandle {
-                        assertNull("Every target must install once", installed.put(target, hooker))
-                        return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(XposedInterface.HookHandle::class.java)) { _, _, _ -> null } as XposedInterface.HookHandle
-                    }
+            withPackageHooks(javaClass.classLoader!!, install = {
+                assertEquals(FeatureInstallResult.INSTALLED, GlobalActions.setupForegroundMonitor(it))
+            }) { installed ->
+                val observer = (PreferenceObserverRegistry.observers - observers).single()
+                fun mode(value: Int) {
+                    MainModule.mPrefs.replaceSnapshot(mapOf("various_showcallui" to value.toString()))
+                    observer.onChange("various_showcallui")
                 }
-            } as XposedInterface
-            val param = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(PackageReadyParam::class.java)) { _, call, _ ->
-                when (call.name) { "getClassLoader" -> javaClass.classLoader; "getPackageName" -> "com.android.systemui"; else -> null }
-            } as PackageReadyParam
-            GlobalActions.setupForegroundMonitor(param)
-            assertEquals(3, installed.size)
-            val constructor = NetworkSpeedController::class.java.declaredConstructors.single()
-            val app = RuntimeEnvironment.getApplication()
-            repeat(5) {
-                installed.getValue(constructor).intercept(Chain(constructor, NetworkSpeedController(app), listOf(app)))
-                assertEquals(3, installed.size)
+                val start = CentralSurfacesImpl::class.java.getDeclaredMethod("start")
+                val changed = CentralSurfacesImpl.Listener::class.java.getDeclaredMethod(
+                    "onFullscreenStateChanged", Boolean::class.javaPrimitiveType)
+                val queue = ArrayDeque<Runnable>()
+                fun host() = CentralSurfacesImpl(app) { queue.addLast(it) }
+                fun invoke(target: Executable, owner: Any, vararg values: Any) {
+                    val chain = Chain(target, owner, values.toList())
+                    installed.getValue(target).intercept(chain)
+                    assertEquals(1, chain.calls)
+                }
+                fun read() = Settings.Global.getInt(app.contentResolver, key, -1)
+                val first = host()
+                first.mStatusBarStateController.mIsFullscreen = true
+                repeat(5) { invoke(start, first) }
+                assertEquals(setOf(start, changed), installed.keys)
+                assertEquals(1, queue.size)
+                queue.removeFirst().run()
+                assertEquals(1, read())
+
+                val current = host()
+                invoke(start, current)
+                invoke(changed, first.mStateListener, true)
+                invoke(changed, current.mStateListener, false)
+                queue.removeFirst().run()
+                assertEquals(0, read())
+                assertTrue(queue.isEmpty())
+
+                invoke(changed, current.mStateListener, true)
+                mode(0)
+                queue.removeFirst().run()
+                assertEquals(0, read())
+                mode(2)
+                invoke(changed, current.mStateListener, false)
+                mode(3)
+                invoke(changed, current.mStateListener, true)
+                assertTrue(queue.isEmpty())
+                mode(1)
+                queue.removeFirst().run()
+                assertEquals(1, read())
+
+                invoke(changed, current.mStateListener, false)
+                invoke(changed, current.mStateListener, true)
+                queue.removeLast().run()
+                queue.removeFirst().run()
+                assertEquals(1, read())
             }
-            val observer = MiuiTopActivityObserver().apply { mTopActivity = ComponentName("example.foreground", "example.foreground.Main") }
-            val update = observer.javaClass.getDeclaredMethod("updateTopActivity")
-            installed.getValue(update).intercept(Chain(update, observer))
-            assertEquals("example.foreground", Settings.Global.getString(app.contentResolver, "tv.withaibuild.customiuizer.r14.foreground.package"))
-            val attributes = SystemBarAttributesListener()
-            val changed = attributes.javaClass.getDeclaredMethod("onSystemBarAttributesChanged")
-            attributes.statusBarStateController.mIsFullscreen = true
-            installed.getValue(changed).intercept(Chain(changed, attributes))
-            attributes.statusBarStateController.mIsFullscreen = false
-            installed.getValue(changed).intercept(Chain(changed, attributes))
-            shadowOf(Looper.getMainLooper()).idle()
-            assertEquals(0, Settings.Global.getInt(app.contentResolver, "tv.withaibuild.customiuizer.r14.foreground.fullscreen", -1))
         } finally {
+            Settings.Global.putString(app.contentResolver, key, previousValue)
             MainModule.mPrefs.replaceSnapshot(preferences)
-            Various.variousConfig = config
-            XposedHelpers.moduleInst = previous
+            PreferenceObserverRegistry.observers.retainAll(observers)
         }
     }
 
     private class Chain(val target: Executable, val owner: Any, val arguments: List<Any?> = emptyList()) : XposedInterface.Chain {
-        private var calls = 0
+        var calls = 0
         override fun getExecutable() = target
         override fun getThisObject() = owner
         override fun getArgs() = arguments

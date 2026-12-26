@@ -3,12 +3,16 @@ package tv.withaibuild.customiuizer.mods
 import android.app.Activity
 import android.app.Application
 import io.github.libxposed.api.XposedInterface
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import java.lang.reflect.Executable
 import java.lang.reflect.InvocationTargetException
 import java.util.Calendar
@@ -16,6 +20,48 @@ import java.util.Calendar
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class PhonePolicyBoundaryTest {
+    private val preferences = MainModule.mPrefs.getAll()
+    private val config = Various.variousConfig
+
+    @Before fun enableAnswer() {
+        MainModule.mPrefs.replaceSnapshot(mapOf("various_answerinheadup" to true))
+        Various.installVariousSnapshot()
+    }
+
+    @After fun restore() {
+        MainModule.mPrefs.replaceSnapshot(preferences)
+        Various.variousConfig = config
+    }
+
+    @Test fun disabledAnswerDoesNotQueryOrRewriteEvenWithAnInstalledHook() {
+        var queries = 0
+        val answer = Various.answerCallInHeadUpHook { queries++; "example.app" }
+        MainModule.mPrefs.replaceSnapshot(emptyMap<String, Any>())
+        ModuleHelper.handlePreferenceChanged("pref_key_various_answerinheadup")
+        val chain = Chain()
+        assertSame(chain.result, answer.intercept(chain))
+        assertEquals(0, queries)
+        assertEquals(chain.args, chain.received)
+        assertEquals(1, chain.calls)
+    }
+
+    @Test fun disabledBrightnessIgnoresRetainedSliderUntilReenabled() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup()
+        try {
+            val hook = Various.inCallBrightnessHook(javaClass.classLoader!!)
+            val values = mapOf("various_calluibright_val" to 70, "various_calluibright_type" to "3")
+            for (active in listOf(true, false, true)) {
+                MainModule.mPrefs.replaceSnapshot(values + ("various_calluibright" to active))
+                ModuleHelper.handlePreferenceChanged("pref_key_various_calluibright")
+                activity.get().window.attributes = activity.get().window.attributes.apply { screenBrightness = .25f }
+                val chain = Chain(owner = activity.get())
+                hook.intercept(chain)
+                assertEquals(if (active) .7f else .25f, activity.get().window.attributes.screenBrightness, .001f)
+                assertEquals(1, chain.calls)
+            }
+        } finally { activity.pause().stop().destroy() }
+    }
+
     @Test fun optionalForegroundFailureStillAnswersWithOriginalArgumentsOnce() {
         val chain = Chain()
         assertSame(chain.result, Various.answerCallInHeadUpHook { throw IllegalStateException("foreground unavailable") }.intercept(chain))
@@ -36,8 +82,12 @@ class PhonePolicyBoundaryTest {
         assertEquals(0, chain.calls)
     }
     @Test fun desktopAnswerRetainsNativePresentation() {
-        val chain = Chain(); Various.answerCallInHeadUpHook { "com.miui.home" }.intercept(chain)
-        assertEquals(1, chain.calls); assertEquals(chain.args, chain.received)
+        for (launcher in listOf("com.miui.home", "com.mi.android.globallauncher")) {
+            val chain = Chain()
+            Various.answerCallInHeadUpHook { launcher }.intercept(chain)
+            assertEquals(1, chain.calls)
+            assertEquals(chain.args, chain.received)
+        }
     }
     @Test fun existingNonUiAnswerNeverQueriesForeground() {
         val chain = Chain(showUi = false); Various.answerCallInHeadUpHook { error("unnecessary query") }.intercept(chain)

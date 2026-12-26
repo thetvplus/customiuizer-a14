@@ -68,23 +68,20 @@ internal abstract class BaseSystemUiFeature(
     }
 }
 
-internal class ForegroundMonitorFeature(
-    lpparam: PackageReadyParam,
-    mPrefs: PrefMap
-) : BaseSystemUiFeature(
-    lpparam,
-    mPrefs,
-    ForegroundMonitorFeatureId,
-    "Foreground Monitor",
-    "various_showcallui"
-) {
+internal class ForegroundMonitorFeature(private val lpparam: PackageReadyParam) : FeatureDefinition {
+    override val id = ForegroundMonitorFeatureId
+    override val name = "Foreground Monitor"
+    override val preferenceKey = "various_showcallui"
+    override val target = FeatureTarget.SYSTEM_UI
+    override val phase = InstallPhase.PACKAGE_READY
+
     companion object {
         @JvmStatic
         fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("various_showcallui", 0) > 0
     }
 
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = GlobalActions.setupForegroundMonitor(lpparam)
+    override fun isEnabled(prefs: PrefMap) = evaluateEnabled(prefs)
+    override fun install() = GlobalActions.setupForegroundMonitor(lpparam)
 }
 
 internal class TempHideOverlaySystemUiFeature(
@@ -2231,7 +2228,7 @@ object SystemUiFeatures {
             target = FeatureTarget.SYSTEM_UI,
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> ForegroundMonitorFeature.evaluateEnabled(prefs) },
-            factory = { ForegroundMonitorFeature(lpparam, mPrefs) },
+            factory = { ForegroundMonitorFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = TempHideOverlaySystemUiFeatureId,

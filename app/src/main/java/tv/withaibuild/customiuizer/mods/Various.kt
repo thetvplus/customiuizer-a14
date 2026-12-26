@@ -42,7 +42,6 @@ import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
 import miui.os.Build
-import miui.process.ForegroundInfo
 import miui.process.ProcessManager
 import org.luckypray.dexkit.query.FindMethod
 import org.luckypray.dexkit.query.matchers.MethodMatcher
@@ -71,10 +70,12 @@ import java.util.HashMap
 import tv.withaibuild.customiuizer.utils.HookUtils
 
 object Various {
+    internal const val CALL_FULLSCREEN = Helpers.modulePkg + ".foreground.fullscreen"
 
     internal data class VariousSnapshot(
         val alarmCompatApps: Set<String> = emptySet(),
         val showCallUi: Int = 0,
+        val answerInHeadUp: Boolean = false,
         val callUiBrightType: Int = 0,
         val callUiBrightNight: Boolean = false,
         val callUiBrightNightStartHour: Int = 0,
@@ -94,6 +95,8 @@ object Various {
     private val VARIOUS_PREF_KEYS = setOf(
         "various_alarmcompat_apps",
         "various_showcallui",
+        "various_answerinheadup",
+        "various_calluibright",
         "various_calluibright_type",
         "various_calluibright_night",
         "various_calluibright_night_start_hour",
@@ -111,13 +114,14 @@ object Various {
         variousConfig = VariousSnapshot(
             alarmCompatApps = HashSet(prefs.getStringSet("various_alarmcompat_apps")),
             showCallUi = prefs.getStringAsInt("various_showcallui", 0),
-            callUiBrightType = prefs.getStringAsInt("various_calluibright_type", 0),
+            answerInHeadUp = prefs.getBoolean("various_answerinheadup"),
+            callUiBrightType = prefs.getStringAsInt("various_calluibright_type", 1),
             callUiBrightNight = prefs.getBoolean(nightKey),
             callUiBrightNightStartHour = prefs.getInt(nightKey + "_start_hour", 0),
             callUiBrightNightStartMinute = prefs.getInt(nightKey + "_start_minute", 0),
             callUiBrightNightEndHour = prefs.getInt(nightKey + "_end_hour", 0),
             callUiBrightNightEndMinute = prefs.getInt(nightKey + "_end_minute", 0),
-            callUiBrightVal = prefs.getInt("various_calluibright_val", 0),
+            callUiBrightVal = if (prefs.getBoolean("various_calluibright")) prefs.getInt("various_calluibright_val", 0) else 0,
             gboardPaddingPort = prefs.getInt("various_gboardpadding_port", 0),
             gboardPaddingLand = prefs.getInt("various_gboardpadding_land", 0),
         )
@@ -1105,21 +1109,26 @@ object Various {
 
     @JvmStatic
     fun AnswerCallInHeadUpHook(lpparam: PackageReadyParam) {
+        installVariousSnapshot()
         ModuleHelper.findAndHookMethod("com.android.incallui.InCallPresenter", lpparam.classLoader, "answerIncomingCall", Context::class.java, String::class.java, Int::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, answerCallInHeadUpHook())
     }
 
+    private fun currentForegroundPackage() = ProcessManager.getForegroundInfo()?.mForegroundPackageName
+
+    private fun isLauncher(pkg: String?) = pkg == "com.miui.home" || pkg == "com.mi.android.globallauncher"
+
     internal fun answerCallInHeadUpHook(
-        foregroundPackage: () -> String? = { ProcessManager.getForegroundInfo()?.mForegroundPackageName },
+        foregroundPackage: () -> String? = ::currentForegroundPackage,
     ) = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
-            if (chain.getArg(3) != true) return chain.proceed()
+            if (!variousConfig.answerInHeadUp || chain.getArg(3) != true) return chain.proceed()
             val topPackage = try {
                 foregroundPackage()
             } catch (t: Throwable) {
                 XposedHelpers.log(t)
                 return chain.proceed()
             }
-            if (topPackage == null || topPackage == "com.miui.home") return chain.proceed()
+            if (topPackage.isNullOrEmpty() || isLauncher(topPackage)) return chain.proceed()
             val args = try {
                 XposedHelpers.getArgsArray(chain)
             } catch (t: Throwable) {
@@ -1134,27 +1143,24 @@ object Various {
     @JvmStatic
     fun ShowCallUIHook(lpparam: PackageReadyParam) {
         installVariousSnapshot()
-        ModuleHelper.hookAllMethods("com.android.incallui.InCallPresenter", lpparam.classLoader, "startUi", showCallUiHook())
+        ModuleHelper.findAndHookMethod("com.android.incallui.InCallPresenter", lpparam.classLoader, "startUi",
+            "com.android.incallui.InCallPresenter\$InCallState", showCallUiHook())
     }
 
-    internal fun showCallUiHook() = object : MethodHook() {
+    internal fun showCallUiHook(
+        foregroundPackage: () -> String? = ::currentForegroundPackage,
+    ) = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
             val result = chain.proceed()
+            val mode = variousConfig.showCallUi
+            if (result != true || mode !in 1..3) return result
             try {
+                if (chain.getArg(0).toString() != "INCOMING") return result
                 val thisObject = chain.thisObject
-
-                if (!(result as Boolean) || chain.getArg(0).toString() != "INCOMING") { return result }
-                val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
-                if (variousConfig.showCallUi == 3) {
-                    val topPackage = Settings.Global.getString(mContext.contentResolver, Helpers.modulePkg + ".foreground.package")
-                    if (topPackage != null && topPackage != "com.miui.home") {
-                        return result
-                    }
-                }
-
-                if (variousConfig.showCallUi == 1) {
-                    val fullScreen = Settings.Global.getInt(mContext.contentResolver, Helpers.modulePkg + ".foreground.fullscreen", 0)
-                    if (fullScreen == 1) { return result }
+                if (mode == 3 && !isLauncher(foregroundPackage())) return result
+                if (mode == 1) {
+                    val context = XposedHelpers.getObjectField(thisObject, "mContext") as Context
+                    if (Settings.Global.getInt(context.contentResolver, CALL_FULLSCREEN, 0) == 1) return result
                 }
 
                 XposedHelpers.callMethod(thisObject, "showInCall", false, false)
@@ -1180,12 +1186,10 @@ object Various {
     ) = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
             val result = chain.proceed()
+            val cfg = variousConfig
+            if (cfg.callUiBrightVal !in 1..100 || cfg.callUiBrightType !in 1..3) return result
             try {
-                val thisObject = chain.thisObject
-
-                val act = thisObject as Activity
-
-                val cfg = variousConfig
+                val act = chain.thisObject as Activity
                 val opt = cfg.callUiBrightType
                 if (opt == 1 || opt == 2) {
                     val presenter = XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.android.incallui.InCallPresenter", classLoader), "getInstance")
@@ -1211,11 +1215,13 @@ object Various {
                     if (isNight) return result
                 }
 
-                val params = act.window.attributes
-                val brightness = cfg.callUiBrightVal
-                if (brightness == 0) { return result }
-                params.screenBrightness = brightness / 100f
-                act.window.setAttributes(params)
+                val window = act.window
+                val params = window.attributes
+                val brightness = cfg.callUiBrightVal / 100f
+                if (params.screenBrightness != brightness) {
+                    params.screenBrightness = brightness
+                    window.attributes = params
+                }
 
             } catch (t: Throwable) {
                 XposedHelpers.log(t)
