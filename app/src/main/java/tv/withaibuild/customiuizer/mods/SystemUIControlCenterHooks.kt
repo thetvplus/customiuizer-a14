@@ -108,13 +108,6 @@ object SystemUIControlCenterHooks {
         return style
     }
 
-    @JvmStatic
-    fun AddCustomTileHook(lpparam: PackageReadyParam) {
-        SystemUIMonitorAndTileHooks.AddCustomTileHook(lpparam)
-    }
-
-
-
     /**
      * Extract the miui.systemui.plugin ClassLoader from a PluginFactory instance.
      * Tolerates field-name changes by falling back to type-based reflection.

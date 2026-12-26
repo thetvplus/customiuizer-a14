@@ -112,6 +112,13 @@ class CatalogTest(unittest.TestCase):
     def rows(self):
         return c.select_files(self.db, component="systemui")
 
+    def test_india_region_comes_from_build_not_directory_or_cached_identity(self):
+        c.update(self.db, self.root)
+        prop = self.root / "fuxi-cn/system/system/build.prop"
+        prop.write_text(prop.read_text().replace("UMCCNXM", "UMBINXM"))
+        self.assertEqual(c.update(self.db, self.root)["hashed"], 0)
+        self.assertEqual(self.db.execute("SELECT region FROM roms WHERE id='fuxi-cn'").fetchone()[0], "IN")
+
     def test_incremental_inventory_deduplicates_without_parsing_dex(self):
         other = self.rom("fuxi-tw") / "product/MiuiSystemUI.apk"
         other.parent.mkdir(parents=True)

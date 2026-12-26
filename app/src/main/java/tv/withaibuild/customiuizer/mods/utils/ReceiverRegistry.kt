@@ -519,18 +519,24 @@ object ReceiverRegistry {
         releaseModuleRegistration(key, previous)
     }
 
+    /** The owner holds the live registration. Only failed cleanups share a bounded retry queue. */
+    internal fun releaseOwnedRegistration(key: String, cleanup: Runnable) {
+        retryStaleModuleRegistrations(key)
+        if (!runModuleCleanup(cleanup)) recordStaleModuleRegistration(key, ModuleRegistration(cleanup))
+    }
+
     private fun releaseModuleRegistration(key: String, reg: ModuleRegistration) {
         reg.state.set(RegistrationState.PENDING_UNREGISTER)
-        if (runModuleCleanup(reg)) {
+        if (runModuleCleanup(reg.cleanup)) {
             reg.state.set(RegistrationState.RELEASED)
         } else {
             recordStaleModuleRegistration(key, reg)
         }
     }
 
-    private fun runModuleCleanup(reg: ModuleRegistration): Boolean {
+    private fun runModuleCleanup(cleanup: Runnable): Boolean {
         return try {
-            reg.cleanup.run()
+            cleanup.run()
             true
         } catch (t: Throwable) {
             FatalErrors.unwrapAndRethrowIfFatal(t)
@@ -551,7 +557,7 @@ object ReceiverRegistry {
         }
         val oldest = evicted
         if (oldest != null) {
-            val released = runModuleCleanup(oldest)
+            val released = runModuleCleanup(oldest.cleanup)
             oldest.state.set(RegistrationState.RELEASED)
             if (!released) {
                 HookDiagnostics.record(
@@ -572,11 +578,7 @@ object ReceiverRegistry {
         val queue = staleModuleRegistrations.remove(key) ?: return
         for (reg in queue) {
             if (reg.state.get() == RegistrationState.RELEASED) continue
-            if (runModuleCleanup(reg)) {
-                reg.state.set(RegistrationState.RELEASED)
-            } else {
-                recordStaleModuleRegistration(key, reg)
-            }
+            releaseModuleRegistration(key, reg)
         }
     }
 

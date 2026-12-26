@@ -287,7 +287,8 @@ def rom_properties(rom):
     fingerprint = props.get(fingerprint_key)
     version = props.get("ro.build.version.incremental")
     region = next((r for suffix, r in (("CNXM", "CN"), ("TWXM", "TW"), ("IDXM", "ID"),
-                                      ("MIXM", "Global"), ("EUXM", "EEA")) if (version or "").endswith(suffix)), None)
+                                      ("INXM", "IN"), ("MIXM", "Global"), ("EUXM", "EEA"))
+                   if (version or "").endswith(suffix)), None)
     device = props.get("ro.product.odm.device") or props.get("ro.product.vendor.device")
     return (version, fingerprint, device, region, props.get("ro.build.version.sdk")), dict(
         fingerprint_key=fingerprint_key, fingerprint_file=origins.get(fingerprint_key),

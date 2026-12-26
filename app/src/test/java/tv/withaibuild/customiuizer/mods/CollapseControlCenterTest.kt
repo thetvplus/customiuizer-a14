@@ -24,7 +24,7 @@ import java.lang.reflect.Proxy
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[34],application=Application::class)
 class CollapseControlCenterTest {
-    @Test fun queuedStateUpdatesDoNotLeaveAHeaderLeaseForLaterNativeMessages() = withHooks { hooks ->
+    @Test fun queuedStateUpdatesDoNotLeaveAHeaderLeaseForLaterNativeMessages() = withTileHooks { hooks ->
         val tile=QSTileImpl()
         val handler=Handler(Looper.getMainLooper())
         invoke(hooks,"click",tile,arrayOfNulls<Any>(1)) {
@@ -38,7 +38,7 @@ class CollapseControlCenterTest {
         assertEquals(1,tile.headerMessages)
         assertEquals(2,tile.accessibilityCallbacks)
     }
-    @Test fun nativeClickStillRunsButItsLateHeaderMessageCannotSurviveAutoCollapse() = withHooks { hooks ->
+    @Test fun nativeClickStillRunsButItsLateHeaderMessageCannotSurviveAutoCollapse() = withTileHooks { hooks ->
         val tile=QSTileImpl()
         invoke(hooks,"click",tile,arrayOfNulls<Any>(1)) { tile.click(null) }
         assertEquals(1,tile.nativeClicks)
@@ -52,7 +52,7 @@ class CollapseControlCenterTest {
         assertEquals(1,tile.getState().state)
     }
 
-    @Test fun unavailableAndEditTilesKeepTheNativePanelAndMessages() = withHooks { hooks ->
+    @Test fun unavailableAndEditTilesKeepTheNativePanelAndMessages() = withTileHooks { hooks ->
         for(tile in listOf(QSTileImpl(state=0),QSTileImpl(spec="edit"))) {
             invoke(hooks,"click",tile,arrayOfNulls<Any>(1)) { tile.click(null) }
             invoke(hooks,"showStateMessage",tile,arrayOf("Native hint")) { tile.showStateMessage("Native hint") }
@@ -62,7 +62,7 @@ class CollapseControlCenterTest {
         }
     }
 
-    @Test fun failedNativeClickDoesNotCloseThePanel() = withHooks { hooks ->
+    @Test fun failedNativeClickDoesNotCloseThePanel() = withTileHooks { hooks ->
         val tile=QSTileImpl()
         val error=IllegalStateException("native click failed")
         assertSame(error,assertThrows(IllegalStateException::class.java) {
@@ -71,7 +71,7 @@ class CollapseControlCenterTest {
         assertEquals(0,tile.mHost.collapses)
     }
 
-    @Test fun failedCollapseOrStateReadPreservesNativeFeedback() = withHooks { hooks ->
+    @Test fun failedCollapseOrStateReadPreservesNativeFeedback() = withTileHooks { hooks ->
         for(failState in listOf(false,true)) {
             val tile=QSTileImpl()
             if(failState) tile.stateFailure=IllegalStateException("state read")
@@ -84,7 +84,7 @@ class CollapseControlCenterTest {
         }
     }
 
-    @Test fun reentrantNewClickAndDestroyedTilesKeepNativeOneShotOwnership() = withHooks { hooks ->
+    @Test fun reentrantNewClickAndDestroyedTilesKeepNativeOneShotOwnership() = withTileHooks { hooks ->
         val tile=QSTileImpl()
         tile.mHost.collapsing={ tile.click(null) }
         invoke(hooks,"click",tile,arrayOfNulls<Any>(1)) { tile.click(null) }
@@ -99,7 +99,7 @@ class CollapseControlCenterTest {
     @Test fun toggleFeedbackRequiresASuccessfulTapAndASettledStateChange() {
         MainModule.mPrefs.put(QsToggleToast.PREF_KEY, true)
         try {
-            withHooks(install = { assertTrue(QsToggleToast.install(it).isActive) }) { hooks ->
+            withTileHooks(install = { assertTrue(QsToggleToast.install(it).isActive) }) { hooks ->
                 val tile = QSTileImpl(state = 1)
                 fun click(action: () -> Unit) = invoke(hooks, "click", tile, arrayOfNulls<Any>(1), action)
                 fun refresh(on: Boolean) {
@@ -151,29 +151,31 @@ class CollapseControlCenterTest {
         val hook=hooks[method]
         if(hook==null) original() else hook.intercept(chain)
     }
-    private fun withHooks(install: (PackageReadyParam) -> Unit = SystemUIControlCenterHooks::CollapseCCAfterClickHook,
-        block: (Map<Executable,XposedInterface.Hooker>)->Unit) {
-        val previous=XposedHelpers.moduleInst
-        val installed=LinkedHashMap<Executable,XposedInterface.Hooker>()
-        try {
-            XposedHelpers.moduleInst=Proxy.newProxyInstance(javaClass.classLoader,arrayOf(XposedInterface::class.java)) { _,call,args ->
-                if(call.name!="hook") return@newProxyInstance null
-                val target=args!![0] as Executable
-                object: XposedInterface.HookBuilder {
-                    override fun setPriority(priority: Int): XposedInterface.HookBuilder=this
-                    override fun setExceptionMode(mode: XposedInterface.ExceptionMode): XposedInterface.HookBuilder=this
-                    override fun setId(id: String?): XposedInterface.HookBuilder=error("No new ID")
-                    override fun intercept(hooker: XposedInterface.Hooker): XposedInterface.HookHandle {
-                        assertNull(installed.put(target,hooker))
-                        return Proxy.newProxyInstance(javaClass.classLoader,arrayOf(XposedInterface.HookHandle::class.java)) { _,_,_ -> null } as XposedInterface.HookHandle
-                    }
+}
+
+internal fun withTileHooks(loader: ClassLoader = CollapseControlCenterTest::class.java.classLoader!!,
+    install: (PackageReadyParam) -> Unit = SystemUIControlCenterHooks::CollapseCCAfterClickHook,
+    block: (Map<Executable,XposedInterface.Hooker>)->Unit) {
+    val previous=XposedHelpers.moduleInst
+    val installed=LinkedHashMap<Executable,XposedInterface.Hooker>()
+    try {
+        XposedHelpers.moduleInst=Proxy.newProxyInstance(loader,arrayOf(XposedInterface::class.java)) { _,call,args ->
+            if(call.name!="hook") return@newProxyInstance null
+            val target=args!![0] as Executable
+            object: XposedInterface.HookBuilder {
+                override fun setPriority(priority: Int): XposedInterface.HookBuilder=this
+                override fun setExceptionMode(mode: XposedInterface.ExceptionMode): XposedInterface.HookBuilder=this
+                override fun setId(id: String?): XposedInterface.HookBuilder=error("No new ID")
+                override fun intercept(hooker: XposedInterface.Hooker): XposedInterface.HookHandle {
+                    assertNull(installed.put(target,hooker))
+                    return Proxy.newProxyInstance(loader,arrayOf(XposedInterface.HookHandle::class.java)) { _,_,_ -> null } as XposedInterface.HookHandle
                 }
-            } as XposedInterface
-            val param=Proxy.newProxyInstance(javaClass.classLoader,arrayOf(PackageReadyParam::class.java)) { _,call,_ ->
-                if(call.name=="getClassLoader") javaClass.classLoader else null
-            } as PackageReadyParam
-            install(param)
-            block(installed)
-        } finally { XposedHelpers.moduleInst=previous }
-    }
+            }
+        } as XposedInterface
+        val param=Proxy.newProxyInstance(loader,arrayOf(PackageReadyParam::class.java)) { _,call,_ ->
+            if(call.name=="getClassLoader") loader else null
+        } as PackageReadyParam
+        install(param)
+        block(installed)
+    } finally { XposedHelpers.moduleInst=previous }
 }

@@ -20,6 +20,7 @@ import tv.withaibuild.customiuizer.mods.SystemStatusBarIconHooks
 import tv.withaibuild.customiuizer.mods.SystemUI
 import tv.withaibuild.customiuizer.mods.SystemUIControlCenterHooks
 import tv.withaibuild.customiuizer.mods.SystemUILockScreenHooks
+import tv.withaibuild.customiuizer.mods.SystemUIMonitorAndTileHooks
 import tv.withaibuild.customiuizer.mods.SystemUINotificationHooks
 import tv.withaibuild.customiuizer.mods.SystemUIScreenshotHooks
 import tv.withaibuild.customiuizer.mods.StatusBarContentGeometryHooks
@@ -105,23 +106,20 @@ internal class TempHideOverlaySystemUiFeature(
     override fun installHook() = SystemUIScreenshotHooks.TempHideOverlaySystemUIHook(lpparam)
 }
 
-internal class AddCustomTileFeature(
-    lpparam: PackageReadyParam,
-    mPrefs: PrefMap
-) : BaseSystemUiFeature(
-    lpparam,
-    mPrefs,
-    AddCustomTileFeatureId,
-    "Add Custom Tile",
-    "system_fivegtile"
-) {
+internal class AddCustomTileFeature(private val lpparam: PackageReadyParam, private val prefs: PrefMap) : FeatureDefinition {
+    override val id = AddCustomTileFeatureId
+    override val name = "Add Custom Tile"
+    override val preferenceKey = "system_fivegtile"
+    override val target = FeatureTarget.SYSTEM_UI
+    override val phase = InstallPhase.PACKAGE_READY
+
     companion object {
         @JvmStatic
         fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("system_fivegtile") || prefs.getBoolean("system_cc_fpstile") || prefs.getBoolean("system_cc_floatingtimetile")
     }
 
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemUIControlCenterHooks.AddCustomTileHook(lpparam)
+    override fun isEnabled(prefs: PrefMap) = evaluateEnabled(prefs)
+    override fun install() = SystemUIMonitorAndTileHooks.installCustomTiles(lpparam, prefs)
 }
 
 internal class HideStatusBarWhenCaptureFeature(
