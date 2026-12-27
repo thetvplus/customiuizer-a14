@@ -1430,7 +1430,8 @@ class FormalTargetAndNotesTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"duplicate"):
                 release.public_release_notes_section(text.replace("### Engineering notes","- Core change 0.\n\n### Engineering notes"),"r14.25.5",254,"CHANGELOG_EN.md")
 
-    def test_signed_candidate_also_requires_exact_current_main_ci(self):
+    @patch.object(release, "source_version", return_value=("r2612.1", 700))
+    def test_signed_candidate_also_requires_exact_current_main_ci(self, _source):
         with temporary_env(**ENV), patch.object(release,"dispatch_options",return_value=("actions-only",False)), \
              patch.object(release,"environment_policy"), patch.object(release,"require_main_ci",side_effect=ValueError("missing exact CI")) as ci:
             for operation in (release.release_plan,release.signing_preflight):

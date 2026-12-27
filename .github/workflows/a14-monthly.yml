@@ -39,6 +39,9 @@ jobs:
   history:
     if: github.repository == 'thetvplus/customiuizer-a14' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.operation == 'finalize' || inputs.operation == 'rollback')
     environment: release-monthly
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -49,7 +52,8 @@ jobs:
           persist-credentials: false
       - run: python tools/monthly_release.py
         env:
-          GH_TOKEN: ${{ secrets.A14_MONTHLY_TOKEN }}
+          GH_TOKEN: ${{ secrets.A14_MONTHLY_TOKEN || github.token }}
+          A14_MONTHLY_SSH: ${{ secrets.A14_MONTHLY_SSH }}
 
   cleanup:
     if: github.repository == 'thetvplus/customiuizer-a14' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'cleanup'

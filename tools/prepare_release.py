@@ -129,7 +129,7 @@ def plan(root: Path, version: str, code: int, release_date: date, *,
             history = history[releases[1].start():]
         section = (f"## {heading}\n\n## {tag} — {release_date.isoformat()}\n\n"
                    f"versionCode {code}{'。' if chinese else '.'} {intro}\n\n{body}\n\n")
-        changes[path] = text[:match.start()] + section + history
+        changes[path] = text[:match.start()] + (section + history if history else section.rstrip() + "\n")
     if closing:
         paths = [root / filename for filename, _ in CURRENT_CHANGELOGS]
         monthly_notes.validate_history(version, [p.read_text(encoding="utf-8") for p in paths], [changes[p] for p in paths])

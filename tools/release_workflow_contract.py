@@ -45,14 +45,15 @@ def check(workflow: dict, filename: str) -> tuple[list[str], str]:
         roles = {
             "preview": ("inputs.operation == 'preview'", None, {"GH_TOKEN": token}),
             "history": ("(inputs.operation == 'finalize' || inputs.operation == 'rollback')", "release-monthly",
-                        {"GH_TOKEN": "${{ secrets.A14_MONTHLY_TOKEN }}"}),
+                        {"GH_TOKEN": "${{ secrets.A14_MONTHLY_TOKEN || github.token }}",
+                         "A14_MONTHLY_SSH": "${{ secrets.A14_MONTHLY_SSH }}"}),
             "cleanup": ("inputs.operation == 'cleanup'", "release-publishing",
                         {"GH_TOKEN": token, "A14_XPOSED_RELEASE_TOKEN": "${{ secrets.A14_XPOSED_RELEASE_TOKEN }}"}),
         }
         need(set(workflow["jobs"]) == set(roles) and "env" not in workflow, "unexpected monthly job or environment")
         for role, (condition, environment, env) in roles.items():
             job = workflow["jobs"].get(role, {})
-            permissions = dict(read, contents="write") if role == "cleanup" else read
+            permissions = {"cleanup": dict(read, contents="write"), "history": dict(read, actions="write")}.get(role, read)
             need(job.get("if") == guard + condition and job.get("environment") == environment
                  and job.get("permissions", read) == permissions and "env" not in job
                  and job.get("runs-on") == "ubuntu-24.04", "monthly job authorization changed")

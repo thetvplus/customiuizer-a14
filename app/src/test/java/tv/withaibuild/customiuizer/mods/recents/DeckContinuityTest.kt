@@ -99,25 +99,34 @@ class DeckContinuityTest : DeckOwnerTestBase() {
         f.owner.tasksChanged(null);assertFalse(f.owner.allowed)
         assertStacked()
     }
+    private fun rejectsTransform(transform: Any): Boolean {
+        var rejected=false
+        val frame=DeckFrame.current(transform) { rejected=true }
+        if(rejected) assertNull(frame)
+        return rejected
+    }
+
     @Test fun boundsArrivingBeforeRotationCannotReviveAnOldFrameOrWindow() {
         val f=fixture()
         val owner=f.owner
         val algorithm=f.algorithm
         val scope=f.owner.current
         val old=Transform()
+        assertFalse("Unmanaged transforms stay native",rejectsTransform(old))
         assertTrue(scope.write(0,0f,old))
+        assertSame(owner,DeckFrame.current(old)?.owner)
         val receipt=IosRecentsDeckHooks.WindowReceipt(owner,owner.transition)
         algorithm.mWindowRect.set(0,0,1080,2400)
         owner.refreshGeometry()
         assertFalse(owner.allowed)
         assertFalse(scope.contentAt(0,0f,RectF()))
         assertEquals(0L,owner.transition)
-        assertTrue(DeckFrame.isRetired(old))
+        assertTrue(rejectsTransform(old))
         // A cancelled rotation may return to the same dimensions and rotation.
         algorithm.mWindowRect.set(0,0,2400,1080)
         owner.refreshGeometry()
         assertFalse(receipt.matches(owner))
-        assertTrue(DeckFrame.isRetired(old))
+        assertTrue(rejectsTransform(old))
     }
     @Test fun gestureOwnsOnlyItsFirstPreparedViewportInEitherDirection() {
         val f=fixture()
@@ -712,12 +721,12 @@ class DeckContinuityTest : DeckOwnerTestBase() {
         repeat(8) {
             setField(f.owner,"geometryGeneration",f.owner.geometryGeneration+1)
             assertFalse("Native copy must not revalidate a retired orientation",old.copyTo(target))
-            assertTrue("Reject the stale native rectangle as well as its Deck scale",DeckFrame.isRetired(target))
+            assertTrue("Reject the stale native rectangle as well as its Deck scale",rejectsTransform(target))
             val next=Transform()
             DeckFrame.copy(target,next)
-            assertTrue("A second native copy must retain rejection",DeckFrame.isRetired(next))
+            assertTrue("A second native copy must retain rejection",rejectsTransform(next))
             f.owner.putFrame(next,2,.7f,true,.3f,1f)
-            assertFalse("Freshly computed current geometry can take over",DeckFrame.isRetired(next))
+            assertFalse("Freshly computed current geometry can take over",rejectsTransform(next))
         }
     }
     @Test fun windowFramesCannotCrossTicketsOwnersOrRepeatedOrientationChanges() {

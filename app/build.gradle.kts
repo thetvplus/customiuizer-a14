@@ -64,8 +64,8 @@ if (officialRelease) {
     }
 }
 
-val lastVersion = 709
-val lastVersionName = "r2612.10"
+val lastVersion = 710
+val lastVersionName = "r2612"
 
 val releaseSourceCommit = providers.exec {
     workingDir(rootDir)

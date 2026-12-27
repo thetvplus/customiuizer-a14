@@ -64,8 +64,6 @@ internal object IosRecentsDeckHooks {
             latest.get().get()?.gestureChanged()
         }
         fun owner(value: Any?)=value?.let { XposedHelpers.getAdditionalInstanceField(it,DeckOwner.OWNER) as? DeckOwner }
-        fun frame(value: Any?)=value?.let { XposedHelpers.getAdditionalInstanceField(it,DeckOwner.FRAME) as? DeckFrame }
-            ?.takeIf { !it.owner.closed && it.generation==it.owner.geometryGeneration }
         fun bind(view: ViewGroup,refreshExisting: Boolean=false) {
             val active=owner(view)
             if(active!=null) {
@@ -162,21 +160,19 @@ internal object IosRecentsDeckHooks {
         }
         around(api.apply,always=true,
             before=before@ {
-                if(DeckFrame.isRetired(it.getThisObject()!!)) { it.returnAndSkip(null); return@before }
-                val frame=frame(it.getThisObject()) ?: return@before
-                frame.owner.card(it.getArg(0) as View,frame) ?: return@before
+                val frame=DeckFrame.current(it.getThisObject()) { it.returnAndSkip(null) } ?: return@before
+                frame.owner.card(it.getArg(0) as? View ?: return@before,frame) ?: return@before
                 // Native ObjectAnimator Z would keep overwriting the owned order
                 // after applyToTaskView returns. LTRB/timing/business remain native.
                 if(it.getArg(3)==true) it.getArgs()[3]=false
             },
             after=afterAlways@ {
                 if(it.getThrowable()!=null) {
-                    val view=it.getArg(0) as View
-                    card(view)?.owner?.remove(view)
+                    card(it.getArg(0))?.let { failed -> failed.owner.remove(failed.view) }
                     return@afterAlways
                 }
-                val frame=frame(it.getThisObject()) ?: return@afterAlways
-                val view=it.getArg(0) as View
+                val frame=DeckFrame.current(it.getThisObject()) ?: return@afterAlways
+                val view=it.getArg(0) as? View ?: return@afterAlways
                 val card=frame.owner.card(view,frame) ?: return@afterAlways
                 card.depth.apply()
                 card.animation?.cancel(); card.animation=null
@@ -237,7 +233,7 @@ internal object IosRecentsDeckHooks {
             }
         }
         after(api.navVisible) {
-            for(value in it.getArg(0) as List<*>) frame(value)?.let { f ->
+            for(value in it.getArg(0) as List<*>) DeckFrame.current(value)?.let { f ->
                 if(f.owner.allowed) api.visible.setBoolean(value,f.visible || f.owner.transition!=0L && api.visible.getBoolean(value))
             }
         }

@@ -4,6 +4,7 @@ from contextlib import chdir, ExitStack
 from copy import deepcopy
 from datetime import date
 import json
+import shlex
 from pathlib import Path
 import subprocess
 import tempfile
@@ -61,12 +62,26 @@ class MonthlyTest(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "exactly one"):
                             release.check_new_release("r2701.1", 711, candidate)
 
+    def test_deploy_identity_is_scoped_to_history_and_removed_even_on_failure(self):
+        with tempfile.TemporaryDirectory() as runner, temporary_env(RUNNER_TEMP=runner):
+            def reject(remote, *args, ssh):
+                self.assertEqual(f"git@github.com:{release.REPO}.git", remote)
+                argv = shlex.split(ssh)
+                self.assertIn("-oStrictHostKeyChecking=yes", argv)
+                self.assertNotIn("fixture-data", ssh)
+                self.assertEqual("fixture-data\n", Path(argv[argv.index("-i")+1]).read_text())
+                raise RuntimeError("rejected")
+            with patch.object(month, "push", side_effect=reject), self.assertRaisesRegex(RuntimeError, "rejected"):
+                month.update_history("a"*40, "b"*40, None, "fixture-data")
+            self.assertEqual([], list(Path(runner).iterdir()))
+
     def test_monthly_workflow_is_manual_and_scoped(self):
         filename = "a14-monthly.yml"
         source = (release.ROOT / ".github/workflows" / filename).read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / filename
             for old, new in (("", ""), ("default: preview", "default: finalize"),
+                             ("actions: write", "contents: write"), ("secrets.A14_MONTHLY_SSH", "github.token"),
                              ("  workflow_dispatch:", "  push:\n  workflow_dispatch:"),
                              ("github.sha", "github.ref"), ("release-monthly", "release-signing"),
                              ("a14-release-publish", "independent"), ("inputs.operation == 'rollback'", "true")):

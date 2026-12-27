@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
+import tempfile
 
 if __package__:
     from . import monthly_notes, release_docs, signed_release as release
@@ -104,9 +106,11 @@ def commit(name: str, stage: str, base: str) -> str:
                "-m", f"Release {name}", "-m", f"Monthly-Source: {stage}")
 
 
-def push(remote: str, old: str, new: str, backup: str | None) -> None:
+def push(remote: str, old: str, new: str, backup: str | None, *, ssh: str = "") -> None:
     """The archive and main must change together or not at all. Never guess after a lost response."""
     client = ("git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
+    if ssh:
+        client = ("git", "-c", "core.sshCommand=" + ssh)
     args = ["push", "--atomic", f"--force-with-lease={MAIN}:{old}"]
     if backup:
         args.append(f"--force-with-lease={backup}:")
@@ -126,7 +130,25 @@ def push(remote: str, old: str, new: str, backup: str | None) -> None:
             "Atomic ref update unconfirmed. Inspect main, archive and ruleset before retrying")
 
 
+def update_history(old: str, new: str, backup: str | None, key: str) -> None:
+    if not key:
+        push(f"https://github.com/{release.REPO}.git", old, new, backup)
+        return
+    # The deploy credential is confined to this atomic operation and readback.
+    with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as directory:
+        identity = Path(directory) / "deploy"
+        identity.write_text(key.strip() + "\n", encoding="ascii")
+        identity.chmod(0o600)
+        hosts = Path(directory) / "known_hosts"
+        hosts.write_text("github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl\n",
+                         encoding="ascii")
+        ssh = shlex.join(["ssh", "-F", "/dev/null", "-i", str(identity), "-oBatchMode=yes",
+                          "-oIdentitiesOnly=yes", "-oStrictHostKeyChecking=yes", f"-oUserKnownHostsFile={hosts}"])
+        push(f"git@github.com:{release.REPO}.git", old, new, backup, ssh=ssh)
+
+
 def dispatch() -> None:
+    key = os.environ.pop("A14_MONTHLY_SSH", "")
     ref, sha = release.event_source()
     require(ref == MAIN and os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
             and os.environ["GITHUB_WORKFLOW_REF"] == f"{release.REPO}/{WORKFLOW}@{MAIN}"
@@ -171,7 +193,7 @@ def dispatch() -> None:
     new = daily if op == "rollback" else commit(name, sha, base)
     backup = None if op == "rollback" else archive(name, sha)
     release.require_current_main(sha)
-    push(f"https://github.com/{release.REPO}.git", sha, new, backup)
+    update_history(sha, new, backup, key)
     release.require_current_main(new)
     print(f"Verified {MAIN} at {new}")
     if op == "finalize":

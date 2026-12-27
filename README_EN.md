@@ -33,7 +33,7 @@ Enable one CustoMIUIzer module per device. Feature-specific prerequisites and re
 - Find settings declarations in [app/settings](app/settings) and host-process routing and hook installation in the [architecture guide](ARCHITECTURE.md#入口与进程路由).
 - Find feature references in the [documentation index](docs/README.md) and device coverage and outstanding checks in the [roadmap](docs/maintenance/A14_REFINEMENT_ROADMAP.md#待实机验收).
 
-Release names use the year, month and monthly sequence. The source version is `r2612.10` (versionCode 709), with application ID `tv.withaibuild.customiuizer.r14`. See the [release record](docs/RELEASE.md#当前正式版本) for the published APK and its source identity.
+Daily releases use a year, month and sequence number. Monthly releases use the year and month alone. The source version is `r2612` (versionCode 710), with application ID `tv.withaibuild.customiuizer.r14`. See the [release record](docs/RELEASE.md#当前正式版本) for the published APK and its source identity.
 
 ## Support and License
 
