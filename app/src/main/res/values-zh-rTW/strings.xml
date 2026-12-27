@@ -1435,4 +1435,9 @@
     <string name="appearance_style">介面風格</string>
     <string name="appearance_default">預設</string>
     <string name="appearance_vintage">復古經典</string>
+    <string name="settings_search_hint">搜尋…</string>
+    <string name="settings_more_options">更多選項</string>
+    <string name="settings_navigate_up">向上瀏覽</string>
+    <string name="settings_collapse_search">收合</string>
+    <string name="settings_clear_query">清除查詢</string>
 </resources>

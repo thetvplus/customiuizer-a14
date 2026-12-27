@@ -562,7 +562,7 @@ class PreferenceNavigationUiTest {
         compose.onNodeWithTag("search.expand").performClick()
         compose.onNodeWithTag("home.search").performTextInput("no_such_setting_4837")
         compose.onNodeWithTag("search.status").assertTextEquals(activity.getString(R.string.search_settings_no_results))
-        compose.onNodeWithContentDescription(activity.getString(androidx.appcompat.R.string.abc_searchview_description_clear)).performClick()
+        compose.onNodeWithContentDescription(activity.getString(R.string.settings_clear_query)).performClick()
         compose.onNodeWithTag("search.status").assertTextEquals(activity.getString(R.string.search_settings_hint))
         compose.onNodeWithTag("home.search").assertIsFocused()
     }

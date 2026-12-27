@@ -1448,4 +1448,9 @@
     <string name="appearance_style">Styl rozhraní</string>
     <string name="appearance_default">Výchozí</string>
     <string name="appearance_vintage">Klasický</string>
+    <string name="settings_search_hint">Vyhledat…</string>
+    <string name="settings_more_options">Další možnosti</string>
+    <string name="settings_navigate_up">Přejít nahoru</string>
+    <string name="settings_collapse_search">Sbalit</string>
+    <string name="settings_clear_query">Smazat dotaz</string>
 </resources>

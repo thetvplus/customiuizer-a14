@@ -1445,4 +1445,9 @@
     <string name="appearance_style">界面风格</string>
     <string name="appearance_default">默认</string>
     <string name="appearance_vintage">复古经典</string>
+    <string name="settings_search_hint">搜索…</string>
+    <string name="settings_more_options">更多选项</string>
+    <string name="settings_navigate_up">转到上一层级</string>
+    <string name="settings_collapse_search">收起</string>
+    <string name="settings_clear_query">清除查询</string>
 </resources>

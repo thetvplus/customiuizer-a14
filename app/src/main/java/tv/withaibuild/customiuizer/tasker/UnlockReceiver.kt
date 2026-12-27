@@ -4,7 +4,6 @@ import android.app.BroadcastOptions
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
@@ -20,7 +19,9 @@ class UnlockReceiver : BroadcastReceiver() {
                 return
             }
 
-            val bundle = intent.getBundleExtra(Constants.EXTRA_BUNDLE)
+            val bundle = intent.getBundleExtra(Constants.EXTRA_BUNDLE) ?: return
+            val state = bundle.getInt(Constants.EXTRA_LOCK_STATE, Int.MIN_VALUE)
+            if (state !in -1..1) return
             if (!UnlockTokenProvider().verifyBundle(context, bundle, sender)) {
                 logLimited("token-mismatch", "UnlockReceiver: rejected, token/host mismatch")
                 return
@@ -29,7 +30,8 @@ class UnlockReceiver : BroadcastReceiver() {
             val sendIntent = Intent().apply {
                 action = UNLOCK_SET_FORCED
                 setPackage("com.android.systemui")
-                putExtras(bundle ?: Bundle())
+                // The host binding and all other plugin extras stay in the settings process.
+                putExtra(Constants.EXTRA_LOCK_STATE, state)
             }
             val options = BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle()
             context.sendBroadcast(sendIntent, null, options)

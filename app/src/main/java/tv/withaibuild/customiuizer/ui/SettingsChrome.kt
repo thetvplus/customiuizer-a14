@@ -132,7 +132,7 @@ class SettingsActionBar(private val context: Context) {
 
 /** Menus are declared alongside their renderer, without a second XML UI definition. */
 fun populateSettingsMenu(menu: Menu) {
-    menu.add(0, R.id.search_btn, 0, androidx.appcompat.R.string.abc_search_hint).isVisible = false
+    menu.add(0, R.id.search_btn, 0, R.string.settings_search_hint).isVisible = false
     menu.add(0, R.id.edit_confirm, 1, android.R.string.ok).isVisible = false
     val restart = menu.addSubMenu(0, R.id.restart_menu, 2, R.string.restart_menu)
     for ((id, title) in listOf(R.id.restartlauncher to R.string.restart_launcher,
@@ -156,8 +156,8 @@ fun SettingsToolbar(bar: SettingsActionBar, onBack: () -> Unit, onAction: (MenuI
         actions.firstOrNull { it.itemId == R.id.search_btn }?.let { item ->
             SettingsIconButton(onClick = { onAction(item) }, enabled = item.isEnabled,
                 modifier = Modifier.testTag("search.expand")) {
-                Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_search_api_material),
-                    stringResource(androidx.appcompat.R.string.abc_search_hint))
+                Icon(painterResource(R.drawable.ic_settings_search),
+                    stringResource(R.string.settings_search_hint))
             }
         }
         actions.firstOrNull { it.itemId == R.id.edit_confirm }?.let { item ->
@@ -168,8 +168,8 @@ fun SettingsToolbar(bar: SettingsActionBar, onBack: () -> Unit, onAction: (MenuI
         val overflow = actions.filter { it.itemId != R.id.edit_confirm && it.itemId != R.id.search_btn }
         if (overflow.isNotEmpty()) Box {
             SettingsIconButton(onClick = { submenu = null; expanded = true }, modifier = Modifier.testTag("menu.expand")) {
-                Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_menu_overflow_material),
-                    stringResource(androidx.appcompat.R.string.abc_action_menu_overflow_description))
+                Icon(painterResource(R.drawable.ic_settings_overflow),
+                    stringResource(R.string.settings_more_options))
             }
             DropdownMenu(expanded, { expanded = false; submenu = null },
                 shape = if (v == null) RoundedCornerShape(dimensionResource(R.dimen.preference_group_radius)) else RectangleShape,
@@ -184,7 +184,7 @@ fun SettingsToolbar(bar: SettingsActionBar, onBack: () -> Unit, onAction: (MenuI
                         } ?: overflow
                         if (parent != null) key(parent.itemId) { DropdownMenuItem(
                             text = { Text(parent.title.toString(), style = MaterialTheme.typography.bodyLarge) },
-                            leadingIcon = { Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_ab_back_material), null) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_settings_back), null) },
                             modifier = Modifier.bevel(v).testTag("menu.back"),
                             onClick = { submenu = null }) }
                         for (item in visibleItems) key(item.itemId) { DropdownMenuItem(
@@ -207,8 +207,8 @@ fun SettingsToolbar(bar: SettingsActionBar, onBack: () -> Unit, onAction: (MenuI
     }
     val back: @Composable () -> Unit = {
         if (bar.showBack) SettingsIconButton(onClick = onBack) {
-            Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_ab_back_material),
-                stringResource(androidx.appcompat.R.string.abc_action_bar_up_description))
+            Icon(painterResource(R.drawable.ic_settings_back),
+                stringResource(R.string.settings_navigate_up))
         }
     }
     if (v == null) TopAppBar(

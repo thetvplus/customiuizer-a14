@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
@@ -33,7 +34,6 @@ class UnlockSettings : AppCompatActivity() {
     private var selectedState by mutableIntStateOf(-1)
     private val provider = UnlockTokenProvider()
     private var hostInfo: UnlockTokenProvider.HostInfo? = null
-    private var bindingStatus: UnlockTokenProvider.HostBindingStatus? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,15 +44,18 @@ class UnlockSettings : AppCompatActivity() {
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(stringResource(R.string.system_noscreenlock_scr_title), style = MaterialTheme.typography.headlineSmall)
                     SelectionContainer { Text(hostSummary, Modifier.testTag("unlock_host_info")) }
-                    for ((value, label) in listOf(0 to R.string.system_noscreenlock_force_locked,
-                        1 to R.string.system_noscreenlock_force_unlocked, -1 to R.string.system_noscreenlock_force_off)) {
-                        Row(Modifier.fillMaxWidth().selectable(selectedState == value, role = Role.RadioButton,
-                            onClick = { selectedState = value }).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SettingsRadio(selectedState == value)
-                            Text(stringResource(label), Modifier.padding(start = 12.dp))
+                    Column(Modifier.selectableGroup()) {
+                        for ((value, label) in listOf(0 to R.string.system_noscreenlock_force_locked,
+                            1 to R.string.system_noscreenlock_force_unlocked, -1 to R.string.system_noscreenlock_force_off)) {
+                            Row(Modifier.fillMaxWidth().selectable(selectedState == value, role = Role.RadioButton,
+                                onClick = { selectedState = value }).heightIn(min = 48.dp).padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                SettingsRadio(selectedState == value)
+                                Text(stringResource(label), Modifier.padding(start = 12.dp))
+                            }
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         SettingsButton(onClick = { setResult(Activity.RESULT_CANCELED); finish() }) { Text(stringResource(android.R.string.cancel)) }
                         val confirm = Modifier.testTag("unlock_confirm")
                         val ok = stringResource(android.R.string.ok)
@@ -81,10 +84,7 @@ class UnlockSettings : AppCompatActivity() {
         }
 
         // Read-only: do not create or update any binding here.
-        val status = provider.prepare(this, info)
-        this.bindingStatus = status
-
-        when (status) {
+        when (provider.prepare(this, info)) {
             is UnlockTokenProvider.HostBindingStatus.NewHost -> {
                 hostSummary = getString(
                     R.string.unlock_host_first,
@@ -110,11 +110,16 @@ class UnlockSettings : AppCompatActivity() {
             }
         }
 
-        val bundle = intent.getBundleExtra(Constants.EXTRA_BUNDLE)
-        selectedState = when (val value = savedInstanceState?.getInt("selected_lock_state")
-            ?: bundle?.getInt("system_noscreenlock_force", -1) ?: -1) {
-            0, 1 -> value
-            else -> -1
+        val hasToken = try {
+            val bundle = intent.getBundleExtra(Constants.EXTRA_BUNDLE)
+            val state = savedInstanceState?.getInt("selected_lock_state", -1)
+                ?: bundle?.getInt(Constants.EXTRA_LOCK_STATE, -1) ?: -1
+            selectedState = if (state in -1..1) state else -1
+            bundle?.containsKey(UnlockTokenProvider.BUNDLE_KEY_TOKEN) == true
+        } catch (_: RuntimeException) {
+            setResult(Activity.RESULT_CANCELED)
+            finish()
+            return
         }
 
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
@@ -124,7 +129,7 @@ class UnlockSettings : AppCompatActivity() {
             }
         })
 
-        if (bundle == null || !bundle.containsKey(UnlockTokenProvider.BUNDLE_KEY_TOKEN)) {
+        if (!hasToken) {
             Toast.makeText(this, R.string.unlock_token_missing, Toast.LENGTH_LONG).show()
         }
     }
@@ -170,7 +175,7 @@ class UnlockSettings : AppCompatActivity() {
         val resultIntent = Intent().apply {
             putExtra(Constants.EXTRA_STRING_BLURB, getString(stringRes))
             val outBundle = Bundle().apply {
-                putInt("system_noscreenlock_force", lockState)
+                putInt(Constants.EXTRA_LOCK_STATE, lockState)
                 putString(UnlockTokenProvider.BUNDLE_KEY_TOKEN, hostToken.token)
                 putString(UnlockTokenProvider.BUNDLE_KEY_HOST_PACKAGE, hostToken.hostPackage)
             }

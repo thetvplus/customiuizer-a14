@@ -1447,4 +1447,9 @@ ss - iki basamaklı saniye(09)</string>
     <string name="appearance_style">Arayüz stili</string>
     <string name="appearance_default">Varsayılan</string>
     <string name="appearance_vintage">Klasik</string>
+    <string name="settings_search_hint">Ara…</string>
+    <string name="settings_more_options">Diğer seçenekler</string>
+    <string name="settings_navigate_up">Yukarı git</string>
+    <string name="settings_collapse_search">Daralt</string>
+    <string name="settings_clear_query">Sorguyu temizle</string>
 </resources>

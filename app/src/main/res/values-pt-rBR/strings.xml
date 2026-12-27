@@ -1441,4 +1441,9 @@
     <string name="appearance_style">Estilo da interface</string>
     <string name="appearance_default">Padrão</string>
     <string name="appearance_vintage">Vintage</string>
+    <string name="settings_search_hint">Pesquisar…</string>
+    <string name="settings_more_options">Mais opções</string>
+    <string name="settings_navigate_up">Navegar para cima</string>
+    <string name="settings_collapse_search">Recolher</string>
+    <string name="settings_clear_query">Limpar consulta</string>
 </resources>

@@ -1472,4 +1472,9 @@
     <string name="appearance_style">Interface style</string>
     <string name="appearance_default">Default</string>
     <string name="appearance_vintage">Vintage</string>
+    <string name="settings_search_hint">Search…</string>
+    <string name="settings_more_options">More options</string>
+    <string name="settings_navigate_up">Navigate up</string>
+    <string name="settings_collapse_search">Collapse</string>
+    <string name="settings_clear_query">Clear query</string>
 </resources>

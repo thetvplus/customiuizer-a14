@@ -1440,4 +1440,9 @@
     <string name="appearance_style">Estilo de interfaz</string>
     <string name="appearance_default">Predeterminado</string>
     <string name="appearance_vintage">Vintage</string>
+    <string name="settings_search_hint">Buscar…</string>
+    <string name="settings_more_options">Más opciones</string>
+    <string name="settings_navigate_up">Desplazarse hacia arriba</string>
+    <string name="settings_collapse_search">Ocultar</string>
+    <string name="settings_clear_query">Borrar consulta</string>
 </resources>

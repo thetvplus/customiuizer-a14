@@ -1440,4 +1440,9 @@
     <string name="appearance_style">Стиль интерфейса</string>
     <string name="appearance_default">По умолчанию</string>
     <string name="appearance_vintage">Винтаж</string>
+    <string name="settings_search_hint">Введите запрос</string>
+    <string name="settings_more_options">Ещё</string>
+    <string name="settings_navigate_up">Перейти вверх</string>
+    <string name="settings_collapse_search">Свернуть</string>
+    <string name="settings_clear_query">Удалить запрос</string>
 </resources>

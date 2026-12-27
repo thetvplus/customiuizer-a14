@@ -53,6 +53,8 @@ ID 按模块和 executable 隔离，可跨重载复用，不能代替单次安�
 
 `XposedServiceManager` 每次选择只读一次 scope Binder 快照，只请求未授权包；批准由框架决定。普通异常返回不可用，不自动重试；异步提示只持有 Application Context。Service 交付受签名权限保护，偏好镜像检查真实 commit，保留每连接一次重试。
 
+Tasker 授权仅在用户确认后写入本机。授权记录与维护恢复记录及其临时副本均排除在 Android 云备份和换机迁移之外，换机后需要重新确认授权。执行前核对广播发送者、令牌和当前签名历史，向 SystemUI 仅转发已校验的状态值。
+
 R8 保留入口、Hooker、JNI、ServiceLoader 及设置进程与 compileOnly API 的类加载边界。最终 APK 用[同产物 mapping / DexSQL](docs/rom-intelligence/DEXSQL.md)复核 setId / getId、禁用替换 / 热重载及入口调用；指令数量不能证明实际安装次数。框架确认仍需设备日志。
 
 ## 功能所有权与源码位置

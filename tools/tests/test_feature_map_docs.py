@@ -22,6 +22,8 @@ class FeatureMapTest(unittest.TestCase):
     def test_about_links_and_groups_follow_the_native_layout_in_both_maps(self):
         strings = feature_map.load_strings(self.repo)
         entries = list(feature_map.about_entries(self.repo, strings))
+        self.assertIn(("about.style", ("主题", "界面风格"), True), entries)
+        self.assertIn(("about_restart_notes", ("说明", strings["about_restart_notes_title"]), False), entries)
         self.assertIn(("about_community", ("项目", "Telegram 交流群"), True), entries)
         detailed, simple = feature_map.render(self.repo), feature_map.render_simple(self.repo)
         self.assertIn("项目 → Telegram 交流群", detailed)
@@ -210,7 +212,9 @@ class FeatureMapTest(unittest.TestCase):
 
     def test_home_menu_shared_pages_and_runtime_only_features(self):
         rendered = feature_map.render(self.repo)
-        for key, _ in feature_map.menu_entries(self.repo, feature_map.load_strings(self.repo)):
+        menu = list(feature_map.menu_entries(self.repo, feature_map.load_strings(self.repo)))
+        self.assertEqual([("search_btn", ("搜索",))], [row for row in menu if row[0] == "search_btn"])
+        for key, _ in menu:
             self.assertIn(f"`R.id.{key}`", rendered)
         for owner in ("MultiAction", "AppSelector", "ActivitySelector", "ShortcutSelector", "SortableList", "WiFiList", "BTList", "ColorSelector"):
             self.assertIn(f"{owner}.kt", rendered)

@@ -2,8 +2,14 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="maintenance_recovery.xml" />
+        <exclude domain="sharedpref" path="maintenance_recovery.xml.bak" />
+        <exclude domain="sharedpref" path="customiuizer_unlock_hosts.xml" />
+        <exclude domain="sharedpref" path="customiuizer_unlock_hosts.xml.bak" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="maintenance_recovery.xml" />
+        <exclude domain="sharedpref" path="maintenance_recovery.xml.bak" />
+        <exclude domain="sharedpref" path="customiuizer_unlock_hosts.xml" />
+        <exclude domain="sharedpref" path="customiuizer_unlock_hosts.xml.bak" />
     </device-transfer>
 </data-extraction-rules>

@@ -59,17 +59,17 @@ fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier
     val description = stringResource(R.string.search_input_description)
     OutlinedTextField(query, onQueryChange, modifier.focusRequester(focus).onGloballyPositioned { laidOut = true }
         .semantics { contentDescription = description }, singleLine = true, colors = settingsInputColors(),
-        placeholder = { Text(stringResource(androidx.appcompat.R.string.abc_search_hint)) },
+        placeholder = { Text(stringResource(R.string.settings_search_hint)) },
         leadingIcon = {
             if (onClose != null) SettingsIconButton(onClick = onClose) {
-                Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_ab_back_material),
-                    stringResource(androidx.appcompat.R.string.abc_toolbar_collapse_description))
-            } else Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_search_api_material), null)
+                Icon(painterResource(R.drawable.ic_settings_back),
+                    stringResource(R.string.settings_collapse_search))
+            } else Icon(painterResource(R.drawable.ic_settings_search), null)
         },
         trailingIcon = {
             if (query.isNotEmpty()) SettingsIconButton(onClick = { onQueryChange("") }) {
-                Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_clear_material),
-                    stringResource(androidx.appcompat.R.string.abc_searchview_description_clear))
+                Icon(painterResource(R.drawable.ic_settings_clear),
+                    stringResource(R.string.settings_clear_query))
             }
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

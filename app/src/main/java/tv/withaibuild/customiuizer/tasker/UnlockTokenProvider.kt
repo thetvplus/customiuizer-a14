@@ -34,7 +34,7 @@ class UnlockTokenProvider {
         val certFingerprints: Set<String>
     ) {
         val currentFingerprint: String?
-            get() = certFingerprints.firstOrNull()
+            get() = certFingerprints.lastOrNull()
 
         val historySummary: String
             get() = certFingerprints.joinToString("\n") { "  - $it" }
@@ -56,7 +56,11 @@ class UnlockTokenProvider {
      * any stored state.
      */
     fun prepare(context: Context, hostInfo: HostInfo): HostBindingStatus {
-        return prepare(getPrefs(context), hostInfo)
+        return try {
+            prepare(getPrefs(context), hostInfo)
+        } catch (_: ClassCastException) {
+            HostBindingStatus.Mismatch
+        }
     }
 
     internal fun prepare(prefs: SharedPreferences, hostInfo: HostInfo): HostBindingStatus {
@@ -81,7 +85,12 @@ class UnlockTokenProvider {
      * match the stored lineage.
      */
     fun bind(context: Context, hostInfo: HostInfo): HostToken? {
-        return bind(getPrefs(context), hostInfo)
+        if (!matchesInstalledHost(context, hostInfo.packageName, hostInfo.certFingerprints)) return null
+        return try {
+            bind(getPrefs(context), hostInfo)
+        } catch (_: ClassCastException) {
+            null
+        }
     }
 
     internal fun bind(prefs: SharedPreferences, hostInfo: HostInfo): HostToken? {
@@ -95,15 +104,13 @@ class UnlockTokenProvider {
             HostToken(hostInfo.packageName, token)
         } else if (hostInfo.certFingerprints.any { it in storedCerts }) {
             // Re-binding: update lineage with any new fingerprints, then return existing token.
-            saveCerts(prefs, hostInfo.packageName, hostInfo.certFingerprints union storedCerts)
+            if (!storedCerts.containsAll(hostInfo.certFingerprints)) {
+                saveCerts(prefs, hostInfo.packageName, hostInfo.certFingerprints union storedCerts)
+            }
             HostToken(hostInfo.packageName, storedToken)
         } else {
             null
         }
-    }
-
-    fun verify(context: Context, hostPackage: String, token: String?): Boolean {
-        return verify(getPrefs(context), hostPackage, token)
     }
 
     internal fun verify(prefs: SharedPreferences, hostPackage: String, token: String?): Boolean {
@@ -112,28 +119,32 @@ class UnlockTokenProvider {
         return !stored.isNullOrEmpty() && stored == token
     }
 
-    fun verifyBundle(context: Context, bundle: Bundle?, actualSender: String? = null): Boolean {
-        return verifyBundle(getPrefs(context), bundle, actualSender)
+    fun verifyBundle(context: Context, bundle: Bundle?, actualSender: String): Boolean {
+        val prefs = getPrefs(context)
+        if (!verifyBundle(prefs, bundle, actualSender)) return false
+        // Only query PackageManager after cheap sender and token checks. A reinstalled
+        // package must still belong to the certificate lineage the user approved.
+        return matchesInstalledHost(context, actualSender, getStoredCerts(prefs, actualSender))
     }
 
-    internal fun verifyBundle(prefs: SharedPreferences, bundle: Bundle?, actualSender: String? = null): Boolean {
-        if (bundle == null) return false
-        val hostPackage = try {
-            bundle.getString(BUNDLE_KEY_HOST_PACKAGE)
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            null
-        }
-        val token = try {
-            bundle.getString(BUNDLE_KEY_TOKEN)
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            null
-        }
-        if (hostPackage.isNullOrEmpty() || token.isNullOrEmpty()) return false
-        // If a sender identity is available, it must match the host recorded in the Bundle.
-        if (actualSender != null && hostPackage != actualSender) return false
-        return verify(prefs, hostPackage, token)
+    internal fun verifyBundle(prefs: SharedPreferences, bundle: Bundle?, actualSender: String): Boolean {
+        if (bundle == null || actualSender.isEmpty()) return false
+        return bundle.getString(BUNDLE_KEY_HOST_PACKAGE) == actualSender &&
+            verify(prefs, actualSender, bundle.getString(BUNDLE_KEY_TOKEN))
+    }
+
+    private fun matchesInstalledHost(context: Context, name: String, approved: Set<String>): Boolean {
+        if (approved.isEmpty()) return false
+        val current = signingPackage(context, name) ?: return false
+        return extractCertFingerprints(current).any { it in approved }
+    }
+
+    private fun signingPackage(context: Context, name: String): PackageInfo? = try {
+        context.packageManager.getPackageInfo(name,
+            PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
+    } catch (t: Throwable) {
+        FatalErrors.rethrowIfFatal(t)
+        null
     }
 
     /**
@@ -142,10 +153,8 @@ class UnlockTokenProvider {
      */
     fun getHostInfo(context: Context, packageName: String): HostInfo? {
         return try {
-            val pm = context.packageManager
-            val appInfo = pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0L))
-            val label = pm.getApplicationLabel(appInfo).toString()
-            val packageInfo = pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()))
+            val packageInfo = signingPackage(context, packageName) ?: return null
+            val label = packageInfo.applicationInfo?.let { context.packageManager.getApplicationLabel(it).toString() }
             val certs = extractCertFingerprints(packageInfo)
             if (certs.isEmpty()) null else HostInfo(packageName, label, certs)
         } catch (t: Throwable) {
@@ -185,13 +194,10 @@ class UnlockTokenProvider {
     }
 
     private fun extractCertFingerprints(packageInfo: PackageInfo): Set<String> {
-        val signatures = packageInfo.signingInfo?.signingCertificateHistory
-        return signatures?.map { sha256Hex(it.toByteArray()) }?.toSet() ?: emptySet()
-    }
-
-    private fun sha256Hex(data: ByteArray): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(data)
-        return digest.joinToString("") { "%02x".format(it) }
+        val signatures = packageInfo.signingInfo?.signingCertificateHistory ?: return emptySet()
+        val digest = MessageDigest.getInstance("SHA-256")
+        // Android reports the oldest certificate first and the current signer last.
+        return signatures.mapTo(linkedSetOf()) { digest.digest(it.toByteArray()).toHexString() }
     }
 
     companion object {

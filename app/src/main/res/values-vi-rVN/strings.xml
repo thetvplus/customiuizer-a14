@@ -1441,4 +1441,9 @@
     <string name="appearance_style">Kiểu giao diện</string>
     <string name="appearance_default">Mặc định</string>
     <string name="appearance_vintage">Cổ điển</string>
+    <string name="settings_search_hint">Tìm kiếm…</string>
+    <string name="settings_more_options">Tùy chọn khác</string>
+    <string name="settings_navigate_up">Di chuyển lên</string>
+    <string name="settings_collapse_search">Thu gọn</string>
+    <string name="settings_clear_query">Xóa truy vấn</string>
 </resources>

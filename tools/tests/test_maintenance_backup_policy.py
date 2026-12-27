@@ -15,8 +15,13 @@ class MaintenanceBackupPolicyTest(unittest.TestCase):
         self.assertEqual("data-extraction-rules", rules.tag)
         self.assertEqual({"cloud-backup", "device-transfer"}, {mode.tag for mode in rules})
         for mode in rules:
-            self.assertEqual([("exclude", "sharedpref", "maintenance_recovery.xml")],
-                             [(item.tag, item.get("domain"), item.get("path")) for item in mode])
+            self.assertCountEqual(
+                [("exclude", "sharedpref", name + suffix)
+                 for name in ("maintenance_recovery", "customiuizer_unlock_hosts")
+                 for suffix in (".xml", ".xml.bak")],
+                [(item.tag, item.get("domain"), item.get("path")) for item in mode],
+                mode.tag,
+            )
 
 
 if __name__ == "__main__":
