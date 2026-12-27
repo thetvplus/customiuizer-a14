@@ -106,8 +106,9 @@ def scan_workflow(path: Path, expected_branch: str, default_branch: str) -> list
                 if action_input(action, "persist-credentials") not in ("false", "False", "FALSE"):
                     add("CI_CHECKOUT_CREDENTIALS", "checkout must set persist-credentials: false")
                 permissions = job.get("permissions", workflow.get("permissions", {}))
-                publisher = (path.name == "a14-signed-build.yml" and not protected_errors
-                             and any(job is workflow["jobs"].get(key) for key in ("publish", "promote")))
+                publisher = not protected_errors and (
+                    path.name == "a14-signed-build.yml" and any(job is workflow["jobs"].get(key) for key in ("publish", "promote"))
+                    or path.name == "a14-monthly.yml" and job is workflow["jobs"].get("cleanup"))
                 if not isinstance(permissions, dict) or permissions.get("contents") != ("write" if publisher else "read"):
                     add("CI_PERMISSIONS", "set permissions.contents: read")
             if isinstance(action.get("with"), dict) and action["with"].get("name") == "develop-apk-and-mapping":

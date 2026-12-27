@@ -168,7 +168,9 @@ def documents(published: dict) -> dict[str, str]:
         current = release.public_release_notes_section(text, name, code, filename, language=language)
         history = []
         for version, body in sections:
-            if version in retained:
+            # Old Release pages disappear at monthly close. The immutable source tags remain.
+            historical = release.CALVER.fullmatch(version) and release.tag_order(version) < release.tag_order(current_tag)
+            if version in retained or (historical and "-rc" not in version):
                 codes = re.findall(r"\bversionCode(?:\s*[:=]\s*|\s+)(\d+)\b", body)
                 release.require(len(codes) == 1, "Historical release versionCode is missing or ambiguous")
                 history_text = text
@@ -186,7 +188,10 @@ def documents(published: dict) -> dict[str, str]:
                                 "Changelog tag and versionCode disagree")
                 public = release.public_release_notes_section(history_text, display_name, int(codes[0]), filename,
                                                             language=language, prefer_summary=False)
-                history.append(f"## {version}\n\n{public}\n\n[{'发行记录' if chinese else 'Release'}]({source_url}/releases/tag/{version})")
+                if historical and (release.MONTHLY.fullmatch(current_tag) or version not in retained):
+                    history.append(f"## {version}\n\n{public}\n\n[{'源码' if chinese else 'Source'}]({source_url}/tree/{version})")
+                else:
+                    history.append(f"## {version}\n\n{public}\n\n[{'发行记录' if chinese else 'Release'}]({source_url}/releases/tag/{version})")
         release.require(any(version == current_tag for version, _ in sections) and current_tag in retained, "Published changelog is missing")
         target = "CHANGELOG_CN.md" if chinese else "CHANGELOG.md"
         language_link = (f"简体中文 | [English]({download_docs}/CHANGELOG.md)" if chinese else
@@ -315,6 +320,16 @@ def review_candidate(name: str, code: int, sha: str) -> str:
     meta = baseline["metadata"]
     base_sha = baseline.get("source_sha", meta["source_sha"])
     release.require(meta["version_code"] <= safe_meta["version_code"], "Notes baseline cannot be newer than the safety baseline")
+    if release.MONTHLY.fullmatch(name):
+        daily, parent = release.monthly_source(name, sha)
+        release.require(daily == safe_sha and cumulative is None, "Monthly source differs from the published daily tip")
+        changes = (release.run("git", "diff", "--name-status", parent, sha, "--") if parent else
+                   release.run("git", "diff-tree", "--root", "-r", "--no-commit-id", "--name-status", sha))
+        release.require(changes.strip(), "Monthly tree has no changes")
+        return (f"### Monthly review {name}\n\nPublished daily tip {safe_tag} at {daily}\n\n"
+                f"Retained parent {parent or 'root'} / exact source {sha}\n\n"
+                f"Full change inventory: {len(changes.splitlines())} paths. "
+                f"[Source commit](https://github.com/{release.REPO}/commit/{sha})\n\n")
     if first_release:
         release.require(initial["previous_source"] == safe_sha and base_sha == safe_sha,
                         "Repository initialization requires the verified previous stable release")

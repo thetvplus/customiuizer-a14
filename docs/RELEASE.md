@@ -2,21 +2,52 @@
 
 main 合并、正式签名、tag 与公开发行以当前任务授权为准。普通 Debug / Develop、工作分支验证与本地签名试用分别记录，不能作为已经正式发布的结论。长期发布规则只维护在本页。
 
-版本通过 [Squash PR](DEVELOPMENT.md#git-与协作) 整合时，新生成的 `main` 提交是正式源码身份。工作分支的构建与验证作为前置证据，正式签名使用新提交的 exact main CI；正式 APK `sourceCommit`、metadata、双仓 Tag 与发行均绑定这一完整 SHA。发布安全基线取上一实际公开正式版，累计说明基线按下文登记。历史 Tag 与签名产物保留原身份。
+日常版本通过 [Squash PR](DEVELOPMENT.md#git-与协作) 整合时，新生成的 `main` 提交是正式源码身份。工作分支的构建与验证作为前置证据，正式签名使用新提交的 exact main CI；正式 APK `sourceCommit`、metadata、双仓 Tag 与发行均绑定这一完整 SHA。发布安全基线取上一实际公开正式版，累计说明基线按下文登记。历史 Tag 与签名产物保留原身份。
 
 源码仓和下载仓各自使用 `main`。下载仓主干维护索引和下载文档，下载 Tag 指向同一正式源码提交。
 
 ## 维护起点
 
-`r2612.1 / 700` 从完整应用源码快照建立两仓根提交。首次发布使用已核对的上一正式版和应用树，保留版本递增、专用签名环境、根提交 CI 及双仓验收。旧发行在两仓新版本可下载后转入仓库外备份。后续发行以实际公开的上一正式版为基线，继续保留 Tag、提交、APK 和原始元数据。
+`r2612.1 / 700` 从完整应用源码快照建立两仓根提交。首次发布使用已核对的上一正式版和应用树，保留版本递增、专用签名环境、根提交 CI 及双仓验收。旧发行在两仓新版本可下载后转入仓库外备份。后续发行以实际公开的上一正式版为基线，原有 Tag 与源码身份持续保留，公开附件保留周期见[月度定版](#月度定版)。
 
 ## 版本与记录
 
 - 仅发行 HyperOS 1 / Android 14 / SDK 34 / arm64-v8a，保持既有 applicationId、libxposed API 102 与历史签名证书。
-- 正式版本使用 `rYYMM.N`。YYMM 取首次公开源码发行时的 UTC 年月，N 从 1 开始，同月逐次加一，跨月重置。首个候选为 `r2612.1`（700），承接 `r14.27.13`（316）。Android 安装升级按独立递增的 versionCode 和历史签名校验。
+- 日常版本使用 `rYYMM.N`，月度定版使用 `rYYMM`。YYMM 取首次公开源码发行时的 UTC 年月，N 从 1 开始，同月逐次加一，跨月重置。首个候选为 `r2612.1`（700），承接 `r14.27.13`（316）。Android 安装升级按独立递增的 versionCode 和历史签名校验。
 - Gradle 声明 APK 的 versionName 和 versionCode。源码 Tag 和两仓 Release 标题使用 versionName，下载仓按 [Xposed 索引合同](https://github.com/Xposed-Modules-Repo/submission#repository-structure)使用 `<versionCode>-<versionName>`。两端绑定同一正式源码提交与 APK。
-- 正式发行后保留 Tag、提交、APK 和元数据。后续修复使用下一发行序号。旧 `r14.x.y` 的签名身份与原始资产可从仓库外备份核对。
+- 日常发行保留 Tag、提交、APK 和元数据。后续修复使用下一发行序号，定版后从下一月开始。旧 `r14.x.y` 的签名身份与原始资产可从仓库外备份核对。
 - README 的源码版本不代表公开状态；以两仓库 Release 及实际资产读回判断是否完成发行。
+
+## 月度定版
+
+**默认不定版。** 日常版 `rYYMM.N` 各占一条主干提交，逐版保留双仓 Release。只有明确授权并手动选择 [A14 Monthly](../.github/workflows/a14-monthly.yml) 的 `finalize` 才收敛当月。月度版 `rYYMM` 排在当月所有日常版和 RC 之后，排在下一月之前。月底没有定时任务。允许跨 UTC 月为最后一个日常系列收口，前提是没有更新月份的提交。封版后同月不再开新号。未定版的早前月份保留原提交和记录。
+
+### 准备与复核
+
+1. 从最新已发布日常版开整合分支。复核该月第一个日常提交的父树到拟定版树的有效差异，补齐双语未发布节，包含定版本身的变化。首月从完整源码树核对。检查本月主题、迁移提示、已撤销的功能和实际生效条件。
+2. 用 [准备工具](../tools/prepare_release.py) 导出仓库外的双语审稿单。下列版本和版本码仅为示例，实际代码须大于含 RC 在内的历史最高值。导出只读，预览不改文件。
+
+```sh
+python tools/prepare_release.py --version r2612 --code 710 --monthly-draft > ../monthly.json
+python tools/prepare_release.py --version r2612 --code 710 --monthly-notes ../monthly.json --dry-run
+```
+
+3. 在两条命令之间复核审稿单。工具按摘要、用户变化和工程说明对齐中英文，按规范化文本合并完全重复项。相同主题合为一条，合并其 `sources`。保留最终有效行为，撤回、被替换或不再适用的条目将来源 ID 和原因放入 `superseded` 对象。摘要单独精简。每个来源恰好出现一次，两种语言一并校订后设 `reviewed` 为 true。原文变化须重新导出。机器检查覆盖和重复，语义取舍由审稿人确认。
+4. 预览通过后去掉 `--dry-run`，复核 Gradle、README、发布策略及两份 Changelog。月度节替换本月连续的日常和 RC 节，原样保留更早记录。按一次 Squash PR 合入准备提交。该提交仅用于确认源码树和运行 CI，禁止以它签名或打正式 Tag。普通发行不能占用准备窗口。
+
+### 受保护的手动入口
+
+- 首次启用前单独配置仅限源码仓 `main` 的 `release-monthly` Environment，放入专用 `A14_MONTHLY_TOKEN`。身份须有本仓源码及归档引用写入、Actions 读取和调度权限，涉及工作流文件时还需工作流写入权限。只对专用身份配置必要的 Ruleset 例外，保留日常 PR、检查和禁强推保护。不能提供定向例外时停止，禁止临时关闭全仓保护。该凭据不进入普通 CI、签名和双仓发布作业。
+- 从原生 `main` 手动调度，输入完整月度版本。默认 `preview` 只读。核对已发布日常 Tag、实际父链、源码版本、双语历史、最新稳定版和精确 CI。拒绝合并提交、无关提交、跳号、错月、树变化和未知重复版本。唯一存量例外由策略标明未独立发行的同版本过渡提交及其完整 SHA。
+- 授权 `finalize` 后，按原准备树创建 `Release rYYMM`，唯一父提交取当月首个日常提交的直接父亲。只有从初始根开始的首月可创建无父提交。以原 main 完整 SHA 为租约，原子创建 `monthly-source/<版本>-<准备SHA>` 归档 Tag 并更新源码主干。既有 Tag 不移动，下载仓 main 仍只维护文档。首次定版后主干为 `Release r2612`，次月定版后为 `Release r2612 → Release r2701`，前者 SHA 和父链不变。
+- 读回两条引用后显式调度最终 main 的 A14 CI，同树改史不依赖路径触发。只有最终提交的原生 CI、归档、父链和树验证通过才可正式签名。月度版只允许双仓稳定发行。沿用同一 APK、源码 SHA、签名和资产摘要验证。源码 Tag 为 `rYYMM`，下载 Tag 为 `<versionCode>-rYYMM`。
+- [清理程序](../tools/release_cleanup.py)在两仓 Latest、资产、原构建身份、双语说明和下载文档都通过后，先冻结两仓完整旧记录清单，再逐个按数字 ID 删除历史 Release 及其附件。每次写前复核主干与双仓 Latest，删除后读回，最后确认各自只剩本次定版。保留源码和下载 Tag、历月记录、构建来源及 Actions 证据。旧记录的文档链接指向保留的源码 Tag。需要留存的历史二进制须在授权前归档。
+
+### 中断与恢复
+
+- 推送被拒绝或结果未知时先查远端 main 和归档，禁止盲目重试。若主干已收敛但 CI 未启动，在最终 main 手动运行 A14 CI。没有月度草稿或正式 Tag、无在途签名且主线未前进时，可显式选择 `rollback`，以最终 SHA 为租约恢复到原已发布日常版。准备树由归档保留，可重新开 PR 修正。
+- 已产生草稿、Tag 或公开发行后，不回滚源码、不替换签名产物。使用原 `build_run_id` 和 `both` 恢复。仅文档失败可用 `docs-only`，它不触发清理。仅清理未完成时在相同月度 main 选择 `cleanup`，重新核验并只处理剩余记录，不需要重新签名。
+- Git 引用可原子更新，跨仓发行和 Release 删除无法原子撤销。发现并发变更、草稿、未知记录、不可变发行或权限问题时停止，保留已验证的新版本。完成恢复前暂停下一版合入。普通分支维护、Actions 清理授权均不包含月度操作。
 
 ## Actions 构建与自动发布
 
@@ -27,7 +58,7 @@ main 合并、正式签名、tag 与公开发行以当前任务授权为准。�
 3. 仅整合源码时省略 `release-policy.json` 的 `release_target`，主干 CI 成功后跳过签名和发布。已公开的当前版本正常跳过，不初始化 JDK / SDK 或签名。未公开版本先核对指定正式目标、版本递增、完整双语记录、两种基线及 Environment 分支限制。
 4. 签名前重查 exact main 与成功 CI，复用该 CI 的源码、Host、工具、lint、Develop / R8 结果。签名作业只补一次正式 Release 构建、fatal lint、R8 产物及 APK 检查，不再自调度第二条签名运行。
 5. 签名与发布分别使用 `release-signing`、`release-publishing`。两环境均仅允许 main branch，无 Required reviewer、等待计时或外部人工批准；脚本发现配置漂移即失败。普通 CI 不取得正式密钥。
-6. 发布先检查两端现有版本、tag、草稿、资产和跨仓凭据；源码公开并核验后才写入下载仓库。两个发布入口共用 `a14-release-publish` 锁。
+6. 发布先检查两端现有版本、tag、草稿、资产和跨仓凭据；源码公开并核验后才写入下载仓库。月度工作流和所有发布入口共用 `a14-release-publish` 锁。
 
 工作流不自动合并分支，不修改分支保护，不按每次 main 提交重新发行。正常发布作业使用本仓库 `contents:write` 与 `actions:read`；签名仅 `contents:read`、`actions:read`。不需要 OIDC 或 Attestations 权限。
 
@@ -50,7 +81,7 @@ gh workflow run a14-signed-build.yml --ref main -f destination=both
 gh workflow run a14-signed-build.yml --ref main -f destination=actions-only
 ```
 
-日常 Develop 与本地候选按构建类型、提交 SHA 区分，可复用拟发行版本。需要公开预发行时准备 `rYYMM.N-rc1` 等独立身份，手动选择 prerelease。两端均保留该预发行，正式版沿用同一 N 并使用更高的 versionCode。内部候选可用 actions-only，跨月恢复已公开源码版时沿用原资产。
+日常 Develop 与本地候选按构建类型、提交 SHA 区分，可复用拟发行版本。需要公开预发行时准备 `rYYMM.N-rc1` 等独立身份，手动选择 prerelease。两端保留该预发行至下一次月度定版，正式版沿用同一 N 并使用更高的 versionCode。内部候选可用 actions-only，跨月恢复已公开源码版时沿用原资产。
 
 ### 一次性配置
 
@@ -71,7 +102,7 @@ gh workflow run a14-signed-build.yml --ref main -f destination=actions-only
 
 - 安全基线读取实际 Latest、正式状态、tag / source SHA、APK 与构建元数据摘要、历史证书及 A14 平台契约。只发布源码的一次真实正式发行也可成为源码安全基线。
 - 累计基线由 `cumulative_releases.<version>.notes_base` 指定。早期版本没有现代 metadata 附件时，仍必须核验实际稳定 Release、tag 解析出的完整 SHA 和该源码声明的版本。
-- 校验“说明基线 → 当前稳定安全基线 → 最终候选”的 Git 祖先关系，并查看说明基线到候选 exact SHA 的完整 diff。双语 `自 … 起的变更 / Changes since …` 使用说明基线。
+- 日常版校验“说明基线 → 当前稳定安全基线 → 最终候选”的 Git 祖先关系，并查看说明基线到候选 exact SHA 的完整 diff。双语 `自 … 起的变更 / Changes since …` 使用说明基线。
 - 阶段总结从正式源码核对仍有效的能力。下一阶段使用当前正式标签作为起点。旧版对照需要原始记录时查发行标签或私有归档。
 
 日常维护 `CHANGELOG.md` 的“未发布”和 `CHANGELOG_EN.md` 的“Unreleased”。用户内容与工程记录分别放在 `用户变化 / User changes`、`工程说明 / Engineering notes`。先用 `python tools/prepare_release.py --version r2612.1 --code 700 --date 2026-12-02 --dry-run` 预览（首次迁移示例），核对后移除 dry-run。
@@ -128,7 +159,7 @@ gh workflow run a14-signed-build.yml --ref main -f destination=docs-only -f vers
 原生 main workflow、run ID、destination、prerelease 必须匹配实际 dispatch；不接受额外授权字符串或任意源码输入。恢复使用原 artifact ID / attempt 与完整收据，保持签名和二进制不变。
 
 - 已公开的同一源码发行完全匹配 title、Notes、target SHA、tag、状态和资产时只读跳过；同一候选草稿仅补缺失附件，已有内容不符即失败，不覆盖或删除资产。
-- 首次公开或未公开源码草稿仍要求当前 main 未变且 exact CI 成功。源码已公开后即使 main 前进，也可恢复同一候选的下载仓发布，但原 SHA 的成功 CI 必须保留，两端不能有更高发行。
+- 首次公开或未公开源码草稿仍要求当前 main 未变且 exact CI 成功。源码已公开后在日常发行中即使 main 前进，也可恢复同一候选的下载仓发布，但原 SHA 的成功 CI 必须保留，两端不能有更高发行。
 - Xposed 发布失败保留源码端成功状态；凭据或网络修好后用原 run ID 恢复，不重跑签名、不回删成功发行。跨仓没有原子事务，部分成功必须报告为待恢复。
 - 下载文档失败只重试 docs-only；必须是两端共同最新稳定版，不能借旧候选回退文档。
 
@@ -140,7 +171,7 @@ gh workflow run a14-signed-build.yml --ref main -f destination=docs-only -f vers
 
 每个正式版通常保留 1–3 次运行，即该版主线 CI、签名发布，以及实际用到的恢复运行。独立设备验收按证据用途单列。被正式结果取代的 PR 检查、空跑和重试按下述规则清理。
 
-双仓发行完成核验或候选确认撤回后，按授权清理已替代、无引用及无恢复用途的历史运行。删除 run 会一并删除附件与日志，先检查附件并把仍需留存的记录归档到仓库外，再逐项删除并读回。正式 APK、签名身份、SHA-256、必要构建来源元数据和有效 Git 历史始终保留。
+双仓发行完成核验或候选确认撤回后，按授权清理已替代、无引用及无恢复用途的历史运行。删除 run 会一并删除附件与日志，先检查附件并把仍需留存的记录归档到仓库外，再逐项删除并读回。Actions 清理不删除正式 Release。月度发行的旧附件保留和恢复见[月度定版](#月度定版)。
 
 本仓既有 GitHub Attestations 使用官方用户级 [批量查询与删除 API](https://docs.github.com/en/rest/users/attestations) 清理：先枚举本仓证明及主体摘要，批量查询确认每条 repository_id 都属于本仓，防止相同摘要命中其他仓库，再申请删除并重新查询；权限不足明确报告，不能以请求退出成功替代读回。公开历史 Notes 只移除失效证明链接 / 验证命令，不篡改旧功能、源码、证书或 APK。仓库外证据可保存清理前身份与必要记录。
 

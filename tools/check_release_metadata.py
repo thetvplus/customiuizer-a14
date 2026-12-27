@@ -15,7 +15,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 GRADLE = REPO_ROOT / "app" / "build.gradle.kts"
 POLICY = json.loads((REPO_ROOT / "tools/release-policy.json").read_text(encoding="utf-8"))
 LEGACY = r"r14\.[0-9]+\.[0-9]+"
-CALVER = re.compile(r"r([0-9]{2}(?:0[1-9]|1[0-2]))\.([1-9][0-9]*)(?:-rc([1-9][0-9]*))?")
+MONTHLY = re.compile(r"r([0-9]{2}(?:0[1-9]|1[0-2]))")
+CALVER = re.compile(rf"{MONTHLY.pattern}(?:\.([1-9][0-9]*)(?:-rc([1-9][0-9]*))?)?")
 VERSION_NAME = re.compile(rf"(?:{CALVER.pattern}|{LEGACY})")
 SOURCE_TAG = re.compile(rf"(?:{CALVER.pattern}|{LEGACY}(?:-[1-9][0-9]*)?)")
 CURRENT_CHANGELOGS = (("CHANGELOG.md", "简体中文"), ("CHANGELOG_EN.md", "English"))
@@ -35,7 +36,7 @@ def tag_order(tag: str) -> tuple[int, ...]:
     match = CALVER.fullmatch(tag)
     if match:
         month, sequence, rc = match.groups()
-        return (1, int(month), int(sequence), int(rc is None), int(rc or 0))
+        return (1, int(month), int(sequence is None), int(sequence or 0), int(rc is None), int(rc or 0))
     if not SOURCE_TAG.fullmatch(tag):
         raise ValueError(f"Invalid source release tag: {tag}")
     name, _, correction = tag.partition("-")
@@ -47,6 +48,12 @@ def check_release_sequence(name: str, previous_stable: str, day: date) -> None:
     previous = CALVER.fullmatch(previous_stable)
     if previous and previous[1] > month:
         raise ValueError("Release month precedes the latest stable release")
+    if MONTHLY.fullmatch(name):
+        if not previous or not previous[2] or previous[3] or previous[1] != name[1:]:
+            raise ValueError("Monthly release must close the latest stable daily series")
+        return
+    if previous and previous[1] == month and not previous[2]:
+        raise ValueError("The release month is already closed")
     sequence = int(previous[2]) + 1 if previous and previous[1] == month else 1
     expected = f"r{month}.{sequence}"
     if name.partition("-")[0] != expected:
@@ -106,18 +113,36 @@ def check(require_tag: bool = False, triggering_tag: str | None = None) -> list[
         if not re.search(rf"`{re.escape(version_name)}`[^\n]*?\bversionCode {version_code}\b", text):
             errors.append(f"{label} source version and code must match Gradle")
 
+    histories = []
     for changelog, _ in CURRENT_CHANGELOGS:
         path = REPO_ROOT / changelog
         text = path.read_text(encoding="utf-8") if path.is_file() else ""
         sections = changelog_sections(text)
         if not sections or sections[0][0] != expected_tag:
             errors.append(f"{changelog} first release heading must be {expected_tag}")
+        if CALVER.fullmatch(version_name):
+            history = []
+            for tag, body in sections:
+                if not CALVER.fullmatch(tag):
+                    continue
+                codes = re.findall(r"\bversionCode(?:\s*[:=]\s*|\s+)(\d+)\b", body)
+                if len(codes) != 1 or not 0 < int(codes[0]) <= 2_100_000_000:
+                    errors.append(f"{changelog} invalid versionCode at {tag}")
+                    continue
+                if history and (tag_order(tag) >= tag_order(history[-1][0]) or int(codes[0]) >= history[-1][1]):
+                    errors.append(f"{changelog} non-monotonic release history at {tag}")
+                if history and MONTHLY.fullmatch(history[-1][0]) and tag.startswith(history[-1][0] + "."):
+                    errors.append(f"{changelog} monthly release must replace same-month daily entries")
+                history.append((tag, int(codes[0])))
+            histories.append(history)
         current = [body for name, body in sections if name == expected_tag]
         if len(current) != 1:
             errors.append(f"{changelog} must contain exactly one heading for {version_name}")
         elif re.findall(r"\bversionCode(?:\s*[:=]\s*|\s+)(\d+)\b", current[0]) != [str(version_code)]:
             errors.append(f"{changelog} {version_name} must declare versionCode {version_code} exactly once")
 
+    if histories and histories[0] != histories[1]:
+        errors.append("Bilingual release histories must match")
     if require_tag:
         result = subprocess.run(
             ["git", "describe", "--tags", "--match", expected_tag, "--exact-match", "HEAD"],
