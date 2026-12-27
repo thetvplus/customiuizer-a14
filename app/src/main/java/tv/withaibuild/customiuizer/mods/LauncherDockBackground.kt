@@ -56,7 +56,7 @@ object LauncherDockBackground {
     @Volatile private var editingOwners: List<EditingOwner> = emptyList()
     private const val FULL_WIDTH_OWNER = "customiuizer_dock_full_width_owner"
     @JvmStatic
-    fun install(lpparam: PackageReadyParam) {
+    fun install(lpparam: PackageReadyParam): FeatureInstallResult {
         val config = DockBackgroundConfig.read(MainModule.mPrefs)
         val hotseats = XposedHelpers.findClass("com.miui.home.launcher.hotseats.HotSeats", lpparam.classLoader)
         check(FrameLayout::class.java.isAssignableFrom(hotseats))
@@ -169,7 +169,7 @@ object LauncherDockBackground {
                 attach(host, config, material, content, visualEvents = visualEvents)
             }
         })
-        check(installDockBackgroundHooks(hooks)) { "Dock background Hook group incomplete" }
+        return installDockBackgroundHooks(hooks)
     }
 
     internal fun hotseatMeasureHook() = object : MethodHook() {
@@ -323,8 +323,8 @@ object LauncherDockBackground {
     }
 }
 
-internal fun installDockBackgroundHooks(hooks: List<Pair<Method, MethodHook>>): Boolean =
-    PreparedHookBatch().install(hooks) == FeatureInstallResult.INSTALLED
+internal fun installDockBackgroundHooks(hooks: List<Pair<Method, MethodHook>>): FeatureInstallResult =
+    PreparedHookBatch().install(hooks)
 
 /** Per-launcher metadata. Only layout events read native views; no icon snapshots or frame polling. */
 internal class DockContentAccess(hotseatType: Class<*>, private val iconType: Class<*>) {

@@ -71,3 +71,20 @@ WHERE (f.class_descriptor LIKE '%StatusBarNotificationActivityStarter$$ExternalS
  OR (f.class_descriptor LIKE '%HeadsUpEntryPhone;' AND f.field_name IN ('expanded','remoteInputActive','mGutsShownPinned'))
  OR (f.class_descriptor = 'Lcom/android/settings/notification/NotificationBackend$AppRow;' AND f.field_name IN ('systemApp','lockedImportance','uid','pkg'))
 ORDER BY d.source_path, f.file_id, f.class_descriptor, f.field_name;
+
+-- Decode the controller before extending suppression to other ROMs. It must
+-- only show the empty view and refresh its labels.
+SELECT file_id,method_descriptor,access_flags FROM class_methods
+WHERE class_descriptor in ('Lcom/android/systemui/shade/MiuiNotificationPanelViewController;',
+ 'Lcom/android/systemui/qs/MiuiQSHeaderView;',
+ 'Lcom/android/systemui/qs/MiuiNotificationHeaderView;',
+ 'Lcom/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout;',
+ 'Lcom/android/systemui/statusbar/notification/row/StackScrollerDecorView;',
+ 'Lcom/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController;')
+ AND method_name in ('setVisible','updateEmptyShadeView','updateShortCutVisibility','updateDismissView','inflateEmptyShadeView','updateShowEmptyShadeView')
+ORDER BY file_id, method_descriptor;
+
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE method = 'Lcom/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController;->updateShowEmptyShadeView()V'
+   OR callee = 'Lcom/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout;->updateEmptyShadeView(III)V'
+ORDER BY file_id, method, callee;

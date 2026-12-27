@@ -158,7 +158,9 @@ object SystemUIControlCenterHooks {
             }
         } ?: return null
         return try {
-            callInstanceMethod(loaderFactory, "get") as? ClassLoader
+            val loader = if (loaderFactory is java.util.function.Supplier<*>) loaderFactory.get()
+            else callInstanceMethod(loaderFactory, "get")
+            loader as? ClassLoader
         } catch (e: Throwable) {
             FatalErrors.unwrapAndRethrowIfFatal(e)
             null
@@ -589,24 +591,23 @@ object SystemUIControlCenterHooks {
 
     @JvmStatic
     fun initControlCenter(loader: ClassLoader) {
+        fun recordVolumeInstall(owner: Class<*>, key: String, result: FeatureInstallResult) {
+            HookDiagnostics.record(
+                HookDiagnostics.currentProcessName.orEmpty(), HookDiagnostics.Kind.FEATURE, owner.name, key,
+                status = if (result.isActive) HookDiagnostics.Status.INSTALLED else HookDiagnostics.Status.INSTALL_FAILED,
+                exceptionType = result.name
+            )
+        }
+        // A replacement plugin loader must not inherit a previous loader's classic panel.
         var iosVolumeInstalled = false
+        classicVolumeInstalled = false
         if (MainModule.mPrefs.getBoolean(IosVolumeStyle.KEY)) {
-            ModuleHelper.guarded {
+            val result = ModuleHelper.guarded(FeatureInstallResult.FAILED_TRANSIENT) {
                 val classic = MainModule.mPrefs.getString(IosVolumeStyle.STYLE_KEY, "1") == "2"
-                val result = IosVolumeStyle.install(loader, classic)
-                iosVolumeInstalled = result == FeatureInstallResult.INSTALLED
-                classicVolumeInstalled = classic && iosVolumeInstalled
-                HookDiagnostics.record(
-                    HookDiagnostics.currentProcessName.orEmpty(),
-                    HookDiagnostics.Kind.FEATURE,
-                    IosVolumeStyle::class.java.name,
-                    IosVolumeStyle.KEY,
-                    status = if (result == FeatureInstallResult.INSTALLED)
-                        HookDiagnostics.Status.INSTALLED
-                    else HookDiagnostics.Status.INSTALL_FAILED,
-                    exceptionType = result.name,
-                )
+                IosVolumeStyle.install(loader, classic).also { classicVolumeInstalled = classic && it.isActive }
             }
+            iosVolumeInstalled = result.isActive
+            recordVolumeInstall(IosVolumeStyle::class.java, IosVolumeStyle.KEY, result)
         }
         if (MainModule.mPrefs.getBoolean("system_nosilentvibrate")) {
             ModuleHelper.hookAllMethods("com.android.systemui.miui.volume.MiuiVolumeDialogImpl", loader, "vibrateH", HookerClassHelper.DO_NOTHING)
@@ -622,7 +623,10 @@ object SystemUIControlCenterHooks {
         }
         val sideVolumeBlur = MainModule.mPrefs.getInt(SideVolumeMaterial.KEY, SideVolumeMaterial.DEFAULT)
         if (!iosVolumeInstalled && SideVolumeMaterial.overridesNative(sideVolumeBlur)) {
-            ModuleHelper.guarded { SideVolumeMaterial.install(loader, sideVolumeBlur) }
+            val result = ModuleHelper.guarded(FeatureInstallResult.FAILED_TRANSIENT) {
+                SideVolumeMaterial.install(loader, sideVolumeBlur)
+            }
+            recordVolumeInstall(SideVolumeMaterial::class.java, SideVolumeMaterial.KEY, result)
         }
         if (MainModule.mPrefs.getBoolean("system_volumetimer")) {
             VolumeTimerValuesRes(loader)
@@ -631,7 +635,7 @@ object SystemUIControlCenterHooks {
             MainModule.mPrefs.getBoolean(VOLUME_MODE_BUTTON_HIDE_MUTE_KEY) ||
             MainModule.mPrefs.getBoolean(VOLUME_MODE_BUTTON_HIDE_DND_KEY)
         ) {
-            VolumeModeButtonColorsHook(loader)
+            ModuleHelper.guarded { VolumeModeButtonColorsHook(loader) }
         }
         if (MainModule.mPrefs.getBoolean("system_cc_volume_showpct")) {
             ShowVolumePctHook(loader)
@@ -809,13 +813,8 @@ object SystemUIControlCenterHooks {
      * can call [Field.getBoolean] directly without field discovery. If the field cannot be found
      * or is not a boolean, color styling fails open and the ROM owns the inactive appearance.
      */
-    private fun resolveVolumeModeButtonStateField(pluginLoader: ClassLoader): Field? {
-        val helperClassName =
-            "com.android.systemui.miui.volume.MiuiRingerModeLayout\$RingerButtonHelper"
-
+    private fun resolveVolumeModeButtonStateField(helperClass: Class<*>): Field? {
         return try {
-            val helperClass = XposedHelpers.findClassIfExists(helperClassName, pluginLoader)
-                ?: return null
             val field = XposedHelpers.findFieldIfExists(helperClass, VOLUME_MODE_BUTTON_STATE_FIELD_NAME)
             if (field?.type == Boolean::class.javaPrimitiveType) {
                 field
@@ -845,16 +844,22 @@ object SystemUIControlCenterHooks {
         val stateGroupClass = XposedHelpers.findClass("com.android.systemui.miui.ViewStateGroup", pluginLoader)
         stateGroupClass.getDeclaredMethod("apply", ViewGroup::class.java)
             .also { require(it.returnType == Void.TYPE) }
+        val helperClassName =
+            "com.android.systemui.miui.volume.MiuiRingerModeLayout\$RingerButtonHelper"
+        val helperClass = XposedHelpers.findClass(helperClassName, pluginLoader)
+        val signature = XposedHelpers.findConstructorExactIfExists(helperClass, footerMode.type, View::class.java,
+            java.lang.Boolean.TYPE, java.lang.Boolean.TYPE)?.parameterTypes ?: helperClass.declaredConstructors.singleOrNull { constructor ->
+            val args = constructor.parameterTypes
+            args.size >= 2 && View::class.java.isAssignableFrom(args[0]) && View::class.java.isAssignableFrom(args[1])
+        }?.parameterTypes ?: return
+        if (helperClass.getDeclaredMethod("updateState").returnType != Void.TYPE) return
         installVolumeModeButtonColorSnapshot()
         installVolumeModeButtonVisibilitySnapshot()
 
-        val mStateField = resolveVolumeModeButtonStateField(pluginLoader)
+        val mStateField = resolveVolumeModeButtonStateField(helperClass)
         if (mStateField == null) {
             XposedHelpers.log("VolumeModeButtonColors: mState field not resolved; color styling disabled")
         }
-
-        val helperClassName =
-            "com.android.systemui.miui.volume.MiuiRingerModeLayout\$RingerButtonHelper"
 
         val smoothChildMethod = try {
             XposedHelpers.findClassIfExists("miuix.smooth.SmoothContainerDrawable", pluginLoader)
@@ -880,7 +885,7 @@ object SystemUIControlCenterHooks {
                     val background = backgroundOwner != null
                     val colors = volumeModeBlendColors(snapshot, owner.isSelected, background)
                         ?: return@guarded
-                    callback.getArgs()[colorsIndex] = colors
+                    if (callback.getArg(colorsIndex) !== colors) callback.getArgs()[colorsIndex] = colors
                     if (background) owner.backgroundBlended = true else owner.iconBlended = true
                 }
             }
@@ -998,22 +1003,8 @@ object SystemUIControlCenterHooks {
             override fun after(callback: AfterHookCallback) {
                 if (callback.getThrowable() != null) return
                 val helper = callback.getThisObject() ?: return
-                val layout = try {
-                    callback.getArgs().getOrNull(0) as? View
-                } catch (oom: OutOfMemoryError) {
-                    throw oom
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    null
-                }
-                val root = try {
-                    callback.getArgs().getOrNull(1) as? View
-                } catch (oom: OutOfMemoryError) {
-                    throw oom
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    null
-                }
+                val layout = callback.getArg(0) as? View
+                val root = callback.getArg(1) as? View
                 bindVolumeModeButtonRole(helper, root)
                 bindVolumeModeButtonSharedState(helper, layout)
                 bindVolumeModeButtonColorState(helper)
@@ -1049,17 +1040,8 @@ object SystemUIControlCenterHooks {
             }
         }
 
-        ModuleHelper.hookAllConstructors(
-            helperClassName,
-            pluginLoader,
-            constructorHook
-        )
-        ModuleHelper.hookAllMethods(
-            helperClassName,
-            pluginLoader,
-            "updateState",
-            updateStateHook
-        )
+        ModuleHelper.findAndHookConstructor(helperClassName, pluginLoader, *signature, constructorHook)
+        ModuleHelper.findAndHookMethod(helperClass, "updateState", updateStateHook)
         // The ROM reapplies fixed resource sizes independently of helper/footer visibility.
         // Reflow once after that write, before traversal; never poll or correct frame by frame.
         ModuleHelper.findAndHookMethod(

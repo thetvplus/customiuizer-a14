@@ -66,7 +66,7 @@ class VolumeShortcutReflowTest {
         val chain = object : XposedInterface.Chain {
             override fun getExecutable() = target
             override fun getThisObject() = receiver
-            override fun getArgs() = args
+            override fun getArgs(): List<Any?> = error("visibility reads indexed arguments only")
             override fun getArg(index: Int) = args[index]
             override fun proceed() = native()
             override fun proceed(args: Array<Any?>) = proceed()
@@ -128,8 +128,11 @@ class VolumeShortcutReflowTest {
             buttons.addView(dnd)
             states.apply(root)
             helpers = listOf(false to mute, true to dnd).map { (zen, button) ->
-                val helper = RingerButtonHelper(mode, button, zen)
-                invoke(RingerButtonHelper::class.java.declaredConstructors.single(), helper, listOf(mode, button, zen)) { null }
+                val helper = RingerButtonHelper(mode, button, zen, false)
+                val constructor = RingerButtonHelper::class.java.declaredConstructors.single { it.parameterCount == 4 }
+                assertTrue(constructor in hooks)
+                assertTrue(hooks.keys.none { it.declaringClass == helper.javaClass && it.parameterCount == 3 })
+                invoke(constructor, helper, listOf(mode, button, zen, false)) { null }
                 helper
             }
         }

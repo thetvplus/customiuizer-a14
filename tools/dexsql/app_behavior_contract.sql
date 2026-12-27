@@ -37,3 +37,14 @@ OR (method_class='Lcom/android/server/wm/RootWindowContainer;' AND callee_name='
 OR (method_class='Lcom/android/server/audio/MediaFocusControl;' AND callee_class='Lcom/android/server/audio/FocusRequester;'
     AND callee_name IN ('handleFocusGainFromRequest','handleFocusGain','handleFocusLoss','release'))
 ORDER BY method, callee;
+
+-- system_server overlay ownership starts at the WMS lifecycle boundary.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor = 'Lcom/android/server/wm/WindowManagerService;' AND method_name = 'onInitReady')
+   OR (class_descriptor = 'Lcom/android/server/wm/Session;'
+       AND method_name IN ('onWindowSurfaceVisibilityChanged','killSessionLocked'))
+ORDER BY file_id, method_descriptor;
+
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE callee = 'Lcom/android/server/wm/WindowManagerService;->onInitReady()V'
+ORDER BY file_id, method, callee;

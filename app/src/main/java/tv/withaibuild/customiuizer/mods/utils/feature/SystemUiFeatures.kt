@@ -463,61 +463,49 @@ internal class NotificationRowMenuFeature(
     override fun installHook() = SystemNotificationHooks.NotificationRowMenuHook(lpparam)
 }
 
-internal class HideDismissViewFeature(
-    lpparam: PackageReadyParam,
-    mPrefs: PrefMap
-) : BaseSystemUiFeature(
-    lpparam,
-    mPrefs,
-    HideDismissViewFeatureId,
-    "Hide Dismiss View",
-    "system_removedismiss"
-) {
+internal class HideDismissViewFeature(private val lpparam: PackageReadyParam) : FeatureDefinition {
+    override val id = HideDismissViewFeatureId
+    override val name = "Hide Dismiss View"
+    override val preferenceKey = "system_removedismiss"
+    override val target = FeatureTarget.SYSTEM_UI
+    override val phase = InstallPhase.PACKAGE_READY
     companion object {
         @JvmStatic
         fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("system_removedismiss")
     }
 
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemUINotificationHooks.HideDismissViewHook(lpparam)
+    override fun isEnabled(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
+    override fun install() = SystemUINotificationHooks.HideDismissViewHook(lpparam)
 }
 
-internal class HideNotificationAccessIconFeature(
-    lpparam: PackageReadyParam,
-    mPrefs: PrefMap
-) : BaseSystemUiFeature(
-    lpparam,
-    mPrefs,
-    HideNotificationAccessIconFeatureId,
-    "Hide Notification Access Icon",
-    "system_drawer_removeshortcut"
-) {
+internal class HideNotificationAccessIconFeature(private val lpparam: PackageReadyParam) : FeatureDefinition {
+    override val id = HideNotificationAccessIconFeatureId
+    override val name = "Hide Notification Access Icon"
+    override val preferenceKey = "system_drawer_removeshortcut"
+    override val target = FeatureTarget.SYSTEM_UI
+    override val phase = InstallPhase.PACKAGE_READY
     companion object {
         @JvmStatic
         fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("system_drawer_removeshortcut")
     }
 
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemUINotificationHooks.HideNoficationAccessIconHook(lpparam)
+    override fun isEnabled(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
+    override fun install() = SystemUINotificationHooks.HideNotificationAccessIconHook(lpparam)
 }
 
-internal class HideNoNotificationsFeature(
-    lpparam: PackageReadyParam,
-    mPrefs: PrefMap
-) : BaseSystemUiFeature(
-    lpparam,
-    mPrefs,
-    HideNoNotificationsFeatureId,
-    "Hide No Notifications",
-    "system_drawer_remove_emptynotify"
-) {
+internal class HideNoNotificationsFeature(private val lpparam: PackageReadyParam) : FeatureDefinition {
+    override val id = HideNoNotificationsFeatureId
+    override val name = "Hide No Notifications"
+    override val preferenceKey = "system_drawer_remove_emptynotify"
+    override val target = FeatureTarget.SYSTEM_UI
+    override val phase = InstallPhase.PACKAGE_READY
     companion object {
         @JvmStatic
         fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getBoolean("system_drawer_remove_emptynotify")
     }
 
-    override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = SystemUINotificationHooks.HideNoNotificationsHook(lpparam)
+    override fun isEnabled(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
+    override fun install() = SystemUINotificationHooks.HideNoNotificationsHook(lpparam)
 }
 
 internal class HideImeDismissButtonFeature(
@@ -2417,7 +2405,7 @@ object SystemUiFeatures {
             target = FeatureTarget.SYSTEM_UI,
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> HideDismissViewFeature.evaluateEnabled(prefs) },
-            factory = { HideDismissViewFeature(lpparam, mPrefs) },
+            factory = { HideDismissViewFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = HideNotificationAccessIconFeatureId,
@@ -2426,7 +2414,7 @@ object SystemUiFeatures {
             target = FeatureTarget.SYSTEM_UI,
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> HideNotificationAccessIconFeature.evaluateEnabled(prefs) },
-            factory = { HideNotificationAccessIconFeature(lpparam, mPrefs) },
+            factory = { HideNotificationAccessIconFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = HideNoNotificationsFeatureId,
@@ -2435,7 +2423,7 @@ object SystemUiFeatures {
             target = FeatureTarget.SYSTEM_UI,
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> HideNoNotificationsFeature.evaluateEnabled(prefs) },
-            factory = { HideNoNotificationsFeature(lpparam, mPrefs) },
+            factory = { HideNoNotificationsFeature(lpparam) },
         ),
         LazyFeatureSpec(
             id = HideImeDismissButtonFeatureId,

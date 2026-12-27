@@ -9,6 +9,8 @@ import android.os.SystemClock
 import android.view.Display
 import android.view.WindowManager
 import io.github.libxposed.api.XposedInterface
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -20,23 +22,27 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal object IslandApplicationOverlayHooks {
     @Volatile private var controller: Controller? = null
 
-    fun install(loader: ClassLoader) = ModuleHelper.guarded {
+    fun install(loader: ClassLoader): FeatureInstallResult {
         val access = IslandApplicationOverlayAccess(loader)
         val handler = XposedHelpers.callStaticMethod(XposedHelpers.findClass(
             "com.android.server.IoThread", loader), "getHandler") as Handler
+        val manager = XposedHelpers.findClass("android.os.ServiceManager", loader)
         fun attach(service: Any) {
-            if (controller?.owns(service) == true) return
-            controller?.close()
-            controller = Controller(service, access).also { it.start() }
+            val previous = controller
+            if (previous?.owns(service) == true) return
+            controller = Controller(service, access, handler).also { it.start() }
+            previous?.close()
         }
-        check(ModuleHelper.hookMethod(access.visibilityChanged, object : MethodHook() {
-            override fun after(callback: AfterHookCallback) {
-                if (callback.getThrowable() == null && callback.getArg(2) == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY) {
-                    controller?.schedule()
+        val visible = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val result = chain.proceed()
+                if (chain.getArg(2) == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY) {
+                    ModuleHelper.guarded { controller?.schedule() }
                 }
+                return result
             }
-        }) != null)
-        check(ModuleHelper.hookMethod(access.killSession, object : MethodHook() {
+        }
+        val death = object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
                 val session = chain.thisObject
                 val hadSurfaces = ModuleHelper.guarded(false) {
@@ -46,28 +52,33 @@ internal object IslandApplicationOverlayHooks {
                 if (hadSurfaces) ModuleHelper.guarded { controller?.schedule() }
                 return result
             }
-        }) != null)
-        ModuleHelper.hookAllConstructors(access.wms, object : MethodHook() {
+        }
+        // SystemServer calls onInitReady once the WMS has been constructed and published.
+        val ready = object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
-                if (callback.getThrowable() == null) callback.getThisObject()?.let {
-                    val owner = WeakReference(it)
-                    handler.post { ModuleHelper.guarded { owner.get()?.let(::attach) } }
-                }
+                if (callback.getThrowable() != null) return
+                val owner = WeakReference(callback.getThisObject() ?: return)
+                handler.post { ModuleHelper.guarded { owner.get()?.let(::attach) } }
             }
-        })
-        // Catch-up installation after preference bootstrap may find an already-published WMS.
-        val manager = XposedHelpers.findClass("android.os.ServiceManager", loader)
-        handler.post { ModuleHelper.guarded {
-            XposedHelpers.callStaticMethod(manager, "getService", "window")?.takeIf { access.wms.isInstance(it) }?.let(::attach)
+        }
+        val result = PreparedHookBatch().install(listOf(
+            access.visibilityChanged to visible, access.killSession to death, access.ready to ready
+        ))
+        if (result.isActive) handler.post { ModuleHelper.guarded {
+            // A late preference bootstrap may have missed onInitReady.
+            if (controller == null) {
+                XposedHelpers.callStaticMethod(manager, "getService", "window")?.takeIf { access.wms.isInstance(it) }?.let(::attach)
+            }
         } }
+        return result
     }
 
     /** One SS-lifetime owner, one coalesced native-IO-handler task and one scalar snapshot. */
-    private class Controller(serviceOwner: Any, private val access: IslandApplicationOverlayAccess) : AutoCloseable {
+    private class Controller(
+        serviceOwner: Any, private val access: IslandApplicationOverlayAccess, private val handler: Handler
+    ) : AutoCloseable {
         private val owner = WeakReference(serviceOwner)
         private val context = access.context.get(serviceOwner) as Context
-        private val handler = XposedHelpers.callStaticMethod(XposedHelpers.findClass(
-            "com.android.server.IoThread", access.wms.classLoader), "getHandler") as Handler
         private val pending = AtomicBoolean()
         @Volatile private var closed = false
         private var snapshot = IslandApplicationOverlaySignal.Snapshot(emptySet(), false)
@@ -96,7 +107,9 @@ internal object IslandApplicationOverlayHooks {
             context.registerReceiver(request, IntentFilter(IslandApplicationOverlaySignal.REQUEST), null, handler, Context.RECEIVER_EXPORTED)
             schedule()
         }
-        fun schedule() { if (!closed && pending.compareAndSet(false, true)) handler.post(refresh) }
+        fun schedule() {
+            if (!closed && pending.compareAndSet(false, true) && !handler.post(refresh)) pending.set(false)
+        }
         private fun publish(nonce: Long = 0) = ModuleHelper.sendBroadcastWithIdentity(context,
             IslandApplicationOverlaySignal.encode(snapshot, IslandApplicationOverlaySignal.nextSequence(), nonce))
         override fun close() {
@@ -122,7 +135,7 @@ internal class IslandApplicationOverlayAccess(
     val visibilityChanged = session.getDeclaredMethod("onWindowSurfaceVisibilityChanged", surface,
         Boolean::class.javaPrimitiveType, Int::class.javaPrimitiveType).apply { isAccessible = true }
     val killSession = session.getDeclaredMethod("killSessionLocked").apply { isAccessible = true }
-    val service = XposedHelpers.findField(session, "mService")
+    val ready = wms.getDeclaredMethod("onInitReady").apply { isAccessible = true }
     val surfaces = XposedHelpers.findField(session, "mAppOverlaySurfaces")
     val context = XposedHelpers.findField(wms, "mContext")
     private val lock = XposedHelpers.findField(wms, "mGlobalLock")
@@ -132,24 +145,27 @@ internal class IslandApplicationOverlayAccess(
     private val win = XposedHelpers.findField(animator, "mWin")
     private val display = window.getDeclaredMethod("getDisplayId").apply { isAccessible = true }
 
+    private val empty = IslandApplicationOverlaySignal.Snapshot(emptySet(), uids = emptySet())
+
     fun snapshot(owner: Any): IslandApplicationOverlaySignal.Snapshot = synchronized(requireNotNull(lock.get(owner))) {
-        val users = linkedSetOf<Int>()
-        val uids = linkedSetOf<Int>()
+        var uids: MutableSet<Int>? = null
         var remaining = 4096
         for (session in sessions.get(owner) as Collection<*>) {
             if (--remaining < 0) return@synchronized IslandApplicationOverlaySignal.Snapshot(emptySet(), false)
             val ownerUid = uid.getInt(session)
             if (ownerUid < 0 || ownerUid % 100000 < 10000) continue
-            for (surface in surfaces.get(session) as Collection<*>) {
+            val overlays = surfaces.get(session) as Collection<*>
+            if (overlays.isEmpty()) continue
+            for (surface in overlays) {
                 if (--remaining < 0) return@synchronized IslandApplicationOverlaySignal.Snapshot(emptySet(), false)
-                if (display.invoke(win.get(animation.get(surface))) == Display.DEFAULT_DISPLAY) {
-                    users.add(ownerUid / 100000)
-                    uids.add(ownerUid)
-                }
+                if (display.invoke(win.get(animation.get(surface))) != Display.DEFAULT_DISPLAY) continue
+                if (uids == null) uids = linkedSetOf()
+                uids.add(ownerUid)
                 if (uids.size > IslandApplicationOverlaySignal.MAX_USERS)
                     return@synchronized IslandApplicationOverlaySignal.Snapshot(emptySet(), false)
+                break // All surfaces in this session belong to the same UID.
             }
         }
-        IslandApplicationOverlaySignal.Snapshot(users, uids = uids)
+        if (uids == null) empty else IslandApplicationOverlaySignal.Snapshot(uids.mapTo(linkedSetOf()) { it / 100000 }, uids = uids)
     }
 }

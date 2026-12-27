@@ -195,7 +195,9 @@ class ControlCenterPluginRuntimeTest {
     @Test
     fun createPluginHookInstalledOnlyOnce() {
         var hookCount = 0
-        engine.installCreatePluginHookCapture = { _, _ -> hookCount++ }
+        engine.installCreatePluginHookCapture = { _, _ ->
+            if (++hookCount == 1) engine.hookIfNeeded(testLoader)
+        }
 
         engine.hookIfNeeded(testLoader)
         engine.hookIfNeeded(testLoader)

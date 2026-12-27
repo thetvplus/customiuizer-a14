@@ -63,15 +63,22 @@ class FeatureInstallRegistry {
     }
 
     private fun installOne(spec: FeatureSpec, prefs: PrefMap): FeatureInstallResult {
-        if (!spec.isEnabled(prefs)) {
-            return FeatureInstallResult.SKIPPED
+        try {
+            if (!spec.isEnabled(prefs)) return FeatureInstallResult.SKIPPED
+        } catch (t: Throwable) {
+            // No claim yet. Another registry may already own this ID.
+            val failure = FatalErrors.unwrapAndRethrowIfFatal(t)
+            XposedHelpers.log(failure)
+            recordInstallFailure(spec, failure)
+            return FeatureInstallResult.FAILED_TRANSIENT
         }
 
         val id = spec.id
         val state = FeatureInstallState.beginInstall(id)
 
         return when (state) {
-            FeatureState.INSTALLED, FeatureState.INSTALLING -> FeatureInstallResult.ALREADY_INSTALLED
+            FeatureState.INSTALLED -> FeatureInstallResult.ALREADY_INSTALLED
+            FeatureState.INSTALLING -> FeatureInstallResult.SKIPPED
             FeatureState.FAILED_PERMANENT -> FeatureInstallResult.FAILED_PERMANENT
             FeatureState.FAILED_TRANSIENT, FeatureState.NOT_INSTALLED -> {
                 val result = try {

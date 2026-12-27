@@ -125,7 +125,7 @@ class FatalBoundaryTest {
                 throw OutOfMemoryError("boom")
             }
         }
-        hook.afterHook(HookerClassHelper.AfterHookCallback(before, null, null))
+        hook.afterHook(before)
     }
 
     @Test(expected = ThreadDeath::class)
@@ -146,7 +146,7 @@ class FatalBoundaryTest {
                 throw ThreadDeath()
             }
         }
-        hook.afterHook(HookerClassHelper.AfterHookCallback(before, null, null))
+        hook.afterHook(before)
     }
 
     @Test(expected = InternalError::class)
@@ -167,7 +167,7 @@ class FatalBoundaryTest {
                 throw InternalError("boom")
             }
         }
-        hook.afterHook(HookerClassHelper.AfterHookCallback(before, null, null))
+        hook.afterHook(before)
     }
 
     @Test(expected = OutOfMemoryError::class)

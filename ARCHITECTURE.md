@@ -6,6 +6,7 @@
 
 - 按进程路由；Feature 同进程只安装一次，偏好变化不重置安装状态。关闭功能不创建业务 Hook、Receiver、Observer 或任务；安装型选项保留重启语义。
 - 保持 Hook 时序、参数改写、返回 / 异常语义及 `chain.proceed()` 次数。回调最外层用既有安全边界，普通异常局部隔离，不吞 `OutOfMemoryError`、`ThreadDeath`、`VirtualMachineError`。
+- API 102 的前后回调共用本次调用的参数与结果，嵌套调用各自独立。只读参数用 `getArg`，确需改值才使用 `getArgs`。后置处理由虚方法分派，禁止依赖混淆后方法名或持有跨调用的回调对象。安装中的功能尚未生效，重入时跳过，由首次安装者发布最终结果。
 - Receiver / Observer / listener / controller 绑定所有者，覆盖替换、迟到失效和释放；静态字段不强持有 Activity、View 或短生命周期 controller。
 - 反射、DexKit、磁盘 I/O 和同步 Binder 留在冷路径。热路径读取已发布的不可变 / 原子状态；缓存有界、按 ClassLoader 隔离，并在输入、所有者或配置变化时失效。发布异步结果前核对 owner / generation，复用结果时继续执行会话、安全及释放检查。准备、激活与更新的边界见[优化门禁](docs/OPTIMIZATION_GATES.md#关键路径优化原则)。
 - 改动 PrefMap、ResourceHooks、Feature 安装、ProcessRouter 或 PreferenceBootstrap 时，以实际消费者和对应回归核对行为。语言迁移按小批量保持行为等价。

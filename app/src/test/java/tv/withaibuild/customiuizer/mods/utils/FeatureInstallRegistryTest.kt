@@ -167,6 +167,41 @@ class FeatureInstallRegistryTest {
     }
 
     @Test
+    fun reentrantClaimDoesNotReportSuccessWhileOuterInstallCanStillFail() {
+        val registry = FeatureInstallRegistry()
+        fun run() = registry.installAll(FeatureTarget.SYSTEM_UI, InstallPhase.PACKAGE_READY, PrefMap(), true).single()
+        var nested: FeatureInstallResult? = null
+        val feature = throwingFeature {
+            nested = run()
+            FeatureInstallResult.FAILED_PERMANENT
+        }
+        registry.register(feature)
+        assertEquals(FeatureInstallResult.FAILED_PERMANENT, run())
+        assertEquals(FeatureInstallResult.SKIPPED, nested)
+        assertEquals(FeatureState.FAILED_PERMANENT, FeatureInstallState.get(feature.id))
+    }
+
+    @Test
+    fun badPreferenceGateIsIsolatedWithoutResettingAnExistingClaim() {
+        val registry = FeatureInstallRegistry()
+        val first = DummyFeature("bad-gate")
+        var failure: Throwable = IllegalArgumentException("bad preference")
+        registry.register(object : FeatureSpec by first {
+            override fun isEnabled(prefs: PrefMap): Boolean = throw failure
+        })
+        val next = DummyFeature("next")
+        registry.register(next)
+        FeatureInstallState.beginInstall(first.id)
+        fun run() = registry.installAll(FeatureTarget.SYSTEM_UI, InstallPhase.PACKAGE_READY, PrefMap(), true)
+        assertEquals(listOf(FeatureInstallResult.FAILED_TRANSIENT, FeatureInstallResult.INSTALLED), run())
+        assertEquals(FeatureState.INSTALLING, FeatureInstallState.get(first.id))
+        assertEquals(0, first.installCalls)
+        assertEquals(1, next.installCalls)
+        failure = InvocationTargetException(ThreadDeath())
+        org.junit.Assert.assertThrows(ThreadDeath::class.java) { run() }
+    }
+
+    @Test
     fun beginInstallClaimIsAtomic() {
         val id = TestId("atomic-claim")
         assertEquals(FeatureState.NOT_INSTALLED, FeatureInstallState.beginInstall(id))

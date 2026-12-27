@@ -895,16 +895,21 @@ internal class StatusBarHeightInsetsFeature(
     }
 }
 
-internal class IslandApplicationOverlayFeature(lpparam: XposedModuleInterface.SystemServerStartingParam) :
-    BaseSystemServerFeature(lpparam, IslandApplicationOverlayFeatureId, "Island Application Overlays",
-        "system_island_hide_in_floating_window") {
+internal class IslandApplicationOverlayFeature(
+    private val lpparam: XposedModuleInterface.SystemServerStartingParam
+) : FeatureDefinition {
+    override val id = IslandApplicationOverlayFeatureId
+    override val name = "Island Application Overlays"
+    override val preferenceKey = "system_island_hide_in_floating_window"
+    override val target = FeatureTarget.SYSTEM_SERVER
+    override val phase = InstallPhase.SYSTEM_SERVER_STARTING
     companion object {
         fun evaluateEnabled(prefs: PrefMap) = StrongToastPresentationMode.fromPreference(
             prefs.getStringAsInt("system_strong_toast_mode", 0)) == StrongToastPresentationMode.DYNAMIC_ISLAND &&
             prefs.getBoolean("system_island_hide_in_floating_window")
     }
-    override fun isEnabledCondition(prefs: PrefMap) = evaluateEnabled(prefs)
-    override fun installHook() { lpparam.classLoader.let(IslandApplicationOverlayHooks::install) }
+    override fun isEnabled(prefs: PrefMap) = evaluateEnabled(prefs)
+    override fun install() = IslandApplicationOverlayHooks.install(lpparam.classLoader)
 }
 
 /** Always installed because the default-off switch must still be available after a restart. */

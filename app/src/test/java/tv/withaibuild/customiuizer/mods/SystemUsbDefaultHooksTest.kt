@@ -475,8 +475,7 @@ class SystemUsbDefaultHooksTest {
         assertNotNull(UsbDefaultContext.peek())
         assertEquals(ContextReason.HANDLE_MESSAGE, UsbDefaultContext.peek()!!.reason)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertNull(UsbDefaultContext.peek())
     }
@@ -516,8 +515,7 @@ class SystemUsbDefaultHooksTest {
 
         assertNotNull(UsbDefaultContext.peek())
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertNull(UsbDefaultContext.peek())
     }
@@ -539,8 +537,7 @@ class SystemUsbDefaultHooksTest {
         val beforeCallback = createBeforeCallback(handler, arrayOf(msg))
         hook.before(beforeCallback)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertEquals(SystemUsbDefaultHooks.FUNCTION_MTP, handler.lastSetFunctions)
         assertFalse(handler.lastSetForceRestart)
@@ -564,8 +561,7 @@ class SystemUsbDefaultHooksTest {
         val beforeCallback = createBeforeCallback(handler, arrayOf(msg))
         hook.before(beforeCallback)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertEquals(-1L, handler.lastSetFunctions)
         assertNull(UsbDefaultContext.peek())
@@ -589,7 +585,7 @@ class SystemUsbDefaultHooksTest {
         hook.before(beforeCallback)
 
         val originalThrowable = RuntimeException("rom failure")
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, originalThrowable)
+        val afterCallback = beforeCallback.apply { setThrowable(originalThrowable) }
         hook.after(afterCallback)
 
         assertEquals(-1L, handler.lastSetFunctions)
@@ -613,8 +609,7 @@ class SystemUsbDefaultHooksTest {
         val beforeCallback = createBeforeCallback(handler, arrayOf(msg))
         hook.before(beforeCallback)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertEquals(SystemUsbDefaultHooks.FUNCTION_MTP, handler.lastSetFunctions)
         assertFalse(handler.lastSetForceRestart)
@@ -638,8 +633,7 @@ class SystemUsbDefaultHooksTest {
         val beforeCallback = createBeforeCallback(handler, arrayOf(msg))
         hook.before(beforeCallback)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertEquals(SystemUsbDefaultHooks.FUNCTION_PTP, handler.lastSetFunctions)
         assertNull(UsbDefaultContext.peek())
@@ -662,8 +656,7 @@ class SystemUsbDefaultHooksTest {
         val beforeCallback = createBeforeCallback(handler, arrayOf(msg))
         hook.before(beforeCallback)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertEquals(SystemUsbDefaultHooks.FUNCTION_NONE, handler.lastSetFunctions)
         assertNull(UsbDefaultContext.peek())
@@ -686,8 +679,7 @@ class SystemUsbDefaultHooksTest {
         val beforeCallback = createBeforeCallback(handler, arrayOf(msg))
         hook.before(beforeCallback)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertEquals(-1L, handler.lastSetFunctions)
         assertNull(UsbDefaultContext.peek())
@@ -710,8 +702,7 @@ class SystemUsbDefaultHooksTest {
         val beforeCallback = createBeforeCallback(handler, arrayOf(msg))
         hook.before(beforeCallback)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertEquals(-1L, handler.lastSetFunctions)
         assertNull(UsbDefaultContext.peek())
@@ -733,8 +724,7 @@ class SystemUsbDefaultHooksTest {
         val beforeCallback = createBeforeCallback(handler, arrayOf(msg))
         hook.before(beforeCallback)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertEquals(-1L, handler.lastSetFunctions)
         assertNull(UsbDefaultContext.peek())
@@ -757,8 +747,7 @@ class SystemUsbDefaultHooksTest {
         val beforeCallback = createBeforeCallback(handler, arrayOf(msg))
         hook.before(beforeCallback)
 
-        val afterCallback = HookerClassHelper.AfterHookCallback(beforeCallback, null, null)
-        hook.after(afterCallback)
+        hook.after(beforeCallback)
 
         assertEquals(-1L, handler.lastSetFunctions)
         assertNull(UsbDefaultContext.peek())

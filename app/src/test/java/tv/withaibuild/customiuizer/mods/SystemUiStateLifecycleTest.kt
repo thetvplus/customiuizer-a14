@@ -29,7 +29,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.MainModule
-import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
@@ -211,12 +210,12 @@ class SystemUiStateLifecycleTest {
         val (dripMember, dripHook) = installed("setDripEnd")
         repeat(3) {
             owner.mMobile.visibility = View.VISIBLE
-            dripHook.afterHook(AfterHookCallback(before(dripMember, owner, arrayOf(true)), null, null))
+            dripHook.afterHook(before(dripMember, owner, arrayOf(true)))
             assertEquals(View.GONE, owner.mMobile.visibility)
         }
         owner.mMobileTypeSingle.setTextColor(Color.BLUE)
         val (darkMember, darkHook) = installed("applyDarknessInternal")
-        darkHook.afterHook(AfterHookCallback(before(darkMember, owner, emptyArray()), null, null))
+        darkHook.afterHook(before(darkMember, owner, emptyArray()))
         assertEquals(Color.BLUE, digital.currentTextColor)
         assertEquals(2, owner.signalContainer.childCount)
     }
@@ -273,7 +272,7 @@ class SystemUiStateLifecycleTest {
         hook.beforeHook(callback)
         owner.mState = state
         nested()
-        hook.afterHook(AfterHookCallback(callback, null, null))
+        hook.afterHook(callback)
     }
 
     private fun installed(name: String): Map.Entry<Executable, MethodHook> =

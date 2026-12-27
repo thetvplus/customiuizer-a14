@@ -33,6 +33,8 @@
 - [桌面兼容查询](../../tools/dexsql/launcher_compatibility_contract.sql)核对 MiuiHome 与 POCO 的长按菜单、弹簧参数和统计初始化。POCO 主进程按开关复用两项修复，未接入小米桌面的统计开关。OneTrack 由桌面重启后按 ROM 原规则初始化。目录分组已核对中英文渲染，开关切换、分身应用详情及 POCO 动画待实机验收。
 - [桌面模糊与布局查询](../../tools/dexsql/launcher_blur_layout_contract.sql)核对六份 A14 样本的三种桌面实现。模糊和小部件宽度只拦截最终重载。最近任务零模糊只跟随当前窗口，在退出或恢复默认时释放。网格入口由桌面设置根据选项列表管理。窗口交接、文件夹拖动及网格切换仍待实机复验。
 - [桌面手势查询](../../tools/dexsql/navigation_gestures_contract.sql)核对六份 A14 样本的三种桌面实现。水平手势只补按键导航下的两侧窗口，底部窗口由桌面管理。侧滑停顿保留原生快速切换设置，捏合沿用桌面编辑判断与回弹比例。切换导航模式、边缘振感及连续捏合仍待实机复验。
+- [API 102 回调](../../app/src/main/java/tv/withaibuild/customiuizer/mods/utils/HookerClassHelper.kt)在同一次拦截中共享参数和结果，保留原生链作为接收者与方法的来源。复测需用同配置的 R8 APK，交替运行基线、候选、候选、基线。分别测空回调和状态栏高度后置回调，核对原方法调用次数、参数复制、ART 分配量与 Perfetto 调度时间。隔离进程只覆盖适配器成本，桌面帧时间、宿主重启与功耗另验。
+- [通知栏](../../tools/dexsql/notification_m03_contract.sql)与[悬浮窗](../../tools/dexsql/app_behavior_contract.sql)分别核对空提示的显示入口和窗口管理服务的就绪时点。空提示在视图初始化时隐藏，控制器不再先启动显示动画。悬浮窗监听随服务就绪或偏好补装接入，按会话扫描主屏可见项。新 ROM 需复核控制器是否新增业务副作用。
 
 对外版本与正式 APK 以[双仓发布记录](../RELEASE.md#当前正式版本)为准。
 

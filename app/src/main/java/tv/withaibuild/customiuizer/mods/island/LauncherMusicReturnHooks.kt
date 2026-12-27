@@ -157,7 +157,7 @@ internal object LauncherMusicReturnHooks {
                     if (!mesh.owns(element)) return chain.proceed()
                     val alpha = chain.getArg(0) as Float
                     val hiding = ModuleHelper.guarded(false) { mesh.hides(element) }
-                    val result = if (hiding) {
+                    val result = if (hiding && alpha != 0f) {
                         val args = chain.args.toTypedArray(); args[0] = 0f
                         chain.proceed(args)
                     } else chain.proceed()

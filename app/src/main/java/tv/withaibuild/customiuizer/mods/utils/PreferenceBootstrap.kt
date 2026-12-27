@@ -71,15 +71,11 @@ class PreferenceBootstrap private constructor(
     private var listenerRegistered = false
 
     private var initAttempts = 0
-    private var emptyPendingAttempts = 0
-
-    private var unavailableReported = false
-    private var emptyPendingReported = false
+    private var initializing = false
     private var validEmptyReported = false
 
     companion object {
         const val MAX_PREF_INIT_ATTEMPTS = 5
-        const val MAX_EMPTY_PENDING_ATTEMPTS = 3
 
         @JvmStatic
         fun create(prefs: PrefMap, source: RemotePreferenceSource): PreferenceBootstrap {
@@ -116,48 +112,33 @@ class PreferenceBootstrap private constructor(
      * this returns immediately without re-registering.
      */
     fun bootstrap(): Boolean {
+        if (isReady()) return true
         synchronized(lock) {
-            val s = currentState
-            if (s == State.LOADED || s == State.VALID_EMPTY) return true
-
-            if (s == State.UNAVAILABLE && initAttempts >= MAX_PREF_INIT_ATTEMPTS) return false
-
-            if (s == State.EMPTY_PENDING) {
-                if (emptyPendingAttempts >= MAX_EMPTY_PENDING_ATTEMPTS && !listenerRegistered) {
-                    if (!emptyPendingReported) {
-                        emptyPendingReported = true
-                        XposedHelpers.log("Remote preferences empty-pending: retry limit reached, continuing without final state")
-                    }
-                    return false
-                }
-                emptyPendingAttempts++
-            }
-
-            if (s == State.UNINITIALIZED || s == State.UNAVAILABLE) {
+            if (isReady()) return true
+            // A synchronous remote getter or listener registration can re-enter this monitor.
+            if (initializing || initAttempts >= MAX_PREF_INIT_ATTEMPTS) return false
+            initializing = true
+            try {
                 initAttempts++
                 if (remotePrefs == null) {
                     try {
                         remotePrefs = remoteSource.get(remoteName)
-                    } catch (vm: VirtualMachineError) {
-                        currentState = State.UNAVAILABLE
-                        throw vm
-                    } catch (td: ThreadDeath) {
-                        currentState = State.UNAVAILABLE
-                        throw td
                     } catch (t: Throwable) {
                         currentState = State.UNAVAILABLE
+                        FatalErrors.unwrapAndRethrowIfFatal(t)
                         HookDiagnostics.recordPreferencesUnavailable(t.javaClass.name, "getRemotePreferences")
                         return false
                     }
+                    if (remotePrefs == null) {
+                        currentState = State.UNAVAILABLE
+                        HookDiagnostics.recordPreferencesUnavailable("", "getRemotePreferences returned null")
+                        return false
+                    }
                 }
-                if (remotePrefs == null) {
-                    currentState = State.UNAVAILABLE
-                    HookDiagnostics.recordPreferencesUnavailable("", "getRemotePreferences returned null")
-                    return false
-                }
+                return doBootstrapLocked()
+            } finally {
+                initializing = false
             }
-
-            return doBootstrapLocked()
         }
     }
 
@@ -196,7 +177,6 @@ class PreferenceBootstrap private constructor(
         }
         listenerRegistered = true
         initAttempts = 0
-        emptyPendingAttempts = 0
         return publishSecondSnapshotLocked(remote)
     }
 
@@ -229,14 +209,9 @@ class PreferenceBootstrap private constructor(
             } else {
                 all
             }
-        } catch (vm: VirtualMachineError) {
-            currentState = State.UNAVAILABLE
-            throw vm
-        } catch (td: ThreadDeath) {
-            currentState = State.UNAVAILABLE
-            throw td
         } catch (t: Throwable) {
             currentState = State.UNAVAILABLE
+            FatalErrors.unwrapAndRethrowIfFatal(t)
             HookDiagnostics.recordPreferencesUnavailable(t.javaClass.name, "getAll")
             null
         }

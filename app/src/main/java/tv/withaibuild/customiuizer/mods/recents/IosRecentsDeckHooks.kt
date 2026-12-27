@@ -167,11 +167,12 @@ internal object IosRecentsDeckHooks {
                 frame.owner.card(it.getArg(0) as View,frame) ?: return@before
                 // Native ObjectAnimator Z would keep overwriting the owned order
                 // after applyToTaskView returns. LTRB/timing/business remain native.
-                it.getArgs()[3]=false
+                if(it.getArg(3)==true) it.getArgs()[3]=false
             },
             after=afterAlways@ {
                 if(it.getThrowable()!=null) {
-                    card(it.getArg(0))?.owner?.remove(it.getArg(0) as View)
+                    val view=it.getArg(0) as View
+                    card(view)?.owner?.remove(view)
                     return@afterAlways
                 }
                 val frame=frame(it.getThisObject()) ?: return@afterAlways

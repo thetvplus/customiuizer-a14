@@ -48,6 +48,30 @@ class MethodHookBoundaryTest {
         assertEquals(1, chain.proceeds); assertEquals(0, chain.copiedProceeds); assertEquals(0, chain.listReads)
     }
 
+    @Test fun nestedInvocationsShareOnlyTheirOwnPhaseState() {
+        val outer = Chain(listOf("outer"))
+        val inner = Chain(listOf("inner"))
+        val entered = mutableListOf<HookerClassHelper.BeforeHookCallback>()
+        val exited = mutableListOf<HookerClassHelper.AfterHookCallback>()
+        val hook = object : HookerClassHelper.MethodHook() {
+            override fun before(callback: HookerClassHelper.BeforeHookCallback) {
+                entered += callback
+                if (callback.getArg(0) == "outer") intercept(inner)
+            }
+            override fun after(callback: HookerClassHelper.AfterHookCallback) {
+                exited += callback
+                callback.setResult(callback.getArg(0))
+            }
+        }
+        assertEquals("outer", hook.intercept(outer))
+        assertSame(entered[0], exited[1])
+        assertSame(entered[1], exited[0])
+        assertNotSame(entered[0], entered[1])
+        assertEquals("inner", exited[0].getResult())
+        assertEquals(1, outer.proceeds)
+        assertEquals(1, inner.proceeds)
+    }
+
     @Test fun argumentMutationUsesOneOwnedArrayForBeforeProceedAndAfter() {
         val chain = Chain(listOf("original"))
         var arguments: Array<Any?>? = null
@@ -150,6 +174,24 @@ class MethodHookBoundaryTest {
             assertSame(chain.result, hook.intercept(chain))
             assertEquals(1, chain.proceeds); assertEquals(1, chain.copiedProceeds); assertEquals(1, chain.listReads)
         }
+    }
+
+    @Test fun throwableReturnedAsDataIsDistinctFromAnException() {
+        val data = IllegalStateException("data")
+        val chain = Chain(failure = IllegalArgumentException("recoverable"))
+        val recovery = object : HookerClassHelper.MethodHook() {
+            override fun after(callback: HookerClassHelper.AfterHookCallback) {
+                callback.setResult(data)
+            }
+        }
+        assertSame(data, recovery.intercept(chain))
+        val skip = object : HookerClassHelper.MethodHook() {
+            override fun before(callback: HookerClassHelper.BeforeHookCallback) {
+                callback.returnAndSkip(data)
+            }
+        }
+        assertSame(data, skip.intercept(chain))
+        assertEquals(1, chain.proceeds)
     }
 
     @Test fun ordinaryCalleeFailureCanStillBeRecoveredByAfter() {

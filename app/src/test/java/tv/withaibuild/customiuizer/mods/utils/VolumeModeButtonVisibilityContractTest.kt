@@ -26,7 +26,7 @@ class VolumeModeButtonVisibilityContractTest {
         // the constructor View argument is the whole shortcut root, and mIsZen is the explicit
         // role field (false = Mute, true = DND).  No resource-name heuristics or mRingerMode
         // fallback may remain in the production hook.
-        assertTrue(section.contains("getArgs().getOrNull(1)"))
+        assertTrue(section.contains("getArg(1)"))
         assertTrue(section.contains("getBooleanField(helper, \"mIsZen\")"))
         assertTrue(section.contains("WeakReference(root)"))
         assertTrue(section.contains("VolumeModeButtonVisibilityOwnership"))
@@ -79,7 +79,7 @@ class VolumeModeButtonVisibilityContractTest {
         // Colors restore owned paint before the ROM update; visibility still changes only after
         // the native update, preserving the ROM's visibility preparation and throwable boundary.
         val updateHook = section.substringAfter("val updateStateHook = object : MethodHook()")
-            .substringBefore("ModuleHelper.hookAllConstructors")
+            .substringBefore("ModuleHelper.findAndHookConstructor")
         val before = updateHook.substringAfter("override fun before")
             .substringBefore("override fun after")
         assertTrue(before.contains("prepareColors"))
