@@ -27,8 +27,13 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 SCHEMA = 3
+INDEX_DIR = ".index"
 REPO = Path(__file__).resolve().parents[1]
 KINDS = ("class", "method", "string", "callers", "callees")
+HOST_PACKAGES = {
+    "com.android.systemui": "systemui", "com.miui.home": "miuihome",
+    "com.mi.android.globallauncher": "poco", "miui.systemui.plugin": "plugin",
+}
 CORE_JARS = {"framework.jar", "services.jar", "miui-framework.jar", "miui-services.jar"}
 MANIFEST_LIMIT = 2 * 1024 * 1024
 REFERENCE_PURPOSES = ("animation", "visual", "interaction")
@@ -94,15 +99,17 @@ def discover_root(explicit=None):
     return found.pop()
 
 
-def default_index():
+def default_index(root=None):
     if os.getenv("A14_ROM_INDEX"):
         return Path(os.environ["A14_ROM_INDEX"]).expanduser().resolve()
-    return (common_repo().parent / "forA14-ROM-index").resolve()
+    return (root or discover_root()) / INDEX_DIR
 
 
 def outside_sources(index, root):
-    if index.is_relative_to(root) or index.is_relative_to(REPO) or index.is_relative_to(common_repo()):
-        raise CatalogError("Index must be outside ROM sources and Git worktrees")
+    if index.is_relative_to(REPO) or index.is_relative_to(common_repo()):
+        raise CatalogError("Index must be outside Git worktrees")
+    if index.is_relative_to(root) and (index != root / INDEX_DIR or linked(index) or (index / "system").exists()):
+        raise CatalogError("Only the dedicated .index directory may be used inside the ROM root")
     if root.is_relative_to(index):
         raise CatalogError("Index directory must not contain ROM sources")
 
@@ -256,14 +263,16 @@ def inspect_artifact(path):
 
 
 def classify(path, package):
+    if package in HOST_PACKAGES:
+        return HOST_PACKAGES[package], 1
     name = path.name.lower()
-    if package == "com.android.systemui" or name in ("miuisystemui.apk", "systemui.apk"):
+    if name in ("miuisystemui.apk", "systemui.apk"):
         return "systemui", 1
-    if package == "com.miui.home" or name == "miuihome.apk":
+    if name == "miuihome.apk":
         return "miuihome", 1
-    if package == "com.mi.android.globallauncher" or name in ("pocolauncher.apk", "milauncherglobal.apk"):
+    if name in ("pocolauncher.apk", "milauncherglobal.apk"):
         return "poco", 1
-    if package == "miui.systemui.plugin" or name == "miuisystemuiplugin.apk":
+    if name == "miuisystemuiplugin.apk":
         return "plugin", 1
     if "framework" in path.parts and path.suffix.lower() == ".jar":
         return "framework", int(name in CORE_JARS)
@@ -335,7 +344,7 @@ def update(db, root, rehash=False, reference_rom=None, reference_purpose=None):
     if reference_rom or reference_purpose:
         allow_reference(reference_rom, reference_purpose)
     stats = dict(roms=0, files=0, hashed=0, reused=0, metadata_reads=0, errors=0, removed=0)
-    roms = sorted(p for p in root.iterdir() if p.is_dir() and not linked(p))
+    roms = sorted(p for p in root.iterdir() if p.name.casefold() != INDEX_DIR and p.is_dir() and not linked(p))
     roms = [p for p in roms if (p / "system").is_dir() and (p / "system/system/build.prop").is_file()
             or (p / "system/build.prop").is_file()]
     if not roms:
@@ -393,6 +402,11 @@ def update(db, root, rehash=False, reference_rom=None, reference_purpose=None):
             if row[0] not in seen_roms:
                 stats["removed"] += db.execute("DELETE FROM files WHERE rom=?", (row[0],)).rowcount
                 db.execute("DELETE FROM roms WHERE id=?", (row[0],))
+                db.execute("DELETE FROM meta WHERE key=?", ("identity:" + row[0],))
+        if stats["hashed"] or stats["removed"]:
+            db.execute("""DELETE FROM artifacts
+                          WHERE NOT EXISTS (SELECT 1 FROM files WHERE files.sha256=artifacts.sha256)
+                            AND NOT EXISTS (SELECT 1 FROM caches WHERE caches.sha256=artifacts.sha256)""")
         db.execute("INSERT OR REPLACE INTO meta VALUES('root',?)", (str(root),))
         stats["errors"] = db.execute("SELECT count(*) FROM artifacts WHERE error IS NOT NULL AND sha256 IN (SELECT sha256 FROM files)").fetchone()[0]
     stats["unique_artifacts"] = db.execute("SELECT count(DISTINCT sha256) FROM files").fetchone()[0]
@@ -411,14 +425,23 @@ def select_files(db, rom=None, component=None, priority=False, reference_purpose
     if rom:
         clauses.append("instr(lower(f.rom),lower(?))>0")
         args.append(rom)
+    if component:
+        component = component.lower()
     if component == "launcher":
         clauses.append("f.component IN ('miuihome','poco')")
     elif component in ("systemui", "miuihome", "poco", "plugin", "framework", "other"):
         clauses.append("f.component=?")
         args.append(component)
+    elif component and "/" not in component and component.endswith((".apk", ".jar", ".dex")):
+        # A services.jar lookup must not also admit miui-services.jar.
+        clauses.append("substr('/' || lower(f.path), ?) = ?")
+        args += [-len(component) - 1, "/" + component]
+    elif component in HOST_PACKAGES:
+        clauses.append("a.package=?")
+        args.append(component)
     elif component:
-        clauses.append("(f.component=? OR instr(lower(f.path),lower(?))>0 OR instr(lower(coalesce(a.package,'')),lower(?))>0)")
-        args += [component, component, component]
+        clauses.append("(instr(lower(f.path),?)>0 OR instr(lower(a.package),?)>0)")
+        args += [component, component]
     if priority:
         clauses.append("f.priority=1")
     return [dict(r) for r in db.execute("""SELECT f.*, r.path AS rom_path,r.scope,r.identity_files, a.package,a.version,
@@ -439,7 +462,10 @@ def source(row):
 
 
 def find_dexsql(explicit=None):
-    candidates = [explicit or os.getenv("DEXSQL_EXE"), shutil.which("dexsql")]
+    preferred = explicit or os.getenv("DEXSQL_EXE")
+    if preferred and Path(preferred).is_file():
+        return Path(preferred).resolve()
+    candidates = [shutil.which("dexsql")]
     config = Path(os.getenv("CODEX_HOME", Path.home() / ".codex")) / "config.toml"
     if config.is_file():
         import tomllib
@@ -480,8 +506,9 @@ class Engine:
         return run([self.exe, "--threads", "4", *argv], timeout=180)
 
     def query(self, path, sql, cached=True):
-        return self.execute(["query-cache", "--cache-file", path, "--sql=" + sql] if cached else
-                            ["query", "--input", path, "--sql=" + sql]).stdout
+        argv = ["query-cache", "--cache-file", path] if cached else ["query", "--input", path]
+        statements = [sql] if isinstance(sql, str) else sql
+        return self.execute([*argv, *("--sql=" + statement for statement in statements)]).stdout
 
 
 def cache_for(db, row, engine):
@@ -495,14 +522,29 @@ def checked_cache(db, row, result):
     path = Path(result["path"])
     if not path.is_file() or stamp(path) != (result["size"], result["mtime"], result["ctime"]):
         raise CatalogError("Cache missing or modified; run prepare --rebuild")
-    # Official query-cache additionally revalidates the recorded source, including duplicates.
-    if not Path(result["source"]).is_file():
-        raise CatalogError("Cache source moved/deleted; run prepare to bind an available identical source")
-    source_scopes = [r["scope"] for r in db.execute("SELECT path,scope FROM roms")
-                     if Path(result["source"]).is_relative_to(Path(r["path"]))]
-    if not source_scopes or (row["scope"] == "A14_PRODUCTION" and "A14_PRODUCTION" not in source_scopes):
-        raise CatalogError("Cache provenance is outside the selected scope; prepare to bind a source within scope")
+    # A shared cache can be bound to a different copy than the selected ROM.
+    # Check that copy even on answer hits, when query-cache does not run.
+    bound = Path(result["source"])
+    if bound != Path(row["rom_path"]) / row["path"]:
+        copies = db.execute("""SELECT f.*, r.path AS rom_path,r.scope,r.identity_files
+                               FROM files f JOIN roms r ON r.id=f.rom WHERE f.sha256=?""", (row["sha256"],))
+        owner = next((dict(r) for r in copies if Path(r["rom_path"]) / r["path"] == bound), None)
+        if not owner or owner["scope"] not in (row["scope"], "A14_PRODUCTION"):
+            raise CatalogError("Cache provenance changed; run prepare to bind a source within scope")
+        try:
+            source(owner)
+        except (OSError, CatalogError) as exc:
+            raise CatalogError("Cache source changed; run update and prepare") from exc
     return path
+
+
+def dex_coverage(row):
+    # DexSQL opens only root classes[N].dex in archives. A raw DEX can have any name.
+    entries = json.loads(row["dex_entries"])
+    if row["path"].lower().endswith(".dex"):
+        return len(entries), []
+    excluded = [e["name"] for e in entries if not re.fullmatch(r"classes[0-9]*\.dex", e["name"])]
+    return len(entries) - len(excluded), excluded
 
 
 def location(db, row):
@@ -513,8 +555,11 @@ def location(db, row):
             caches.append(str(checked_cache(db, row, cached)))
         except CatalogError:
             continue  # The original is still usable for decode or prepare.
-    return {k: row[k] for k in ("rom", "path", "scope", "component", "package", "version", "sha256", "size", "has_dex", "error")} | {
-        "dex_count": len(json.loads(row["dex_entries"])), "absolute_path": str(path), "cache_files": caches}
+    count, excluded = dex_coverage(row)
+    info = {k: row[k] for k in ("rom", "path", "scope", "component", "package", "version", "sha256", "size", "has_dex", "error")}
+    if excluded:
+        info["unqueried_dex"] = excluded
+    return dict(info, dex_count=count, absolute_path=str(path), cache_files=caches)
 
 
 def prepare(db, index, rows, engine, rebuild=False, reference_purpose=None):
@@ -525,7 +570,7 @@ def prepare(db, index, rows, engine, rebuild=False, reference_purpose=None):
         for row in rows:
             authorize(row, reference_purpose)
             path = source(row)
-            if not row["has_dex"]:
+            if not row["has_dex"] or not dex_coverage(row)[0]:
                 stats["no_dex"] += 1
                 continue
             digest = row["sha256"]
@@ -597,58 +642,98 @@ def decode_hex(value):
     return text.encode("utf-16le", "surrogatepass").decode("utf-16le", "surrogatepass")
 
 
-def parse_rows(output):
-    rows, header = [], False
+def parse_tables(output, count):
+    tables = []
     for line in output.splitlines():
-        if line.startswith("|"):
-            payload = line.strip().strip("|").strip()
-            if payload == "a14_row":
-                header = True
-                continue
-            if not re.fullmatch(r"V[0-9A-Fa-f]*(?::V[0-9A-Fa-f]*)*", payload):
-                raise CatalogError("Unexpected DexSQL CLI output; inspect installed schema/version")
-            rows.append([decode_hex(cell[1:]) for cell in payload.split(":")])
-    if not header:
-        raise CatalogError("DexSQL result header missing; do not interpret this as an empty result")
-    return rows
+        if not line.startswith("|"):
+            continue
+        payload = line.strip().strip("|").strip()
+        if payload == "a14_row":
+            tables.append([])
+        elif tables and re.fullmatch(r"V[0-9A-Fa-f]*(?::V[0-9A-Fa-f]*)*", payload):
+            tables[-1].append([decode_hex(cell[1:]) for cell in payload.split(":")])
+        else:
+            raise CatalogError("Unexpected DexSQL CLI output; inspect installed schema/version")
+    if len(tables) != count:
+        raise CatalogError(f"Expected {count} DexSQL result headers, got {len(tables)}")
+    return tables
+
+
+def parse_rows(output):
+    return parse_tables(output, 1)[0]
 
 
 def search(db, rows, engine, kind, needle, limit=20, offset=0, exact=False, fresh=False, reference_purpose=None):
-    sql = search_sql(kind, needle, limit + 1, offset, exact)
-    groups, no_dex, calls, hits = {}, [], 0, 0
+    requested = [needle] if isinstance(needle, str) else needle
+    terms = list(dict.fromkeys(requested))
+    if not 1 <= len(terms) <= 16 or not all(terms):
+        raise CatalogError("Provide 1..16 distinct non-empty search terms")
+    statements = [search_sql(kind, term, limit + 1, offset, exact) for term in terms]
+    groups, skipped = {}, []
     for row in rows:
         authorize(row, reference_purpose)
         source(row)
-        origin = dict(rom=row["rom"], path=row["path"], sha256=row["sha256"], scope=row["scope"])
         if not row["has_dex"]:
-            no_dex.append({**origin, "status": "metadata_error" if row["error"] else "no_dex"})
+            skipped.append(dict(rom=row["rom"], path=row["path"], sha256=row["sha256"], scope=row["scope"],
+                                status="metadata_error" if row["error"] else "no_dex"))
             continue
-        group_key = row["scope"], row["sha256"]
-        if group_key not in groups:
-            cache = cache_for(db, row, engine)
-            key = hashlib.sha256(dump([row["scope"], reference_purpose, row["sha256"], engine.key, sql]).encode()).hexdigest()
+        count, excluded = dex_coverage(row)
+        if excluded:
+            skipped.append(dict(rom=row["rom"], path=row["path"], sha256=row["sha256"], scope=row["scope"],
+                                status="unqueried_dex", entries=excluded))
+            if not count:
+                continue
+        group = row["scope"], row["sha256"]
+        groups.setdefault(group, []).append(row)
+
+    queries = [dict(needle=term, results=[]) for term in terms]
+    calls = hits = 0
+    pending = []
+    for (scope, digest), copies in groups.items():
+        cache = cache_for(db, copies[0], engine)
+        origins = [dict(rom=r["rom"], path=r["path"]) for r in copies]
+        # Keep per-statement keys so a single query and a batch share answers.
+        matches = {}
+        missing = {}
+        for i, sql in enumerate(statements):
+            key = hashlib.sha256(dump([scope, reference_purpose, digest, engine.key, sql]).encode()).hexdigest()
             answer = None if fresh else db.execute("SELECT data FROM answers WHERE key=?", (key,)).fetchone()
             if answer:
-                matches = json.loads(answer[0])
+                matches[i] = json.loads(answer[0])
                 hits += 1
             else:
-                matches = parse_rows(engine.query(cache, sql))
-                source(row)  # Refuse concurrent input changes before publishing results.
-                calls += 1
-                data = dump(matches)
-                if len(data.encode()) <= 65536:
-                    with db:
-                        db.execute("INSERT OR REPLACE INTO answers VALUES(?,?,?)", (key, data, time.time()))
-                        db.execute("DELETE FROM answers WHERE key NOT IN (SELECT key FROM answers ORDER BY touched DESC,key LIMIT 128)")
-            groups[group_key] = dict(sha256=row["sha256"], scope=row["scope"], evidence="DEX_STATIC", sources=[],
-                rows=matches[:limit], next_offset=offset + limit if len(matches) > limit else None)
-        groups[group_key]["sources"].append({k: origin[k] for k in ("rom", "path")})
-        source(row)
+                missing[i] = key
+        if missing:
+            output = engine.query(cache, [statements[i] for i in missing])
+            calls += 1
+            for (i, key), table in zip(missing.items(), parse_tables(output, len(missing))):
+                matches[i] = table
+                data = dump(table)
+                if len(data) <= 65536:  # dump emits ASCII
+                    pending.append((key, data, time.time()))
+        for i, query in enumerate(queries):
+            table = matches[i]
+            query["results"].append(dict(sha256=digest, scope=scope, evidence="DEX_STATIC", sources=origins,
+                rows=table[:limit], next_offset=offset + limit if len(table) > limit else None))
+
+    if calls:
+        # Recheck all selected copies after the last query, before publishing any answer.
+        for copies in groups.values():
+            for row in copies:
+                source(row)
+    if pending:
+        with db:
+            db.executemany("INSERT OR REPLACE INTO answers VALUES(?,?,?)", pending)
+            db.execute("DELETE FROM answers WHERE key NOT IN (SELECT key FROM answers ORDER BY touched DESC,key LIMIT 128)")
     columns = ["dex", "descriptor"] if kind in ("class", "method") else (
         ["dex", "method", "value_prefix", "value_length"] if kind == "string" else ["dex", "caller", "callee"])
-    result = dict(kind=kind, columns=columns, results=list(groups.values()), dexsql_calls=calls, answer_hits=hits)
-    if no_dex:
-        result["skipped"] = no_dex
+    result = dict(kind=kind, columns=columns, dexsql_calls=calls, answer_hits=hits)
+    if len(requested) == 1:
+        result["results"] = queries[0]["results"]
+    else:
+        result["queries"] = queries
+    if skipped:
+        result["skipped"] = skipped
     return result
 
 
@@ -711,7 +796,7 @@ def doctor(engine):
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--index-dir", type=Path, default=default_index())
+    p.add_argument("--index-dir", type=Path, help="Default: A14_ROM_INDEX or .index in the ROM root")
     p.add_argument("--dexsql", help="Existing official executable (or DEXSQL_EXE / Codex config / local install)")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="Check official CLI capabilities and MCP protocol; no ROM scan")
@@ -731,7 +816,7 @@ def parser():
             against.add_argument("--reference-rom", help="Explicit cross-version comparison; requires --reference-purpose, keeps scopes separate")
             against.add_argument("--against-rom", help="Compare only one additional A14 production ROM")
         s.add_argument("--component", required=name in ("search", "compare", "benchmark"),
-                       help="Role: systemui / launcher / miuihome / poco / plugin / framework; or path/package substring")
+                       help="Role, exact filename or host package, or a path/package substring")
         if name == "prepare":
             s.add_argument("--priority", action="store_true", help="Only core hosts, plugins and four core framework JARs")
             s.add_argument("--rebuild", action="store_true")
@@ -740,7 +825,8 @@ def parser():
             s.add_argument("--offset", type=int, default=0)
         else:
             s.add_argument("kind", choices=KINDS)
-            s.add_argument("needle")
+            s.add_argument("needle", nargs=None if name == "benchmark" else "+",
+                           help="One search term for benchmark, up to 16 distinct terms for search or compare")
             s.add_argument("--exact", action="store_true")
             if name == "benchmark":
                 s.add_argument("--repeats", type=int, default=3)
@@ -759,11 +845,11 @@ def main(argv=None):
             raise CatalogError("limit must be 1..100 and offset 0..100000")
         if not 1 <= getattr(args, "repeats", 3) <= 9:
             raise CatalogError("repeats must be 1..9")
-        index = args.index_dir.expanduser().resolve()
         if args.command == "doctor":
             result = doctor(Engine(args.dexsql))
         else:
             root = discover_root(args.root) if args.command == "update" else None
+            index = args.index_dir.expanduser().resolve() if args.index_dir else default_index(root)
             if root:
                 outside_sources(index, root)
             with contextlib.closing(connect(index, create=bool(root))) as db:
@@ -821,9 +907,10 @@ def main(argv=None):
                         result = search(db, rows, Engine(args.dexsql, db), args.kind, args.needle, args.limit, args.offset, args.exact, args.fresh, purpose)
                         if args.command == "compare":
                             # Same descriptor/evidence rows, never compare dataset-local indices.
-                            result["comparison"] = [dict(sources=g["sources"],scope=g["scope"],evidence=g["evidence"],
-                                sha256=g["sha256"], rows=g["rows"], complete=g["next_offset"] is None,next_offset=g["next_offset"])
-                                for g in result.pop("results")]
+                            for query in result.get("queries", [result]):
+                                query["comparison"] = query.pop("results")
+                                for group in query["comparison"]:
+                                    group["complete"] = group["next_offset"] is None
                             result["scope"] = "ARTIFACT rows only; no reflection/runtime/removal conclusion; follow every incomplete page"
         result["wall_ms"] = round((time.perf_counter() - started) * 1000, 3)
         print(dump(result))

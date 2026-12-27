@@ -36,8 +36,10 @@ python tools/rom_catalog.py compare class 'Lcom/android/systemui/SystemUIApplica
 跨版本结果分别带 `scope` 与 `DEX_STATIC`，不能合并为兼容结论；新系统 API、签名、字段和资源 ID 不得进入 A14 合同。
 参考算法必须重新定位 A14 的原生 owner、方法和生命周期，再独立做 A14 静态及实机验证；静态样本不自动成为实机通过。
 
-SQLite 与官方 `cache.dxc2` 默认位于主工作区同级 `forA14-ROM-index`，可用 `A14_ROM_INDEX` 或
-全局参数 `--index-dir PATH` 改写。原分区保持只读；拒绝把索引放进 ROM 或当前 Git 工作区。
+SQLite、源码索引和官方 `cache.dxc2` 统一放在 `forA14-ROM-ext/.index/`。目录跟随 ROM 根路径，
+不会作为 ROM 扫描。自定义根目录在后续查询中设置同一 `A14_ROM_ROOT`。全局 `--index-dir PATH` 优先于
+`A14_ROM_INDEX`；另选目录时放在 Git 工作区和样本树外。原分区保持只读。
+旧索引仍可通过 `--index-dir` 使用。切换到新目录前停止查询，移动整个索引目录，再执行下面的更新和预热。
 首次只需执行一次清单更新与核心预热：
 
 ```powershell
@@ -53,17 +55,24 @@ python tools/rom_catalog.py prepare --priority
 
 日常 Agent 先定位，再按完整描述符或子串检索；结果为有确定排序、来源路径和 SHA-256 的精简 JSON。
 `--rom` 匹配目录名子串，组件可选 `systemui / launcher / miuihome / poco / plugin / framework`，
-也可指定路径或包名子串。已知角色按精确归属筛选，不把 SystemUI 包名前缀或资源 overlay 当宿主。
+完整文件名按文件名精确匹配，四个宿主的完整包名按清单精确匹配。查 `services.jar` 不会带出
+`miui-services.jar`。其他输入按路径或包名子串筛选，查两者可用 `services` 再核对路径。
 
 ```powershell
 python tools/rom_catalog.py status
 python tools/rom_catalog.py locate --rom munch --component launcher
 python tools/rom_catalog.py search class 'Lcom/android/systemui/SystemUIApplication;' --exact --rom fuxi-cn --component systemui
+python tools/rom_catalog.py search class 'Lcom/android/systemui/SystemUIApplication;' 'Lcom/android/systemui/SystemUIService;' --exact --component systemui
 python tools/rom_catalog.py search method 'WindowElement' --rom fuxi-cn --component launcher --limit 10
 python tools/rom_catalog.py search string 'SystemUIService' --rom fuxi-cn --component systemui
 python tools/rom_catalog.py search callers 'Lcom/android/systemui/SystemUIApplication;->startServicesIfNeeded()V' --exact --rom fuxi-cn --component systemui
 python tools/rom_catalog.py compare class 'Lcom/miui/home/recents/anim/WindowElement;' --exact --component launcher
 ```
+
+`search` 和 `compare` 一次可查 1–16 个不同的同类目标。多个目标按输入顺序去重，结果列在
+`queries` 中，每项含 `needle` 和独立的 `results` 或 `comparison`。单目标输出结构保持不变。
+每组相同作用域和 SHA-256 的来源只启动一次 DexSQL，已缓存的查询直接复用；全命中时不启动引擎。
+每个目标各自分页，可单独续查未完成的目标。空表保留，缺表报错，整批成功才写入结果缓存。
 
 `callees` 查调用目标，`callers` 查直接调用者；类 / 方法只查定义视图。`--exact` 指精确匹配，默认是字面子串，
 不会把 `% / _` 当通配符。相同文件跨 ROM 只查一次并合并来源；比较使用描述符与证据行，不连接局部索引。
@@ -73,8 +82,11 @@ python tools/rom_catalog.py compare class 'Lcom/miui/home/recents/anim/WindowEle
 只有 `update` 会遍历 APK / JAR / DEX 文件。它按大小、修改 / 元数据时间跳过未变化文件，
 新内容计算 SHA-256，按哈希去重 Manifest 与 DEX 条目元数据；不解析全仓 DEX。
 使用 `update --rehash` 可强制重核内容，复制 / 替换或来源存疑时应执行。
-清单记录归档内 DEX 路径；APEX、ART / OAT 的深层提取不在这个最小闭环内。
-更新失败回滚清单；目录迁移显式 update，官方缓存若引用旧路径，重新 prepare 绑定可用来源。
+对 APK / JAR，`locate.dex_count` 只计根目录下的 `classes.dex` 和 `classes数字.dex`。
+其他 DEX（如 `assets/reflection.dex`）列在 `unqueried_dex` 和查询结果的 `skipped` 中，
+需要单独取证；独立 DEX 文件不受文件名限制。清单不深挖 APEX、ART 或 OAT。
+更新时移除已下线 ROM 的身份记录，仅清理文件和缓存都不再引用的归档元数据。更新失败会回滚清单。
+迁移目录后执行 `update`。官方缓存若引用旧路径，重新 `prepare` 绑定可用来源。
 
 核心预热仅覆盖 SystemUI、MiuiHome / POCO、SystemUI 插件，以及 `framework / services / miui-framework / miui-services.jar`；
 其他组件保留轻量文件清单，确有需要时 `prepare --rom ... --component ...`。
@@ -82,7 +94,7 @@ python tools/rom_catalog.py compare class 'Lcom/miui/home/recents/anim/WindowEle
 旧输入 / 工具的缓存保留在外部目录，不自动删除证据；确定不用后可删除其独立哈希目录，之后按需重建。
 
 少量常用查询另有 SQLite 结果复用，最多保留 128 条、每条 64 KiB；键包含输入哈希、工具哈希及完整查询。
-每次只检查选中源文件的大小和时间，源文件变化会要求 update；不做全目录扫描。
+查询时检查所选来源、共享缓存绑定的原件及身份文件，变化时要求重新更新；不做全目录扫描。
 保留时间戳的异常替换需 `update --rehash`，独立复核用 `search / compare --fresh` 绕过结果复用并让官方引擎校验源。
 缓存失效不回退为未经说明的空结果。`locate` 给出原件绝对路径与缓存文件，复杂 SQL 直接使用既有查询集，
 Smali 用官方 `decode`，Java / Kotlin 分析按已收敛的类交给 JADX；不另建解码或匹配引擎。
