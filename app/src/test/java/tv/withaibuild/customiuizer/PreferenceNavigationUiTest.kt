@@ -15,7 +15,6 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -25,6 +24,7 @@ import android.view.View
 import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.activity.BackEventCompat
+import androidx.core.view.drawToBitmap
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.preference.Preference
@@ -185,6 +185,11 @@ class PreferenceNavigationUiTest {
 
     @Suppress("DEPRECATION") // API 34 window colors
     private fun checkAppearance(mode: String) {
+        fun dialogStyle(): Int {
+            val value = android.util.TypedValue()
+            assertTrue(activity.theme.resolveAttribute(androidx.appcompat.R.attr.alertDialogTheme, value, true))
+            return value.resourceId
+        }
         fun choose(vintage: Boolean) {
             val owner = currentPage()
             val prefs = requireNotNull(AppHelper.appPrefs)
@@ -198,18 +203,25 @@ class PreferenceNavigationUiTest {
             assertEquals(previous, prefs.all)
         }
         assertFalse(activity.vintage)
+        val defaultDialog = dialogStyle()
         val status = activity.window.statusBarColor
         val navigation = activity.window.navigationBarColor
+        val home = activity.window.decorView.drawToBitmap()
         capturePage("$mode-default-home")
         compose.onNodeWithTag("menu.expand").performClick()
         compose.onNodeWithTag("menu.item:" + R.id.about).performClick()
         settleNavigation()
         choose(true)
+        assertEquals(R.style.VintageDialog, dialogStyle())
+        val palette = requireNotNull(activity.appearance)
+        activity.onConfigurationChanged(android.content.res.Configuration(activity.resources.configuration))
+        assertSame(palette, activity.appearance)
         capturePage("$mode-about")
         controller.recreate()
         activity = controller.get()
         settleNavigation()
         assertTrue(currentPage() is AboutFragment)
+        assertEquals(R.style.VintageDialog, dialogStyle())
         assertEquals(requireNotNull(activity.appearance).title.toArgb(), activity.window.statusBarColor)
         assertEquals(activity.getColor(R.color.vintage_desk), activity.window.navigationBarColor)
         pressToolbarBack()
@@ -230,11 +242,13 @@ class PreferenceNavigationUiTest {
         compose.onNodeWithTag("menu.item:" + R.id.about).performClick()
         settleNavigation()
         choose(false)
+        assertEquals(defaultDialog, dialogStyle())
         assertEquals(status, activity.window.statusBarColor)
         assertEquals(navigation, activity.window.navigationBarColor)
         pressToolbarBack()
         assertTrue(currentPage() is MainFragment)
         capturePage("$mode-return")
+        assertTrue("Default home must survive a round trip in $mode", home.sameAs(activity.window.decorView.drawToBitmap()))
     }
 
     @Test fun unknownAndWrongTypeStylesFallBackToDefault() {
@@ -421,6 +435,22 @@ class PreferenceNavigationUiTest {
         shadowOf(Looper.getMainLooper()).idle()
         compose.waitForIdle()
         assertTrue("Returning to the page restores native feedback", page.hasRipple)
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun firstVintagePressDrawsAndCancelRestoresTheToolbar() {
+        activity.selectVintage(true)
+        settleNavigation()
+        val button = compose.onNodeWithTag("menu.expand")
+        val toolbar = activity.findViewById<View>(R.id.mainActionBar)
+        val idle = toolbar.drawToBitmap()
+        button.performTouchInput { down(center) }
+        compose.waitForIdle()
+        assertFalse("The first press should depress the key", idle.sameAs(toolbar.drawToBitmap()))
+        button.performTouchInput { cancel() }
+        compose.waitForIdle()
+        assertTrue("Cancel should release the key", idle.sameAs(toolbar.drawToBitmap()))
+        compose.onNodeWithTag("menu.item:" + R.id.about).assertDoesNotExist()
     }
 
     @Test
@@ -683,15 +713,71 @@ class PreferenceNavigationUiTest {
         }
     }
 
-    @Test fun dualHeightPreviewCancelCommitAndResetUseOneSavedGeometry() {
-        val prefix = "pref_key_system_statusbar_dualrows"
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "zh-rCN-w390dp-h844dp-xhdpi")
+    fun numericWindowDefault() = checkNumericWindow(false)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "zh-rCN-w390dp-h844dp-night-xhdpi")
+    fun numericWindowVintage() = checkNumericWindow(true)
+
+    private fun checkNumericWindow(vintage: Boolean) {
+        activity.selectVintage(vintage)
+        settleNavigation()
+        val page = openDualHeightPage()
         val prefs = requireNotNull(AppHelper.appPrefs)
-        prefs.edit().putBoolean(prefix, true).apply()
+        val prefix = "pref_key_system_statusbar_dualrows"
+        val height = requireNotNull(page.findPreference<SeekBarPreference>(prefix + "_height"))
+        val initial = height.getValue()
+        val target = initial + 1
+        // Compose's test clock and Robolectric's View traversals advance independently.
+        // Attach the window, request focus, then lay out the selection handles.
+        fun settleSelection() {
+            repeat(3) {
+                compose.mainClock.advanceTimeByFrame()
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+            }
+        }
+        fun edit(confirm: Boolean) {
+            compose.onNodeWithText(height.composeDisplay()).performClick()
+            settleSelection()
+            // Bound virtual time while the focused editor runs its cursor animation.
+            compose.mainClock.autoAdvance = false
+            try {
+                val input = compose.onNodeWithTag("setting.input").assertIsFocused()
+                input.performTextReplacement(target.toString())
+                settleSelection()
+                if (confirm) input.performImeAction()
+                else compose.onNodeWithText(activity.getString(android.R.string.cancel)).performClick()
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
+            settleNavigation()
+            compose.onNodeWithTag("setting.input").assertDoesNotExist()
+        }
+        edit(confirm = false)
+        assertFalse(prefs.contains(prefix + "_dimensions"))
+        assertEquals(initial, height.getValue())
+        edit(confirm = true)
+        assertEquals(target, height.getValue())
+        compose.onNodeWithText(height.composeDisplay()).assertIsDisplayed()
+        assertTrue(prefs.contains(prefix + "_dimensions"))
+        assertSame(page, currentPage())
+    }
+
+    private fun openDualHeightPage(): SubFragment {
+        requireNotNull(AppHelper.appPrefs).edit().putBoolean("pref_key_system_statusbar_dualrows", true).apply()
         openSettingsPage("pref_key_system", "pref_key_system_cat_statusbar")
         val status = currentPage() as SubFragment
         requireNotNull(status.findPreference<Preference>("pref_key_system_statusbar_layout_cat")).performClick()
         settleNavigation()
-        val page = currentPage() as SubFragment
+        return currentPage() as SubFragment
+    }
+
+    @Test fun dualHeightPreviewCancelCommitAndResetUseOneSavedGeometry() {
+        val prefix = "pref_key_system_statusbar_dualrows"
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        val page = openDualHeightPage()
         fun slider(suffix: String) = requireNotNull(page.findPreference<SeekBarPreference>(prefix + suffix))
         val total = slider("_height")
         val upper = slider("_upper_height")
@@ -2718,9 +2804,8 @@ class PreferenceNavigationUiTest {
     private fun capturePage(name: String, view: View = activity.window.decorView) {
         val directory = System.getenv("A14_SETTINGS_RENDER_DIR")?.let(::File) ?: return
         check(directory.isDirectory || directory.mkdirs())
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        val bitmap = view.drawToBitmap()
         try {
-            view.draw(Canvas(bitmap))
             File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } finally {
             bitmap.recycle()

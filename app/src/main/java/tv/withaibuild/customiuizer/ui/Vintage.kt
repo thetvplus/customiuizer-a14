@@ -1,7 +1,6 @@
 package tv.withaibuild.customiuizer.ui
 
 import android.content.Context
-import android.content.res.Configuration
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,20 +21,30 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import tv.withaibuild.customiuizer.R
 
 // Local UI preference, deliberately outside the module's shared settings and backups.
 internal fun Context.settingsAppearance() = getSharedPreferences("settings_appearance", Context.MODE_PRIVATE)
-internal fun Context.vintageSelected() = settingsAppearance().all["style"] == "vintage"
+internal var Context.vintageSelected: Boolean
+    get() = try {
+        settingsAppearance().getString("style", null) == "vintage"
+    } catch (_: ClassCastException) {
+        false
+    }
+    set(enabled) {
+        settingsAppearance().edit().putString("style", if (enabled) "vintage" else "default").apply()
+    }
 
 internal val LocalVintage = staticCompositionLocalOf<Vintage?> { null }
 
 @Immutable
 internal class Vintage(
-    val colors: ColorScheme, val title: Color, val key: Color, val well: Color,
+    val colors: ColorScheme, val dark: Boolean, val key: Color, val well: Color,
     val light: Color, val shade: Color, val edge: Color,
 ) {
+    val title = if (dark) Color(0xff353b3b) else Color(0xff5c605e)
     val ink get() = colors.onSurface
     val signal = Color(0xfff48436)
     val indication: IndicationNodeFactory = KeyFeedback(edge, light, colors.primary)
@@ -55,7 +64,7 @@ internal class Vintage(
 }
 
 internal fun Context.vintagePalette(): Vintage {
-    val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    val dark = resources.configuration.isNightModeActive
     fun colorResource(id: Int) = Color(getColor(id))
     val desk = colorResource(R.color.vintage_desk)
     val panel = colorResource(R.color.vintage_panel)
@@ -77,7 +86,7 @@ internal fun Context.vintagePalette(): Vintage {
         surfaceContainerLowest = well, surfaceContainerLow = panel, surfaceContainer = panel,
         surfaceContainerHigh = panel, surfaceContainerHighest = key, surfaceVariant = key,
         onSurface = ink, onSurfaceVariant = muted, outline = muted, outlineVariant = shade,
-    ), if (dark) Color(0xff353b3b) else Color(0xff5c605e), key, well, light, shade, edge)
+    ), dark, key, well, light, shade, edge)
 }
 
 // Physical light comes from the upper left, independent of text direction.
@@ -109,12 +118,13 @@ private data class KeyFeedback(val edge: Color, val light: Color, val focus: Col
         private var focused = false
 
         override fun onAttach() {
-            coroutineScope.launch {
+            // A lazy indication can be attached by the very press it needs to observe.
+            coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
                 interactionSource.interactions.collect {
                     when (it) {
                         is PressInteraction.Press -> press = it
-                        is PressInteraction.Release -> if (press === it.press) press = null
-                        is PressInteraction.Cancel -> if (press === it.press) press = null
+                        is PressInteraction.Release -> if (press === it.press) press = null else return@collect
+                        is PressInteraction.Cancel -> if (press === it.press) press = null else return@collect
                         is FocusInteraction.Focus -> focused = true
                         is FocusInteraction.Unfocus -> focused = false
                         else -> return@collect

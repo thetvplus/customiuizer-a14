@@ -5,15 +5,14 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import tv.withaibuild.customiuizer.ui.settingsAppearance
 import tv.withaibuild.customiuizer.ui.vintageSelected
 import tv.withaibuild.customiuizer.ui.vintagePalette
 import tv.withaibuild.customiuizer.ui.Vintage
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.core.content.ContextCompat
 import android.view.KeyEvent
 import android.view.MenuItem
 import android.widget.Toast
@@ -45,29 +44,38 @@ class MainActivity : AppCompatActivity() {
         private set
     internal val vintage get() = appearance != null
 
+    private var originalTheme: Resources.Theme? = null
+
+    private fun enableVintage() {
+        // Restore the exact AppCompat theme on exit instead of stacking inverse overlays.
+        originalTheme = resources.newTheme().also { it.setTo(theme) }
+        theme.applyStyle(R.style.VintageDialogs, true)
+        appearance = vintagePalette()
+    }
+
     internal fun selectVintage(enabled: Boolean) {
         if (enabled == vintage) return
-        settingsAppearance().edit().putString("style", if (enabled) "vintage" else "default").apply()
-        appearance = if (enabled) vintagePalette() else null
-        theme.applyStyle(if (enabled) R.style.VintageDialogs else R.style.DefaultDialogs, true)
-        if (!enabled) window.setBackgroundDrawableResource(R.color.color_window_background)
+        if (enabled) enableVintage() else {
+            theme.setTo(requireNotNull(originalTheme))
+            originalTheme = null
+            appearance = null
+            window.setBackgroundDrawableResource(R.color.color_window_background)
+        }
+        vintageSelected = enabled
         applySystemBarsAppearance()
     }
 
     val settingsBar = SettingsActionBar(this)
     private var mainFrag: MainFragment? = null
-    private var windowInsetsController: WindowInsetsControllerCompat? = null
 
     @OptIn(PredictiveBackControl::class)
+    @Suppress("DEPRECATION") // The supported runtime is Android 14.
     override fun onCreate(savedInstanceState: Bundle?) {
         // Keep the pre-upgrade, committed-back behavior. Fragment 1.9's seeking
         // cancellation can leave our custom page translation at its partial value.
         FragmentManager.enablePredictiveBack(false)
         super.onCreate(savedInstanceState)
-        if (vintageSelected()) {
-            appearance = vintagePalette()
-            theme.applyStyle(R.style.VintageDialogs, true)
-        }
+        if (vintageSelected) enableVintage()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -86,7 +94,9 @@ class MainActivity : AppCompatActivity() {
         root.addView(toolbar, LinearLayout.LayoutParams(-1, -2))
         root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
-        windowInsetsController = WindowInsetsControllerCompat(window, window.decorView)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
+            WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         applySystemBarsAppearance()
 
         if (savedInstanceState != null) {
@@ -103,25 +113,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (vintage) appearance = vintagePalette()
+        val palette = appearance
+        if (palette != null) {
+            if (palette.dark == resources.configuration.isNightModeActive) return
+            appearance = vintagePalette()
+        }
         applySystemBarsAppearance()
     }
 
     @Suppress("DEPRECATION") // The supported runtime is Android 14.
     private fun applySystemBarsAppearance() {
-        val surface = if (vintage) R.color.vintage_desk else R.color.color_window_background
-        val background = ContextCompat.getColor(this, surface)
-        if (vintage) window.setBackgroundDrawableResource(surface)
-        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
-            WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = appearance?.title?.toArgb() ?: background
+        val palette = appearance
+        val background = palette?.colors?.background?.toArgb() ?: getColor(R.color.color_window_background)
+        if (palette != null) window.setBackgroundDrawableResource(R.color.vintage_desk)
+        window.statusBarColor = palette?.title?.toArgb() ?: background
         window.navigationBarColor = background
-        val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        (windowInsetsController ?: WindowInsetsControllerCompat(window, window.decorView).also {
-            windowInsetsController = it
-        }).apply {
-            isAppearanceLightStatusBars = !vintage && !isNightMode
+        val isNightMode = resources.configuration.isNightModeActive
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = palette == null && !isNightMode
             isAppearanceLightNavigationBars = !isNightMode
         }
     }

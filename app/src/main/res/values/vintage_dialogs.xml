@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="DefaultDialogs">
-        <item name="dialogTheme">@style/AppDialogStyle</item>
-        <item name="alertDialogTheme">@style/AppDialogStyle</item>
-    </style>
     <style name="VintageDialogs">
         <item name="dialogTheme">@style/VintageDialog</item>
         <item name="alertDialogTheme">@style/VintageDialog</item>

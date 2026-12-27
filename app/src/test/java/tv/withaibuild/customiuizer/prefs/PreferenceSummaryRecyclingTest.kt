@@ -89,6 +89,24 @@ class PreferenceSummaryRecyclingTest {
         assertTrue(p.isChecked); assertTrue(AppHelper.appPrefs!!.getBoolean(p.key, false)); assertEquals(1, writes)
         AppHelper.appPrefs!!.unregisterOnSharedPreferenceChangeListener(listener)
     }
+    @Test fun numericValueFollowsSliderRevision() = checkSliderRevision(false)
+    @Test fun vintageNumericValueFollowsSliderRevision() = checkSliderRevision(true)
+
+    private fun checkSliderRevision(vintage: Boolean) {
+        val pref = SeekBarPreference(context, null).apply {
+            key = "pref_key_steps"
+            title = "Steps"
+            configureComposeValues(0, 100, 1, 10, 0, 1, false, "%d dp", null, null, false)
+        }
+        render(pref, vintage = vintage)
+        compose.onNodeWithText("10 dp").assertIsDisplayed()
+        update { pref.previewComposeValue(20) }
+        compose.onNodeWithText("20 dp").assertIsDisplayed()
+        update { pref.cancelComposeChange() }
+        compose.onNodeWithText("10 dp").assertIsDisplayed()
+        assertFalse(AppHelper.appPrefs!!.contains(pref.key))
+    }
+
     @Test fun numericDialogKeepsFocusValidatesRawInputAndCommitsThroughImeDone() = verifyInput(false)
     @Test fun vintageNumericDialogKeepsFocusAndValidatesBeforeCommit() = verifyInput(true)
 
@@ -103,7 +121,13 @@ class PreferenceSummaryRecyclingTest {
         compose.onNodeWithText(context.getString(android.R.string.ok)).performClick()
         compose.onNodeWithText(context.getString(tv.withaibuild.customiuizer.R.string.seekbar_value_error)).assertIsDisplayed()
         assertFalse(AppHelper.appPrefs!!.contains(p.key))
-        compose.onNodeWithTag("setting.input").performTextReplacement("+25")
+        val input = compose.onNodeWithTag("setting.input")
+        input.performTextReplacement("+12")
+        input.performTextReplacement("7".repeat(65))
+        input.performImeAction()
+        input.assertIsDisplayed()
+        assertFalse(AppHelper.appPrefs!!.contains(p.key))
+        input.performTextReplacement("+25")
         compose.onNodeWithTag("setting.input").performImeAction()
         compose.onNodeWithTag("setting.input").assertDoesNotExist()
         assertEquals(425, AppHelper.appPrefs!!.getInt(p.key, -1))
@@ -112,6 +136,21 @@ class PreferenceSummaryRecyclingTest {
         compose.onNodeWithText(context.getString(android.R.string.cancel)).performClick()
         assertEquals(425, AppHelper.appPrefs!!.getInt(p.key, -1))
     }
+
+    @Test fun missingRadioValueIsDisabledAndNeverAppearsSelected() {
+        val p = androidx.preference.ListPreference(context).apply {
+            key = "pref_key_choice"
+            title = "Choice"
+            entries = arrayOf("One", "Missing")
+            entryValues = arrayOf("1")
+        }
+        render(p, vintage = true)
+        compose.onNodeWithTag(p.key).performClick()
+        compose.onNodeWithText("Missing").assertIsNotEnabled().assertIsNotSelected()
+        compose.onNodeWithText("One").assertIsNotSelected().performClick()
+        assertEquals("1", p.value)
+    }
+
     @Test fun vintageMultiSelectCommitsOnlyAfterConfirmation() {
         val p = androidx.preference.MultiSelectListPreference(context).apply {
             key = "pref_key_options"

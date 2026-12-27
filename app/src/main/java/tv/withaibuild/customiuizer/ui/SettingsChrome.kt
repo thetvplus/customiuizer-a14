@@ -42,9 +42,8 @@ import tv.withaibuild.customiuizer.R
 /** Settings-only theme. No Compose types are referenced by Hook entry points. */
 @Composable
 internal fun SettingsTheme(vintage: Vintage? = null, content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
     MaterialTheme(
-        colorScheme = vintage?.colors ?: defaultColors(dark),
+        colorScheme = vintage?.colors ?: defaultColors(isSystemInDarkTheme()),
         typography = vintage?.type ?: settingsTypography,
         shapes = vintage?.shapes ?: MaterialTheme.shapes,
     ) {

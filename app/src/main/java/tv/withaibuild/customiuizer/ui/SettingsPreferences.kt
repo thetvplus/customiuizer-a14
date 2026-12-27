@@ -47,6 +47,7 @@ import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.preferenceGroupInputRow
 import tv.withaibuild.customiuizer.prefs.PreferenceEx
 import tv.withaibuild.customiuizer.prefs.SeekBarPreference
+import tv.withaibuild.customiuizer.prefs.SeekBarValues
 import tv.withaibuild.customiuizer.utils.AppHelper
 
 /** Observe the existing persistence / dependency model, without constructing RecyclerView rows. */
@@ -224,15 +225,10 @@ private fun PreferenceContent(preference: Preference, revision: Int, onDialog: (
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (directory) VintageDirectoryIcon(preference.key, vintage)
             Column(Modifier.weight(1f), verticalArrangement = if (vintage == null) Arrangement.Top else Arrangement.spacedBy(2.dp)) {
-                val title = buildString {
-                    append(preference.title ?: "")
-                    if (extras.getBoolean("ui.unsupported")) append(" · ").append(stringResource(R.string.preference_unavailable))
-                }
-                val status = when {
-                    extras.getBoolean("ui.unsupported") -> stringResource(R.string.preference_unavailable)
-                    extras.getBoolean("ui.dynamic") -> stringResource(R.string.preference_applies_immediately)
-                    else -> null
-                }
+                val label = preference.title?.toString().orEmpty()
+                val unavailable = if (extras.getBoolean("ui.unsupported")) stringResource(R.string.preference_unavailable) else null
+                val title = if (unavailable == null) label else "$label · $unavailable"
+                val status = unavailable ?: if (extras.getBoolean("ui.dynamic")) stringResource(R.string.preference_applies_immediately) else null
                 if (title.isNotEmpty()) Text(title, Modifier.semantics { if (status != null) stateDescription = status },
                     style = if (directory) vintage.type.titleMedium else MaterialTheme.typography.bodyLarge,
                     color = if (extras.getBoolean("ui.warning")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
@@ -355,12 +351,13 @@ internal fun SettingsPreferenceDialog(preference: Preference, dismiss: () -> Uni
                     val entries = preference.entries.orEmpty()
                     items(entries.size) { index ->
                         val value = preference.entryValues?.getOrNull(index)?.toString()
-                        Row(Modifier.fillMaxWidth().selectable(preference.value == value, enabled = value != null,
+                        val selected = value != null && preference.value == value
+                        Row(Modifier.fillMaxWidth().selectable(selected, enabled = value != null,
                             role = Role.RadioButton, onClick = {
                                 if (value != null && preference.callChangeListener(value)) preference.value = value
                                 dismiss()
                             }).heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SettingsRadio(preference.value == value, enabled = value != null)
+                            SettingsRadio(selected, enabled = value != null)
                             Text(entries[index].toString(), Modifier.padding(start = 12.dp),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface)
@@ -388,11 +385,12 @@ internal fun SettingsPreferenceDialog(preference: Preference, dismiss: () -> Uni
                     val entries = preference.entries.orEmpty()
                     items(entries.size) { index ->
                         val value = preference.entryValues?.getOrNull(index)?.toString()
-                        Row(Modifier.fillMaxWidth().toggleable(value in selected, enabled = value != null,
-                            role = Role.Checkbox, onValueChange = { checked -> if (value != null) {
-                                selected = if (checked) selected + value else selected - value
+                        val checked = value in selected
+                        Row(Modifier.fillMaxWidth().toggleable(checked, enabled = value != null,
+                            role = Role.Checkbox, onValueChange = { check -> if (value != null) {
+                                selected = if (check) selected + value else selected - value
                             } }).heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SettingsCheck(value in selected, enabled = value != null)
+                            SettingsCheck(checked, enabled = value != null)
                             Text(entries[index].toString(), Modifier.padding(start = 12.dp),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface)
@@ -410,13 +408,24 @@ internal fun SettingsPreferenceDialog(preference: Preference, dismiss: () -> Uni
                 val value = preference.composeInput
                 mutableStateOf(TextFieldValue(value, TextRange(0, value.length)))
             }
-            var error by remember { mutableStateOf(false) }
+            var error by rememberSaveable(preference.key) { mutableStateOf(false) }
             val focus = remember { FocusRequester() }
-            val submit = { if (preference.submitComposeInput(text.text)) dismiss() else error = true }
+            val guidance = preference.composeGuidance
+            val defaultInput = preference.composeDefaultInput
+            val submit = {
+                if (!error && preference.submitComposeInput(text.text)) dismiss() else error = true
+            }
             SettingsInputDialog(title = title, onDismissRequest = dismiss, text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(preference.composeGuidance, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(text, { if (it.text.length <= 64) { text = it; error = false } else error = true },
+                    Text(guidance, style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(text, { next ->
+                        // Reject oversized pastes without letting Done commit the previous draft.
+                        if (next.text.length > SeekBarValues.MAX_INPUT_LENGTH) error = true
+                        else {
+                            if (next.text != text.text) error = false
+                            text = next
+                        }
+                    },
                         modifier = Modifier.fillMaxWidth().testTag("setting.input").focusRequester(focus),
                         isError = error, singleLine = true, colors = settingsInputColors(),
                         keyboardOptions = KeyboardOptions(
@@ -429,7 +438,7 @@ internal fun SettingsPreferenceDialog(preference: Preference, dismiss: () -> Uni
                         withFrameNanos { }
                         focus.requestFocus()
                     }
-                    preference.composeDefaultInput?.let { initial ->
+                    defaultInput?.let { initial ->
                         SettingsButton(onClick = { if (preference.submitComposeInput(initial)) dismiss() }) {
                             Text(preference.composeDefaultLabel)
                         }

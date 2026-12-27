@@ -30,7 +30,7 @@ internal class SeekBarValues(min: Int, max: Int, val step: Int, val shift: Int, 
     fun parse(input: String): Int? {
         val text = input.trim().replace(',', '.').replace('\u066B', '.')
         // Bound work as well as values. Exponents, suffixes and nonfinite numbers are not input.
-        if (text.length !in 1..64 || !DECIMAL.matches(text)) return null
+        if (text.length !in 1..MAX_INPUT_LENGTH || !DECIMAL.matches(text)) return null
         return try {
             val raw = BigDecimal(text).multiply(BigDecimal.valueOf(divider.toLong()))
                 .add(BigDecimal.valueOf(shift.toLong())).intValueExact()
@@ -43,6 +43,7 @@ internal class SeekBarValues(min: Int, max: Int, val step: Int, val shift: Int, 
     }
 
     companion object {
+        const val MAX_INPUT_LENGTH = 64
         private val DECIMAL = Regex("[+-]?(?:\\p{Nd}+(?:\\.\\p{Nd}*)?|\\.\\p{Nd}+)")
     }
 }

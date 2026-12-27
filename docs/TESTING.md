@@ -55,7 +55,7 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 - 天气需求回归 `WeatherFormatDemandTest` / `WeatherRefreshLifecycleTest` 覆盖四种生效格式、隐藏日期、CC 格式既有规则、无需求零订阅 / 查询、关闭取消发布、灭屏恢复和 owner 替换；复用 `SystemClockHotPathTest` 的格式 / 秒钟能力回归。天气 owner 静态门禁同时识别两参数与需求参数调用，错误 owner 和漏掉 OOM 隔离仍须检出，不以更新合法调用形态放宽所有权 / fatal 合同。
 - 输入成本回归 `StatusBarTouchCostTest` / `GestureBrightnessReadCostTest`：原生单次分发与异常、无整组参数读取、多指后加入亮度、无效控制中心起点、普通亮度读取失败与 fatal；复用既有 GestureMachine 状态 / 所有权压力回归。图标键与搜索字段由 `AppListMetadataTest` 检查；其中加载器接入部分是源码断言，不能当作 PM 调用次数或设备性能证据。
 - 设置界面运行实际 FragmentManager、JSON 生成模型、Compose、动画和返回流程，覆盖四类页面、关于页、动画关闭、取消返回和 Activity 重建；断言页面可见且有可见选项。测试 `miui.os.Build` 只控制选项，不模拟 HyperOS。
-- `PreferenceNavigationUiTest` 在 Default 与 Vintage 下分别遍历设置目录。日夜用例从「关于」切换风格，检查模块偏好隔离、重建、搜索、返回及系统栏还原。需要对照图时在运行前将 `A14_SETTINGS_RENDER_DIR` 指向仓库外的空目录，确保 Gradle 实际执行测试。固定语言、尺寸与密度后分别对照首页、长列表和切回默认后的截图。
+- `PreferenceNavigationUiTest` 在 Default 与 Vintage 下分别遍历设置目录。日夜用例从「关于」切换风格，检查模块偏好隔离、重建、搜索、返回、原生弹窗与系统栏还原，并逐像素比较切换前后的默认首页。首次按压与取消用例比较工具栏绘制结果。数字编辑器覆盖真实页面的聚焦、取消和输入法提交，测试时分别推进 Compose 与 Android 布局时钟。需要对照图时在运行前将 `A14_SETTINGS_RENDER_DIR` 指向仓库外的空目录，确保 Gradle 实际执行测试。固定语言、尺寸与密度后分别对照首页、长列表和切回默认后的截图。
 - `PreferenceSummaryRecyclingTest` 覆盖开关单次提交、数字输入校验、取消和多选提交。实机另查软键盘避让、边缘返回、系统栏与帧时间，区分调试构建和优化构建。
 - Fragment 动画创建时保留框架正在准备的位置 / alpha，否则可停在屏外。Activity 继续通过 Fragment 公开入口关闭预测预览；重新启用前须验证取消预览遗留位移及目标 HyperOS 手势，不能只看普通返回。
 - Dock 覆盖 4→5→4、1 / 3–6 图标、子布局边界不变、拖拽结束 / 取消、文件夹 / 占位、空 Dock / 重填、空闲帧不读图标、尺寸控制独立；真实动画合成另需设备。

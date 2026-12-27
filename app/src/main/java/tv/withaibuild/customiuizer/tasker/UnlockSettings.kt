@@ -38,7 +38,7 @@ class UnlockSettings : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setContent { SettingsTheme(remember { if (vintageSelected()) vintagePalette() else null }) {
+        setContent { SettingsTheme(remember { if (vintageSelected) vintagePalette() else null }) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {

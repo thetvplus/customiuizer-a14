@@ -47,7 +47,7 @@ fun SettingsSection(title: String, first: Boolean = false) {
 
 @Composable
 fun SettingsActionRow(title: String, summary: String = "", value: String = "", enabled: Boolean = true,
-    tag: String = title, shape: Shape = RoundedCornerShape(dimensionResource(R.dimen.preference_group_radius)),
+    tag: String = title, shape: Shape? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val vintage = LocalVintage.current
@@ -73,8 +73,11 @@ fun SettingsActionRow(title: String, summary: String = "", value: String = "", e
     if (vintage != null) {
         val row = modifier.background(vintage.colors.surface).bevel(vintage)
         Box(if (onClick == null) row else row.clickable(enabled, role = Role.Button, onClick = onClick)) { content() }
-    } else if (onClick == null) Surface(modifier, shape = shape, content = content)
-    else Surface(onClick = onClick, modifier = modifier, enabled = enabled, shape = shape, content = content)
+    } else {
+        val surfaceShape = shape ?: RoundedCornerShape(dimensionResource(R.dimen.preference_group_radius))
+        if (onClick == null) Surface(modifier, shape = surfaceShape, content = content)
+        else Surface(onClick = onClick, modifier = modifier, enabled = enabled, shape = surfaceShape, content = content)
+    }
 }
 
 @Composable
