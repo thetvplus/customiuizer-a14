@@ -15,11 +15,15 @@ import android.os.UserHandle
 import android.view.MotionEvent
 import android.view.View
 import android.view.Window
+import java.lang.ref.WeakReference
+import java.lang.reflect.Field
+import java.lang.reflect.Modifier
 import java.util.HashMap
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedInterface
 import miui.security.SecurityManager
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
@@ -59,7 +63,7 @@ internal object LauncherCompatibility : ModuleHelper.PreferenceObserver {
 internal class RecentsBlurScope {
     private val current = ThreadLocal<Window>()
     fun matches(window: Window?): Boolean = window != null && current.get() === window
-    fun <T> withWindow(window: Window?, block: () -> T): T {
+    inline fun <T> withWindow(window: Window?, block: () -> T): T {
         val previous = current.get()
         if (window == null) current.remove() else current.set(window)
         return try { block() } finally {
@@ -91,10 +95,7 @@ object Launcher {
     private var recentsBlurRatio = 1f
 
     @Volatile
-    private var recentsBlurOverrideEnabled = false
-
-    @Volatile
-    private var recentsBlurSessionActive = false
+    private var zeroBlurWindow: WeakReference<Window>? = null
 
     @Volatile
     private var recentsBlurObserverRegistered = false
@@ -274,125 +275,109 @@ object Launcher {
      * system_server window-blur policy. System-Other disable-window-blurs remains independent.
      */
     @JvmStatic
-    fun RecentsBlurRatioHook(lpparam: PackageReadyParam) {
-        val utilsClass = XposedHelpers.findClassIfExists("com.miui.home.launcher.common.BlurUtils", lpparam.classLoader)
-        if (utilsClass == null) {
-            XposedHelpers.log("RecentsBlurRatioHook", "Cannot find blur utility class")
-            return
+    fun RecentsBlurRatioHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val loader = lpparam.classLoader
+        val blur = LauncherBlur.resolve(loader) ?: return FeatureInstallResult.FAILED_PERMANENT
+        val state = XposedHelpers.findClassIfExists("com.miui.home.launcher.LauncherState", loader)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        val gesture = XposedHelpers.findFieldIfExists(state, "mIsFromFsGesture")
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        if (gesture.type != java.lang.Boolean.TYPE || Modifier.isStatic(gesture.modifiers)) {
+            return FeatureInstallResult.FAILED_PERMANENT
+        }
+        val resetScope = RecentsBlurScope()
+        if (ModuleHelper.hookMethod(blur.endpoint, recentsFastBlurHook(blur, resetScope)) == null) {
+            return FeatureInstallResult.FAILED_TRANSIENT
         }
         installRecentsBlurSnapshot()
-
-        ModuleHelper.hookAllMethods(utilsClass, "fastBlurWhenEnterRecents", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val args = chain.args
-                try {
-                    recentsBlurSessionActive = true
-                    val mIsFromFsGesture = XposedHelpers.getBooleanField(args[1], "mIsFromFsGesture")
-                    if (shouldSkipOriginalEnterRecents(mIsFromFsGesture, recentsBlurRatio)) {
-                        val launcher = args[0] as Activity
-                        XposedHelpers.callStaticMethod(utilsClass, "fastBlur", recentsBlurRatio, launcher.window, args[2])
-                        skipped = true
-                        result = null
-                        throwable = null
-                    }
-
-                    if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
+        val exit = ModuleHelper.findAndHookMethod(blur.utils, "fastBlurWhenExitRecents",
+            blur.launcher, state, java.lang.Boolean.TYPE, EndRecentsBlur)
+        val stateExit = ModuleHelper.findAndHookMethodSilently("com.miui.home.recents.OverviewState",
+            loader, "onExitState", blur.launcher, EndRecentsBlur)
+        ModuleHelper.findAndHookMethod(blur.utils, "fastBlurWhenEnterRecents",
+            blur.launcher, state, java.lang.Boolean.TYPE, enterRecentsBlurHook(blur, gesture, exit != null || stateExit))
+        ModuleHelper.findAndHookMethod(blur.utils, "fastBlurWhenGestureResetTaskView",
+            blur.launcher, java.lang.Boolean.TYPE, object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    if (recentsBlurRatio >= 1f) return chain.proceed()
+                    val window = (chain.getArg(0) as? Activity)?.window
+                    return resetScope.withWindow(window) { chain.proceed() }
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        val endRecentsBlurSession = object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                recentsBlurSessionActive = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
+            })
+        ModuleHelper.findAndHookMethodSilently(blur.utils, "fastBlurWhenUseCompleteRecentsBlur",
+            blur.launcher, java.lang.Float.TYPE, java.lang.Boolean.TYPE, object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    // Scale captured progress before the native lambda is posted.
+                    val ratio = recentsBlurRatio
+                    if (ratio >= 1f) return chain.proceed()
+                    val requested = chain.getArg(1) as Float
+                    if (requested <= 0f) return chain.proceed()
+                    val active = blur.isFolderActiveForBlur(chain.getArg(0)) ?: return chain.proceed()
+                    val applied = resolveCompleteRecentsBlurRatio(requested, active, ratio)
+                    if (applied == requested) return chain.proceed()
+                    val args = XposedHelpers.getArgsArray(chain)
+                    args[1] = applied
+                    return chain.proceed(args)
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        }
-        ModuleHelper.hookAllMethodsSilently(utilsClass, "fastBlurWhenExitRecents", endRecentsBlurSession)
-        ModuleHelper.hookAllMethodsSilently(
-            "com.miui.home.recents.OverviewState",
-            lpparam.classLoader,
-            "onStateDisabled",
-            endRecentsBlurSession
-        )
-
-        val resetScope = RecentsBlurScope()
-        val markCustomRatio = object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                val window = (chain.getArg(0) as? Activity)?.window
-                return resetScope.withWindow(window) { chain.proceed() }
-            }
-        }
-        ModuleHelper.hookAllMethods(utilsClass, "fastBlurWhenGestureResetTaskView", markCustomRatio)
-        ModuleHelper.hookAllMethodsSilently(utilsClass, "fastBlurWhenUseCompleteRecentsBlur", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                // The native method may post a lambda, or do no blur work at all. Scale
-                // its captured progress, never leave a marker for an unrelated fastBlur.
-                val requested = chain.getArg(1) as? Float ?: return chain.proceed()
-                val applied = resolveCompleteRecentsBlurRatio(requested, recentsBlurOverrideEnabled,
-                    LauncherFolderHooks.isFolderActiveForBlur(chain.getArg(0)), recentsBlurRatio)
-                if (applied == requested) return chain.proceed()
-                val args = XposedHelpers.getArgsArray(chain)
-                args[1] = applied
-                return chain.proceed(args)
-            }
-        })
-
-        ModuleHelper.hookAllMethods(utilsClass, "fastBlur", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    val pendingCustom = resetScope.matches(chain.getArg(1) as? Window)
-                    val requested = chain.getArg(0) as? Float
-                    if (requested != null) {
-                        val host = launcherFromFastBlurWindow(chain)
-                        val applied = resolveRecentsFastBlurRatio(
-                            requested,
-                            recentsBlurOverrideEnabled,
-                            recentsBlurSessionActive,
-                            LauncherFolderHooks.isFolderActiveForBlur(host),
-                            recentsBlurRatio,
-                            pendingCustom
-                        )
-                        if (applied != requested) {
-                            val args = XposedHelpers.getArgsArray(chain)
-                            args[0] = applied
-                            return XposedHelpers.proceedOrThrow(chain, args, null)
-                        }
-                    }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+            })
+        return FeatureInstallResult.INSTALLED
     }
 
-    private fun refreshRecentsBlurPreferences() {
-        val percent = MainModule.mPrefs.getInt(PREF_RECENTS_BLUR, 100)
-        recentsBlurRatio = resolveRecentsBlurRatio(percent)
-        recentsBlurOverrideEnabled = resolveRecentsBlurOverrideEnabled(percent)
-        hideFromRecentsApps = HashSet(MainModule.mPrefs.getStringSet(PREF_HIDE_FROM_RECENTS))
+    internal fun enterRecentsBlurHook(blur: LauncherBlur, gesture: Field, hasExit: Boolean) = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val ratio = recentsBlurRatio
+            if (ratio >= 1f) return chain.proceed()
+            val state = chain.getArg(1) ?: return chain.proceed()
+            if (!shouldSkipOriginalEnterRecents(gesture.getBoolean(state), ratio)) return chain.proceed()
+            val window = (chain.getArg(0) as? Activity)?.window ?: return chain.proceed()
+            // A native blur may synchronously exit or start another transition.
+            val session = if (hasExit && ratio == 0f) WeakReference(window) else null
+            zeroBlurWindow = session
+            try {
+                blur.apply(ratio, window, chain.getArg(2) as Boolean)
+            } catch (t: Throwable) {
+                if (zeroBlurWindow === session) zeroBlurWindow = null
+                throw t
+            }
+            return null
+        }
+    }
+
+    internal object EndRecentsBlur : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val owner = zeroBlurWindow?.get()
+            if (owner != null && (chain.getArg(0) as? Activity)?.window === owner) zeroBlurWindow = null
+            return chain.proceed()
+        }
+    }
+
+    internal fun recentsFastBlurHook(blur: LauncherBlur, resetScope: RecentsBlurScope) = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val ratio = recentsBlurRatio
+            if (ratio >= 1f) return chain.proceed()
+            val requested = chain.getArg(0) as Float
+            if (requested <= 0f || requested == ratio) return chain.proceed()
+            val window = chain.getArg(1) as? Window ?: return chain.proceed()
+            val session = zeroBlurWindow?.get() === window
+            val reset = resetScope.matches(window)
+            if (!session && !reset) return chain.proceed()
+            val active = blur.isFolderActiveForBlur(window.context) ?: return chain.proceed()
+            val applied = resolveRecentsFastBlurRatio(requested, session, active, ratio, reset)
+            if (applied == requested) return chain.proceed()
+            val args = XposedHelpers.getArgsArray(chain)
+            args[0] = applied
+            return chain.proceed(args)
+        }
+    }
+
+    internal fun refreshRecentsBlurPreferences(key: String? = null) {
+        if (key == null || key == PREF_RECENTS_BLUR) {
+            recentsBlurRatio = resolveRecentsBlurRatio(MainModule.mPrefs.getInt(PREF_RECENTS_BLUR, 100))
+            if (recentsBlurRatio != 0f) zeroBlurWindow = null
+        }
+        if (key == null || key == PREF_HIDE_FROM_RECENTS) {
+            hideFromRecentsApps = HashSet(MainModule.mPrefs.getStringSet(PREF_HIDE_FROM_RECENTS))
+        }
     }
 
     @JvmStatic
@@ -401,28 +386,12 @@ object Launcher {
         if (recentsBlurObserverRegistered) return
         recentsBlurObserverRegistered = true
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null || key == PREF_RECENTS_BLUR || key == PREF_HIDE_FROM_RECENTS) {
-                    refreshRecentsBlurPreferences()
-                }
-            }
+            override fun onChange(key: String?) = ModuleHelper.guarded { refreshRecentsBlurPreferences(key) }
         })
-    }
-
-    private fun launcherFromFastBlurWindow(chain: XposedInterface.Chain): Any? {
-        return try {
-            (chain.getArg(1) as? Window)?.context
-        } catch (t: Throwable) {
-            FatalErrors.rethrowIfFatal(t)
-            null
-        }
     }
 
     @JvmStatic
     internal fun resolveRecentsBlurRatio(percent: Int): Float = percent.coerceIn(0, 100) / 100f
-
-    @JvmStatic
-    internal fun resolveRecentsBlurOverrideEnabled(percent: Int): Boolean = percent < 100
 
     @JvmStatic
     internal fun shouldSkipOriginalEnterRecents(fromFsGesture: Boolean, blurRatio: Float): Boolean =
@@ -431,22 +400,20 @@ object Launcher {
     @JvmStatic
     internal fun resolveRecentsFastBlurRatio(
         requested: Float,
-        recentsOverride: Boolean,
         recentsSessionActive: Boolean,
         folderActive: Boolean,
         recentsRatio: Float,
         pendingCustomRatio: Boolean
     ): Float {
         if (folderActive || requested <= 0f) return requested
-        if (!recentsOverride) return requested
+        if (recentsRatio >= 1f) return requested
         if (pendingCustomRatio) return recentsRatio
         if (recentsSessionActive && recentsRatio == 0f) return recentsRatio
         return requested
     }
 
-    internal fun resolveCompleteRecentsBlurRatio(requested: Float, override: Boolean,
-        folderActive: Boolean, ratio: Float): Float =
-        if (override && !folderActive && requested > 0f) requested * ratio else requested
+    internal fun resolveCompleteRecentsBlurRatio(requested: Float, folderActive: Boolean, ratio: Float): Float =
+        if (ratio < 1f && !folderActive && requested > 0f) requested * ratio else requested
 
     @JvmStatic
     fun HideStatusBarInRecentsHook(lpparam: PackageReadyParam) {

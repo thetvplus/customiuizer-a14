@@ -10,6 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import tv.withaibuild.customiuizer.subs.bindBrightnessRange
 import tv.withaibuild.customiuizer.utils.AppHelper
 
 /** Storage, ownership and callback contracts shared by Compose drag and exact input. */
@@ -49,6 +50,19 @@ class SeekBarPreferenceInputTest {
         p.setValueRange(0, 80); assertEquals(80, p.getValue())
         p.setValueRange(66, 94); assertEquals(80, p.getValue())
     }
+    @Test fun repeatedSamplesInOneSliderStepOnlyPreviewRealChanges() {
+        val p = preference(max = 100, shift = 0, default = 10, step = 5)
+        val changes = mutableListOf<Int>()
+        p.setOnValueChangeListener(preview = { changes.add(it) })
+        p.previewComposeValue(2)
+        p.previewComposeValue(3)
+        p.previewComposeValue(3)
+        p.cancelComposeChange()
+        assertEquals(listOf(15, 10), changes)
+        assertEquals(10, p.getValue())
+        assertFalse(AppHelper.appPrefs!!.contains(p.key))
+    }
+
     @Test fun exactInputSavesOnceAndDeliversStorageValueToTheBusinessCallback() {
         val p = preference(); val events = mutableListOf<String>(); var writes = 0
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> writes++ }
@@ -84,13 +98,24 @@ class SeekBarPreferenceInputTest {
     @Test fun dynamicRangeAndLinkedValuesUseTheNewValueBeforeSaving() {
         val min = preference(max = 99, shift = 0, default = 0, key = "pref_key_min")
         val max = preference(max = 100, shift = 0, default = 50, key = "pref_key_max")
-        min.setOnValueChangeListener(preview = { value ->
-            if (max.getValue() <= value) max.setValue(value + 1, true)
-            max.setMinValue(value + 1)
-        })
+        bindBrightnessRange(min, max)
+        min.previewComposeValue(85)
+        assertEquals(86, max.getValue())
+        assertFalse(AppHelper.appPrefs!!.contains(max.key))
+        min.previewComposeValue(10)
+        assertEquals(50, max.getValue())
+        min.previewComposeValue(75)
+        min.cancelComposeChange()
+        assertEquals(0, min.getValue())
+        assertEquals(50, max.getValue())
+        assertFalse(AppHelper.appPrefs!!.contains(max.key))
         assertTrue(min.submitComposeInput("80")); assertEquals(81, max.getValue())
         assertEquals(81, AppHelper.appPrefs!!.getInt(max.key, -1))
         assertFalse(max.submitComposeInput("50")); assertTrue(max.submitComposeInput("90")); assertEquals(90, max.getValue())
+        min.previewComposeValue(96)
+        min.onDetached()
+        assertEquals(90, max.getValue())
+        assertEquals(90, AppHelper.appPrefs!!.getInt(max.key, -1))
     }
     @Test fun detachRollsBackAnUncommittedDragWithoutSavingOrTouchingAnotherOwner() {
         val first = preference(); val second = preference(shift = 0, default = 7, key = "pref_key_second")

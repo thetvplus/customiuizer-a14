@@ -2,7 +2,6 @@ package tv.withaibuild.customiuizer.mods.utils
 
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Member
-import java.lang.reflect.Method
 
 /**
  * Before/after callback semantics on the native API 102 interceptor chain.
@@ -20,34 +19,36 @@ class HookerClassHelper private constructor() {
         fun afterHook(callback: AfterHookCallback)
     }
 
-    class BeforeHookCallback internal constructor(private val chain: XposedInterface.Chain) {
+    /** One invocation owns the receiver, mutable arguments and outcome across both phases. */
+    sealed interface AfterHookCallback {
+        val isSkipped: Boolean
+        fun getMember(): Member
+        fun getThisObject(): Any?
+        fun getArgs(): Array<Any?>
+        fun getArg(index: Int): Any?
+        fun getResult(): Any?
+        fun setResult(result: Any?)
+        fun getThrowable(): Throwable?
+        fun setThrowable(throwable: Throwable)
+    }
+
+    class BeforeHookCallback internal constructor(private val chain: XposedInterface.Chain) : AfterHookCallback {
         private companion object {
             val EMPTY_ARGS = emptyArray<Any?>()
         }
 
-        private var member: Member? = null
-        private var thisObject: Any? = null
         private var args: Array<Any?>? = null
-        private var thisObjectResolved = false
-
+        // A Throwable can also be a normal return value.
+        private var outcome: Any? = null
+        private var failed = false
         internal var skipped = false
-        internal var result: Any? = null
-        internal var throwable: Throwable? = null
+            private set
+        internal val result: Any? get() = if (failed) null else outcome
 
-        fun getMember(): Member {
-            if (member == null) member = chain.executable
-            return member!!
-        }
+        override fun getMember(): Member = chain.executable
+        override fun getThisObject(): Any? = chain.thisObject
 
-        fun getThisObject(): Any? {
-            if (!thisObjectResolved) {
-                thisObject = chain.thisObject
-                thisObjectResolved = true
-            }
-            return thisObject
-        }
-
-        fun getArgs(): Array<Any?> {
+        override fun getArgs(): Array<Any?> {
             if (args == null) {
                 val argList: List<Any?> = chain.getArgs()
                 args = if (argList.isEmpty()) EMPTY_ARGS else argList.toTypedArray()
@@ -65,53 +66,52 @@ class HookerClassHelper private constructor() {
          *
          * Use [getArgs] only when the hook rewrites an argument.
          */
-        fun getArg(index: Int): Any? {
+        override fun getArg(index: Int): Any? {
             val materialized = args
             return if (materialized != null) materialized[index] else chain.getArg(index)
         }
 
-        internal fun hasMaterializedArgs(): Boolean = args != null
+        internal fun proceedUnlessSkipped() {
+            if (skipped) {
+                getThrowable()?.let { FatalErrors.unwrapAndRethrowIfFatal(it) }
+                return
+            }
+            val rewritten = args
+            try {
+                outcome = if (rewritten == null) chain.proceed() else chain.proceed(rewritten)
+                failed = false
+            } catch (t: Throwable) {
+                FatalErrors.unwrapAndRethrowIfFatal(t)
+                setThrowable(t)
+            }
+        }
+
+        internal fun resultOrThrow(): Any? {
+            if (failed) throw outcome as Throwable
+            return outcome
+        }
 
         fun returnAndSkip(returnValue: Any?) {
             skipped = true
-            result = returnValue
-            throwable = null
+            setResult(returnValue)
         }
 
         fun throwAndSkip(throwable: Throwable) {
             skipped = true
-            result = null
-            this.throwable = throwable
-        }
-    }
-
-    class AfterHookCallback internal constructor(
-        private val before: BeforeHookCallback,
-        result: Any?,
-        throwable: Throwable?
-    ) {
-        val isSkipped: Boolean = before.skipped
-
-        private var _result: Any? = result
-        private var _throwable: Throwable? = throwable
-
-        fun getMember(): Member = before.getMember()
-        fun getThisObject(): Any? = before.getThisObject()
-        fun getArgs(): Array<Any?> = before.getArgs()
-
-        /** Reads the owned, possibly rewritten arguments when present, otherwise the chain. */
-        fun getArg(index: Int): Any? = before.getArg(index)
-
-        fun getResult(): Any? = _result
-        fun setResult(result: Any?) {
-            _result = result
-            _throwable = null
+            setThrowable(throwable)
         }
 
-        fun getThrowable(): Throwable? = _throwable
-        fun setThrowable(throwable: Throwable) {
-            _result = null
-            _throwable = throwable
+        override val isSkipped: Boolean get() = skipped
+        override fun getResult(): Any? = result
+        override fun setResult(result: Any?) {
+            outcome = result
+            failed = false
+        }
+
+        override fun getThrowable(): Throwable? = if (failed) outcome as Throwable else null
+        override fun setThrowable(throwable: Throwable) {
+            outcome = throwable
+            failed = true
         }
     }
 
@@ -125,90 +125,24 @@ class HookerClassHelper private constructor() {
         @JvmField
         var mReturnConstantValue: Any? = null
 
-        @Volatile
-        private var afterCallbackState: Byte = 0
-
         constructor() : this(XposedInterface.PRIORITY_DEFAULT)
 
         constructor(priority: Int) {
             mPriority = priority
         }
 
-        /**
-         * Detects an after callback by signature instead of its source name.
-         *
-         * R8 may rename `after(...)` in release builds. Looking it up with the literal
-         * name "after" therefore disables every after hook after obfuscation, even though the
-         * override is still present. The callback parameter type remains stable inside the same
-         * optimized DEX and is safe to use for detection.
-         */
-        private fun declaresAfterCallback(hookClass: Class<*>): Boolean {
-            var current: Class<*>? = hookClass
-            while (current != null && current != MethodHook::class.java) {
-                for (method in current.declaredMethods) {
-                    val parameterTypes = method.parameterTypes
-                    if (method.returnType == Void.TYPE
-                        && parameterTypes.size == 1
-                        && parameterTypes[0] == AfterHookCallback::class.java
-                    ) {
-                        return true
-                    }
-                }
-                current = current.superclass
-            }
-            return false
-        }
-
-        private fun hasAfterCallback(): Boolean {
-            val state = afterCallbackState
-            if (state.toInt() == 0) {
-                val newState = if (declaresAfterCallback(javaClass)) 2 else 1
-                afterCallbackState = newState.toByte()
-            }
-            return afterCallbackState.toInt() == 2
-        }
-
         @Throws(Throwable::class)
         open override fun intercept(chain: XposedInterface.Chain): Any? {
-            if (mIsReturnConstant) {
-                return mReturnConstantValue
-            }
+            if (mIsReturnConstant) return mReturnConstantValue
 
-            val before = BeforeHookCallback(chain)
-            beforeHook(before)
-
-            var result: Any? = before.result
-            var throwable: Throwable? = before.throwable
-            if (!before.skipped) {
-                try {
-                    result = if (before.hasMaterializedArgs())
-                        chain.proceed(before.getArgs())
-                    else
-                        chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                }
-            }
-
-            // Fatal failures must escape before an after callback can recover an ordinary error.
-            if (throwable != null) FatalErrors.unwrapAndRethrowIfFatal(throwable)
-
-            if (hasAfterCallback()) {
-                val after = AfterHookCallback(before, result, throwable)
-                afterHook(after)
-                if (after.getThrowable() != null) {
-                    throw after.getThrowable()!!
-                }
-                return after.getResult()
-            }
-
-            if (throwable != null) {
-                throw throwable
-            }
-            return result
+            val callback = BeforeHookCallback(chain)
+            beforeHook(callback)
+            callback.proceedUnlessSkipped()
+            afterHook(callback)
+            return callback.resultOrThrow()
         }
 
-        override fun beforeHook(callback: BeforeHookCallback) {
+        final override fun beforeHook(callback: BeforeHookCallback) {
             try {
                 before(callback)
             } catch (t: Throwable) {
@@ -217,7 +151,7 @@ class HookerClassHelper private constructor() {
             }
         }
 
-        override fun afterHook(callback: AfterHookCallback) {
+        final override fun afterHook(callback: AfterHookCallback) {
             try {
                 after(callback)
             } catch (t: Throwable) {

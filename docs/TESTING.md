@@ -55,6 +55,8 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 - 天气需求回归 `WeatherFormatDemandTest` / `WeatherRefreshLifecycleTest` 覆盖四种生效格式、隐藏日期、CC 格式既有规则、无需求零订阅 / 查询、关闭取消发布、灭屏恢复和 owner 替换；复用 `SystemClockHotPathTest` 的格式 / 秒钟能力回归。天气 owner 静态门禁同时识别两参数与需求参数调用，错误 owner 和漏掉 OOM 隔离仍须检出，不以更新合法调用形态放宽所有权 / fatal 合同。
 - 输入成本回归 `StatusBarTouchCostTest` / `GestureBrightnessReadCostTest`：原生单次分发与异常、无整组参数读取、多指后加入亮度、无效控制中心起点、普通亮度读取失败与 fatal；复用既有 GestureMachine 状态 / 所有权压力回归。图标键与搜索字段由 `AppListMetadataTest` 检查；其中加载器接入部分是源码断言，不能当作 PM 调用次数或设备性能证据。
 - 设置界面运行实际 FragmentManager、JSON 生成模型、Compose、动画和返回流程，覆盖四类页面、关于页、动画关闭、取消返回和 Activity 重建；断言页面可见且有可见选项。测试 `miui.os.Build` 只控制选项，不模拟 HyperOS。
+- `PreferenceNavigationUiTest` 在 Default 与 Vintage 下分别遍历设置目录。日夜用例从「关于」切换风格，检查模块偏好隔离、重建、搜索、返回、原生弹窗与系统栏还原，并逐像素比较切换前后的默认首页。首次按压与取消用例比较工具栏绘制结果。数字编辑器覆盖真实页面的聚焦、取消和输入法提交，测试时分别推进 Compose 与 Android 布局时钟。需要对照图时在运行前将 `A14_SETTINGS_RENDER_DIR` 指向仓库外的空目录，确保 Gradle 实际执行测试。固定语言、尺寸与密度后分别对照首页、长列表和切回默认后的截图。
+- `PreferenceSummaryRecyclingTest` 覆盖开关单次提交、数字输入校验、取消和多选提交。实机另查软键盘避让、边缘返回、系统栏与帧时间，区分调试构建和优化构建。
 - Fragment 动画创建时保留框架正在准备的位置 / alpha，否则可停在屏外。Activity 继续通过 Fragment 公开入口关闭预测预览；重新启用前须验证取消预览遗留位移及目标 HyperOS 手势，不能只看普通返回。
 - Dock 覆盖 4→5→4、1 / 3–6 图标、子布局边界不变、拖拽结束 / 取消、文件夹 / 占位、空 Dock / 重填、空闲帧不读图标、尺寸控制独立；真实动画合成另需设备。
 - Dock / Toast 的固定种子轨迹分别覆盖 owner 重建、0–6 图标、旋转、安全区、文字和字号极值；保留状态机长序列与释放断言。当前种子与步数以测试源为准。
@@ -75,7 +77,7 @@ Agent 按完整任务差异选择现有门禁、设备重放与各层待验边�
 
 已停用自动代码扫描和依赖告警。具体问题沿受影响的调用链取证，按[执行分级](#执行分级)选测。涉及现有功能取舍时遵循 [AGENTS 的产品规则](../AGENTS.md#产品与取舍)。
 
-Fast CI 在同一 runner 内复用 Gradle daemon。Full 成功时从 JUnit XML 汇总测试数、失败、错误和跳过数，从 Android lint XML 按严重程度计数，写入日志和 Actions 摘要。成功日志还列出各 lint 规则的命中数，额外的编译诊断分组可展开查看。
+Fast CI 在同一 runner 内复用 Gradle daemon。Full 逐份核对 JUnit XML 的类名、用例明细及汇总数，从 Android lint XML 按严重程度计数，写入日志和 Actions 摘要。报告不一致、测试失败或 lint 存在 Error / Fatal 都会使验证失败。成功日志还列出各 lint 规则的命中数，额外的编译诊断分组可展开查看。
 
 Full 的 Gradle 步骤失败时，摘要从本次生成的报告中列出最多 20 项失败用例或 lint 错误，附断言信息或源码位置。编译中断且没有当前报告时，查看 Gradle 日志中的失败任务。完整报告保存在失败诊断产物中。
 
@@ -97,7 +99,7 @@ python tools/brutal_test_runner.py --config tools/brutal_test_config.json mutate
 
 行为 mutation 按需执行，从已提交 HEAD 建临时 worktree，先运行相同命令的干净基线；基线失败不能计作检出。普通 CI 的 required-only 继续覆盖静态运行与构建契约，不以测试代码自身识别 mutation。
 
-底层 `verify.py behavior --tests <完整类名>` 强制重跑 JVM 任务并检查新 JUnit：0 执行通过，1 仅实际测试失败，2 整类未执行，3 编译 / 工具 / 环境 / 陈旧或矛盾报告。只有 1 计独立检出并保留失败摘要；不接收 mutation 名称。
+底层 `verify.py behavior --tests <完整类名>` 强制重跑 JVM 任务并检查新 JUnit：0 执行通过，1 仅已识别的 JUnit 断言失败，2 构建成功但有整类未执行，3 编译 / 工具 / 环境 / 陈旧或矛盾报告。Gradle 也会将初始化异常或运行时崩溃写为 `<failure>`，这类记录和未知异常类型归入 3。只有 1 计独立检出并保留失败摘要；不接收 mutation 名称。
 
 临时 worktree 只复制 `sdk.dir`，不复制签名。清理核对目录及 Git 注册均消失，Windows 锁仅有界重试；失败仍使任务失败，同时保留清理前结果。
 
@@ -105,7 +107,9 @@ python tools/brutal_test_runner.py --config tools/brutal_test_config.json mutate
 
 Actions 固定完整 SHA；JDK 下载保留 force-download / verify-signature，wrapper 保留 SHA-256。PyYAML 解析真实 YAML，支持合法别名、引号、内联与多行；普通 CI 禁签名，保护流程仅对完整满足契约的已识别步骤开放，不按文件名整体豁免。
 
-SDK 安装与 Gradle 输入一致；宿主 classpath 与 APK runtime 分开审查。依赖变化按影响检查解析图、编译与 DEX 输出、R8 / API 隔离、签名及必要设备路径；不把 JVM 26 当作 Android API 可用性证明。
+SDK 安装与 Gradle 输入一致。宿主 classpath 与 APK runtime 分开审查。依赖变化按影响检查解析图、编译与 DEX 输出、R8 / API 隔离、签名及必要设备路径。JVM 27 字节码目标不能证明 Android API 可用。
+
+应用使用 AGP 自带的 D8 / R8。Build Tools 37.0.0 的独立 D8 无法读取主版本 71 的 class，直接调用它的 ROM 清单测试和设备夹具使用 `javac --release 17`。
 
 发布故障回归覆盖 workflow / event / 仓库 / attempt / SHA、环境策略漂移、签名前 main 前进、错误证书 / 凭据、篡改、版本 / 双语记录、草稿资产、预发行 Latest 与双端部分失败。只允许 Validate / Sign 成功而 Publish 失败的原 attempt 恢复；测试模拟服务器不能证明远端 Secrets / 权限或设备通过。
 

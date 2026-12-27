@@ -1,0 +1,75 @@
+name: A14 Monthly
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '当前 main 已准备的月度版本 rYYMM'
+        required: true
+        type: string
+      operation:
+        description: '预览、定版、公开前回退或重试双仓清理'
+        required: true
+        type: choice
+        default: preview
+        options: [preview, finalize, rollback, cleanup]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: a14-release-publish
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.repository == 'thetvplus/customiuizer-a14' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python tools/monthly_release.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  history:
+    if: github.repository == 'thetvplus/customiuizer-a14' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.operation == 'finalize' || inputs.operation == 'rollback')
+    environment: release-monthly
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python tools/monthly_release.py
+        env:
+          GH_TOKEN: ${{ secrets.A14_MONTHLY_TOKEN || github.token }}
+          A14_MONTHLY_SSH: ${{ secrets.A14_MONTHLY_SSH }}
+
+  cleanup:
+    if: github.repository == 'thetvplus/customiuizer-a14' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'cleanup'
+    environment: release-publishing
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python tools/monthly_release.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          A14_XPOSED_RELEASE_TOKEN: ${{ secrets.A14_XPOSED_RELEASE_TOKEN }}

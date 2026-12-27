@@ -21,7 +21,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -133,7 +132,7 @@ class ScreenshotVisibilityLifecycleTest {
             check(name == "getThisObject") { name }
             owner
         }
-        fun appeared() = installed!!.afterHook(AfterHookCallback(BeforeHookCallback(chain), null, null))
+        fun appeared() = installed!!.afterHook(BeforeHookCallback(chain))
 
         context.failRegistration = true
         appeared()

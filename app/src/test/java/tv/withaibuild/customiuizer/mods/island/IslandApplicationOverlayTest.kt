@@ -80,7 +80,22 @@ class IslandApplicationOverlayTest {
         assertNull(IslandApplicationOverlaySignal.decode(message.putExtra("uids", IntArray(65) { 10000 + it }), now))
     }
 
+    @Test fun knownEmptyInventoryReusesSnapshotButKeepsUnknownDistinct() {
+        val wms = Wms()
+        val empty = access.snapshot(wms)
+        assertEquals("onInitReady", access.ready.name)
+        assertTrue(empty.known)
+        assertEquals(emptySet<Int>(), empty.uids)
+        wms.mSessions.add(Session(wms, 10318, mutableSetOf(Surface(1))))
+        assertSame(empty, access.snapshot(wms))
+        wms.mSessions.first().mAppOverlaySurfaces.add(Surface(0))
+        assertTrue(access.snapshot(wms).owns(10318))
+        wms.mSessions.clear()
+        assertSame(empty, access.snapshot(wms))
+    }
+
     class Wms {
+        fun onInitReady() = Unit
         @JvmField val mGlobalLock = Any()
         @JvmField val mSessions = mutableSetOf<Session>()
         @JvmField val mContext: Context? = null

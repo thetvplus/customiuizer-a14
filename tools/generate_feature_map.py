@@ -196,11 +196,12 @@ def contract_stamp(repo: Path) -> str:
 
 def menu_entries(repo: Path, strings: dict[str, str]):
     source = (repo / JAVA / "ui/SettingsChrome.kt").read_text(encoding="utf-8")
-    yield "search_btn", ("搜索",)
-    yield "edit_confirm", ("确认（图标按钮，无文字标题）",)
-    for match in re.finditer(r"menu\.add(?:SubMenu)?\(0, R\.id\.(\w+), \d+, R\.string\.(\w+)\)", source):
+    for match in re.finditer(r"menu\.add(?:SubMenu)?\(0, R\.id\.(\w+), \d+, (?:android\.)?R\.string\.(\w+)\)", source):
         key, title = match.groups()
-        yield key, (strings[title],)
+        if key == "edit_confirm":
+            yield key, ("确认（图标按钮，无文字标题）",)
+            continue
+        yield key, (strings[title].removesuffix("…"),)
         if key == "restart_menu":
             for child in re.finditer(r"R\.id\.(\w+) to R\.string\.(\w+)", source):
                 yield child[1], (strings[title], strings[child[2]])
@@ -219,7 +220,9 @@ def about_entries(repo: Path, strings: dict[str, str]):
         end = calls[index + 1].start() if index + 1 < len(calls) else source.index("override fun onViewCreated")
         body = source[call.start():end]
         tag = re.search(r'tag = "([^"\n]+)"', body)
-        yield tag[1] if tag else resource.removesuffix("_title"), (group, strings[resource]), bool(re.search(r"\{ (?:openLink|showDonationDialog)\(", body))
+        # Action rows use a trailing lambda. Its body can also open inline UI.
+        clickable = bool(re.search(r"\)\s*\{|\bonClick\s*=", body))
+        yield tag[1] if tag else resource.removesuffix("_title"), (group, strings[resource]), clickable
 
 
 def simple_sections(root: ET.Element, strings: dict[str, str]):

@@ -26,6 +26,50 @@ import java.util.concurrent.atomic.AtomicInteger
 class PreferenceBootstrapTest {
 
     @Test
+    fun synchronousReentryCannotRegisterAnotherListenerOrPublishAPartialSnapshot() {
+        for (empty in listOf(true, false)) {
+            val fake = FakeSharedPreferences()
+            if (!empty) fake.put("pref_key_system_statusbarheight", 20)
+            lateinit var bootstrap: PreferenceBootstrap
+            val prefs = PrefMap()
+            var registrations = 0
+            val nested = mutableListOf<Boolean>()
+            val remote = object : SharedPreferences by fake {
+                override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+                    if (++registrations == 1) nested += bootstrap.bootstrap()
+                    fake.registerOnSharedPreferenceChangeListener(listener)
+                }
+            }
+            bootstrap = PreferenceBootstrap.create(prefs) {
+                nested += bootstrap.bootstrap()
+                remote
+            }
+            assertTrue(bootstrap.bootstrap())
+            assertEquals(listOf(false, false), nested)
+            assertEquals(1, registrations)
+            assertEquals(if (empty) 0 else 20, prefs.getInt("system_statusbarheight", 0))
+        }
+    }
+
+    @Test
+    fun wrappedFatalReadReleasesTheClaimForAnotherAttempt() {
+        val fake = FakeSharedPreferences()
+        val fatal = InternalError("read")
+        var fail = true
+        val remote = object : SharedPreferences by fake {
+            override fun getAll(): Map<String, *> {
+                if (fail) throw java.lang.reflect.InvocationTargetException(fatal)
+                return fake.all
+            }
+        }
+        val bootstrap = PreferenceBootstrap.create(PrefMap()) { remote }
+        assertSame(fatal, org.junit.Assert.assertThrows(InternalError::class.java) { bootstrap.bootstrap() })
+        assertFalse(bootstrap.isReady())
+        fail = false
+        assertTrue(bootstrap.bootstrap())
+    }
+
+    @Test
     fun bootstrap_nonEmptySnapshot_reachesLoaded() {
         val fake = FakeSharedPreferences()
         fake.put("pref_key_system_statusbarheight", 20)

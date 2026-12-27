@@ -6,6 +6,7 @@
 
 - 按进程路由；Feature 同进程只安装一次，偏好变化不重置安装状态。关闭功能不创建业务 Hook、Receiver、Observer 或任务；安装型选项保留重启语义。
 - 保持 Hook 时序、参数改写、返回 / 异常语义及 `chain.proceed()` 次数。回调最外层用既有安全边界，普通异常局部隔离，不吞 `OutOfMemoryError`、`ThreadDeath`、`VirtualMachineError`。
+- API 102 的前后回调共用本次调用的参数与结果，嵌套调用各自独立。只读参数用 `getArg`，确需改值才使用 `getArgs`。后置处理由虚方法分派，禁止依赖混淆后方法名或持有跨调用的回调对象。安装中的功能尚未生效，重入时跳过，由首次安装者发布最终结果。
 - Receiver / Observer / listener / controller 绑定所有者，覆盖替换、迟到失效和释放；静态字段不强持有 Activity、View 或短生命周期 controller。
 - 反射、DexKit、磁盘 I/O 和同步 Binder 留在冷路径。热路径读取已发布的不可变 / 原子状态；缓存有界、按 ClassLoader 隔离，并在输入、所有者或配置变化时失效。发布异步结果前核对 owner / generation，复用结果时继续执行会话、安全及释放检查。准备、激活与更新的边界见[优化门禁](docs/OPTIMIZATION_GATES.md#关键路径优化原则)。
 - 改动 PrefMap、ResourceHooks、Feature 安装、ProcessRouter 或 PreferenceBootstrap 时，以实际消费者和对应回归核对行为。语言迁移按小批量保持行为等价。
@@ -53,6 +54,8 @@ ID 按模块和 executable 隔离，可跨重载复用，不能代替单次安�
 
 `XposedServiceManager` 每次选择只读一次 scope Binder 快照，只请求未授权包；批准由框架决定。普通异常返回不可用，不自动重试；异步提示只持有 Application Context。Service 交付受签名权限保护，偏好镜像检查真实 commit，保留每连接一次重试。
 
+Tasker 授权仅在用户确认后写入本机。授权记录与维护恢复记录及其临时副本均排除在 Android 云备份和换机迁移之外，换机后需要重新确认授权。执行前核对广播发送者、令牌和当前签名历史，向 SystemUI 仅转发已校验的状态值。
+
 R8 保留入口、Hooker、JNI、ServiceLoader 及设置进程与 compileOnly API 的类加载边界。最终 APK 用[同产物 mapping / DexSQL](docs/rom-intelligence/DEXSQL.md)复核 setId / getId、禁用替换 / 热重载及入口调用；指令数量不能证明实际安装次数。框架确认仍需设备日志。
 
 ## 功能所有权与源码位置
@@ -97,6 +100,16 @@ AndroidX Preference 只承载已有持久化、依赖与控制器行为，Compos
 设置行的名称、底部说明和右侧当前值各有职责：说明不被当前值或数量替换，复用时分别绑定 / 清空；没有右侧值的行不创建隐藏值控件。分隔线只能位于完整功能之间，不能拆开功能与其说明；组前说明不单独画线。分组语义在模型可见序列变化时生成，绘制不遍历偏好树。公共显示选项独立于单一内容来源，入口移动须同步普通导航、搜索、依赖与功能地图。
 
 备份只读写 CUI2。写入前完成编码并明确截断旧文档，恢复前校验大小、类型和 CRC。维护恢复记录使用精确原状态和可恢复事务，不进入备份传输。语义约束见[遗留合同](docs/maintenance/LEGACY_SEMANTIC_CALIBRATION.md)。目录重排不能改变偏好键或稳定 Feature ID。
+
+### 设置界面风格
+
+首页右上角 → 关于 → 主题 → 界面风格。Default 保留动态配色和原布局，Vintage 使用独立控件外观，两者都跟随系统明暗。仅本地私有偏好 `settings_appearance` 的 `style=vintage` 启用复古经典。缺失、未知或类型不符均显示默认。它不参与功能偏好、模块备份、远程镜像或 Hook 初始化。
+
+MainActivity 在工具栏与各 Fragment 的 ComposeView 间共享当前外观。切换只更新外观、原生对话框样式及窗口配色，保留 Fragment 栈、页面模型和可保存状态。应用自己的编辑器沿用输入法、焦点、滑杆和无障碍语义。新页面复用 `SettingsTheme` 及共用控件，避免在业务代码读取外观偏好。主题切换无需重建 Activity。Vintage 只在明暗变化时重建配色，退出时恢复并释放当前 Activity 的原生主题副本。滑杆按实际档位预览，联动值在提交前不写入偏好，取消或离开时恢复。
+
+Vintage 的光源固定在左上，凸起表示操作面，凹入表示输入与选择区域。状态栏与标题栏同色，导航栏接续页面底色。标题、目录、正文和说明依次使用 19、17、16、14 sp，按系统字体缩放。目录行最小 66 dp，普通设置行最小 56 dp，独立操作目标至少 48 dp。反向布局镜像方向符号和开关行程，光源方向保持不变。按压仅重绘当前控件，开关位移在绘制阶段读取，静止时不轮询。
+
+设计参考 [NeXTSTEP 界面指南](https://p.janouch.name/files/nextstep-3.3-ui.pdf)、[GNUstep 按钮体系](https://www.gnustep.org/resources/documentation/Developer/Gui/Reference/NSButtonCell.html)、[CDE / Motif](https://docs.oracle.com/cd/E19504-01/802-6490/802-6490.pdf)、[SGI Indigo Magic](https://irix7.com/techpubs/007-2006-080.pdf#page=39) 和 [Dieter Rams 的设计论述](https://www.vitsoe.com/gb/voice/design-by-vitsoe)。
 
 ### 自动化所有权
 

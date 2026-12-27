@@ -214,7 +214,7 @@ class SystemUiFeaturesWiringTest {
 
     @Test
     fun foregroundMonitorIsNotInstalledSolelyForImeCursorControl() {
-        val feature = ForegroundMonitorFeature(fakePackageReadyParam(), PrefMap())
+        val feature = ForegroundMonitorFeature(fakePackageReadyParam())
 
         assertEquals(ForegroundMonitorFeatureId, feature.id)
         assertEquals("various_showcallui", feature.preferenceKey)

@@ -4,7 +4,10 @@
 
 ## 当前维护边界
 
-- [截图保存查询](../../tools/dexsql/screenshot_candidates.sql)在五份 A14 截图程序中各命中一个保存入口，原生方法同步压缩传入位图。质量改写只在该次保存中生效，保留缩略图及其他位图的压缩参数。关闭自定义后新请求直接走原生路径。长截图编辑、相册索引和跨存储卷保存待实机复核。
+- [月度定版](../RELEASE.md#月度定版)采用显式触发，日常发行保持逐版累积。首次启用前须单独验证月度身份权限和限定的分支规则例外。
+
+- [来电界面查询](../../tools/dexsql/call_ui_contract.sql)核对六份 A14 SystemUI、小米框架和其中五份小米通话组件。宿主直接启动界面和更新通知都可能返回成功。同一次 `startUi` 内，原生已调用同一实例的 `showInCall` 时不再补开或取消通知。仅在来电策略需要时读取前台应用，识别小米和 POCO 桌面。非全屏模式复用原生全屏回调与后台执行器。关闭后，后续来电、接听和通话窗口创建沿用原生行为。实际来电权限、全屏切换时序和卫星版通话流程待实机验证。
+- [截图保存查询](../../tools/dexsql/screenshot_candidates.sql)在六份 A14 截图程序中各命中一个保存入口，原生方法同步压缩传入位图。质量改写只在该次保存中生效，保留缩略图及其他位图的压缩参数。关闭自定义后新请求直接走原生路径。长截图编辑、相册索引和跨存储卷保存待实机复核。
 - 音乐频谱按帧复用上升和下降的插值结果，到达目标时提交末帧并停止续帧。隐藏时先交出采集对象再异步释放，移除视图时取消所属任务。真实音频会话切换和功耗待实机复核。
 
 - [屏幕旋转查询](../../tools/dexsql/display_power_contract.sql)已核对五份 A14 系统服务。方向锁定只调整未指定方向的请求，关闭开关后沿用系统结果，移除磁贴时清除方向选择。所有方向的屏幕旋转处于默认时，新显示屏沿用原生资源判断。磁贴移除与旋转时序待实机核验。
@@ -24,12 +27,16 @@
 - 关闭 Daemon 云控与上传、手机管家营销或病毒扫描精简时，若原记录不可用，可确认将本组仍被停用的已知组件恢复为默认。整包不推测原状态。系统应用升级器只隐藏入口且没有包状态记录时，关闭仅撤销隐藏。除更新服务独立恢复外，升级后的精确还原须系统指纹、SDK、用户 UID 和签名一致且版本升高，按原目标复核并再次确认。
 - 四份 Android 14 ROM 的 `startPersistentApps`、`trimApplicationsLocked` 和 `removeProcessLocked` 使用同一五参 `addAppLocked`。Daemon 按进程 UID 所属用户核对停用状态。跨用户重启和系统应用升级后的恢复待实机复验。
 - 「打开系统更新」优先按本机原状态解除限制。仍有启动所需的服务被停用时，单独确认才恢复默认。校验服务可见性、UID、任务绑定权限、开机权限和面向 SDK 34 的网络状态权限。米客和系统进程可见性可能不同，无法据此推断 OTA 资格或找回旧版已清除的数据。
-- [维护查询](../../tools/dexsql/maintenance_contract.sql)覆盖 aurora CN、duchamp CN、fuxi CN / TW 和 munch ID 的更新程序 8.4.7、8.5.9、8.6.4、8.6.5、设置和系统服务。版本提示为空时，「我的设备」可能提前启动 `UpdateService`。清数据会取消任务，已初始化设备缺少有效任务 100 时，更新程序可能在启动时重新调度 `DailyCheckJobService`，服务不可见可导致异常。上传任务 `server.UploadInfoJobService` 的调用方捕获调度异常，单独受限不阻止打开。已核对小米 14 Ultra 1.0.15 原包，尚缺原始闪退栈及本版实机恢复验证。设置搜索库、磁贴入口、权限控制器和锁屏切换仍待实机复验。
+- [维护查询](../../tools/dexsql/maintenance_contract.sql)覆盖 aurora CN、duchamp CN、fuxi CN / TW、munch ID 和 nuwa IN 的更新程序 8.4.7、8.5.9、8.6.4、8.6.5、设置和系统服务。版本提示为空时，「我的设备」可能提前启动 `UpdateService`。清数据会取消任务，已初始化设备缺少有效任务 100 时，更新程序可能在启动时重新调度 `DailyCheckJobService`，服务不可见可导致异常。上传任务 `server.UploadInfoJobService` 的调用方捕获调度异常，单独受限不阻止打开。已核对小米 14 Ultra 1.0.15 原包，尚缺原始闪退栈及本版实机恢复验证。设置搜索库、磁贴入口、权限控制器和锁屏切换仍待实机复验。
 
 - [应用行为查询](../../tools/dexsql/app_behavior_contract.sql)在 duchamp CN、fuxi CN / TW、munch ID 四份 ROM 和实机系统包核对窗口布局、亮度与媒体焦点。旋转规则变化时合并主屏配置重算请求。调整已有亮度请求时，先由系统核对手动调节记录，再修改本窗口获选的亮度。音量交接只允许在原输出重试。分支包仍待实机验证前台开关、手动调亮度、分屏退出、并发播放及蓝牙切换。
 - [自动化查询](../../tools/dexsql/automation_contract.sql)在上述四份 ROM 与实机核对前台切换、最近任务移除、VPN 会话和定位设置行更新。网络回调顺序另核对实机联网 APEX。四份 ROM 均在系统 VPN 启动返回前写入 runner，应用和 Wi-Fi 规则在同一把原生锁内读取其身份。同一 Wi-Fi 下的 VPN 通知只核对归属、释放匹配的失败会话。铃声和旋转通知不触发 VPN 操作。权限返回、同配置手动重连和网络切换待实机验证。定位延时以首次请求为准，离开黑名单应用时取消。
 - 四份 ROM 的 IKEv2 失败路径可保留已停止的 runner。自动 VPN 只清理自己启动且仍匹配的失败会话，等待下次真实前台切换重试。切换目标时，若无法确认由模块断开旧连接，保留的触发任务退出前不再自动连接。定位写入前复核最新名单、模式和开关。待实机验证 IKEv2 失败重试、第三方客户端启动中关闭、手动断开后切换目标、最后任务退出和定位倒计时改动。
 - [桌面兼容查询](../../tools/dexsql/launcher_compatibility_contract.sql)核对 MiuiHome 与 POCO 的长按菜单、弹簧参数和统计初始化。POCO 主进程按开关复用两项修复，未接入小米桌面的统计开关。OneTrack 由桌面重启后按 ROM 原规则初始化。目录分组已核对中英文渲染，开关切换、分身应用详情及 POCO 动画待实机验收。
+- [桌面模糊与布局查询](../../tools/dexsql/launcher_blur_layout_contract.sql)核对六份 A14 样本的三种桌面实现。模糊和小部件宽度只拦截最终重载。最近任务零模糊只跟随当前窗口，在退出或恢复默认时释放。网格入口由桌面设置根据选项列表管理。窗口交接、文件夹拖动及网格切换仍待实机复验。
+- [桌面手势查询](../../tools/dexsql/navigation_gestures_contract.sql)核对六份 A14 样本的三种桌面实现。水平手势只补按键导航下的两侧窗口，底部窗口由桌面管理。侧滑停顿保留原生快速切换设置，捏合沿用桌面编辑判断与回弹比例。切换导航模式、边缘振感及连续捏合仍待实机复验。
+- [API 102 回调](../../app/src/main/java/tv/withaibuild/customiuizer/mods/utils/HookerClassHelper.kt)在同一次拦截中共享参数和结果，保留原生链作为接收者与方法的来源。复测需用同配置的 R8 APK，交替运行基线、候选、候选、基线。分别测空回调和状态栏高度后置回调，核对原方法调用次数、参数复制、ART 分配量与 Perfetto 调度时间。隔离进程只覆盖适配器成本，桌面帧时间、宿主重启与功耗另验。
+- [通知栏](../../tools/dexsql/notification_m03_contract.sql)与[悬浮窗](../../tools/dexsql/app_behavior_contract.sql)分别核对空提示的显示入口和窗口管理服务的就绪时点。空提示在视图初始化时隐藏，控制器不再先启动显示动画。悬浮窗监听随服务就绪或偏好补装接入，按会话扫描主屏可见项。新 ROM 需复核控制器是否新增业务副作用。
 
 对外版本与正式 APK 以[双仓发布记录](../RELEASE.md#当前正式版本)为准。
 
@@ -59,7 +66,7 @@
 - 音量记忆按焦点会话取消待执行的恢复，保存前复核当前输出，超长存档在单设置项上限内保留最近变更的完整记录。动态岛等待 PiP 查询时保留 Shell 入场的任务身份，收到取消后按对应任务释放。A14 独立 ART 进程已覆盖手动调音、焦点替换和查询前后取消。Android 14 Host 回归覆盖扬声器转蓝牙时的存档归属，以及两个虚拟日内反复 Home、入场、取消和超时的回调次数。真实音频路由、Home 转场与长期资源成本待宿主内实测。
 - 音乐频谱按当前可见位置和播放要求查询控制器，偏好变更可立即停止采集。Wi-Fi 和蓝牙列表按地址合并保存的别名。Android 14 Host 回归覆盖频谱开关、批量偏好刷新和旧地址记录的取消选择。
 - 源码风险扫描保留原审查指纹。检查异常处理时忽略注释和字符串，并识别直接向模块日志入口传递原异常的调用。设置页读取应用及快捷方式图标时保留普通失败回退，虚拟机致命错误沿调用链传播。Kotlin 函数及初始化块内的局部变量已从静态持有检查中剔除，行号迁移候选的复核方法见[执行分级与验证](../TESTING.md)。
-- Wi-Fi 自动化及 5G、悬浮时间磁贴在停用时移除通用注册槽。清理失败沿用有界重试，内容观察者只捕获磁贴实例。目标 ROM 的停用与重建行为继续按实机证据验收。
+- Wi-Fi 自动化停用时移除通用注册槽。[自定义磁贴查询](../../tools/dexsql/custom_tiles_contract.sql)在六份 A14 样本中匹配工厂、NFC 代理、状态字段和 5G 入口。仅接管已开启的模块磁贴，初始化失败时撤回标记并释放实例。5G 和悬浮时间通过注册时的解析器注销监听，忽略迟到通知，失败沿用有界重试。磁贴重建、双卡切换及帧率显示仍待实机复验。
 - 保留源码 catalog、生成地图 / 进程矩阵、偏好与备份合同、行为回归、ROM Catalog / SQL 和有效缓存。已退役的手工语义镜像、开发采样与旧玻璃实现不恢复；退役依据见[功能退役](A14_FEATURE_RETIREMENTS.md)。
 - 设置、Hook、生命周期与生产隔离约束以[架构](../../ARCHITECTURE.md)为准；测量与静态预算以[优化门禁](../OPTIMIZATION_GATES.md)为准，不在路线图复制。
 
@@ -125,6 +132,7 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 - 首页保留原有系统、桌面、控制、其他四个入口及原顺序、名称和应用设置；状态栏与动态岛、通知与控制中心、屏幕与锁屏在系统目录内分组。音量、最近任务和自动化保留原控制器；截图、窗口动画、安装校验、分享权限各有明确位置。键盘留白并入导航与输入，不再单独占一层。
 - 634 个有类型的配置键、原有设置项的默认值 / 范围 / 条目及继承依赖不变；只新增页内导航，备份继续使用原有更多菜单入口。原搜索路径按现有索引重定向，Gboard 旧页别名保留；常见名称复用现有冷索引，国际 ROM 不返回已隐藏的控制中心入口。
 - Compose 逐页回归覆盖 36 个业务页和 36 个独立子页、原控制器绑定、返回、搜索、旧路径、备份入口、窄屏及多语言。功能地图继续由设置定义生成。目录参考 [Android 设置规范](https://source.android.com/docs/core/settings/settings-guidelines)、Telegram 分组及 [Lawnchair 任务入口](https://github.com/LawnchairLauncher/lawnchair/blob/16-dev/lawnchair/src/app/lawnchair/ui/preferences/destinations/PreferencesDashboard.kt)，继续使用现有原生组件与惰性页面。
+- 设置应用的可选外观见[设置界面风格](../../ARCHITECTURE.md#设置界面风格)。新增控件复用同一模型及动作，用[双主题回归](../TESTING.md)核对可见性、提交语义和恢复。实际输入法与系统手势以设备行为为准。
 
 ## iOS 界面接入（18.6.2 / 22G100）
 
@@ -284,7 +292,7 @@ Develop / Release 原有优化、资源压缩与签名隔离保持。R8 分析�
 - 仓库例行检查收敛到 [Fast CI](../TESTING.md#ci)。停用 CodeQL Default setup、Dependabot 告警及安全更新，退役手动 Kotlin CodeQL 和独立依赖图工作流。仓库技能保留 A14 实施、回归、性能、构建和协作入口，移除专项安全审计技能及无入口的代理定义。具体功能与构建问题按调用链验证。
 - 旧版 Guava、Bouncy Castle、Commons Lang 和 HttpClient 的告警曾来自 AGP 独立的 `androidLintTool`。补齐版本约束后，定向 Lint 通过，APK / JVM 测试运行时依赖清单与修复前一致。2026-11-18，GitHub 在当时提交的依赖图上报告 0 条开放的 Dependabot 告警。
 - Gradle Wrapper 升至 9.9.3，发行包和 Wrapper JAR 已按官方 SHA-256 核对。发行包内置 Guava 33.7.2-jre，已包含 CVE-2026-102554 的修复。工程版本使用 AGP 9.5.3、DexKit 2.3.1 和 Robolectric 4.18.1，可约束的宿主依赖继续使用 Guava 33.8.0-jre 和 Bouncy Castle 1.87。[Gradle 发行说明](https://docs.gradle.org/9.9.3/release-notes.html) · [Guava 修复版本](https://github.com/google/guava/releases/tag/v33.7.2)
-- 本机 Oracle JDK 与 CI Temurin 均使用 27.0.1.1。CI 保留发行包签名校验，JVM 目标为 26。编译 SDK 与 Build Tools 提升至 37.2 / 37.0.0，Compose BOM 提升至 2026.11.01，JVM 测试用 DynamicAnimation 提升至 1.1.0。开发、CI 与签名构建 Python 由 .python-version 固定为 3.15.2，解析库使用 PyYAML 6.0.4。[Oracle 发行说明](https://www.oracle.com/java/technologies/javase/27-0-1-1-relnotes.html) · [Temurin 发布](https://github.com/adoptium/temurin27-binaries/releases/tag/jdk-27.0.1.1%2B4) · [Compose 2026 年 11 月更新](https://developer.android.com/blog/posts/jetpack-compose-november-2026-release)
+- 本机 Oracle JDK 与 CI Temurin 均使用 27.0.1.1。CI 保留发行包签名校验，Java / Kotlin 字节码目标已从 26 提升至 27。编译 SDK 与 Build Tools 提升至 37.2 / 37.0.0，Compose BOM 提升至 2026.11.01，JVM 测试用 DynamicAnimation 提升至 1.1.0。开发、CI 与签名构建 Python 由 .python-version 固定为 3.15.2，解析库使用 PyYAML 6.0.4。[Oracle 发行说明](https://www.oracle.com/java/technologies/javase/27-0-1-1-relnotes.html) · [Temurin 发布](https://github.com/adoptium/temurin27-binaries/releases/tag/jdk-27.0.1.1%2B4) · [Compose 2026 年 11 月更新](https://developer.android.com/blog/posts/jetpack-compose-november-2026-release)
 - 应用列表清理和最近任务旧值转换使用 `apply()` 发布内存值并异步持久化。偏好合同迁移继续同步提交并返回真实结果。系统保存提示对 `/sdcard/` 的处理仅识别宿主消息中的旧路径拼写。控制中心的步数 View 由插件创建，继续使用原生主题和 `TextView`，只在该类声明 AppCompat Lint 例外。
 - DECK 连续性测试使用真实 `DeckOwner.Card` 构造和释放路径。依赖 Launcher 私有 ABI 的 owner 与桥接夹具仍有反射初始化待替换。构建来源测试复用实际合并任务的执行顺序，Compile 和 Lint 的依赖仍分别验证。
 - 本地使用 JDK 27.0.1.1 验证 4,613 项 JVM 测试、完整 Debug Lint、Develop/R8 和 APK Hook API 边界。Debug Lint 有 0 个错误、327 个警告。AGP、Lint、JVM 测试和 Develop 的实际依赖图已核对，Develop 运行时仅包含本轮更新的 Commons Lang。

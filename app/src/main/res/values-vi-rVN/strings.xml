@@ -1437,4 +1437,13 @@
     <string name="system_external_links_summary">Chọn ứng dụng hệ thống hoặc bên thứ ba. Hỗ trợ liên kết web thông thường và một số trang trong ứng dụng. Khởi động lại thiết bị sau lần bật đầu tiên.</string>
     <string name="system_card_nfc_title">NFC tự động cho thẻ Xiaomi</string>
     <string name="system_card_nfc_summary">Tạm bật NFC trên màn hình truy cập nhanh thẻ Xiaomi. Giữ nguyên ví mặc định. Khởi động lại thiết bị sau lần bật đầu tiên.</string>
+    <string name="appearance_theme">Chủ đề</string>
+    <string name="appearance_style">Kiểu giao diện</string>
+    <string name="appearance_default">Mặc định</string>
+    <string name="appearance_vintage">Cổ điển</string>
+    <string name="settings_search_hint">Tìm kiếm…</string>
+    <string name="settings_more_options">Tùy chọn khác</string>
+    <string name="settings_navigate_up">Di chuyển lên</string>
+    <string name="settings_collapse_search">Thu gọn</string>
+    <string name="settings_clear_query">Xóa truy vấn</string>
 </resources>

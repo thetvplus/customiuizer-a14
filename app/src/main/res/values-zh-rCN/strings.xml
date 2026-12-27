@@ -1441,4 +1441,13 @@
     <string name="system_external_links_summary">可选择系统和第三方应用。支持普通网页链接及部分内置网页。首次开启后需重启设备。</string>
     <string name="system_card_nfc_title">小米刷卡时自动开启 NFC</string>
     <string name="system_card_nfc_summary">进入小米智能卡快捷刷卡页时临时开启，退出时仅关闭本次自动开启的 NFC。保留默认钱包，首次开启后需重启设备。</string>
+    <string name="appearance_theme">主题</string>
+    <string name="appearance_style">界面风格</string>
+    <string name="appearance_default">默认</string>
+    <string name="appearance_vintage">复古经典</string>
+    <string name="settings_search_hint">搜索…</string>
+    <string name="settings_more_options">更多选项</string>
+    <string name="settings_navigate_up">转到上一层级</string>
+    <string name="settings_collapse_search">收起</string>
+    <string name="settings_clear_query">清除查询</string>
 </resources>

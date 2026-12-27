@@ -32,6 +32,20 @@ class SystemUIControlCenterHooksExtractPluginLoaderTest {
         get() = this::class.java.classLoader!!
 
     @Test
+    fun nativeSupplierAvoidsReflectiveDispatchAndIgnoresOtherPackages() {
+        var calls = 0
+        class Factory(val mAppInfo: ApplicationInfo) {
+            val mClassLoaderFactory = java.util.function.Supplier { calls++; testLoader }
+        }
+        fun resolve(pkg: String) = SystemUIControlCenterHooks.extractPluginLoader(
+            Factory(appInfo(pkg)), callInstanceMethod = { _, _ -> error("unexpected reflection") }
+        )
+        assertNull(resolve("com.example"))
+        assertSame(testLoader, resolve("miui.systemui.plugin"))
+        org.junit.Assert.assertEquals(1, calls)
+    }
+
+    @Test
     fun extractsPluginLoaderFromValidFactory() {
         val factory = ValidFactory(
             mAppInfo = appInfo("miui.systemui.plugin"),

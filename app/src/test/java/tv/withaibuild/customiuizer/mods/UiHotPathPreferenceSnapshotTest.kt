@@ -63,7 +63,7 @@ class UiHotPathPreferenceSnapshotTest {
         assertFalse(body.contains("MainModule.mPrefs"))
         assertTrue(body.contains("folderBlurRatio"))
         assertTrue(body.contains("resolveAppliedFolderBlurRatio"))
-        assertTrue(body.contains("\"fastBlur\""))
+        assertTrue(body.contains("blur.apply(ratio, window,"))
         assertFalse("do not depend on FolderCling open/close ABI", source.contains("\"com.miui.home.launcher.FolderCling\""))
     }
 
@@ -83,9 +83,9 @@ class UiHotPathPreferenceSnapshotTest {
     @Test
     fun recentsBlurFastBlurReadsSnapshotRatio() {
         val source = source("app/src/main/java/tv/withaibuild/customiuizer/mods/Launcher.kt")
-        val fastBlurBody = hookBody(
+        val fastBlurBody = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/Launcher.kt",
-            "hookAllMethods(utilsClass, \"fastBlur\"",
+            "fun recentsFastBlurHook",
         )
 
         assertFalse(fastBlurBody.contains("MainModule.mPrefs"))
@@ -222,24 +222,25 @@ class UiHotPathPreferenceSnapshotTest {
     fun pinchAndFsgHooksReadSnapshot() {
         val pinch = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/LauncherGestureHooks.kt",
-            "fun LauncherPinchHook",
+            "fun pinchHooks",
         )
         assertFalse(pinch.contains("MainModule.mPrefs"))
-        assertTrue(pinch.contains("pinchCustom"))
+        assertTrue(pinch.contains("shouldBlockPinchScale()"))
 
         val fsg = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/LauncherGestureHooks.kt",
-            "fun FSGesturesHook",
+            "fun horizontalTouchHook",
         )
         assertFalse(fsg.contains("MainModule.mPrefs"))
         assertTrue(fsg.contains("fsgHorizApps"))
 
         val swipeStop = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/LauncherGestureHooks.kt",
-            "fun SwipeAndStopActionHook",
+            "fun swipeStopHooks",
         )
         assertFalse(swipeStop.contains("MainModule.mPrefs"))
-        assertTrue(swipeStop.contains("disableSwipeAndStopVibrate"))
+        assertTrue(swipeStop.contains("isSwipeAndStopVibrateDisabled()"))
+        assertTrue(swipeStop.contains("swipeStopCustom"))
     }
 
     @Test
@@ -354,10 +355,10 @@ class UiHotPathPreferenceSnapshotTest {
             "fun ShowCallUIHook",
         )
         assertTrue(callUiBinding.contains("installVariousSnapshot()"))
-        assertTrue(callUiBinding.contains("showCallUiHook()"))
+        assertTrue(callUiBinding.contains("CallUiHook()"))
         val callUi = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/Various.kt",
-            "internal fun showCallUiHook",
+            "internal class CallUiHook",
         )
         assertFalse(callUi.contains("MainModule.mPrefs"))
         assertTrue(callUi.contains("variousConfig.showCallUi"))

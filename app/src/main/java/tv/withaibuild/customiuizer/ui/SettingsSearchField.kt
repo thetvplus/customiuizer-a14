@@ -58,20 +58,30 @@ fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier
     }
     val description = stringResource(R.string.search_input_description)
     OutlinedTextField(query, onQueryChange, modifier.focusRequester(focus).onGloballyPositioned { laidOut = true }
-        .semantics { contentDescription = description }, singleLine = true,
-        placeholder = { Text(stringResource(androidx.appcompat.R.string.abc_search_hint)) },
+        .semantics { contentDescription = description }, singleLine = true, colors = settingsInputColors(),
+        placeholder = { Text(stringResource(R.string.settings_search_hint)) },
         leadingIcon = {
-            if (onClose != null) IconButton(onClick = onClose) {
-                Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_ab_back_material),
-                    stringResource(androidx.appcompat.R.string.abc_toolbar_collapse_description))
-            } else Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_search_api_material), null)
+            if (onClose != null) SettingsIconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_settings_back),
+                    stringResource(R.string.settings_collapse_search))
+            } else Icon(painterResource(R.drawable.ic_settings_search), null)
         },
         trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { onQueryChange("") }) {
-                Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_clear_material),
-                    stringResource(androidx.appcompat.R.string.abc_searchview_description_clear))
+            if (query.isNotEmpty()) SettingsIconButton(onClick = { onQueryChange("") }) {
+                Icon(painterResource(R.drawable.ic_settings_clear),
+                    stringResource(R.string.settings_clear_query))
             }
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus(force = true) }))
+}
+
+@Composable
+internal fun settingsInputColors(): TextFieldColors {
+    val v = LocalVintage.current ?: return OutlinedTextFieldDefaults.colors()
+    val colors = OutlinedTextFieldDefaults.colors()
+    return remember(v, colors) {
+        colors.copy(focusedContainerColor = v.well, unfocusedContainerColor = v.well,
+            errorContainerColor = v.well, unfocusedIndicatorColor = v.shade)
+    }
 }

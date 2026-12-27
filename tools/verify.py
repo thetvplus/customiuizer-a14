@@ -26,11 +26,11 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import eol_check
-
 try:
+    from tools import eol_check
     from tools.git_changes import changed_paths
 except ModuleNotFoundError:
+    import eol_check
     from git_changes import changed_paths
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -91,7 +91,7 @@ def _summarize(output: str, tail_lines: int = 12, *, fold_diagnostics: bool = Fa
 def command_environment(source: dict[str, str] | None = None) -> dict[str, str]:
     """Use UTF-8 diagnostics and normalize legacy JAVA_HOME/bin for child tools."""
     env = dict(os.environ if source is None else source)
-    # Piped Python diagnostics must agree with Gradle/JDK's UTF-8 output on Windows.
+    # Piped Python diagnostics use UTF-8. Native JDK tools can use the Windows code page.
     env["PYTHONIOENCODING"] = "utf-8:backslashreplace"
     raw_home = env.get("JAVA_HOME", "").strip().strip('"')
     if not raw_home:
@@ -130,7 +130,8 @@ def check_java_runtime() -> int:
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,
-        text=True,
+        encoding="locale",
+        errors="backslashreplace",
     )
     output = (result.stdout or "") + (result.stderr or "")
     major = parse_java_major(output)
@@ -159,6 +160,13 @@ def run(cmd: list[str]) -> int:
     if result.returncode != 0:
         print(output)
         return result.returncode
+    # Lint can skip every compiled class and still return success. Check the
+    # original output before the middle of a successful build is abbreviated.
+    if any(arg.rsplit(":", 1)[-1].startswith("lint") for arg in cmd):
+        skipped = re.search(r"broken class file\? \((Unsupported class file major version \d+)\)", output)
+        if skipped:
+            print(f"verify: incomplete Android lint analysis ({skipped[1]}). Check androidLintTool ASM.", file=sys.stderr)
+            return 1
     print(_summarize(output, fold_diagnostics=os.environ.get("GITHUB_ACTIONS") == "true"))
     print(f"verify: {' '.join(cmd)} ok")
     return 0
@@ -286,9 +294,9 @@ def check_static_rules() -> int:
     )
     require_in_text(build, r'minSdk\s*=\s*34', "minSdk 34")
     require_in_text(build, r'targetSdk\s*=\s*34', "targetSdk 34")
-    require_in_text(build, r'sourceCompatibility\s*=\s*JavaVersion\.VERSION_26', "Java source compatibility 26")
-    require_in_text(build, r'targetCompatibility\s*=\s*JavaVersion\.VERSION_26', "Java target compatibility 26")
-    require_in_text(build, r'jvmTarget\.set\(org\.jetbrains\.kotlin\.gradle\.dsl\.JvmTarget\.JVM_26\)', "Kotlin JVM target 26")
+    require_in_text(build, r'(?m)^\s*sourceCompatibility\s*=\s*JavaVersion\.VERSION_27\b', "Java source compatibility 27")
+    require_in_text(build, r'(?m)^\s*targetCompatibility\s*=\s*JavaVersion\.VERSION_27\b', "Java target compatibility 27")
+    require_in_text(build, r'(?m)^\s*jvmTarget\.set\(org\.jetbrains\.kotlin\.gradle\.dsl\.JvmTarget\.JVM_27\)', "Kotlin JVM target 27")
     require_in_text(build, r'languageVersion\s*=\s*JavaLanguageVersion\.of\(27\)', "Java toolchain 27")
 
     daemon_criteria = REPO_ROOT / "gradle" / "gradle-daemon-jvm.properties"
@@ -447,14 +455,41 @@ def report_gradle_failure(build: Path, before: dict[Path, int]) -> None:
             print(f"verify: cannot write step summary: {error}", file=sys.stderr)
 
 
+JUNIT_OUTCOMES = {"failure": "failures", "error": "errors", "skipped": "skipped"}
+
+
+def read_junit(report: Path) -> tuple[list[ET.Element], dict[str, int]]:
+    """Reconcile Gradle's summary with the actual cases before using either as evidence."""
+    root = ET.parse(report).getroot()
+    name = report.stem.removeprefix("TEST-")
+    cases = root.findall("testcase")
+    if root.tag != "testsuite" or not name or root.get("name") != name or int(root.attrib["tests"]) != len(cases):
+        raise ValueError(f"{report.name}: inconsistent suite or test count")
+    counts = dict(tests=len(cases), failures=0, errors=0, skipped=0)
+    for case in cases:
+        if not case.get("name") or case.get("classname", name) != name:
+            raise ValueError(f"{report.name}: invalid test identity")
+        outcomes = [JUNIT_OUTCOMES[child.tag] for child in case if child.tag in JUNIT_OUTCOMES]
+        if len(outcomes) > 1:
+            raise ValueError(f"{report.name}: conflicting outcomes for {case.get('name')}")
+        if outcomes:
+            counts[outcomes[0]] += 1
+    for key in JUNIT_OUTCOMES.values():
+        if int(root.attrib[key]) != counts[key]:
+            raise ValueError(f"{report.name}: inconsistent {key} count")
+    return cases, counts
+
+
 def report_full_results(build: Path) -> int:
     totals = dict.fromkeys(("tests", "failures", "errors", "skipped"), 0)
     try:
         for report in (build / "test-results/testDebugUnitTest").glob("TEST-*.xml"):
-            suite = ET.parse(report).getroot()
+            _, counts = read_junit(report)
             for key in totals:
-                totals[key] += int(suite.attrib[key])
+                totals[key] += counts[key]
         lint = ET.parse(build / "reports/lint-results-debug.xml").getroot()
+        if lint.tag != "issues":
+            raise ValueError("invalid Android lint report")
     except (OSError, ET.ParseError, KeyError, ValueError) as error:
         print(f"verify: cannot read verification results: {error}", file=sys.stderr)
         return 1
@@ -477,7 +512,14 @@ def report_full_results(build: Path) -> int:
     if path := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(path, "a", encoding="utf-8") as stream:
             print(summary.replace("\n", "\n\n"), file=stream)
-    return int(bool(totals["failures"] or totals["errors"]))
+    return int(bool(totals["failures"] or totals["errors"] or "Error" in severities or "Fatal" in severities))
+
+
+# Gradle reports both test assertions and runner crashes as <failure>.
+ASSERTION_TYPES = {
+    "java.lang.AssertionError", "org.junit.ComparisonFailure", "org.junit.internal.ArrayComparisonFailure",
+    "junit.framework.AssertionFailedError", "junit.framework.ComparisonFailure",
+}
 
 
 def behavior(tests: list[str]) -> int:
@@ -492,49 +534,44 @@ def behavior(tests: list[str]) -> int:
     try:
         check_java_runtime()
         folder = REPO_ROOT / "app/build/test-results/testDebugUnitTest"
-        reports = [folder / f"TEST-{name}.xml" for name in dict.fromkeys(tests)]
-        before = {p: p.stat().st_mtime_ns if p.exists() else None for p in reports}
+        reports = {name: folder / f"TEST-{name}.xml" for name in tests}
+        before = {p: p.stat().st_mtime_ns if p.exists() else None for p in reports.values()}
         args = ["testDebugUnitTest", "--rerun"]
-        for name in dict.fromkeys(tests):
+        for name in reports:
             args.extend(["--tests", name])
         code = gradle(*args)
-        if any(not p.is_file() or p.stat().st_mtime_ns == before[p] for p in reports):
+        if any(not p.is_file() or p.stat().st_mtime_ns == before[p] for p in reports.values()):
             print("behavior: missing/stale JUnit reports; build failure is not a semantic kill", file=sys.stderr)
             return 3
-        roots = [ET.parse(p).getroot() for p in reports]
-        for name, root in zip(dict.fromkeys(tests), roots):
-            cases = root.findall("testcase")
-            if root.get("name") != name or int(root.get("tests", 0)) != len(cases):
-                print("behavior: report identity or executed case count is inconsistent", file=sys.stderr)
-                return 3
-            if any(case.get("classname", name) != name for case in cases):
-                print("behavior: report contains another selected class", file=sys.stderr)
-                return 3
-            if int(root.get("skipped", 0)) != sum(case.find("skipped") is not None for case in cases):
-                print("behavior: contradictory skip count", file=sys.stderr)
-                return 3
-            if any(key in root.attrib and int(root.get(key, 0)) != sum(case.find(tag) is not None for case in cases)
-                   for key, tag in (("failures", "failure"), ("errors", "error"))):
-                print("behavior: contradictory failure/error count", file=sys.stderr)
-                return 3
-        if any(int(r.get("tests", 0)) <= int(r.get("skipped", 0)) for r in roots):
-            print("behavior: a selected suite executed no tests", file=sys.stderr)
-            return 2
-        failures = [f"{r.get('name')}.{case.get('name')}: {failure.get('message', '')[:400]}"
-                    for r in roots for case in r.findall("testcase")
-                    for failure in [*case.findall("failure"), *case.findall("error")]]
-        if any(case.find("error") is not None for root in roots for case in root.findall("testcase")):
-            print("behavior: execution error is not an independent assertion kill", file=sys.stderr)
-            return 3
-        if code != 0 and failures:
-            print("behavior: fresh JVM failures\n" + "\n".join(failures[:12]))
-            return 1
-        if code != 0 or failures:
+        executed = 0
+        failures: list[str] = []
+        empty = False
+        for name, report in reports.items():
+            cases, counts = read_junit(report)
+            empty |= counts["tests"] == counts["skipped"]
+            executed += counts["tests"] - counts["skipped"]
+            for case in cases:
+                failure = case.find("failure")
+                if case.find("error") is not None or (failure is not None and (
+                    failure.get("type") not in ASSERTION_TYPES or
+                    case.get("name") in ("initializationError", "classMethod", "executionError")
+                )):
+                    print(f"behavior: {name}.{case.get('name')} failed outside an assertion", file=sys.stderr)
+                    return 3
+                if failure is not None:
+                    failures.append(f"{name}.{case.get('name')}: {failure.get('message', '')[:400]}")
+        if code != int(bool(failures)):
             print("behavior: inconsistent Gradle/JUnit result", file=sys.stderr)
             return 3
-        print(f"behavior: {sum(int(r.get('tests', 0)) for r in roots)} tests passed")
+        if empty:
+            print("behavior: a selected suite executed no tests", file=sys.stderr)
+            return 2
+        if failures:
+            print("behavior: fresh JVM failures\n" + "\n".join(failures[:12]))
+            return 1
+        print(f"behavior: {executed} tests passed")
         return 0
-    except (OSError, ET.ParseError, ValueError, subprocess.SubprocessError, SystemExit) as error:
+    except (OSError, ET.ParseError, KeyError, ValueError, subprocess.SubprocessError, SystemExit) as error:
         print(f"behavior: cannot execute gate: {error}", file=sys.stderr)
         return 3
 

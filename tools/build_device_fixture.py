@@ -10,10 +10,10 @@ import tempfile
 import zipfile
 
 try:
-    from tools.android_sdk import pinned_sdk_paths
+    from tools.android_sdk import FIXTURE_JAVA_RELEASE, pinned_sdk_paths
     from tools.verify import check_java_runtime, command_environment
 except ModuleNotFoundError:
-    from android_sdk import pinned_sdk_paths
+    from android_sdk import FIXTURE_JAVA_RELEASE, pinned_sdk_paths
     from verify import check_java_runtime, command_environment
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,14 +26,17 @@ def build(sdk: Path, output: Path) -> Path:
     java_bin = Path(env["JAVA_HOME"]) / "bin" if env.get("JAVA_HOME") else Path()
     tools, platform = pinned_sdk_paths(sdk)
     def run(args):
-        result = subprocess.run([str(a) for a in args], capture_output=True, text=True, env=env, timeout=90)
+        result = subprocess.run(
+            [str(a) for a in args], capture_output=True, encoding="locale", errors="backslashreplace",
+            env=env, timeout=90,
+        )
         if result.returncode:
             raise RuntimeError(f"Fixture tool failed: {Path(args[0]).name}\n{result.stderr[-2000:]}")
     output.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix="a14-device-build-") as tmp:
         work = Path(tmp)
         source = ROOT / "tools/device/fixture"
-        run([java_bin / ("javac.exe" if windows else "javac"), "--release", "8", "-classpath", platform,
+        run([java_bin / ("javac.exe" if windows else "javac"), "--release", FIXTURE_JAVA_RELEASE, "-classpath", platform,
              "-d", work, source / "FixtureActivity.java"])
         run([tools / ("d8.bat" if windows else "d8"), "--min-api", "34", "--lib", platform,
              "--output", work, *sorted(work.rglob("*.class"))])

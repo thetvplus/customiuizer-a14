@@ -397,5 +397,5 @@ internal class LauncherDockBackgroundFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherDockBackground.install(lpparam)
+    override fun install() = LauncherDockBackground.install(lpparam)
 }

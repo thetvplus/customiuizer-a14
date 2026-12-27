@@ -11,7 +11,7 @@ import zipfile
 from unittest.mock import patch
 from pathlib import Path
 
-from tools.android_sdk import pinned_sdk_paths
+from tools.android_sdk import FIXTURE_JAVA_RELEASE, pinned_sdk_paths
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 INVENTORY = REPO_ROOT / "tools" / "rom_inventory.py"
@@ -59,12 +59,13 @@ class RomInventoryTest(unittest.TestCase):
         tools, platform = pinned_sdk_paths(sdk)
         cls.apk = fixture / "sample.apk"
         commands = [
-            [javac, "--release", "8", "-d", str(fixture), str(source)],
+            [javac, "--release", FIXTURE_JAVA_RELEASE, "-d", str(fixture), str(source)],
             [str(tools / ("d8.bat" if windows else "d8")), "--min-api", "34", "--output", str(fixture), str(fixture / "fixture/Sample.class")],
             [str(tools / ("aapt2.exe" if windows else "aapt2")), "link", "-I", str(platform), "--manifest", str(manifest), "-o", str(cls.apk)],
         ]
         for command in commands:
-            result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            # Windows javac may emit localized diagnostics even in Python UTF-8 mode.
+            result = subprocess.run(command, capture_output=True, encoding="locale", errors="backslashreplace", timeout=60)
             if result.returncode:
                 raise AssertionError(f"Fixture build failed: {result.stdout} {result.stderr}")
         with zipfile.ZipFile(cls.apk, "a") as archive:

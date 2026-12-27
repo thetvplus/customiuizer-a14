@@ -4,7 +4,7 @@
 
 ## Git 与协作
 
-`main` 的仓库 Ruleset 要求 Squash PR、线性历史和解决对话。禁止强推和删除，审批人数为零。签名提交、部署检查和锁分支保持关闭。合并检查只要求 `Fast CI`，范围见 [TESTING](TESTING.md#ci)。正式签名与发布须满足 [RELEASE](RELEASE.md) 的 exact main CI、来源和环境门禁。
+`main` 的仓库 Ruleset 要求 Squash PR、线性历史和解决对话。日常禁止强推和删除，审批人数为零。月度唯一例外见[月度定版](RELEASE.md#月度定版)。签名提交、部署检查和锁分支保持关闭。合并检查只要求 `Fast CI`，范围见 [TESTING](TESTING.md#ci)。正式签名与发布须满足 [RELEASE](RELEASE.md) 的 exact main CI、来源和环境门禁。
 
 - **首次写入、任务切换或冲突**。核对相关 Issue / PR、工作树、HEAD、Worktree 和目标远端。独立任务使用对应工作分支，记录范围和下一步。一个 Worktree 由一方写入；范围冲突时暂停重叠部分。
 - **续接与交接**。沿用当前任务，刷新已变化的归属、授权和证据。共享写入前核对涉及的引用和 diff。远端不可用时将协作状态标为未知。交接记录任务入口、分支、HEAD、变更、验证、待办和推送状态。
@@ -15,9 +15,10 @@
 从最近实际公开的源码 Tag 核对累计 diff 和第一父提交。新版本的年月、序号、Android 升级与下载索引见[发行规则](RELEASE.md#版本与记录)。
 
 1. 在任务分支保留可独立验证和回退的阶段提交。需要把多个任务纳入同一正式版时，用短期 `release/<version>` 分支整合，核对范围、冲突与各项验证，再发 Squash PR。
-2. 每次发行前复审远端分支及其周边影响，检查 Actions 运行记录，对确认的问题做必要小修。所有发行改动经同一个 Squash PR 合入 `main`，从上一实际公开版的源码 Tag 到新版本 Tag 只增加一个第一父提交。
-3. Squash 标题采用 `release: <version> — <版本主题>`，主题取自用户可感知的变化。独立维护保留 `docs:`、`ci:`、`security:` 或 `fix:` 前缀，并写明具体对象。范围、取舍和验证写入 PR，用户变化写入双语 Changelog。
-4. Squash 后按最终提交的树、有效差异和验证核对成果。用 `git rev-list --first-parent --count <上一公开Tag>..<新Tag>` 核对提交数。未发布的集成问题通过新 PR 修正；已公开提交、Tag 和签名来源按 [RELEASE](RELEASE.md) 保留。合并、Tag 和正式发布各自使用当前任务的明确授权。
+2. 每次发行前复审远端分支及其周边影响，检查 Actions 运行记录，对确认的问题做必要小修。每个日常版本的全部改动经同一个 Squash PR 合入 `main`，从上一实际公开版的源码 Tag 到新版本 Tag 只增加一个第一父提交。
+3. Squash 标题采用 `release: <version> — <版本主题>`，主题取自用户可感知的变化。分支上的独立维护保留 `docs:`、`ci:`、`security:` 或 `fix:` 前缀，并写明具体对象。范围、取舍和验证写入 PR，用户变化写入双语 Changelog。
+4. Squash 后按最终提交的树、有效差异和验证核对成果。用 `git rev-list --first-parent --count <上一公开Tag>..<新Tag>` 核对提交数。未发布的集成问题在合入前修正，主干不得堆叠同一版本的补丁提交。已公开 Tag 与签名来源保留。合并、Tag 和正式发布各自使用当前任务的明确授权。
+5. 月度准备 PR 与日常发行分开。只有明确触发[月度定版](RELEASE.md#月度定版)时，由受保护的工作流替换当月连续过渡提交并验证原始父链。定版前后冻结其它主干写入，完成后各工作分支从新 main 重新整合尚未交付的差异，避免把旧日常链引回主干。
 
 ### Issue 收口
 
@@ -43,7 +44,7 @@ GitHub CLI / API 仅作为已有 Git 网络故障证据下的备用路径。先�
 
 ## 环境
 
-- 使用 JDK 27.0.1.1，`JAVA_HOME` 指向 JDK 根目录。构建 CI 与正式签名固定到 Temurin 27.0.1.1+4。Gradle daemon 与 Java toolchain 使用 27，Java / Kotlin 字节码目标统一为 26。D8 / R8、Host 测试和 A14 运行期 API 分别验证。
+- 使用 JDK 27.0.1.1，`JAVA_HOME` 指向 JDK 根目录。构建 CI 与正式签名固定到 Temurin 27.0.1.1+4。Gradle daemon 与 Java toolchain 使用 27，Java / Kotlin 字节码目标统一为 27（class 主版本 71）。D8 / R8、Host 测试和 A14 运行期 API 分别验证。
 - Gradle Wrapper 固定发行包版本和官方 SHA-256。更新 JDK 后核对 daemon、编译工具链及 JVM 测试实际选择的运行时。CI 的 Temurin 安装保留强制下载和签名验证。
 - 开发、CI 与签名构建使用 [.python-version](../.python-version) 的 Python 版本。运行 `python -m pip install -r tools/requirements.txt` 安装工具依赖。Windows 可设置 `$env:PYTHONUTF8='1'` 统一子进程编码。
 - 编译使用 Android SDK 37.2 与 Build Tools 37.0.0，安装项见 [ci_install_android_sdk.sh](../tools/ci_install_android_sdk.sh)。APK 验证与两类夹具构建共用这组版本。本机 `local.properties` 的 `sdk.dir` 指向 SDK 根目录，不入库。compileSdk 不改变 minSdk / targetSdk 34 的运行边界。

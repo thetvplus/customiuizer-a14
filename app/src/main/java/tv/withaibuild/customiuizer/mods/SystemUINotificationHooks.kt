@@ -1,6 +1,11 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.view.View
+import io.github.libxposed.api.XposedInterface
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
@@ -44,46 +49,86 @@ object SystemUINotificationHooks {
         })
     }
 
-    @JvmStatic
-    fun HideDismissViewHook(lpparam: PackageReadyParam) {
-        ModuleHelper.findAndHookMethod("com.android.systemui.shade.MiuiNotificationPanelViewController", lpparam.classLoader, "updateDismissView", object : MethodHook() {
-            override fun before(callback: BeforeHookCallback) {
-                val mDismissView = XposedHelpers.getObjectField(callback.getThisObject(), "mDismissView") as View?
-                if (mDismissView != null) {
-                    mDismissView.visibility = View.GONE
-                    callback.returnAndSkip(null)
+    internal fun hiddenViewHook(owner: Class<*>, update: String, name: String): Pair<Method, MethodHook>? {
+        val method = XposedHelpers.findMethodExactIfExists(owner, update) ?: return null
+        val field = XposedHelpers.findFieldIfExists(owner, name) ?: return null
+        if (method.returnType != Void.TYPE || Modifier.isStatic(method.modifiers) ||
+            !View::class.java.isAssignableFrom(field.type) || Modifier.isStatic(field.modifiers)) return null
+        return method to object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val hidden = ModuleHelper.guarded(false) {
+                    val view = field.get(chain.thisObject) as? View ?: return@guarded false
+                    if (view.visibility != View.GONE) view.visibility = View.GONE
+                    true
                 }
-            }
-        })
-    }
-
-    @JvmStatic
-    fun HideNoficationAccessIconHook(lpparam: PackageReadyParam) {
-        val hideViewHook = object : MethodHook() {
-            override fun before(callback: BeforeHookCallback) {
-                val mShortCut = XposedHelpers.getObjectField(callback.getThisObject(), "mShortCut") as View?
-                if (mShortCut != null) {
-                    mShortCut.visibility = View.GONE
-                    callback.returnAndSkip(null)
-                }
+                return if (hidden) null else chain.proceed()
             }
         }
-        ModuleHelper.findAndHookMethod("com.android.systemui.qs.MiuiQSHeaderView", lpparam.classLoader, "updateShortCutVisibility", hideViewHook)
-        ModuleHelper.findAndHookMethod("com.android.systemui.qs.MiuiNotificationHeaderView", lpparam.classLoader, "updateShortCutVisibility", hideViewHook)
     }
 
     @JvmStatic
-    fun HideNoNotificationsHook(lpparam: PackageReadyParam) {
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout", lpparam.classLoader, "updateEmptyShadeView", Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun before(callback: BeforeHookCallback) {
-                callback.getArgs()[1] = 0
-                callback.getArgs()[2] = 0
-                val mEmptyShadeView = XposedHelpers.getObjectField(callback.getThisObject(), "mEmptyShadeView") as View
-                mEmptyShadeView.setOnClickListener(null)
-                XposedHelpers.callMethod(mEmptyShadeView, "setVisible", false, false)
-                callback.returnAndSkip(null)
+    fun HideDismissViewHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val owner = XposedHelpers.findClassIfExists(
+            "com.android.systemui.shade.MiuiNotificationPanelViewController", lpparam.classLoader
+        ) ?: return FeatureInstallResult.FAILED_PERMANENT
+        val entry = hiddenViewHook(owner, "updateDismissView", "mDismissView") ?: return FeatureInstallResult.FAILED_PERMANENT
+        return PreparedHookBatch().install(listOf(entry))
+    }
+
+    @JvmStatic
+    fun HideNotificationAccessIconHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val entries = listOf("MiuiQSHeaderView", "MiuiNotificationHeaderView").mapNotNull { name ->
+            val header = XposedHelpers.findClassIfExists("com.android.systemui.qs.$name", lpparam.classLoader)
+                ?: return@mapNotNull null
+            hiddenViewHook(header, "updateShortCutVisibility", "mShortCut") ?: return FeatureInstallResult.FAILED_PERMANENT
+        }
+        return PreparedHookBatch().install(entries)
+    }
+
+    @JvmStatic
+    fun HideNoNotificationsHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val type = "com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout"
+        val stack = XposedHelpers.findClassIfExists(type, lpparam.classLoader) ?: return FeatureInstallResult.FAILED_PERMANENT
+        val controller = XposedHelpers.findClassIfExists(type + "Controller", lpparam.classLoader)
+        return PreparedHookBatch().install(emptyShadeHooks(stack, controller))
+    }
+
+    internal fun emptyShadeHooks(stack: Class<*>, controller: Class<*>?): List<Pair<Method, MethodHook>> {
+        val update = XposedHelpers.findMethodExactIfExists(stack, "updateEmptyShadeView",
+            Integer.TYPE, Integer.TYPE, Integer.TYPE) ?: return emptyList()
+        val empty = XposedHelpers.findFieldIfExists(stack, "mEmptyShadeView") ?: return emptyList()
+        if (!View::class.java.isAssignableFrom(empty.type) || update.returnType != Void.TYPE ||
+            Modifier.isStatic(update.modifiers) || Modifier.isStatic(empty.modifiers)) return emptyList()
+        val visible = try {
+            empty.type.getMethod("setVisible", java.lang.Boolean.TYPE, java.lang.Boolean.TYPE)
+        } catch (_: NoSuchMethodException) {
+            return emptyList()
+        }
+        if (visible.returnType != Void.TYPE || Modifier.isStatic(visible.modifiers)) return emptyList()
+
+        // Inflation attaches a click listener before setting the text. No argument copy is
+        // needed when the text update itself is suppressed.
+        val hide = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val hidden = ModuleHelper.guarded(false) {
+                    val view = empty.get(chain.thisObject) as? View ?: return@guarded false
+                    if (view.hasOnClickListeners()) view.setOnClickListener(null)
+                    visible.invoke(view, false, false)
+                    true
+                }
+                return if (hidden) null else chain.proceed()
             }
-        })
+        }
+        val entries = mutableListOf<Pair<Method, MethodHook>>(update to hide)
+        // On A14 the controller only toggles this decoration and refreshes its labels.
+        // Avoid starting a show animation just to hide it again in updateEmptyShadeView.
+        if (controller != null) {
+            val show = XposedHelpers.findMethodExactIfExists(controller, "updateShowEmptyShadeView")
+            if (show != null && show.returnType == Void.TYPE && !Modifier.isStatic(show.modifiers)) {
+                entries.add(show to HookerClassHelper.DO_NOTHING)
+            }
+        }
+        return entries
     }
 
     @JvmStatic

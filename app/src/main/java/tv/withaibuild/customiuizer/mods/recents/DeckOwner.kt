@@ -30,9 +30,12 @@ internal class DeckFrame(val owner: DeckOwner,val rect: RectF,var index: Int,var
                 else -> XposedHelpers.removeAdditionalInstanceField(out,DeckOwner.FRAME)
             }
         }
-        fun isRetired(transform: Any): Boolean {
-            val value=XposedHelpers.getAdditionalInstanceField(transform,DeckOwner.FRAME)
-            return value===retired || value is DeckFrame && value.isRetired
+        // A native transform without Deck metadata must still reach the launcher.
+        inline fun current(transform: Any?,onRetired: () -> Unit = {}): DeckFrame? {
+            val value=XposedHelpers.getAdditionalInstanceField(transform ?: return null,DeckOwner.FRAME)
+            if(value is DeckFrame && !value.isRetired) return value
+            if(value===retired || value is DeckFrame) onRetired()
+            return null
         }
     }
     var generation=owner.geometryGeneration

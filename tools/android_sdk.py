@@ -3,6 +3,9 @@
 import re
 from pathlib import Path
 
+# Standalone D8 in Build Tools 37.0.0 cannot read the app's JVM 27 classes.
+FIXTURE_JAVA_RELEASE = "17"
+
 
 def pinned_sdk_paths(sdk: Path) -> tuple[Path, Path]:
     """Return the pinned Build Tools directory and the platform's android.jar."""

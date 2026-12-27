@@ -7,7 +7,8 @@ import android.widget.LinearLayout
 
 /** Selected native helper type; not a ROM implementation. */
 class MiuiRingerModeLayout(context: Context) : LinearLayout(context) {
-    class RingerButtonHelper(layout: View, root: View, @JvmField val mIsZen: Boolean) {
+    class RingerButtonHelper(layout: MiuiRingerModeLayout, root: View, @JvmField val mIsZen: Boolean, expanded: Boolean) {
+        constructor(layout: MiuiRingerModeLayout, root: View, zen: Boolean) : this(layout, root, zen, false)
         @JvmField var mState=false
         @JvmField val mStandardView = root
         @JvmField val mIcon = ImageView(layout.context)

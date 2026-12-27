@@ -1411,4 +1411,13 @@
     <string name="system_external_links_summary">اختر تطبيقات النظام أو تطبيقات الجهات الخارجية. تدعم الميزة روابط الويب العادية وبعض الصفحات داخل التطبيقات. أعد تشغيل الجهاز بعد التفعيل لأول مرة.</string>
     <string name="system_card_nfc_title">تشغيل NFC تلقائيًا لبطاقات شاومي</string>
     <string name="system_card_nfc_summary">تشغيل NFC مؤقتًا عند فتح شاشة بطاقات شاومي السريعة مع الاحتفاظ بالمحفظة الافتراضية. أعد تشغيل الجهاز بعد التفعيل لأول مرة.</string>
+    <string name="appearance_theme">السمة</string>
+    <string name="appearance_style">نمط الواجهة</string>
+    <string name="appearance_default">الافتراضي</string>
+    <string name="appearance_vintage">كلاسيكي</string>
+    <string name="settings_search_hint">بحث…</string>
+    <string name="settings_more_options">خيارات أكثر</string>
+    <string name="settings_navigate_up">التنقل إلى أعلى</string>
+    <string name="settings_collapse_search">تصغير</string>
+    <string name="settings_clear_query">محو طلب البحث</string>
 </resources>

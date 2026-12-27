@@ -15,7 +15,6 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -25,6 +24,7 @@ import android.view.View
 import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.activity.BackEventCompat
+import androidx.core.view.drawToBitmap
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.preference.Preference
@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toArgb
 import tv.withaibuild.customiuizer.ui.settingsView
+import tv.withaibuild.customiuizer.ui.settingsAppearance
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import org.junit.Rule
 import org.junit.After
@@ -174,23 +175,120 @@ class PreferenceNavigationUiTest {
         }
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "zh-rCN-w390dp-h844dp-xhdpi")
+    fun appearanceDay() = checkAppearance("day")
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "zh-rCN-w390dp-h844dp-night-xhdpi")
+    fun appearanceNight() = checkAppearance("night")
+
+    @Suppress("DEPRECATION") // API 34 window colors
+    private fun checkAppearance(mode: String) {
+        fun dialogStyle(): Int {
+            val value = android.util.TypedValue()
+            assertTrue(activity.theme.resolveAttribute(androidx.appcompat.R.attr.alertDialogTheme, value, true))
+            return value.resourceId
+        }
+        fun choose(vintage: Boolean) {
+            val owner = currentPage()
+            val prefs = requireNotNull(AppHelper.appPrefs)
+            val previous = prefs.all
+            compose.onNodeWithTag("about.style").performScrollTo().performClick()
+            compose.onNodeWithTag(if (vintage) "style.vintage" else "style.default")
+                .assertIsNotSelected().performClick()
+            settleNavigation()
+            assertSame(owner, currentPage())
+            assertEquals(vintage, activity.vintage)
+            assertEquals(previous, prefs.all)
+        }
+        assertFalse(activity.vintage)
+        val defaultDialog = dialogStyle()
+        val status = activity.window.statusBarColor
+        val navigation = activity.window.navigationBarColor
+        val home = activity.window.decorView.drawToBitmap()
+        capturePage("$mode-default-home")
+        compose.onNodeWithTag("menu.expand").performClick()
+        compose.onNodeWithTag("menu.item:" + R.id.about).performClick()
+        settleNavigation()
+        choose(true)
+        assertEquals(R.style.VintageDialog, dialogStyle())
+        val palette = requireNotNull(activity.appearance)
+        activity.onConfigurationChanged(android.content.res.Configuration(activity.resources.configuration))
+        assertSame(palette, activity.appearance)
+        capturePage("$mode-about")
+        controller.recreate()
+        activity = controller.get()
+        settleNavigation()
+        assertTrue(currentPage() is AboutFragment)
+        assertEquals(R.style.VintageDialog, dialogStyle())
+        assertEquals(requireNotNull(activity.appearance).title.toArgb(), activity.window.statusBarColor)
+        assertEquals(activity.getColor(R.color.vintage_desk), activity.window.navigationBarColor)
+        pressToolbarBack()
+        capturePage("$mode-home")
+        Helpers.getAllMods(activity, true)
+        compose.onNodeWithTag("search.expand").performClick()
+        compose.onNodeWithTag("home.search").performTextInput("音量")
+        settleNavigation()
+        compose.onNodeWithTag("home.search").assertTextEquals("音量")
+        capturePage("$mode-search")
+        activity.onBackPressedDispatcher.onBackPressed()
+        settleNavigation()
+        openSettingsPage("pref_key_controls", "pref_key_system_cat_audio")
+        capturePage("$mode-audio")
+        pressToolbarBack()
+        pressToolbarBack()
+        compose.onNodeWithTag("menu.expand").performClick()
+        compose.onNodeWithTag("menu.item:" + R.id.about).performClick()
+        settleNavigation()
+        choose(false)
+        assertEquals(defaultDialog, dialogStyle())
+        assertEquals(status, activity.window.statusBarColor)
+        assertEquals(navigation, activity.window.navigationBarColor)
+        pressToolbarBack()
+        assertTrue(currentPage() is MainFragment)
+        capturePage("$mode-return")
+        assertTrue("Default home must survive a round trip in $mode", home.sameAs(activity.window.decorView.drawToBitmap()))
+    }
+
+    @Test fun unknownAndWrongTypeStylesFallBackToDefault() {
+        val local = activity.settingsAppearance()
+        for (edit in listOf(local.edit().putString("style", "unknown"), local.edit().putInt("style", 1))) {
+            edit.apply()
+            controller.recreate()
+            activity = controller.get()
+            settleNavigation()
+            assertFalse(activity.vintage)
+            assertTrue(currentPage() is MainFragment)
+        }
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun everyHomeCategoryAndAllItsSettingsPagesAreVisible() {
+    fun everyHomeCategoryAndAllItsSettingsPagesAreVisible() = visitSettingsPages("")
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun vintageKeepsAllDirectoriesAndStandalonePagesReachable() {
+        activity.selectVintage(true)
+        settleNavigation()
+        visitSettingsPages("vintage-")
+    }
+
+    private fun visitSettingsPages(prefix: String) {
         requireNotNull(AppHelper.appPrefs).edit().putString("pref_key_system_strong_toast_mode", "3")
             .putBoolean("pref_key_system_island_media", true).apply()
         Helpers.getAllMods(activity, true)
         val standaloneKeys = Helpers.allModsList.filter { it.page != null }.mapNotNull { it.sub }.toSet()
         assertEquals("All standalone page entries must be indexed", 36, standaloneKeys.size)
         val visited = mutableSetOf<String>()
-        capturePage("home")
+        capturePage(prefix + "home")
         for (key in arrayOf("pref_key_system", "pref_key_launcher", "pref_key_controls", "pref_key_various")) {
             val home = currentPage() as MainFragment
             assertTrue(home.onPreferenceTreeClick(requireNotNull(home.findPreference<Preference>(key))))
             settleNavigation()
             val category = currentPage() as SubFragment
             assertPreferencePageVisible(category)
-            capturePage(key)
+            capturePage(prefix + key)
 
             val keys = directoryKeys(category.preferenceScreen)
             for (settingKey in keys) {
@@ -201,7 +299,7 @@ class PreferenceNavigationUiTest {
                 settleNavigation()
                 assertTrue("$settingKey must open a fresh settings page", currentPage() !== selector)
                 assertPreferencePageVisible(currentPage())
-                capturePage(settingKey)
+                capturePage(prefix + settingKey)
                 if (settingKey in standaloneKeys) visited.add(settingKey)
                 for (entryKey in standaloneKeys) {
                     val parent = currentPage() as SubFragment
@@ -211,7 +309,7 @@ class PreferenceNavigationUiTest {
                     settleNavigation()
                     assertTrue("$entryKey must open its standalone page", currentPage() !== parent)
                     assertPreferencePageVisible(currentPage())
-                    capturePage(entryKey)
+                    capturePage(prefix + entryKey)
                     visited.add(entryKey)
                     pressToolbarBack()
                     assertSame("Back must restore the owner page", parent, currentPage())
@@ -339,6 +437,22 @@ class PreferenceNavigationUiTest {
         assertTrue("Returning to the page restores native feedback", page.hasRipple)
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun firstVintagePressDrawsAndCancelRestoresTheToolbar() {
+        activity.selectVintage(true)
+        settleNavigation()
+        val button = compose.onNodeWithTag("menu.expand")
+        val toolbar = activity.findViewById<View>(R.id.mainActionBar)
+        val idle = toolbar.drawToBitmap()
+        button.performTouchInput { down(center) }
+        compose.waitForIdle()
+        assertFalse("The first press should depress the key", idle.sameAs(toolbar.drawToBitmap()))
+        button.performTouchInput { cancel() }
+        compose.waitForIdle()
+        assertTrue("Cancel should release the key", idle.sameAs(toolbar.drawToBitmap()))
+        compose.onNodeWithTag("menu.item:" + R.id.about).assertDoesNotExist()
+    }
+
     @Test
     fun lightSystemBarsMatchTheSettingsBackground() = assertSystemBarBackground(0xffefeff4.toInt())
 
@@ -448,7 +562,7 @@ class PreferenceNavigationUiTest {
         compose.onNodeWithTag("search.expand").performClick()
         compose.onNodeWithTag("home.search").performTextInput("no_such_setting_4837")
         compose.onNodeWithTag("search.status").assertTextEquals(activity.getString(R.string.search_settings_no_results))
-        compose.onNodeWithContentDescription(activity.getString(androidx.appcompat.R.string.abc_searchview_description_clear)).performClick()
+        compose.onNodeWithContentDescription(activity.getString(R.string.settings_clear_query)).performClick()
         compose.onNodeWithTag("search.status").assertTextEquals(activity.getString(R.string.search_settings_hint))
         compose.onNodeWithTag("home.search").assertIsFocused()
     }
@@ -599,15 +713,71 @@ class PreferenceNavigationUiTest {
         }
     }
 
-    @Test fun dualHeightPreviewCancelCommitAndResetUseOneSavedGeometry() {
-        val prefix = "pref_key_system_statusbar_dualrows"
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "zh-rCN-w390dp-h844dp-xhdpi")
+    fun numericWindowDefault() = checkNumericWindow(false)
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "zh-rCN-w390dp-h844dp-night-xhdpi")
+    fun numericWindowVintage() = checkNumericWindow(true)
+
+    private fun checkNumericWindow(vintage: Boolean) {
+        activity.selectVintage(vintage)
+        settleNavigation()
+        val page = openDualHeightPage()
         val prefs = requireNotNull(AppHelper.appPrefs)
-        prefs.edit().putBoolean(prefix, true).apply()
+        val prefix = "pref_key_system_statusbar_dualrows"
+        val height = requireNotNull(page.findPreference<SeekBarPreference>(prefix + "_height"))
+        val initial = height.getValue()
+        val target = initial + 1
+        // Compose's test clock and Robolectric's View traversals advance independently.
+        // Attach the window, request focus, then lay out the selection handles.
+        fun settleSelection() {
+            repeat(3) {
+                compose.mainClock.advanceTimeByFrame()
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+            }
+        }
+        fun edit(confirm: Boolean) {
+            compose.onNodeWithText(height.composeDisplay()).performClick()
+            settleSelection()
+            // Bound virtual time while the focused editor runs its cursor animation.
+            compose.mainClock.autoAdvance = false
+            try {
+                val input = compose.onNodeWithTag("setting.input").assertIsFocused()
+                input.performTextReplacement(target.toString())
+                settleSelection()
+                if (confirm) input.performImeAction()
+                else compose.onNodeWithText(activity.getString(android.R.string.cancel)).performClick()
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
+            settleNavigation()
+            compose.onNodeWithTag("setting.input").assertDoesNotExist()
+        }
+        edit(confirm = false)
+        assertFalse(prefs.contains(prefix + "_dimensions"))
+        assertEquals(initial, height.getValue())
+        edit(confirm = true)
+        assertEquals(target, height.getValue())
+        compose.onNodeWithText(height.composeDisplay()).assertIsDisplayed()
+        assertTrue(prefs.contains(prefix + "_dimensions"))
+        assertSame(page, currentPage())
+    }
+
+    private fun openDualHeightPage(): SubFragment {
+        requireNotNull(AppHelper.appPrefs).edit().putBoolean("pref_key_system_statusbar_dualrows", true).apply()
         openSettingsPage("pref_key_system", "pref_key_system_cat_statusbar")
         val status = currentPage() as SubFragment
         requireNotNull(status.findPreference<Preference>("pref_key_system_statusbar_layout_cat")).performClick()
         settleNavigation()
-        val page = currentPage() as SubFragment
+        return currentPage() as SubFragment
+    }
+
+    @Test fun dualHeightPreviewCancelCommitAndResetUseOneSavedGeometry() {
+        val prefix = "pref_key_system_statusbar_dualrows"
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        val page = openDualHeightPage()
         fun slider(suffix: String) = requireNotNull(page.findPreference<SeekBarPreference>(prefix + suffix))
         val total = slider("_height")
         val upper = slider("_upper_height")
@@ -2634,9 +2804,8 @@ class PreferenceNavigationUiTest {
     private fun capturePage(name: String, view: View = activity.window.decorView) {
         val directory = System.getenv("A14_SETTINGS_RENDER_DIR")?.let(::File) ?: return
         check(directory.isDirectory || directory.mkdirs())
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        val bitmap = view.drawToBitmap()
         try {
-            view.draw(Canvas(bitmap))
             File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } finally {
             bitmap.recycle()

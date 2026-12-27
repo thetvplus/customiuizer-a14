@@ -46,7 +46,7 @@ class VolumeModeButtonColorsContractTest {
         assertFalse(source.contains("imageTintList"))
 
         val applyColorsBody = section.substringAfter("val applyColors = { helper: Any ->")
-            .substringBefore("ModuleHelper.hookAllConstructors")
+            .substringBefore("ModuleHelper.findAndHookConstructor")
 
         // The hot applyColors body must not perform preference reads, resource discovery,
         // or ColorStateList preparation; all values must come from the prepared snapshot.

@@ -41,17 +41,19 @@ r14.23.3 起最低要求 API 102，直接使用原生 Hook 安装和 Service 能
 
 | 既有离线样本 | Launcher 分支 | 控制中心插件 |
 | --- | --- | --- |
-| duchamp CN、fuxi CN / TW | Xiaomi WindowElement；三份 Launcher 内容相同 | 三份插件内容相同 |
+| duchamp CN、fuxi CN / TW、nuwa IN | Xiaomi WindowElement，四份 Launcher 内容相同 | 四份插件内容相同 |
 | munch ID | POCO Legacy，仅路由已接入的独立功能 | 与 aurora CN 相同 |
 | aurora CN | Xiaomi Legacy，4.39.14.8219 无 WindowElement | 与 munch ID 相同 |
 
 2026-11-08 复用原 ROM Catalog / DexSQL 核对 duchamp CN、fuxi CN / TW 和 munch ID 四份 A14 样本，电池绘制与控制中心手势的所需声明逐样本匹配。已选 Launcher 定义确认 POCO 缺少 WindowElement 链，继续按实际能力分流，不增加桌面版本门禁。当时的 Feature 生成目录和安装路由一致，完整兼容性仍按各功能的私有 ABI 和设备行为核定。
 
-小米 14 Ultra 国行 aurora CN `V816.0.15.0.UNACNXM` 的系统更新程序 8.4.7 面向 SDK 33。与另四份样本一样，清单默认启用三个[已核实的更新服务](docs/maintenance/A14_REFINEMENT_ROADMAP.md#当前维护边界)。恢复仅按当前用户和本机声明执行。
+小米 14 Ultra 国行 aurora CN `V816.0.15.0.UNACNXM` 的系统更新程序 8.4.7 面向 SDK 33。与另五份样本一样，清单默认启用三个[已核实的更新服务](docs/maintenance/A14_REFINEMENT_ROADMAP.md#当前维护边界)。恢复仅按当前用户和本机声明执行。
+
+nuwa IN `V816.0.12.0.UMBINXM` 的 SystemUI、截图程序和系统服务与 fuxi TW 同包同哈希。两份 `miui-framework.jar` 的方法和字段描述符一致，但 `MiuiResolverActivity` 选定目标后的启动调用不同。区域仅用于检索，运行时仍按宿主能力判断。
 
 控制中心手势先核对宿主 View、三处实例方法的参数 / 返回类型及状态读取合同，再统一安装；任一安装失败回滚，残留回调保持被动。手势与音量 / 外观安装的普通失败互相隔离，失败加载器不重复叠加 Hook，替换加载器重新准备。插件发现入口也要求准确的无参 `createPlugin(): Plugin`，不再把无目标安装当作成功。状态栏与控制中心的依赖准备统一解包致命异常，普通依赖不可用继续保留原生行为。
 
-这些是选定声明与 Host 回归证据，不证明资源布局、窗口时序、主题或实机矩阵通过。资源继续按当前宿主名称和实际控件类型解析，不复用样本整数 ID。五份离线 ROM 尚缺对应候选的完整实机验收。HyperOS 3 / Android 16 仅为隔离研究参考，不参与 A14 运行准入。
+这些是选定声明与 Host 回归证据，不证明资源布局、窗口时序、主题或实机矩阵通过。资源继续按当前宿主名称和实际控件类型解析，不复用样本整数 ID。六份离线 ROM 尚缺对应候选的完整实机验收。HyperOS 3 / Android 16 仅为隔离研究参考，不参与 A14 运行准入。
 
 - iOS Home Indicator 默认关闭。普通 SystemUI 手势条、SystemUI 横屏副手势条和 Launcher 手势条按各自的主进程与绘制合同接入。普通 SystemUI 样本包括 fuxi CN / TW、munch ID、duchamp CN、fuxi TW .7 与 xaga IN V816.0.9.0.ULOINXM。原生尺寸未就绪或 ABI 缺失时保留原生绘制。[手势指示条专项说明](docs/features/ios18-home-indicator.md)
 

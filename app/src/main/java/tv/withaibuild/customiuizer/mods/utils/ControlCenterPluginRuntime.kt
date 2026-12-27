@@ -81,8 +81,8 @@ open class ControlCenterPluginRuntimeEngine(
     }
 
     private var activeLoader: ClassLoader? = null
-    private var activeLease: RuntimeLease? = null
-    private var installState = InstallState.IDLE
+    @Volatile private var activeLease: RuntimeLease? = null
+    @Volatile private var installState = InstallState.IDLE
     private var lastFailure: Throwable? = null
     private var hooked = false
     private var binding = false
@@ -203,10 +203,7 @@ open class ControlCenterPluginRuntimeEngine(
      */
     @Synchronized
     fun clear() {
-        activeLease?.invalidate()
-        if (activeLease == null) {
-            activeLease = RuntimeLease().apply { invalidate() }
-        }
+        lastFailure = null
         installState = InstallState.IDLE
         clearInternal()
     }
@@ -227,10 +224,13 @@ open class ControlCenterPluginRuntimeEngine(
      */
     fun hookIfNeeded(lpparam: PackageReadyParam) = hookIfNeeded(lpparam.classLoader)
 
+    @Synchronized
     fun hookIfNeeded(classLoader: ClassLoader) {
         if (hooked) return
         if (installState == InstallState.FAILED_PARTIAL) return
 
+        // Claim before framework registration, which can synchronously re-enter this method.
+        hooked = true
         try {
             onInstallCreatePluginHook(
                 classLoader,
@@ -245,8 +245,8 @@ open class ControlCenterPluginRuntimeEngine(
                     }
                 },
             )
-            hooked = true
         } catch (e: Throwable) {
+            hooked = false
             FatalErrors.unwrapAndRethrowIfFatal(e)
             installState = InstallState.FAILED_PARTIAL
             lastFailure = e

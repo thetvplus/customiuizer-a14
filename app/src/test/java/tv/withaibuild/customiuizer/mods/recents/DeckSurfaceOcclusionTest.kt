@@ -3,6 +3,10 @@ package tv.withaibuild.customiuizer.mods.recents
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.RectF
+import com.android.systemui.shared.recents.system.RemoteAnimationTargetCompat as Remote
+import com.android.systemui.shared.recents.system.SyncRtSurfaceTransactionApplierCompat.SurfaceParams as Surface
+import com.miui.home.recents.util.ClipAnimationHelper as Helper
+import com.miui.home.recents.util.RemoteAnimationTargetSet
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,22 +16,23 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[34],application=android.app.Application::class)
 class DeckSurfaceOcclusionTest {
-    // This exact A14 compat class has sourceContainerBounds/position, not the
-    // framework RemoteAnimationTarget's screenSpaceBounds field.
-    class Remote(val taskId: Int,val mode: Int,val sourceContainerBounds: Rect,val position: android.graphics.Point)
-    class Surface(val surface: Any,val flags: Int,val alpha: Float,val matrix: Matrix,val windowCrop: Rect,
-        val layer: Int,val relativeTo: Any,val relativeLayer: Int,val homeSurface: Any,val cornerRadius: Float,
-        val backgroundBlurRadius: Int,val visible: Boolean,val shadowRadius: Float,val isShow: Boolean)
-    class Helper {
-        val mSourceStackBounds=Rect(); val mCurrentRectWithInsets=RectF()
-        fun calculateSurfaceParams(a: Remote,b: Remote,c: Remote,d: Any,e: Int,f: Any,g: Any,h: Int,i: Any,j: Boolean): Surface=error("not executed")
+    class OlderHelper {
+        // This nine-argument family lacks the target mode needed for safe cropping.
+        fun calculateSurfaceParams(a: Remote,b: Remote,c: Remote,d: RemoteAnimationTargetSet,
+            from: Helper.TransformParams,to: Helper.TransformParams,index: Int,times: Helper.TransformTimes,
+            opening: Boolean): Surface=error("Must keep native composition")
     }
+    @Test fun missingTargetModeKeepsNativeSurfaceComposition() {
+        assertNotNull(DeckSurfaceOcclusion.resolve(Helper::class.java))
+        assertNull(DeckSurfaceOcclusion.resolve(OlderHelper::class.java))
+    }
+
     class LegacyHelper {
         val mSourceStackBounds=Rect();val mCurrentRectWithInsets=RectF()
         fun calculateSurfaceParams(a: Remote,b: Remote,c: Remote,d: Any,e: Int,f: Any,g: Any,h: Int,i: Any,j: Boolean,k: Boolean): Surface=error("not executed")
     }
     companion object {
-        internal fun api()=DeckSurfaceOcclusion(Helper::class.java,Remote::class.java,Any::class.java,Any::class.java,Any::class.java,Surface::class.java)
+        internal fun api()=DeckSurfaceOcclusion(Helper::class.java)
         internal fun params(crop: Rect=Rect(10,20,1010,2020))=Surface(Any(),7,.75f,Matrix(),crop,11,Any(),13,Any(),19f,23,true,29f,true)
     }
     @Test fun sameArityWithWrongParametersOrReturnTypeCannotAdmitSurfaceWrites() {
@@ -35,7 +40,8 @@ class DeckSurfaceOcclusionTest {
             DeckSurfaceOcclusion(Helper::class.java,Any::class.java,Any::class.java,Any::class.java,Any::class.java,Surface::class.java)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            DeckSurfaceOcclusion(Helper::class.java,Remote::class.java,Any::class.java,Any::class.java,Any::class.java,Any::class.java)
+            DeckSurfaceOcclusion(Helper::class.java,Remote::class.java,RemoteAnimationTargetSet::class.java,
+                Helper.TransformParams::class.java,Helper.TransformTimes::class.java,Any::class.java)
         }
     }
     @Test fun legacyElevenArgumentSurfaceRetainsTheSameCropAndRetirementContract() {

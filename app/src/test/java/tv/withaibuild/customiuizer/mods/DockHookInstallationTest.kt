@@ -10,6 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 
@@ -68,7 +69,7 @@ class DockHookInstallationTest {
         for (index in methods.indices) {
             attempts.clear(); removed.clear(); callbacks.clear()
             rejected = methods[index]
-            assertFalse(install())
+            assertEquals(FeatureInstallResult.FAILED_TRANSIENT, install())
             assertEquals(methods.take(index + 1), attempts)
             assertEquals(methods.take(index).reversed(), removed)
             assertTrue("No partial Dock observer survives a failed group", callbacks.isEmpty())
@@ -84,7 +85,7 @@ class DockHookInstallationTest {
             }
         }
 
-        assertFalse(installDockBackgroundHooks(entries))
+        assertEquals(FeatureInstallResult.FAILED_PERMANENT, installDockBackgroundHooks(entries))
         var nativeCalls = 0
         val chain = object : XposedInterface.Chain {
             override fun getExecutable() = methods.first()
@@ -101,7 +102,7 @@ class DockHookInstallationTest {
     }
 
     @Test fun completeInstallationKeepsEveryCallback() {
-        assertTrue(install())
+        assertEquals(FeatureInstallResult.INSTALLED, install())
         assertEquals(methods, attempts)
         assertEquals(methods.toSet(), callbacks.keys)
         assertTrue(removed.isEmpty())

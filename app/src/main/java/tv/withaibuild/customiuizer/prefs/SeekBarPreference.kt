@@ -76,9 +76,12 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
 
     internal fun previewComposeValue(progress: Int) {
         if (!canEdit()) return
-        if (trackingStart == null) trackingStart = getValue()
-        currentValue = values.storage(progress)
-        valuePreview?.invoke(getValue())
+        val previous = getValue()
+        val next = values.storage(progress)
+        if (next == previous) return
+        if (trackingStart == null) trackingStart = previous
+        currentValue = next
+        valuePreview?.invoke(next)
         notifyChanged()
     }
 
@@ -99,6 +102,7 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
     internal fun cancelComposeChange() {
         val start = trackingStart ?: return
         trackingStart = null
+        if (getValue() == start) return
         setValue(start)
         valuePreview?.invoke(start)
     }
@@ -112,9 +116,11 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
 
     fun getMinValue(): Int = minValue
 
-    fun setMinValue(value: Int) {
-        minValue = value.coerceIn(0, Int.MAX_VALUE - 1)
-        updateAllValues()
+    fun setMinValue(value: Int, preferredValue: Int = getValue()) {
+        val next = value.coerceIn(0, Int.MAX_VALUE - 1)
+        if (next == minValue) return
+        minValue = next
+        updateAllValues(preferredValue)
     }
 
     fun getMaxValue(): Int = maxValue
@@ -166,6 +172,7 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
     }
 
     fun setDefaultValue(value: Int) {
+        if (value == defaultValue) return
         defaultValue = value
         notifyChanged()
     }
@@ -173,11 +180,10 @@ class SeekBarPreference @JvmOverloads constructor(context: Context, attrs: Attri
     private fun makeValues() = SeekBarValues(minValue, maxValue, stepValue, negativeShift,
         if (useDisplayDividerValue) displayDividerValue else 1)
 
-    private fun updateAllValues() {
-        val oldValue = getValue()
+    private fun updateAllValues(preferredValue: Int = getValue()) {
         if (maxValue < minValue) maxValue = minValue + 1
         values = makeValues()
-        currentValue = values.bounded(oldValue)
+        currentValue = values.bounded(preferredValue)
         notifyChanged()
     }
 

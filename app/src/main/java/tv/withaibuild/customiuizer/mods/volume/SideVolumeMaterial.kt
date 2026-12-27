@@ -11,6 +11,7 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallba
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.ResourceHooks
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import kotlin.math.roundToInt
@@ -38,8 +39,8 @@ internal object SideVolumeMaterial {
         if (percent == 0 || nativeRadius <= 0) 0
         else (nativeRadius * (percent / 100f)).roundToInt().coerceAtLeast(1)
 
-    fun install(loader: ClassLoader, percent: Int) {
-        if (!overridesNative(percent)) return
+    fun install(loader: ClassLoader, percent: Int): FeatureInstallResult {
+        if (!overridesNative(percent)) return FeatureInstallResult.SKIPPED
         val util = XposedHelpers.findClass(PACKAGE + "Util", loader)
         val blurView = XposedHelpers.findClass(PACKAGE + "widget.VolumeBlurFrameLayout", loader)
         val entries = mutableListOf<Pair<Method, MethodHook>>()
@@ -56,7 +57,7 @@ internal object SideVolumeMaterial {
             }
             prepareTransparentBackgroundHooks(loader, entries)
         }
-        PreparedHookBatch().install(entries)
+        return PreparedHookBatch().install(entries)
     }
 
     private fun prepareMiViewBlurHook(

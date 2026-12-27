@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,6 +47,7 @@ import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.preferenceGroupInputRow
 import tv.withaibuild.customiuizer.prefs.PreferenceEx
 import tv.withaibuild.customiuizer.prefs.SeekBarPreference
+import tv.withaibuild.customiuizer.prefs.SeekBarValues
 import tv.withaibuild.customiuizer.utils.AppHelper
 
 /** Observe the existing persistence / dependency model, without constructing RecyclerView rows. */
@@ -131,11 +134,12 @@ internal fun SettingsPreferencePage(model: SettingsPreferenceList, scrollTarget:
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize().testTag("settings.list"), state = state,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)) {
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp,
+                top = if (LocalVintage.current == null) 12.dp else 4.dp)) {
             items(rows.size, key = { rows[it].id }) { index ->
                 val row = rows[index]
                 val chrome = model.chrome[index]
-                PreferenceRow(row.preference, row.revision.intValue, chrome, onDialog)
+                PreferenceRow(row.preference, row.revision.intValue, chrome, index == 0, onDialog)
             }
         }
     }
@@ -143,36 +147,40 @@ internal fun SettingsPreferencePage(model: SettingsPreferenceList, scrollTarget:
 
 @Composable
 private fun PreferenceRow(preference: Preference, revision: Int, chrome: PreferenceGroupChrome.Chrome,
-    onDialog: (Preference) -> Unit,
+    first: Boolean, onDialog: (Preference) -> Unit,
 ) {
     if (chrome.kind == PreferenceGroupChrome.Kind.HIDDEN_HEADER) return
     if (chrome.kind == PreferenceGroupChrome.Kind.SECTION_HEADER) {
-        SettingsSection(preference.title?.toString().orEmpty())
+        SettingsSection(preference.title?.toString().orEmpty(), first)
         return
     }
-    val radius = dimensionResource(R.dimen.preference_group_radius)
+    val vintage = LocalVintage.current
+    val radius = if (vintage == null) dimensionResource(R.dimen.preference_group_radius) else 0.dp
     val top = if (chrome.cardStart) radius else 0.dp
     val bottom = if (chrome.cardEnd) radius else 0.dp
-    val extras = preference.extras
-    var highlighted by remember(preference) { mutableStateOf(false) }
-    LaunchedEffect(revision, preference) {
-        if (extras.getBoolean("ui.highlight")) {
-            extras.remove("ui.highlight")
+    // A search hit invalidates this row. Ordinary rows need neither a job nor a color animator.
+    val surface = MaterialTheme.colorScheme.surface
+    val background = if (remember(preference, revision) { preference.extras.getBoolean("ui.highlight") }) {
+        var highlighted by remember(preference) { mutableStateOf(false) }
+        LaunchedEffect(preference, revision) {
+            preference.extras.remove("ui.highlight")
             highlighted = true
-            try { delay(1000) } finally { highlighted = false }
+            delay(1000)
+            highlighted = false
         }
-    }
-    val background by animateColorAsState(if (highlighted) MaterialTheme.colorScheme.secondaryContainer
-        else MaterialTheme.colorScheme.surface, label = "setting search highlight")
-    Surface(Modifier.fillMaxWidth().padding(top = if (chrome.cardStart) 4.dp else 0.dp),
-        color = background, shape = RoundedCornerShape(top, top, bottom, bottom)) {
-        Column {
+        animateColorAsState(if (highlighted) MaterialTheme.colorScheme.secondaryContainer else surface,
+            label = "setting search highlight").value
+    } else surface
+    Surface(Modifier.fillMaxWidth().padding(top = if (chrome.cardStart && vintage == null) 4.dp else 0.dp),
+        color = background, shape = if (vintage != null) RectangleShape else RoundedCornerShape(top, top, bottom, bottom)) {
+        Column(Modifier.bevel(vintage, top = chrome.cardStart, bottom = chrome.cardEnd)) {
             if (chrome.kind == PreferenceGroupChrome.Kind.INNER_HEADER) {
                 Text(preference.title?.toString().orEmpty(), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                     .semantics { heading() }, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else PreferenceContent(preference, revision, onDialog)
-            if (chrome.dividerBelow) HorizontalDivider(Modifier.padding(start = 16.dp),
+            if (chrome.dividerBelow && vintage != null) VintageRule(vintage)
+            else if (chrome.dividerBelow) HorizontalDivider(Modifier.padding(start = 16.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f))
         }
     }
@@ -200,7 +208,8 @@ private fun PreferenceContent(preference: Preference, revision: Int, onDialog: (
             if (preference is SeekBarPreference) onDialog(preference) else preference.performClick()
         }
     }
-    val indent = (extras.getInt("ui.indentLevel") * 12 + 16).dp
+    val vintage = LocalVintage.current
+    val indent = (extras.getInt("ui.indentLevel") * 12 + if (vintage == null) 16 else 15).dp
     var modifier = Modifier.fillMaxWidth().testTag(preference.key ?: "setting")
     modifier = when {
         preference is TwoStatePreference -> modifier.toggleable(preference.isChecked, enabled = enabled,
@@ -208,38 +217,38 @@ private fun PreferenceContent(preference: Preference, revision: Int, onDialog: (
         preference.isSelectable -> modifier.clickable(enabled = enabled, onClick = click)
         else -> modifier
     }
-    Column(modifier.heightIn(min = 56.dp).padding(start = indent, end = 16.dp,
-        top = dimensionResource(R.dimen.preference_item_padding_top),
-        bottom = dimensionResource(R.dimen.preference_item_padding_bottom))
-        .alpha(if (enabled) 1f else .45f), verticalArrangement = Arrangement.Center) {
+    val directory = vintage != null && isMainDirectory(preference.key)
+    Column(modifier.heightIn(min = if (directory) 66.dp else 56.dp).padding(start = indent, end = 16.dp,
+        top = if (vintage == null) dimensionResource(R.dimen.preference_item_padding_top) else 11.dp,
+        bottom = if (vintage == null) dimensionResource(R.dimen.preference_item_padding_bottom) else 11.dp)
+        .alpha(if (enabled) 1f else if (vintage == null) .45f else .65f), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                val title = buildString {
-                    append(preference.title ?: "")
-                    if (extras.getBoolean("ui.unsupported")) append(" · ").append(stringResource(R.string.preference_unavailable))
-                }
-                val status = when {
-                    extras.getBoolean("ui.unsupported") -> stringResource(R.string.preference_unavailable)
-                    extras.getBoolean("ui.dynamic") -> stringResource(R.string.preference_applies_immediately)
-                    else -> null
-                }
-                if (title.isNotEmpty()) Text(title, Modifier.semantics { if (status != null) stateDescription = status }, style = MaterialTheme.typography.bodyLarge,
+            if (directory) VintageDirectoryIcon(preference.key, vintage)
+            Column(Modifier.weight(1f), verticalArrangement = if (vintage == null) Arrangement.Top else Arrangement.spacedBy(2.dp)) {
+                val label = preference.title?.toString().orEmpty()
+                val unavailable = if (extras.getBoolean("ui.unsupported")) stringResource(R.string.preference_unavailable) else null
+                val title = if (unavailable == null) label else "$label · $unavailable"
+                val status = unavailable ?: if (extras.getBoolean("ui.dynamic")) stringResource(R.string.preference_applies_immediately) else null
+                if (title.isNotEmpty()) Text(title, Modifier.semantics { if (status != null) stateDescription = status },
+                    style = if (directory) vintage.type.titleMedium else MaterialTheme.typography.bodyLarge,
                     color = if (extras.getBoolean("ui.warning")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                 if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (summary.isNotEmpty() && value.isNotEmpty()) Text(value, style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = vintage?.colors?.primary ?: MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (summary.isEmpty() && value.isNotEmpty()) Text(value, Modifier.weight(.55f),
                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                color = vintage?.colors?.primary ?: MaterialTheme.colorScheme.onSurfaceVariant)
             if (extras.getBoolean("ui.new")) Text(stringResource(R.string.miuizer_new_mod),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             when (preference) {
-                is TwoStatePreference -> Switch(preference.isChecked, onCheckedChange = null, enabled = enabled)
-                is SeekBarPreference -> TextButton(onClick = click, enabled = enabled, modifier = Modifier.weight(.55f)) {
-                    Text(preference.composeDisplay(), Modifier.fillMaxWidth(), textAlign = TextAlign.End,
+                is TwoStatePreference -> if (vintage != null) VintageSwitch(vintage, preference.isChecked)
+                    else Switch(preference.isChecked, onCheckedChange = null, enabled = enabled)
+                is SeekBarPreference -> SettingsButton(onClick = click, enabled = enabled, modifier = Modifier.weight(.55f)) {
+                    Text(preference.composeDisplay(), Modifier.fillMaxWidth(),
+                        textAlign = if (vintage == null) TextAlign.End else TextAlign.Center,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 else -> {
@@ -270,7 +279,11 @@ internal fun SettingsSlider(
 ) {
     val state = remember(valueRange) { SliderState(value, 0, valueRange) }
     state.value = value
-    Slider(state = state, onValueChange = onValueChange, enabled = enabled,
+    val v = LocalVintage.current
+    if (v != null) Slider(state = state, onValueChange = onValueChange, enabled = enabled,
+        onValueChangeFinished = onValueChangeFinished, thumb = { VintageSliderThumb(v) },
+        track = { VintageSliderTrack(v, state, valueRange) })
+    else Slider(state = state, onValueChange = onValueChange, enabled = enabled,
         onValueChangeFinished = onValueChangeFinished)
 }
 
@@ -301,6 +314,13 @@ internal fun SettingsInputForm(
     confirmButton: @Composable () -> Unit,
     text: @Composable () -> Unit,
 ) {
+    val vintage = LocalVintage.current
+    if (vintage != null) {
+        VintageForm(vintage, { Text(title) }, text,
+            { SettingsButton(onClick = onDismissRequest) { Text(stringResource(android.R.string.cancel)) } },
+            confirmButton, input = true)
+        return
+    }
     Surface(shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor,
         tonalElevation = AlertDialogDefaults.TonalElevation) {
         // In landscape the IME may leave less room than the title and buttons.
@@ -312,7 +332,7 @@ internal fun SettingsInputForm(
                 ProvideTextStyle(MaterialTheme.typography.bodyMedium, text)
             }
             Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onDismissRequest) { Text(stringResource(android.R.string.cancel)) }
+                SettingsButton(onClick = onDismissRequest) { Text(stringResource(android.R.string.cancel)) }
                 confirmButton()
             }
         }
@@ -324,77 +344,90 @@ internal fun SettingsPreferenceDialog(preference: Preference, dismiss: () -> Uni
     val title = ((preference as? DialogPreference)?.dialogTitle?.takeIf { it.isNotBlank() }
         ?: preference.title)?.toString().orEmpty()
     when (preference) {
-        is ListPreference -> AlertDialog(onDismissRequest = dismiss, title = { Text(title) },
+        is ListPreference -> SettingsDialog(onDismissRequest = dismiss, title = { Text(title) },
             textContentColor = MaterialTheme.colorScheme.onSurface,
             text = {
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                LazyColumn(Modifier.heightIn(max = 420.dp).selectableGroup()) {
                     val entries = preference.entries.orEmpty()
                     items(entries.size) { index ->
                         val value = preference.entryValues?.getOrNull(index)?.toString()
-                        Row(Modifier.fillMaxWidth().selectable(preference.value == value, enabled = value != null,
+                        val selected = value != null && preference.value == value
+                        Row(Modifier.fillMaxWidth().selectable(selected, enabled = value != null,
                             role = Role.RadioButton, onClick = {
                                 if (value != null && preference.callChangeListener(value)) preference.value = value
                                 dismiss()
                             }).heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(preference.value == value, onClick = null)
+                            SettingsRadio(selected, enabled = value != null)
                             Text(entries[index].toString(), Modifier.padding(start = 12.dp),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
-            }, confirmButton = {}, dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } })
+            }, confirmButton = {}, dismissButton = { SettingsButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } })
         is EditTextPreference -> {
             var text by rememberSaveable(preference.key) { mutableStateOf(preference.text.orEmpty()) }
             SettingsInputDialog(title = title, onDismissRequest = dismiss, text = {
                 Column {
                     preference.dialogMessage?.let { Text(it.toString()) }
-                    OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), colors = settingsInputColors())
                 }
-            }, confirmButton = { TextButton(onClick = {
+            }, confirmButton = { SettingsButton(onClick = {
                 if (preference.callChangeListener(text)) preference.text = text
                 dismiss()
             }) { Text(stringResource(android.R.string.ok)) } })
         }
         is MultiSelectListPreference -> {
             var selected by rememberSaveable(preference.key) { mutableStateOf<List<String>>(preference.values.toList()) }
-            AlertDialog(onDismissRequest = dismiss, title = { Text(title) },
+            SettingsDialog(onDismissRequest = dismiss, title = { Text(title) },
                 textContentColor = MaterialTheme.colorScheme.onSurface, text = {
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     val entries = preference.entries.orEmpty()
                     items(entries.size) { index ->
                         val value = preference.entryValues?.getOrNull(index)?.toString()
-                        Row(Modifier.fillMaxWidth().toggleable(value in selected, enabled = value != null,
-                            role = Role.Checkbox, onValueChange = { checked -> if (value != null) {
-                                selected = if (checked) selected + value else selected - value
+                        val checked = value in selected
+                        Row(Modifier.fillMaxWidth().toggleable(checked, enabled = value != null,
+                            role = Role.Checkbox, onValueChange = { check -> if (value != null) {
+                                selected = if (check) selected + value else selected - value
                             } }).heightIn(min = 48.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(value in selected, null)
+                            SettingsCheck(checked, enabled = value != null)
                             Text(entries[index].toString(), Modifier.padding(start = 12.dp),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }
-            }, confirmButton = { TextButton(onClick = {
+            }, confirmButton = { SettingsButton(onClick = {
                 val values = selected.toSet()
                 if (preference.callChangeListener(values)) preference.values = values
                 dismiss()
-            }) { Text(stringResource(android.R.string.ok)) } }, dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } })
+            }) { Text(stringResource(android.R.string.ok)) } }, dismissButton = { SettingsButton(onClick = dismiss) { Text(stringResource(android.R.string.cancel)) } })
         }
         is SeekBarPreference -> {
             var text by rememberSaveable(preference.key, stateSaver = TextFieldValue.Saver) {
                 val value = preference.composeInput
                 mutableStateOf(TextFieldValue(value, TextRange(0, value.length)))
             }
-            var error by remember { mutableStateOf(false) }
+            var error by rememberSaveable(preference.key) { mutableStateOf(false) }
             val focus = remember { FocusRequester() }
-            val submit = { if (preference.submitComposeInput(text.text)) dismiss() else error = true }
+            val guidance = preference.composeGuidance
+            val defaultInput = preference.composeDefaultInput
+            val submit = {
+                if (!error && preference.submitComposeInput(text.text)) dismiss() else error = true
+            }
             SettingsInputDialog(title = title, onDismissRequest = dismiss, text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(preference.composeGuidance, style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(text, { if (it.text.length <= 64) { text = it; error = false } else error = true },
+                    Text(guidance, style = MaterialTheme.typography.bodyMedium)
+                    OutlinedTextField(text, { next ->
+                        // Reject oversized pastes without letting Done commit the previous draft.
+                        if (next.text.length > SeekBarValues.MAX_INPUT_LENGTH) error = true
+                        else {
+                            if (next.text != text.text) error = false
+                            text = next
+                        }
+                    },
                         modifier = Modifier.fillMaxWidth().testTag("setting.input").focusRequester(focus),
-                        isError = error, singleLine = true,
+                        isError = error, singleLine = true, colors = settingsInputColors(),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = if (preference.composeSignedInput) KeyboardType.Text else KeyboardType.Decimal,
                             imeAction = ImeAction.Done),
@@ -405,13 +438,13 @@ internal fun SettingsPreferenceDialog(preference: Preference, dismiss: () -> Uni
                         withFrameNanos { }
                         focus.requestFocus()
                     }
-                    preference.composeDefaultInput?.let { initial ->
-                        TextButton(onClick = { if (preference.submitComposeInput(initial)) dismiss() }) {
+                    defaultInput?.let { initial ->
+                        SettingsButton(onClick = { if (preference.submitComposeInput(initial)) dismiss() }) {
                             Text(preference.composeDefaultLabel)
                         }
                     }
                 }
-            }, confirmButton = { TextButton(onClick = submit) { Text(stringResource(android.R.string.ok)) } })
+            }, confirmButton = { SettingsButton(onClick = submit) { Text(stringResource(android.R.string.ok)) } })
         }
     }
 }

@@ -4,15 +4,16 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.res.Resources
 import android.graphics.Rect
-import android.os.Bundle
 import android.os.Handler
 import android.os.Message
 import android.view.View
-import java.util.ArrayList
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedInterface
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -34,7 +35,7 @@ object LauncherLayoutHooks {
 
     private var layoutObserverRegistered = false
 
-    private fun refreshLayoutSnapshot() {
+    internal fun refreshLayoutSnapshot() {
         val prefs = MainModule.mPrefs
         hideSeekPointsEdit = prefs.getBoolean("launcher_hideseekpoints_edit")
         horizWidgetMargin = prefs.getInt("launcher_horizwidgetmargin", 0).coerceIn(0, 41)
@@ -187,115 +188,57 @@ object LauncherLayoutHooks {
 
     @JvmStatic
     fun UnlockGridsHook(lpparam: PackageReadyParam) {
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.Launcher", lpparam.classLoader, "onCreate", Bundle::class.java, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.getThisObject()
-
-                    XposedHelpers.callMethod(XposedHelpers.getObjectField(thisObject, "mScreenCellsConfig"), "setVisible", true)
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        val DeviceConfigClass = XposedHelpers.findClass("com.miui.home.launcher.DeviceConfig", lpparam.classLoader)
-        ModuleHelper.findAndHookMethod(DeviceConfigClass, "loadCellsCountConfig", Context::class.java, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-
-                    val sCellCountY = XposedHelpers.getStaticObjectField(DeviceConfigClass, "sCellCountY") as Int
-                    if (sCellCountY > 6) {
-                        val cellHeight = XposedHelpers.callStaticMethod(DeviceConfigClass, "getCellHeight") as Int
-                        XposedHelpers.setStaticObjectField(DeviceConfigClass, "sFolderCellHeight", cellHeight)
-                    }
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.ScreenUtils", lpparam.classLoader, "getScreenCellsSizeOptions", Context::class.java, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    val arrayList = ArrayList<CharSequence>()
-                    var cellCountXMin = 3
-                    val cellCountXMax = 8
-                    var cellCountYMin = 4
-                    val cellCountYMax = 10
-                    while (cellCountXMin <= cellCountXMax) {
-                        for (i in cellCountYMin..cellCountYMax) {
-                            arrayList.add(cellCountXMin.toString() + "x" + i)
+        val loader = lpparam.classLoader
+        val device = XposedHelpers.findClass("com.miui.home.launcher.DeviceConfig", loader)
+        val rows = XposedHelpers.findFieldIfExists(device, "sCellCountY")
+        val folderHeight = XposedHelpers.findFieldIfExists(device, "sFolderCellHeight")
+        val cellHeight = XposedHelpers.findMethodExactIfExists(device, "getCellHeight")
+        if (rows != null && folderHeight != null && cellHeight != null) {
+            ModuleHelper.findAndHookMethod(device, "loadCellsCountConfig", Context::class.java,
+                java.lang.Boolean.TYPE, object : MethodHook() {
+                    override fun intercept(chain: XposedInterface.Chain): Any? {
+                        val result = chain.proceed()
+                        ModuleHelper.guarded {
+                            if (rows.getInt(null) > 6) {
+                                val height = cellHeight.invoke(null) as Int
+                                if (height > 0 && folderHeight.getInt(null) != height) folderHeight.setInt(null, height)
+                            }
                         }
-                        cellCountXMin++
+                        return result
                     }
-                    skipped = true
-                    result = arrayList
-                    throwable = null
+                })
+        }
 
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
+        // MiuiHomeSettings owns the preference and builds its entries from this list.
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.ScreenUtils", loader,
+            "getScreenCellsSizeOptions", Context::class.java, GridOptions)
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.compat.LauncherCellCountCompatNoWord",
+            loader, "setLoadResCellConfig", java.lang.Boolean.TYPE, object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? =
+                    if (chain.getArg(0) == true) chain.proceed() else chain.proceed(arrayOf(true))
+            })
+
+        // The compare helpers read Utilities.isNoWordModel inside this call only.
+        val scope = ModuleHelper.findAndHookMethod(device, "isCellSizeChangedByTheme", Context::class.java,
+            "com.miui.home.launcher.compat.LauncherCellCount", object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    unlockGridsNoWordScope.enter()
+                    return try {
+                        chain.proceed()
+                    } finally {
+                        unlockGridsNoWordScope.exit()
+                    }
                 }
-                if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                return try { chain.proceed() } catch (t: Throwable) { XposedHelpers.throwOrReturn(t, null) }
-            }
-        })
+            })
+        if (scope != null) installUnlockGridsNoWordScope(loader)
+    }
 
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.compat.LauncherCellCountCompatNoWord", lpparam.classLoader, "setLoadResCellConfig", Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val args = XposedHelpers.getArgsArray(chain)
-                try {
-
-                    args[0] = true
-
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-
-        // isNoWordModel() is overridden permanently and only answers false for the thread that
-        // is currently inside isCellSizeChangedByTheme, so the hook topology never changes at
-        // runtime and concurrent callers cannot unhook each other.
-        installUnlockGridsNoWordScope(lpparam.classLoader)
-        ModuleHelper.hookAllMethods(DeviceConfigClass, "isCellSizeChangedByTheme", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                unlockGridsNoWordScope.enter()
-                return try {
-                    chain.proceed()
-                } finally {
-                    unlockGridsNoWordScope.exit()
-                }
-            }
-        })
+    internal object GridOptions : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): ArrayList<CharSequence> {
+            val options = ArrayList<CharSequence>(42)
+            for (x in 3..8) for (y in 4..10) options.add("${x}x$y")
+            return options
+        }
     }
 
     @JvmStatic
@@ -312,104 +255,39 @@ object LauncherLayoutHooks {
         MainModule.getResourceHooks().setThemeValueReplacement("com.miui.home", "dimen", "slide_bar_height", opt)
     }
 
+    // Keep density dynamic across display changes. The configured dp belongs to this install.
+    private class Dimension(private val dp: Int) : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Int = Math.round(HookUtils.dp2px(dp.toFloat()))
+    }
+
     @JvmStatic
     fun DockMarginTopHook(lpparam: PackageReadyParam) {
-        val opt = MainModule.mPrefs.getInt("launcher_dock_topmargin", 0)
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.DeviceConfig", lpparam.classLoader, "calcHotSeatsMarginTop", Context::class.java, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    skipped = true
-                    result = Math.round(HookUtils.dp2px(opt.toFloat()))
-                    throwable = null
-
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                return try { chain.proceed() } catch (t: Throwable) { XposedHelpers.throwOrReturn(t, null) }
-            }
-        })
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.DeviceConfig", lpparam.classLoader,
+            "calcHotSeatsMarginTop", Context::class.java, java.lang.Boolean.TYPE,
+            Dimension(MainModule.mPrefs.getInt("launcher_dock_topmargin", 0)))
     }
 
     @JvmStatic
     fun DockMarginBottomHook(lpparam: PackageReadyParam) {
-        val opt = MainModule.mPrefs.getInt("launcher_dock_bottommargin", 0)
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.DeviceConfig", lpparam.classLoader, "calcHotSeatsMarginBottom", Context::class.java, Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    skipped = true
-                    result = Math.round(HookUtils.dp2px(opt.toFloat()))
-                    throwable = null
-
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                return try { chain.proceed() } catch (t: Throwable) { XposedHelpers.throwOrReturn(t, null) }
-            }
-        })
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.DeviceConfig", lpparam.classLoader,
+            "calcHotSeatsMarginBottom", Context::class.java, java.lang.Boolean.TYPE, java.lang.Boolean.TYPE,
+            Dimension(MainModule.mPrefs.getInt("launcher_dock_bottommargin", 0)))
     }
 
     @JvmStatic
     fun DockHeightHook(lpparam: PackageReadyParam) {
-        val dockHeight = MainModule.mPrefs.getInt("launcher_dock_height", 60)
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.DeviceConfig", lpparam.classLoader, "calcHotSeatsHeight", Context::class.java, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    skipped = true
-                    result = Math.round(HookUtils.dp2px(dockHeight.toFloat()))
-                    throwable = null
-
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                return try { chain.proceed() } catch (t: Throwable) { XposedHelpers.throwOrReturn(t, null) }
-            }
-        })
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.DeviceConfig", lpparam.classLoader,
+            "calcHotSeatsHeight", Context::class.java, java.lang.Boolean.TYPE,
+            Dimension(MainModule.mPrefs.getInt("launcher_dock_height", 60)))
     }
 
     @JvmStatic
     fun WorkspaceCellPaddingTopHook(lpparam: PackageReadyParam) {
-        val opt = MainModule.mPrefs.getInt("launcher_topmargin", 0) - 21
-        val hook = object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    skipped = true
-                    result = Math.round(HookUtils.dp2px(opt.toFloat()))
-                    throwable = null
-
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                return try { chain.proceed() } catch (t: Throwable) { XposedHelpers.throwOrReturn(t, null) }
-            }
-        }
-
-        val newLauncher = ModuleHelper.findAndHookMethodSilently("com.miui.home.launcher.DeviceConfig", lpparam.classLoader, "getWorkspaceCellPaddingTop", Context::class.java, hook)
-        if (!newLauncher) {
-            ModuleHelper.findAndHookMethod("com.miui.home.launcher.DeviceConfig", lpparam.classLoader, "getWorkspaceCellPaddingTop", hook)
+        val hook = Dimension(MainModule.mPrefs.getInt("launcher_topmargin", 0) - 21)
+        val device = "com.miui.home.launcher.DeviceConfig"
+        if (!ModuleHelper.findAndHookMethodSilently(device, lpparam.classLoader,
+                "getWorkspaceCellPaddingTop", Context::class.java, hook)) {
+            ModuleHelper.findAndHookMethod(device, lpparam.classLoader, "getWorkspaceCellPaddingTop", hook)
         }
     }
 
@@ -417,44 +295,49 @@ object LauncherLayoutHooks {
     fun IndicatorMarginTopHook(lpparam: PackageReadyParam) {
         val opt = MainModule.mPrefs.getInt("launcher_indicator_topmargin", 0) - 21
         MainModule.getResourceHooks().setThemeValueReplacement("com.miui.home", "dimen", "slide_bar_margin_top", opt)
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.util.DimenUtils1X", lpparam.classLoader, "getDimensionPixelSize", Context::class.java, String::class.java, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    val resKey = chain.getArg(1) as String
-                    if ("slide_bar_margin_top" == resKey) {
-                        skipped = true
-                        result = Math.round(HookUtils.dp2px(opt.toFloat()))
-                        throwable = null
-                    }
-
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                return try { chain.proceed() } catch (t: Throwable) { XposedHelpers.throwOrReturn(t, null) }
-            }
-        })
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.util.DimenUtils1X", lpparam.classLoader,
+            "getDimensionPixelSize", Context::class.java, String::class.java, object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? =
+                    if (chain.getArg(1) == "slide_bar_margin_top") Math.round(HookUtils.dp2px(opt.toFloat()))
+                    else chain.proceed()
+            })
     }
 
     @JvmStatic
-    fun HorizontalWidgetSpacingHook(lpparam: PackageReadyParam) {
+    fun HorizontalWidgetSpacingHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        // The three-argument overload delegates here with mActiveProfile.
+        val loader = lpparam.classLoader
+        val device = XposedHelpers.findClassIfExists("com.miui.home.launcher.DeviceConfig", loader)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        val profile = XposedHelpers.findClassIfExists("com.miui.home.launcher.DeviceProfile", loader)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        val size = widgetSizeMethod(device, profile) ?: return FeatureInstallResult.FAILED_PERMANENT
+        val padding = XposedHelpers.findMethodExactIfExists("com.miui.home.launcher.MIUIWidgetUtil", loader,
+            "getMiuiWidgetPadding", Context::class.java) ?: return FeatureInstallResult.FAILED_PERMANENT
+        if (padding.returnType != Rect::class.java || !Modifier.isStatic(padding.modifiers)) {
+            return FeatureInstallResult.FAILED_PERMANENT
+        }
+        val installed = ModuleHelper.hookMethod(size, horizontalWidgetSizeHook()) ?: return FeatureInstallResult.FAILED_TRANSIENT
+        if (ModuleHelper.hookMethod(padding, horizontalWidgetPaddingHook()) == null) {
+            installed.unhook()
+            return FeatureInstallResult.FAILED_TRANSIENT
+        }
         installLayoutSnapshot()
-        ModuleHelper.hookAllMethods("com.miui.home.launcher.DeviceConfig", lpparam.classLoader, "getMiuiWidgetSizeSpec", horizontalWidgetSizeHook())
-        ModuleHelper.hookAllMethods("com.miui.home.launcher.MIUIWidgetUtil", lpparam.classLoader, "getMiuiWidgetPadding", horizontalWidgetPaddingHook())
+        return FeatureInstallResult.INSTALLED
     }
+
+    internal fun widgetSizeMethod(device: Class<*>, profile: Class<*>): Method? =
+        XposedHelpers.findMethodExactIfExists(device, "getMiuiWidgetSizeSpec", profile, java.lang.Integer.TYPE,
+            java.lang.Integer.TYPE, java.lang.Boolean.TYPE)?.takeIf {
+                it.returnType == java.lang.Long.TYPE && Modifier.isStatic(it.modifiers)
+            }
 
     internal fun horizontalWidgetSizeHook() = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
             val result = chain.proceed()
             val margin = horizWidgetMargin
-            if (margin == 0 || result !is Long) return result
+            if (margin == 0 || margin == 21 || result !is Long) return result
             return try {
-                if (chain.executable.parameterCount < 4) return result
                 val width = result shr 32
                 if (width <= 0) return result
                 val inset = Math.round((margin - 21) * Resources.getSystem().displayMetrics.density) * 2L
@@ -471,29 +354,18 @@ object LauncherLayoutHooks {
     internal fun horizontalWidgetPaddingHook() = object : MethodHook() {
         override fun intercept(chain: XposedInterface.Chain): Any? {
             val result = chain.proceed()
-            return if (horizWidgetMargin > 0 && result is Rect) Rect() else result
+            return if (horizWidgetMargin > 0 && result is Rect &&
+                (result.left or result.top or result.right or result.bottom) != 0) Rect() else result
         }
     }
 
     @JvmStatic
     fun NoWidgetOnlyHook(lpparam: PackageReadyParam) {
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.CellLayout", lpparam.classLoader, "setScreenType", Int::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val args = XposedHelpers.getArgsArray(chain)
-                try {
-
-                    args[0] = 0
-
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+        ModuleHelper.findAndHookMethod("com.miui.home.launcher.CellLayout", lpparam.classLoader,
+            "setScreenType", java.lang.Integer.TYPE, object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? =
+                    if (chain.getArg(0) == 0) chain.proceed() else chain.proceed(arrayOf(0))
+            })
     }
 
     @JvmStatic

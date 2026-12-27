@@ -25,6 +25,20 @@ class ModuleRegistrationTest {
     }
 
     @Test
+    fun ownedCleanupRetriesWithoutTouchingAnActiveRegistration() {
+        var attempts = 0
+        var active = true
+        ReceiverRegistry.replaceModuleRegistration("tile") { active = false }
+        ReceiverRegistry.releaseOwnedRegistration("tile") { if (++attempts == 1) error("unregister") }
+        ReceiverRegistry.releaseOwnedRegistration("tile") { }
+        assertEquals(2, attempts)
+        assertTrue(active)
+        ReceiverRegistry.removeModuleRegistration("tile")
+        assertFalse(active)
+        assertEquals(2, attempts)
+    }
+
+    @Test
     fun replaceModuleRegistration_replacesOldCleanup() {
         val oldRan = AtomicInteger(0)
         val newRan = AtomicInteger(0)

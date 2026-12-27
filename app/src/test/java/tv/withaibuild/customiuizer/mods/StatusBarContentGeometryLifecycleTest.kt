@@ -19,7 +19,6 @@ import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.statusbarheight.StatusBarHeightArchitectureCH1Test.FakeChain
-import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 
 @RunWith(RobolectricTestRunner::class)
@@ -507,7 +506,7 @@ class StatusBarContentGeometryLifecycleTest {
         bindAndSettle()
         val nativeCall = NativeCall(bar)
         val before = BeforeHookCallback(nativeCall).apply { returnAndSkip(null) }
-        StatusBarContentGeometryHooks.NativeHeightCallback().afterHook(AfterHookCallback(before, null, null))
+        StatusBarContentGeometryHooks.NativeHeightCallback().afterHook(before)
         assertEquals(0, nativeCall.calls)
         offset(20)
         apply()

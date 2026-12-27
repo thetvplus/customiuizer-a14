@@ -1436,4 +1436,13 @@
     <string name="system_external_links_summary">Выберите системные и сторонние приложения. Поддерживаются обычные веб-ссылки и некоторые встроенные страницы. После первого включения перезагрузите устройство.</string>
     <string name="system_card_nfc_title">Авто-NFC для карт Xiaomi</string>
     <string name="system_card_nfc_summary">Временно включает NFC на экране быстрого доступа к картам Xiaomi. Кошелёк по умолчанию сохраняется. После первого включения перезагрузите устройство.</string>
+    <string name="appearance_theme">Тема</string>
+    <string name="appearance_style">Стиль интерфейса</string>
+    <string name="appearance_default">По умолчанию</string>
+    <string name="appearance_vintage">Винтаж</string>
+    <string name="settings_search_hint">Введите запрос</string>
+    <string name="settings_more_options">Ещё</string>
+    <string name="settings_navigate_up">Перейти вверх</string>
+    <string name="settings_collapse_search">Свернуть</string>
+    <string name="settings_clear_query">Удалить запрос</string>
 </resources>

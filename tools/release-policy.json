@@ -20,6 +20,9 @@
   },
   "archived_source_snapshots": {},
   "consolidated_releases": [],
+  "monthly_transition_commits": {
+    "a26be09f02f19a060da06b2cff5e4b2208bfde01": "r2612.9"
+  },
   "initial_release": {
     "version_name": "r2612.1",
     "version_code": 700,
@@ -27,7 +30,7 @@
     "app_tree": "a212c603a516e8a3066bdb49ae1ea4977be32e3c"
   },
   "release_target": {
-    "version_name": "r2612.10",
-    "version_code": 709
+    "version_name": "r2612",
+    "version_code": 710
   }
 }

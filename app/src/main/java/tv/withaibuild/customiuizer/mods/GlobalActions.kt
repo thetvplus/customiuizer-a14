@@ -8,7 +8,6 @@ import android.app.NotificationManager
 import android.app.UiModeManager
 import android.bluetooth.BluetoothManager
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
@@ -39,10 +38,14 @@ import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.HookUtils
+import java.lang.ref.WeakReference
+import java.util.concurrent.Executor
 
 object GlobalActions {
 
@@ -57,7 +60,6 @@ object GlobalActions {
 
     private fun installGlobalActionsSnapshot() {
         refreshGlobalActionsSnapshot()
-        Various.installVariousSnapshot()
         if (globalActionsObserverRegistered) return
         globalActionsObserverRegistered = true
         ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
@@ -624,50 +626,71 @@ object GlobalActions {
     }
 
     @JvmStatic
-    fun setupForegroundMonitor(lpparam: PackageReadyParam) {
-        installGlobalActionsSnapshot()
-        // FeatureRegistry installs this once in the SystemUI process/loader. Instance
-        // creation only supplies the latest host resources, never installs global hooks.
-        val host = java.util.concurrent.atomic.AtomicReference<Pair<Context, Handler>?>()
-        ModuleHelper.hookAllConstructors("com.android.systemui.statusbar.policy.NetworkSpeedController", lpparam.classLoader, object : MethodHook() {
-            override fun after(callback: AfterHookCallback): Unit = ModuleHelper.guarded {
-                if (callback.getThrowable() != null) return
-                val context = (callback.getArg(0) as Context).applicationContext
-                val handler = XposedHelpers.getObjectField(callback.getThisObject(), "mBgHandler") as Handler
-                host.set(context to handler)
+    fun setupForegroundMonitor(lpparam: PackageReadyParam): FeatureInstallResult {
+        val surfaces = lpparam.classLoader.loadClass("com.android.systemui.statusbar.phone.CentralSurfacesImpl")
+        val listener = XposedHelpers.findField(surfaces, "mStateListener")
+        val executor = XposedHelpers.findField(surfaces, "mUiBgExecutor")
+        val context = XposedHelpers.findField(surfaces, "mContext")
+        val start = surfaces.getDeclaredMethod("start")
+        val changed = listener.type.getDeclaredMethod("onFullscreenStateChanged", Boolean::class.javaPrimitiveType)
+        val monitor = object : ModuleHelper.PreferenceObserver, Runnable {
+            @Volatile var owner = WeakReference<Any>(null)
+            @Volatile var fullscreen = false
+            @Volatile var enabled = false
+            private var published: Boolean? = null
+
+            override fun onChange(key: String?) {
+                if (key != null && key != "various_showcallui") return
+                val active = MainModule.mPrefs.getStringAsInt("various_showcallui", 0) == 1
+                if (enabled == active) return
+                enabled = active
+                if (active) owner.get()?.let { submit(it) }
             }
-        })
-        ModuleHelper.findAndHookMethod("com.miui.systemui.functions.MiuiTopActivityObserver", lpparam.classLoader, "updateTopActivity", object : MethodHook() {
-            private var packageName: String? = null
-            override fun after(callback: AfterHookCallback): Unit = ModuleHelper.guarded {
-                if (callback.getThrowable() != null) return
-                val context = host.get()?.first ?: return
-                val top = XposedHelpers.getObjectField(callback.getThisObject(), "mTopActivity") as? ComponentName ?: return
-                if (packageName != top.packageName) {
-                    Settings.Global.putString(context.contentResolver, Helpers.modulePkg + ".foreground.package", top.packageName)
-                    packageName = top.packageName
-                }
+
+            fun submit(host: Any) {
+                if (enabled) (executor.get(host) as Executor).execute(this)
             }
-        })
-        if (Various.variousConfig.showCallUi > 0) {
-            ModuleHelper.hookAllMethods("com.android.systemui.statusbar.phone.SystemBarAttributesListener", lpparam.classLoader, "onSystemBarAttributesChanged", object : MethodHook() {
-                private var fullScreen: Boolean? = null
-                override fun after(callback: AfterHookCallback): Unit = ModuleHelper.guarded {
-                    if (callback.getThrowable() != null) return
-                    val (context, handler) = host.get() ?: return
-                    val controller = XposedHelpers.getObjectField(callback.getThisObject(), "statusBarStateController")
-                    val current = XposedHelpers.getBooleanField(controller, "mIsFullscreen")
-                    if (fullScreen != current) {
-                        fullScreen = current
-                        // Capture this event's value. Reading the mutable previous state
-                        // later could write a newer event's value for both callbacks.
-                        handler.post { ModuleHelper.guarded {
-                            Settings.Global.putInt(context.contentResolver, Helpers.modulePkg + ".foreground.fullscreen", if (current) 1 else 0)
-                        } }
-                    }
-                }
-            })
+
+            // The host executor need not be serial. Publish the latest state, never a queued stale edge.
+            @Synchronized
+            override fun run() = ModuleHelper.guarded {
+                val host = owner.get() ?: return@guarded
+                val value = fullscreen
+                if (!enabled || published == value) return@guarded
+                val resolver = (context.get(host) as Context).contentResolver
+                if (Settings.Global.putInt(resolver, Various.CALL_FULLSCREEN, if (value) 1 else 0)) published = value
+            }
         }
+        val result = PreparedHookBatch().install(listOf(
+            start to object : MethodHook() {
+                override fun after(callback: AfterHookCallback) {
+                    if (callback.getThrowable() != null) return
+                    val host = callback.getThisObject() ?: return
+                    val controller = XposedHelpers.getObjectField(host, "mStatusBarStateController")
+                    val current = XposedHelpers.getBooleanField(controller, "mIsFullscreen")
+                    if (monitor.owner.get() === host && monitor.fullscreen == current) return
+                    monitor.fullscreen = current
+                    monitor.owner = WeakReference(host)
+                    monitor.submit(host)
+                }
+            },
+            changed to object : MethodHook() {
+                override fun after(callback: AfterHookCallback) {
+                    if (callback.getThrowable() != null) return
+                    val host = monitor.owner.get() ?: return
+                    if (listener.get(host) !== callback.getThisObject()) return
+                    val value = callback.getArg(0) as Boolean
+                    if (monitor.fullscreen == value) return
+                    monitor.fullscreen = value
+                    monitor.submit(host)
+                }
+            },
+        ))
+        if (result == FeatureInstallResult.INSTALLED) {
+            ModuleHelper.observePreferenceChange(monitor)
+            monitor.onChange(null)
+        }
+        return result
     }
 
     private fun showSidebar(context: Context, bundle: Bundle?): Boolean {

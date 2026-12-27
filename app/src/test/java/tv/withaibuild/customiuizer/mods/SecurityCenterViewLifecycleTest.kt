@@ -105,7 +105,9 @@ class SecurityCenterViewLifecycleTest {
 
     class BatteryActivity : Activity() {
         var reading: Intent? = null
-        override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter?, flags: Int): Intent? = reading
+        override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter?, flags: Int): Intent? =
+            reading?.takeIf { receiver == null && filter?.hasAction(Intent.ACTION_BATTERY_CHANGED) == true &&
+                flags == RECEIVER_NOT_EXPORTED }
     }
 
     private class TemperatureFragment(private val owner: Activity?) {

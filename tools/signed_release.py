@@ -23,12 +23,12 @@ from pathlib import Path
 try:
     from tools.android_sdk import pinned_sdk_paths
     from tools.verify_apk_provenance import verify_apk_provenance
-    from tools.check_release_metadata import (CALVER, CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, VERSION_NAME,
+    from tools.check_release_metadata import (CALVER, CURRENT_CHANGELOGS, MONTHLY, POLICY, SOURCE_TAG, VERSION_NAME,
                                         check_release_sequence, source_changelogs, source_tag, source_version, tag_order)
 except ModuleNotFoundError:
     from android_sdk import pinned_sdk_paths
     from verify_apk_provenance import verify_apk_provenance
-    from check_release_metadata import (CALVER, CURRENT_CHANGELOGS, POLICY, SOURCE_TAG, VERSION_NAME,
+    from check_release_metadata import (CALVER, CURRENT_CHANGELOGS, MONTHLY, POLICY, SOURCE_TAG, VERSION_NAME,
                                         check_release_sequence, source_changelogs, source_tag, source_version, tag_order)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -222,6 +222,14 @@ def prepare_signing(env: dict = os.environ) -> None:
     print("Historical signing certificate confirmed; temporary PKCS#12 configuration ready")
 
 
+def monthly_source(name: str, sha: str) -> tuple[str, str]:
+    if __package__:
+        from .monthly_release import verify_final
+    else:
+        from monthly_release import verify_final
+    return verify_final(name, sha)
+
+
 def release_target(name: str, code: int) -> None:
     target = POLICY.get("release_target")
     require(target is not None and name == target["version_name"] and code == target["version_code"],
@@ -276,6 +284,11 @@ def check_new_release(name: str, code: int, sha: str, *, resume: bool = False, p
         require(previous == source_tag(previous_name, previous_code, POLICY), "Published tag and source version differ")
         require(code > previous_code, f"versionCode {code} must exceed published {previous_code} ({previous})")
         require(tag_order(tag) > tag_order(previous), f"Source release {tag} must exceed published {previous}")
+        if CALVER.fullmatch(previous) and CALVER.fullmatch(name) and not MONTHLY.fullmatch(name):
+            parent = run("git", "rev-parse", "--verify", f"refs/tags/{previous}^{{commit}}").strip()
+            check_tag(REPO, previous, parent, must_exist=True)
+            require(run("git", "show", "-s", "--format=%P", sha).split() == [parent],
+                    "Daily release requires exactly one main commit since the previous public tag")
 
 
 def check_public_channel(name: str, prerelease: bool) -> None:
@@ -289,12 +302,20 @@ def release_plan() -> None:
     _, sha = event_source()
     automatic = os.environ["GITHUB_EVENT_NAME"] == "workflow_run"
     if automatic:
-        automatic_ci()
+        trigger = automatic_ci()
         require_current_main(sha)
         if "release_target" not in POLICY:
             output(ready="false", destination=destination, prerelease="false")
             print("No formal release designated for this source")
             return
+    name, code = source_version((ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
+    if MONTHLY.fullmatch(name):
+        if automatic and trigger["event"] != "workflow_dispatch":
+            output(ready="false", destination=destination, prerelease="false")
+            print("Monthly staging and push events cannot sign. Finalization dispatches exact main CI.")
+            return
+        require(destination != "source" and not prerelease, "Monthly releases require both repositories")
+        monthly_source(name, sha)
     if destination == "actions-only":
         environment_policy()
         require_main_ci(sha)
@@ -302,7 +323,6 @@ def release_plan() -> None:
         print("Build a signed candidate only; no Release or tag will be created")
         return
     require(os.environ["GITHUB_REF"] == "refs/heads/main", "Publish from main after CI; use actions-only on a trusted test branch")
-    name, code = source_version((ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
     if automatic and "-rc" in name:
         output(ready="false", destination=destination, prerelease="false")
         print("RC publication requires a manual prerelease dispatch")
@@ -413,8 +433,10 @@ def signing_preflight() -> None:
     if os.environ["GITHUB_EVENT_NAME"] == "workflow_run":
         automatic_ci()
     require_main_ci(sha)
+    name, code = source_version((ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
+    if MONTHLY.fullmatch(name):
+        monthly_source(name, sha)
     if destination != "actions-only":
-        name, code = source_version((ROOT / "app/build.gradle.kts").read_text(encoding="utf-8"))
         release_target(name, code)
         check_new_release(name, code, sha)
         local_release_notes(name, code)
@@ -715,10 +737,21 @@ def find_release(repository: str, tag: str, env: dict) -> dict | None:
         page += 1
 
 
+def provenance_notes(sections: list[str], sha: str, run_id: str, metadata: dict) -> str:
+    return ("\n\n".join(sections) + f"\n\n## APK / Provenance\n\nSource: `{sha}`\n\n"
+            f"[Build](https://github.com/{REPO}/actions/runs/{run_id})\n\n"
+            f"APK: `{metadata['apk']}`\n\nAPK SHA-256: `{metadata['apk_sha256']}`\n\n"
+            f"Android signer SHA-256: `{CERT}`\n")
+
+
 def publish_verified(folder: Path, run_id: str, destination: str, metadata: dict, *, prerelease: bool = False) -> None:
     name, code, sha = metadata["version_name"], metadata["version_code"], metadata["source_sha"]
     require(destination in {"source", "both"}, "Invalid publication destination")
     check_public_channel(name, prerelease)
+    if MONTHLY.fullmatch(name):
+        require(destination == "both", "Monthly releases must publish to both repositories")
+        require_current_main(sha)
+        monthly_source(name, sha)
     source_release_tag = source_tag(name, code, POLICY)
     repositories = [(REPO, source_release_tag, dict(os.environ))]
     if destination == "both":
@@ -737,10 +770,7 @@ def publish_verified(folder: Path, run_id: str, destination: str, metadata: dict
         body = public_release_notes_section(base64.b64decode(changelog["content"]).decode("utf-8"), name, code, filename, language=language)
         sections.append(f"## {language}\n\n{body}")
     notes = folder / "release-notes.md"
-    original_notes = ("\n\n".join(sections) + f"\n\n## APK / Provenance\n\nSource: `{sha}`\n\n"
-                     f"[Build](https://github.com/{REPO}/actions/runs/{run_id})\n\n"
-                     f"APK: `{metadata['apk']}`\n\nAPK SHA-256: `{metadata['apk_sha256']}`\n\n"
-                     f"Android signer SHA-256: `{CERT}`\n")
+    original_notes = provenance_notes(sections, sha, run_id, metadata)
     notes.write_text(original_notes.rstrip() + "\n\n" + community_notes() + "\n", encoding="utf-8")
     existing = {}
     # All existing destinations must belong to this exact verified candidate.
@@ -817,7 +847,7 @@ def publish_verified(folder: Path, run_id: str, destination: str, metadata: dict
         # its unchanged binary must not be invalidated by later main commits.
         if repository == REPO:
             require_current_main(sha)
-            if CALVER.fullmatch(name):
+            if CALVER.fullmatch(name) and not MONTHLY.fullmatch(name):
                 require(name[1:5] == datetime.now(timezone.utc).strftime("%y%m"), "Release month changed before publication")
         check_tag(repository, tag, sha, env=env)
         run("gh", "release", "edit", tag, "--repo", repository, "--draft=false",
@@ -841,7 +871,14 @@ def publish_verified(folder: Path, run_id: str, destination: str, metadata: dict
     if destination == "both" and not prerelease:
         # Both public releases are already verified. A document failure is independently
         # retryable and must never rebuild, resign, replace assets or move a release tag.
-        sync_release_documents(source_release_tag, token_env)
+        if MONTHLY.fullmatch(name):
+            if __package__:
+                from . import release_cleanup
+            else:
+                import release_cleanup
+            release_cleanup.cleanup(name, code, sha, token_env)
+        else:
+            sync_release_documents(source_release_tag, token_env)
 
 
 def main() -> int:

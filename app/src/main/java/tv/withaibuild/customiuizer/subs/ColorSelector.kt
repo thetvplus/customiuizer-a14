@@ -17,6 +17,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import tv.withaibuild.customiuizer.ui.SettingsButton
+import tv.withaibuild.customiuizer.ui.LocalVintage
+import tv.withaibuild.customiuizer.ui.bevel
+import tv.withaibuild.customiuizer.ui.settingsInputColors
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.ui.SettingsInputDialog
@@ -60,11 +64,11 @@ class ColorSelector : SubFragment() {
         val formatted = String.format(Locale.US, "#%08X", selected)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.fillMaxWidth().height(88.dp).background(Brush.linearGradient(
+            Box(Modifier.fillMaxWidth().height(88.dp).bevel(LocalVintage.current, recessed = true).background(Brush.linearGradient(
                 listOf(ComposeColor.White, ComposeColor.Black)))) {
                 Box(Modifier.fillMaxSize().background(ComposeColor(selected)))
             }
-            TextButton(onClick = { hexOpen = true }) { Text(formatted, style = MaterialTheme.typography.titleMedium) }
+            SettingsButton(onClick = { hexOpen = true }) { Text(formatted, style = MaterialTheme.typography.titleMedium) }
             SettingsSection(stringResource(R.string.settings_color_hue) + " · " + hue.roundToInt() + "°")
             SettingsSlider(hue, { hue = it }, valueRange = 0f..360f)
             SettingsSection(stringResource(R.string.settings_color_saturation) + " · " + (saturation * 100).roundToInt() + "%")
@@ -74,10 +78,10 @@ class ColorSelector : SubFragment() {
             SettingsSection(stringResource(R.string.settings_color_opacity) + " · " + (opacity * 100 / 255) + "%")
             SettingsSlider(opacity.toFloat(), { opacity = it.roundToInt() }, valueRange = 0f..255f)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { setColor(Color.WHITE) }) { Text(stringResource(R.string.white_color)) }
-                OutlinedButton(onClick = { setColor(Color.BLACK) }) { Text(stringResource(R.string.black_color)) }
+                PresetButton(onClick = { setColor(Color.WHITE) }) { Text(stringResource(R.string.white_color)) }
+                PresetButton(onClick = { setColor(Color.BLACK) }) { Text(stringResource(R.string.black_color)) }
                 if (automaticBatteryColor)
-                    OutlinedButton(onClick = { setColor(Color.TRANSPARENT) }) { Text(stringResource(R.string.auto_color)) }
+                    PresetButton(onClick = { setColor(Color.TRANSPARENT) }) { Text(stringResource(R.string.auto_color)) }
             }
         }
         if (hexOpen) {
@@ -85,8 +89,8 @@ class ColorSelector : SubFragment() {
             var invalid by remember { mutableStateOf(false) }
             SettingsInputDialog(title = settingTitle, onDismissRequest = { hexOpen = false }, text = {
                 OutlinedTextField(input, { input = it; invalid = false }, singleLine = true,
-                    isError = invalid, supportingText = { if (invalid) Text(stringResource(R.string.settings_color_invalid)) })
-            }, confirmButton = { TextButton(onClick = {
+                    isError = invalid, colors = settingsInputColors(), supportingText = { if (invalid) Text(stringResource(R.string.settings_color_invalid)) })
+            }, confirmButton = { SettingsButton(onClick = {
                 try { setColor(Color.parseColor(input.trim())); hexOpen = false }
                 catch (_: IllegalArgumentException) { invalid = true }
             }) { Text(stringResource(android.R.string.ok)) } })
@@ -100,4 +104,10 @@ class ColorSelector : SubFragment() {
     }
     override fun saveSharedPrefs() { key?.let { AppHelper.appPrefs?.edit()?.putInt(it, color())?.apply() } }
     override fun loadSharedPrefs() {}
+}
+
+@Composable
+private fun PresetButton(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    if (LocalVintage.current == null) OutlinedButton(onClick, content = content)
+    else SettingsButton(onClick, content = content)
 }

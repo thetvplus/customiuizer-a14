@@ -264,7 +264,7 @@ object GlobalActionSystemServerHooks {
             Int::class.javaPrimitiveType!!,
             object : MethodHook() {
                 override fun before(callback: BeforeHookCallback) {
-                    val info = callback.getArgs().firstOrNull() as? ApplicationInfo ?: return
+                    val info = callback.getArg(0) as? ApplicationInfo ?: return
                     if (info.packageName != MIUI_DAEMON_PACKAGE) return
                     try {
                         val activityManager = callback.getThisObject() ?: return
