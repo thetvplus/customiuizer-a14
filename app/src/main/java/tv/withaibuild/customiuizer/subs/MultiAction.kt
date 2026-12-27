@@ -13,6 +13,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import tv.withaibuild.customiuizer.ui.LocalVintage
+import tv.withaibuild.customiuizer.ui.SettingsButton
+import tv.withaibuild.customiuizer.ui.SettingsDialog
+import tv.withaibuild.customiuizer.ui.SettingsRadio
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.ui.settingsView
@@ -184,13 +190,23 @@ class MultiAction : SubFragment() {
 private fun ActionChoice(title: String, labels: List<String>, values: IntArray, value: Int, change: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingsActionRow(title, value = labels.getOrNull(values.indexOf(value)).orEmpty(), onClick = { open = true })
-    if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(title) },
+    if (open) SettingsDialog(onDismissRequest = { open = false }, title = { Text(title) },
         text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             labels.forEachIndexed { index, label ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    RadioButton(values.getOrNull(index) == value, { values.getOrNull(index)?.let(change); open = false })
-                    TextButton(onClick = { values.getOrNull(index)?.let(change); open = false }) { Text(label) }
+                val choice = values.getOrNull(index)
+                val select = { choice?.let(change); open = false }
+                val vintage = LocalVintage.current != null
+                val row = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                Row(if (vintage) row.selectable(choice == value, role = Role.RadioButton, onClick = select)
+                    .heightIn(min = 48.dp) else row, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    if (vintage) {
+                        SettingsRadio(choice == value)
+                        Text(label, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                    } else {
+                        RadioButton(choice == value, select)
+                        TextButton(onClick = select) { Text(label) }
+                    }
                 }
             }
-        } }, confirmButton = { TextButton(onClick = { open = false }) { Text(androidx.compose.ui.res.stringResource(android.R.string.cancel)) } })
+        } }, confirmButton = { SettingsButton(onClick = { open = false }) { Text(androidx.compose.ui.res.stringResource(android.R.string.cancel)) } })
 }

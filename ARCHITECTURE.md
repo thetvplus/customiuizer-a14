@@ -98,6 +98,16 @@ AndroidX Preference 只承载已有持久化、依赖与控制器行为，Compos
 
 备份只读写 CUI2。写入前完成编码并明确截断旧文档，恢复前校验大小、类型和 CRC。维护恢复记录使用精确原状态和可恢复事务，不进入备份传输。语义约束见[遗留合同](docs/maintenance/LEGACY_SEMANTIC_CALIBRATION.md)。目录重排不能改变偏好键或稳定 Feature ID。
 
+### 设置界面风格
+
+首页右上角 → 关于 → 主题 → 界面风格。Default 保留动态配色和原布局，Vintage 使用独立控件外观，两者都跟随系统明暗。仅本地私有偏好 `settings_appearance` 的 `style=vintage` 启用复古经典。缺失、未知或类型不符均显示默认。它不参与功能偏好、模块备份、远程镜像或 Hook 初始化。
+
+MainActivity 在工具栏与各 Fragment 的 ComposeView 间共享当前外观。切换只更新外观、原生对话框样式及窗口配色，保留 Fragment 栈、页面模型和可保存状态。应用自己的编辑器沿用输入法、焦点、滑杆和无障碍语义。新页面复用 `SettingsTheme` 及共用控件，避免在业务代码读取外观偏好。主题切换无需重建 Activity。
+
+Vintage 的光源固定在左上，凸起表示操作面，凹入表示输入与选择区域。状态栏与标题栏同色，导航栏接续页面底色。标题、目录、正文和说明依次使用 19、17、16、14 sp，按系统字体缩放。目录行最小 66 dp，普通设置行最小 56 dp，独立操作目标至少 48 dp。反向布局镜像方向符号和开关行程，光源方向保持不变。按压仅重绘当前控件，开关位移在绘制阶段读取，静止时不轮询。
+
+设计参考 [NeXTSTEP 界面指南](https://p.janouch.name/files/nextstep-3.3-ui.pdf)、[GNUstep 按钮体系](https://www.gnustep.org/resources/documentation/Developer/Gui/Reference/NSButtonCell.html)、[CDE / Motif](https://docs.oracle.com/cd/E19504-01/802-6490/802-6490.pdf)、[SGI Indigo Magic](https://irix7.com/techpubs/007-2006-080.pdf#page=39) 和 [Dieter Rams 的设计论述](https://www.vitsoe.com/gb/voice/design-by-vitsoe)。
+
 ### 自动化所有权
 
 - Wi-Fi 属性以 original / last 判定所有权，恢复需读回确认。可读值偏离 last 或用户切换即归还。未知值与溢出暂停推断，重新取得完整快照后恢复。禁用注销回调与观察者，待恢复状态仅由已有事件或显式刷新重试。见 [WifiAutomationCoordinator](app/src/main/java/tv/withaibuild/customiuizer/mods/wifiauto/WifiAutomationCoordinator.kt)。

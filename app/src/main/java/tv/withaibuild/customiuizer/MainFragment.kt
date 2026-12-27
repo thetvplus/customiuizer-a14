@@ -18,6 +18,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import android.view.MenuItem
+import tv.withaibuild.customiuizer.ui.LocalVintage
+import tv.withaibuild.customiuizer.ui.bevel
+import androidx.compose.ui.graphics.RectangleShape
 import tv.withaibuild.customiuizer.ui.highlightSearchText
 import tv.withaibuild.customiuizer.ui.SettingsSearchField
 import tv.withaibuild.customiuizer.ui.SettingsPreferenceList
@@ -175,11 +178,11 @@ class MainFragment : PreferenceFragmentBase() {
                 } else LazyColumn(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                     items(matches, key = { it.key }, contentType = { "search.result" }) { mod ->
-                        Surface(Modifier.fillMaxWidth().padding(bottom = 2.dp).testTag("search.result:" + mod.key).clickable {
-                            if (openSearchResult(mod)) {
-                                closeSearch()
-                            }
-                        }, shape = RoundedCornerShape(10.dp)) {
+                        val vintage = LocalVintage.current
+                        Surface(Modifier.fillMaxWidth().padding(bottom = if (vintage == null) 2.dp else 0.dp)
+                            .bevel(vintage).testTag("search.result:" + mod.key).clickable {
+                                if (openSearchResult(mod)) closeSearch()
+                            }, shape = if (vintage == null) RoundedCornerShape(10.dp) else RectangleShape) {
                             Column(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 11.dp)) {
                                 val title = remember(mod.title, terms, highlight) { highlightSearchText(mod.title, terms, highlight) }
                                 val path = remember(mod.breadcrumbs, terms, highlight) { highlightSearchText(mod.breadcrumbs, terms, highlight) }

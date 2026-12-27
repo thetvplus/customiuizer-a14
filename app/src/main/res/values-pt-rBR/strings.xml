@@ -1437,4 +1437,8 @@
     <string name="system_external_links_summary">Escolha apps do sistema ou de terceiros. Funciona com links da web comuns e algumas páginas internas dos apps. Reinicie o dispositivo após a primeira ativação.</string>
     <string name="system_card_nfc_title">NFC automático para cartões Xiaomi</string>
     <string name="system_card_nfc_summary">Ativa o NFC temporariamente na tela de acesso rápido aos cartões Xiaomi. Mantém a carteira padrão. Reinicie o dispositivo após a primeira ativação.</string>
+    <string name="appearance_theme">Tema</string>
+    <string name="appearance_style">Estilo da interface</string>
+    <string name="appearance_default">Padrão</string>
+    <string name="appearance_vintage">Vintage</string>
 </resources>

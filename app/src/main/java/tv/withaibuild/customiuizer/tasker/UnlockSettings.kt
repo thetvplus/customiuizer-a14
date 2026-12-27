@@ -15,7 +15,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import tv.withaibuild.customiuizer.ui.SettingsRadio
+import tv.withaibuild.customiuizer.ui.SettingsButton
+import tv.withaibuild.customiuizer.ui.LocalVintage
 import tv.withaibuild.customiuizer.ui.SettingsTheme
+import tv.withaibuild.customiuizer.ui.vintageSelected
+import tv.withaibuild.customiuizer.ui.vintagePalette
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -33,7 +38,7 @@ class UnlockSettings : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setContent { SettingsTheme {
+        setContent { SettingsTheme(remember { if (vintageSelected()) vintagePalette() else null }) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -43,13 +48,16 @@ class UnlockSettings : AppCompatActivity() {
                         1 to R.string.system_noscreenlock_force_unlocked, -1 to R.string.system_noscreenlock_force_off)) {
                         Row(Modifier.fillMaxWidth().selectable(selectedState == value, role = Role.RadioButton,
                             onClick = { selectedState = value }).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selectedState == value, null)
+                            SettingsRadio(selectedState == value)
                             Text(stringResource(label), Modifier.padding(start = 12.dp))
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick = { setResult(Activity.RESULT_CANCELED); finish() }) { Text(stringResource(android.R.string.cancel)) }
-                        Button(onClick = ::onConfirm, modifier = Modifier.testTag("unlock_confirm")) { Text(stringResource(android.R.string.ok)) }
+                        SettingsButton(onClick = { setResult(Activity.RESULT_CANCELED); finish() }) { Text(stringResource(android.R.string.cancel)) }
+                        val confirm = Modifier.testTag("unlock_confirm")
+                        val ok = stringResource(android.R.string.ok)
+                        if (LocalVintage.current == null) Button(::onConfirm, confirm) { Text(ok) }
+                        else SettingsButton(::onConfirm, confirm) { Text(ok) }
                     }
                 }
             }

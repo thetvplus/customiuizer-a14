@@ -1,6 +1,14 @@
 package tv.withaibuild.customiuizer
 
 import android.Manifest
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import tv.withaibuild.customiuizer.ui.settingsAppearance
+import tv.withaibuild.customiuizer.ui.vintageSelected
+import tv.withaibuild.customiuizer.ui.vintagePalette
+import tv.withaibuild.customiuizer.ui.Vintage
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
@@ -33,6 +41,19 @@ import tv.withaibuild.customiuizer.utils.Helpers
 
 class MainActivity : AppCompatActivity() {
 
+    internal var appearance by mutableStateOf<Vintage?>(null)
+        private set
+    internal val vintage get() = appearance != null
+
+    internal fun selectVintage(enabled: Boolean) {
+        if (enabled == vintage) return
+        settingsAppearance().edit().putString("style", if (enabled) "vintage" else "default").apply()
+        appearance = if (enabled) vintagePalette() else null
+        theme.applyStyle(if (enabled) R.style.VintageDialogs else R.style.DefaultDialogs, true)
+        if (!enabled) window.setBackgroundDrawableResource(R.color.color_window_background)
+        applySystemBarsAppearance()
+    }
+
     val settingsBar = SettingsActionBar(this)
     private var mainFrag: MainFragment? = null
     private var windowInsetsController: WindowInsetsControllerCompat? = null
@@ -43,6 +64,10 @@ class MainActivity : AppCompatActivity() {
         // cancellation can leave our custom page translation at its partial value.
         FragmentManager.enablePredictiveBack(false)
         super.onCreate(savedInstanceState)
+        if (vintageSelected()) {
+            appearance = vintagePalette()
+            theme.applyStyle(R.style.VintageDialogs, true)
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -54,7 +79,7 @@ class MainActivity : AppCompatActivity() {
             id = R.id.mainActionBar
             consumeWindowInsets = false
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent { SettingsTheme { SettingsToolbar(settingsBar,
+            setContent { SettingsTheme(appearance) { SettingsToolbar(settingsBar,
                 onBack = { onBackPressedDispatcher.onBackPressed() }, onAction = ::dispatchSettingsAction) } }
         }
         val content = FragmentContainerView(this).apply { id = R.id.fragment_container }
@@ -78,22 +103,25 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (vintage) appearance = vintagePalette()
         applySystemBarsAppearance()
     }
 
     @Suppress("DEPRECATION") // The supported runtime is Android 14.
     private fun applySystemBarsAppearance() {
-        val background = ContextCompat.getColor(this, R.color.color_window_background)
+        val surface = if (vintage) R.color.vintage_desk else R.color.color_window_background
+        val background = ContextCompat.getColor(this, surface)
+        if (vintage) window.setBackgroundDrawableResource(surface)
         window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
             WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION)
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = background
+        window.statusBarColor = appearance?.title?.toArgb() ?: background
         window.navigationBarColor = background
         val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         (windowInsetsController ?: WindowInsetsControllerCompat(window, window.decorView).also {
             windowInsetsController = it
         }).apply {
-            isAppearanceLightStatusBars = !isNightMode
+            isAppearanceLightStatusBars = !vintage && !isNightMode
             isAppearanceLightNavigationBars = !isNightMode
         }
     }

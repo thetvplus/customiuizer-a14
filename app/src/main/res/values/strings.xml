@@ -1468,4 +1468,8 @@
     <string name="system_external_links_summary">Choose system or third-party apps. Standard web links and supported in-app web pages open in your browser. Restart the device after first enabling.</string>
     <string name="system_card_nfc_title">Auto NFC for Xiaomi cards</string>
     <string name="system_card_nfc_summary">Temporarily turn on NFC on the Xiaomi quick card screen. Keeps your default wallet. Restart the device after first enabling.</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_style">Interface style</string>
+    <string name="appearance_default">Default</string>
+    <string name="appearance_vintage">Vintage</string>
 </resources>

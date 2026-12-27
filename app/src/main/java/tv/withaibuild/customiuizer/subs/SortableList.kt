@@ -30,6 +30,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tv.withaibuild.customiuizer.ui.SettingsButton
+import tv.withaibuild.customiuizer.ui.SettingsIconButton
+import tv.withaibuild.customiuizer.ui.LocalVintage
+import tv.withaibuild.customiuizer.ui.bevel
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.ui.settingsView
@@ -130,7 +134,7 @@ class SortableList : SubFragment() {
             }
         }
         Column(Modifier.fillMaxSize()) {
-            TextButton(onClick = ::addItem, modifier = Modifier.fillMaxWidth().padding(8.dp)) { Text(getString(R.string.a14_add_item)) }
+            SettingsButton(onClick = ::addItem, modifier = Modifier.fillMaxWidth().padding(8.dp)) { Text(getString(R.string.a14_add_item)) }
             LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                     val selected = dragging == item.id
@@ -146,6 +150,7 @@ class SortableList : SubFragment() {
                                 add(CustomAccessibilityAction(remove) { delete(item.id); true })
                             }
                         }
+                        .bevel(LocalVintage.current, recessed = selected)
                         .combinedClickable(onClick = {
                             if (!activities) {
                                 val args = Bundle().apply { putString("key", "${key}_${item.id}"); putInt("actions", MultiAction.Actions.LOCKSCREEN.ordinal) }
@@ -172,7 +177,7 @@ class SortableList : SubFragment() {
                                     if (target != null) move(items.indexOfFirst { it.id == item.id }, target.index, persist = false)
                                 }
                             }.semantics { contentDescription = getString(R.string.a14_reorder_item) })
-                            IconButton(onClick = { delete(item.id) }) { Text("×", Modifier.semantics { contentDescription = remove }) }
+                            SettingsIconButton(onClick = { delete(item.id) }) { Text("×", Modifier.semantics { contentDescription = remove }) }
                         }
                     }
                     HorizontalDivider()

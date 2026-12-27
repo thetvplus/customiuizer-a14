@@ -22,6 +22,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import tv.withaibuild.customiuizer.MainActivity
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.prefs.PreferenceEx
@@ -134,7 +135,8 @@ class System_WifiAutomatic : SubFragment() {
 
     private fun edit(existing: Config.Rule?) {
         val original = existing ?: Config.Rule(UUID.randomUUID().toString(), "", "")
-        val ctx = requireContext()
+        val builder = AlertDialog.Builder(requireContext())
+        val ctx = if ((activity as? MainActivity)?.vintage == true) builder.context else requireContext()
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             val pad = (20 * resources.displayMetrics.density).toInt()
@@ -179,7 +181,7 @@ class System_WifiAutomatic : SubFragment() {
         val onoff = intArrayOf(R.string.wifiauto_keep, R.string.array_enable, R.string.array_disable)
         val rotation = choice(R.string.system_mods_rotation, onoff, intArrayOf(-1, 1, 0), original.rotation)
         val vpn = choice(R.string.system_statusbaricons_vpn_title, onoff, intArrayOf(-1, 1, 0), original.vpn)
-        val builder = AlertDialog.Builder(ctx).setTitle(R.string.wifiauto_edit)
+        builder.setTitle(R.string.wifiauto_edit)
             .setView(ScrollView(ctx).apply { addView(layout) }).setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok, null)
         if (existing != null) builder.setNeutralButton(R.string.wifiauto_delete) { _, _ -> save(rules().filter { it.id != existing.id }) }

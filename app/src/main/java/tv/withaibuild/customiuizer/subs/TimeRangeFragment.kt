@@ -4,6 +4,8 @@ import android.app.TimePickerDialog
 import android.os.Bundle
 import android.text.format.DateFormat
 import android.view.View
+import tv.withaibuild.customiuizer.MainActivity
+import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.prefs.PreferenceEx
 import tv.withaibuild.customiuizer.utils.AppHelper
@@ -30,7 +32,8 @@ abstract class TimeRangeFragment(private val prefix: String) : SubFragment() {
             row.setOnPreferenceClickListener {
                 if (picker != null) return@setOnPreferenceClickListener true
                 val context = requireContext()
-                val dialog = TimePickerDialog(context, { _, h, m ->
+                val style = if ((activity as? MainActivity)?.vintage == true) R.style.VintageDialog else 0
+                val dialog = TimePickerDialog(context, style, { _, h, m ->
                     if (hour == h && minute == m) return@TimePickerDialog
                     val prefs = AppHelper.appPrefs ?: return@TimePickerDialog
                     prefs.edit().putInt(key + "_hour", h).putInt(key + "_minute", m).apply()

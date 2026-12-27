@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.toArgb
 import tv.withaibuild.customiuizer.ui.settingsView
+import tv.withaibuild.customiuizer.ui.settingsAppearance
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import org.junit.Rule
 import org.junit.After
@@ -174,23 +175,106 @@ class PreferenceNavigationUiTest {
         }
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "zh-rCN-w390dp-h844dp-xhdpi")
+    fun appearanceDay() = checkAppearance("day")
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "zh-rCN-w390dp-h844dp-night-xhdpi")
+    fun appearanceNight() = checkAppearance("night")
+
+    @Suppress("DEPRECATION") // API 34 window colors
+    private fun checkAppearance(mode: String) {
+        fun choose(vintage: Boolean) {
+            val owner = currentPage()
+            val prefs = requireNotNull(AppHelper.appPrefs)
+            val previous = prefs.all
+            compose.onNodeWithTag("about.style").performScrollTo().performClick()
+            compose.onNodeWithTag(if (vintage) "style.vintage" else "style.default")
+                .assertIsNotSelected().performClick()
+            settleNavigation()
+            assertSame(owner, currentPage())
+            assertEquals(vintage, activity.vintage)
+            assertEquals(previous, prefs.all)
+        }
+        assertFalse(activity.vintage)
+        val status = activity.window.statusBarColor
+        val navigation = activity.window.navigationBarColor
+        capturePage("$mode-default-home")
+        compose.onNodeWithTag("menu.expand").performClick()
+        compose.onNodeWithTag("menu.item:" + R.id.about).performClick()
+        settleNavigation()
+        choose(true)
+        capturePage("$mode-about")
+        controller.recreate()
+        activity = controller.get()
+        settleNavigation()
+        assertTrue(currentPage() is AboutFragment)
+        assertEquals(requireNotNull(activity.appearance).title.toArgb(), activity.window.statusBarColor)
+        assertEquals(activity.getColor(R.color.vintage_desk), activity.window.navigationBarColor)
+        pressToolbarBack()
+        capturePage("$mode-home")
+        Helpers.getAllMods(activity, true)
+        compose.onNodeWithTag("search.expand").performClick()
+        compose.onNodeWithTag("home.search").performTextInput("音量")
+        settleNavigation()
+        compose.onNodeWithTag("home.search").assertTextEquals("音量")
+        capturePage("$mode-search")
+        activity.onBackPressedDispatcher.onBackPressed()
+        settleNavigation()
+        openSettingsPage("pref_key_controls", "pref_key_system_cat_audio")
+        capturePage("$mode-audio")
+        pressToolbarBack()
+        pressToolbarBack()
+        compose.onNodeWithTag("menu.expand").performClick()
+        compose.onNodeWithTag("menu.item:" + R.id.about).performClick()
+        settleNavigation()
+        choose(false)
+        assertEquals(status, activity.window.statusBarColor)
+        assertEquals(navigation, activity.window.navigationBarColor)
+        pressToolbarBack()
+        assertTrue(currentPage() is MainFragment)
+        capturePage("$mode-return")
+    }
+
+    @Test fun unknownAndWrongTypeStylesFallBackToDefault() {
+        val local = activity.settingsAppearance()
+        for (edit in listOf(local.edit().putString("style", "unknown"), local.edit().putInt("style", 1))) {
+            edit.apply()
+            controller.recreate()
+            activity = controller.get()
+            settleNavigation()
+            assertFalse(activity.vintage)
+            assertTrue(currentPage() is MainFragment)
+        }
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun everyHomeCategoryAndAllItsSettingsPagesAreVisible() {
+    fun everyHomeCategoryAndAllItsSettingsPagesAreVisible() = visitSettingsPages("")
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun vintageKeepsAllDirectoriesAndStandalonePagesReachable() {
+        activity.selectVintage(true)
+        settleNavigation()
+        visitSettingsPages("vintage-")
+    }
+
+    private fun visitSettingsPages(prefix: String) {
         requireNotNull(AppHelper.appPrefs).edit().putString("pref_key_system_strong_toast_mode", "3")
             .putBoolean("pref_key_system_island_media", true).apply()
         Helpers.getAllMods(activity, true)
         val standaloneKeys = Helpers.allModsList.filter { it.page != null }.mapNotNull { it.sub }.toSet()
         assertEquals("All standalone page entries must be indexed", 36, standaloneKeys.size)
         val visited = mutableSetOf<String>()
-        capturePage("home")
+        capturePage(prefix + "home")
         for (key in arrayOf("pref_key_system", "pref_key_launcher", "pref_key_controls", "pref_key_various")) {
             val home = currentPage() as MainFragment
             assertTrue(home.onPreferenceTreeClick(requireNotNull(home.findPreference<Preference>(key))))
             settleNavigation()
             val category = currentPage() as SubFragment
             assertPreferencePageVisible(category)
-            capturePage(key)
+            capturePage(prefix + key)
 
             val keys = directoryKeys(category.preferenceScreen)
             for (settingKey in keys) {
@@ -201,7 +285,7 @@ class PreferenceNavigationUiTest {
                 settleNavigation()
                 assertTrue("$settingKey must open a fresh settings page", currentPage() !== selector)
                 assertPreferencePageVisible(currentPage())
-                capturePage(settingKey)
+                capturePage(prefix + settingKey)
                 if (settingKey in standaloneKeys) visited.add(settingKey)
                 for (entryKey in standaloneKeys) {
                     val parent = currentPage() as SubFragment
@@ -211,7 +295,7 @@ class PreferenceNavigationUiTest {
                     settleNavigation()
                     assertTrue("$entryKey must open its standalone page", currentPage() !== parent)
                     assertPreferencePageVisible(currentPage())
-                    capturePage(entryKey)
+                    capturePage(prefix + entryKey)
                     visited.add(entryKey)
                     pressToolbarBack()
                     assertSame("Back must restore the owner page", parent, currentPage())

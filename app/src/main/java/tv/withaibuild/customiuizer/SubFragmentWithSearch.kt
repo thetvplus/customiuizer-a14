@@ -25,6 +25,10 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tv.withaibuild.customiuizer.ui.SettingsButton
+import tv.withaibuild.customiuizer.ui.LocalVintage
+import tv.withaibuild.customiuizer.ui.SettingsCheck
+import tv.withaibuild.customiuizer.ui.bevel
 import tv.withaibuild.customiuizer.ui.settingsView
 import tv.withaibuild.customiuizer.ui.SettingsSearchField
 import tv.withaibuild.customiuizer.utils.AppData
@@ -103,7 +107,8 @@ open class SubFragmentWithSearch : SubFragment() {
             LazyColumn(Modifier.fillMaxSize().testTag("selector.list"), state = listState,
                 contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(rows.orEmpty(), key = { it.id }) { row ->
-                    Row(Modifier.fillMaxWidth().combinedClickable(enabled = row.enabled,
+                    Row(Modifier.fillMaxWidth().bevel(LocalVintage.current, recessed = row.selected == true)
+                        .combinedClickable(enabled = row.enabled,
                         onClick = { selectApp(row) }, onLongClick = { longSelectApp(row) })
                         .semantics { if (row.selected != null) selected = row.selected; if (row.state.isNotEmpty()) stateDescription = row.state }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -117,10 +122,10 @@ open class SubFragmentWithSearch : SubFragment() {
                             if (!row.app.enabled) Text(getString(R.string.app_disabled), style = MaterialTheme.typography.labelSmall)
                             if (row.app.user != 0) Text(getString(R.string.a14_secondary_user), style = MaterialTheme.typography.labelSmall)
                         }
-                        if (row.selected != null) Checkbox(row.selected, null, enabled = row.enabled)
+                        if (row.selected != null) SettingsCheck(row.selected, enabled = row.enabled)
                         if (row.state.isNotEmpty()) Text(row.state, style = MaterialTheme.typography.labelMedium)
                     }
-                    HorizontalDivider(Modifier.padding(start = if (activityRows) 16.dp else 68.dp))
+                    if (LocalVintage.current == null) HorizontalDivider(Modifier.padding(start = if (activityRows) 16.dp else 68.dp))
                 }
             }
         }
@@ -134,11 +139,13 @@ private fun AppTypeFilters(selected: AppTypeFilter, onSelect: (AppTypeFilter) ->
         Modifier.fillMaxWidth().padding(horizontal = 12.dp).selectableGroup().testTag("selector.appType"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (type in AppTypeFilter.entries) FilterChip(
-            selected = selected == type,
-            onClick = { onSelect(type) },
-            label = { Text(stringResource(type.title)) },
-        )
+        for (type in AppTypeFilter.entries) {
+            val label = stringResource(type.title)
+            val active = selected == type
+            if (LocalVintage.current == null) FilterChip(selected = active, onClick = { onSelect(type) },
+                label = { Text(label) })
+            else SettingsButton(onClick = { onSelect(type) }, selected = active) { Text(label) }
+        }
     }
 }
 

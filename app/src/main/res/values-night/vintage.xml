@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vintage_desk">#242626</color>
+    <color name="vintage_panel">#393C3D</color>
+    <color name="vintage_key">#494D4E</color>
+    <color name="vintage_well">#202222</color>
+    <color name="vintage_light">#747876</color>
+    <color name="vintage_shade">#202323</color>
+    <color name="vintage_edge">#101212</color>
+    <color name="vintage_ink">#ECECE7</color>
+    <color name="vintage_muted">#C2C5C3</color>
+    <color name="vintage_accent">#93D5D1</color>
+</resources>

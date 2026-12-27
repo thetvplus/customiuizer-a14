@@ -58,20 +58,30 @@ fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier
     }
     val description = stringResource(R.string.search_input_description)
     OutlinedTextField(query, onQueryChange, modifier.focusRequester(focus).onGloballyPositioned { laidOut = true }
-        .semantics { contentDescription = description }, singleLine = true,
+        .semantics { contentDescription = description }, singleLine = true, colors = settingsInputColors(),
         placeholder = { Text(stringResource(androidx.appcompat.R.string.abc_search_hint)) },
         leadingIcon = {
-            if (onClose != null) IconButton(onClick = onClose) {
+            if (onClose != null) SettingsIconButton(onClick = onClose) {
                 Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_ab_back_material),
                     stringResource(androidx.appcompat.R.string.abc_toolbar_collapse_description))
             } else Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_search_api_material), null)
         },
         trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { onQueryChange("") }) {
+            if (query.isNotEmpty()) SettingsIconButton(onClick = { onQueryChange("") }) {
                 Icon(painterResource(androidx.appcompat.R.drawable.abc_ic_clear_material),
                     stringResource(androidx.appcompat.R.string.abc_searchview_description_clear))
             }
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus(force = true) }))
+}
+
+@Composable
+internal fun settingsInputColors(): TextFieldColors {
+    val v = LocalVintage.current ?: return OutlinedTextFieldDefaults.colors()
+    val colors = OutlinedTextFieldDefaults.colors()
+    return remember(v, colors) {
+        colors.copy(focusedContainerColor = v.well, unfocusedContainerColor = v.well,
+            errorContainerColor = v.well, unfocusedIndicatorColor = v.shade)
+    }
 }

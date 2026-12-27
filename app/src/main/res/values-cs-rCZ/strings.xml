@@ -1444,4 +1444,8 @@
     <string name="system_external_links_summary">Vyberte systémové aplikace i aplikace třetích stran. Podporovány jsou běžné webové odkazy a některé stránky uvnitř aplikací. Po prvním zapnutí zařízení restartujte.</string>
     <string name="system_card_nfc_title">Automatické NFC pro karty Xiaomi</string>
     <string name="system_card_nfc_summary">Na obrazovce rychlého výběru karty Xiaomi dočasně zapne NFC. Výchozí peněženku nemění. Po prvním zapnutí restartujte zařízení.</string>
+    <string name="appearance_theme">Motiv</string>
+    <string name="appearance_style">Styl rozhraní</string>
+    <string name="appearance_default">Výchozí</string>
+    <string name="appearance_vintage">Klasický</string>
 </resources>

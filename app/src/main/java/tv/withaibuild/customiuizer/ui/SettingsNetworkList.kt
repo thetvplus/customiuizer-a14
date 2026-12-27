@@ -43,7 +43,7 @@ fun SettingsNetworkList(actionTitle: String, actionSummary: String, action: () -
         }
         item { SettingsSection(availableTitle) }
         if (refresh != null) item {
-            TextButton(onClick = refresh, enabled = !loading, modifier = Modifier.testTag("network.refresh")) {
+            SettingsButton(onClick = refresh, enabled = !loading, modifier = Modifier.testTag("network.refresh")) {
                 Text(stringResource(R.string.wifi_refresh))
             }
         }
