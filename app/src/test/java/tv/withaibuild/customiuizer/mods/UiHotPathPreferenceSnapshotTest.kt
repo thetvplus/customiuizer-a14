@@ -63,7 +63,7 @@ class UiHotPathPreferenceSnapshotTest {
         assertFalse(body.contains("MainModule.mPrefs"))
         assertTrue(body.contains("folderBlurRatio"))
         assertTrue(body.contains("resolveAppliedFolderBlurRatio"))
-        assertTrue(body.contains("\"fastBlur\""))
+        assertTrue(body.contains("blur.apply(ratio, window,"))
         assertFalse("do not depend on FolderCling open/close ABI", source.contains("\"com.miui.home.launcher.FolderCling\""))
     }
 
@@ -83,9 +83,9 @@ class UiHotPathPreferenceSnapshotTest {
     @Test
     fun recentsBlurFastBlurReadsSnapshotRatio() {
         val source = source("app/src/main/java/tv/withaibuild/customiuizer/mods/Launcher.kt")
-        val fastBlurBody = hookBody(
+        val fastBlurBody = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/Launcher.kt",
-            "hookAllMethods(utilsClass, \"fastBlur\"",
+            "fun recentsFastBlurHook",
         )
 
         assertFalse(fastBlurBody.contains("MainModule.mPrefs"))

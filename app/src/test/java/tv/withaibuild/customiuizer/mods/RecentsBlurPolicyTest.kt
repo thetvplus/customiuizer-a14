@@ -31,21 +31,21 @@ class RecentsBlurPolicyTest {
                 assertTrue(scope.matches(window))
             }
             assertEquals(0.7f, Launcher.resolveRecentsFastBlurRatio(
-                .7f, true, false, false, .3f, scope.matches(window)), .001f)
+                .7f, false, false, .3f, scope.matches(window)), .001f)
         } finally { activity.finish() }
     }
 
     @Test fun completeAnimationPreservesZeroAndScalesCapturedProgressWithoutAStaticMarker() {
-        assertEquals(0f, Launcher.resolveCompleteRecentsBlurRatio(0f, true, false, .3f), .001f)
-        assertEquals(.15f, Launcher.resolveCompleteRecentsBlurRatio(.5f, true, false, .3f), .001f)
-        assertEquals(.7f, Launcher.resolveCompleteRecentsBlurRatio(.7f, true, true, .3f), .001f)
-        assertEquals(0f, Launcher.resolveRecentsFastBlurRatio(0f, true, true, false, .3f, true), .001f)
+        assertEquals(0f, Launcher.resolveCompleteRecentsBlurRatio(0f, false, .3f), .001f)
+        assertEquals(.15f, Launcher.resolveCompleteRecentsBlurRatio(.5f, false, .3f), .001f)
+        assertEquals(.7f, Launcher.resolveCompleteRecentsBlurRatio(.7f, true, .3f), .001f)
+        assertEquals(0f, Launcher.resolveRecentsFastBlurRatio(0f, true, false, .3f, true), .001f)
     }
 
     @Test
     fun zeroPercentSkipsGestureEnterAndForcesSessionBlur() {
         assertEquals(0f, Launcher.resolveRecentsBlurRatio(0), 0.001f)
-        assertTrue(Launcher.resolveRecentsBlurOverrideEnabled(0))
+        assertEquals(1f, Launcher.resolveRecentsBlurRatio(100), 0.001f)
         assertTrue(Launcher.shouldSkipOriginalEnterRecents(true, 0f))
         assertTrue(Launcher.shouldSkipOriginalEnterRecents(false, 0.4f))
         assertFalse(Launcher.shouldSkipOriginalEnterRecents(true, 0.4f))
@@ -53,7 +53,6 @@ class RecentsBlurPolicyTest {
             0f,
             Launcher.resolveRecentsFastBlurRatio(
                 requested = 1f,
-                recentsOverride = true,
                 recentsSessionActive = true,
                 folderActive = false,
                 recentsRatio = 0f,
@@ -69,7 +68,6 @@ class RecentsBlurPolicyTest {
             0.7f,
             Launcher.resolveRecentsFastBlurRatio(
                 requested = 0.7f,
-                recentsOverride = true,
                 recentsSessionActive = true,
                 folderActive = true,
                 recentsRatio = 0f,
@@ -85,7 +83,6 @@ class RecentsBlurPolicyTest {
             0.3f,
             Launcher.resolveRecentsFastBlurRatio(
                 requested = 1f,
-                recentsOverride = true,
                 recentsSessionActive = false,
                 folderActive = false,
                 recentsRatio = 0.3f,
@@ -97,7 +94,6 @@ class RecentsBlurPolicyTest {
             1f,
             Launcher.resolveRecentsFastBlurRatio(
                 requested = 1f,
-                recentsOverride = true,
                 recentsSessionActive = true,
                 folderActive = false,
                 recentsRatio = 0.3f,

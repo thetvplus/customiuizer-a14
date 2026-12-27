@@ -855,7 +855,7 @@ internal class LauncherRecentsBlurFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = Launcher.RecentsBlurRatioHook(lpparam)
+    override fun install() = Launcher.RecentsBlurRatioHook(lpparam)
 }
 
 internal class LauncherBackGestureAreaHeightFeature(
@@ -1050,7 +1050,7 @@ internal class LauncherFixAnimFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherAnimationHooks.FixAnimHook(lpparam)
+    override fun install() = LauncherAnimationHooks.FixAnimHook(lpparam)
 }
 
 internal class LauncherHideSeekPointsFeature(
@@ -1132,7 +1132,7 @@ internal class LauncherFolderBlurFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherFolderHooks.FolderBlurHook(lpparam)
+    override fun install() = LauncherFolderHooks.FolderBlurHook(lpparam)
 }
 
 internal class LauncherFolderIconBlurFeature(lpparam: PackageReadyParam, mPrefs: PrefMap) : BaseApplicationAttachedFeature(
@@ -1163,7 +1163,7 @@ internal class LauncherNoUnlockAnimationFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherAnimationHooks.NoUnlockAnimationHook(lpparam)
+    override fun install() = LauncherAnimationHooks.NoUnlockAnimationHook(lpparam)
 }
 
 internal class LauncherUseOldLaunchAnimationFeature(
@@ -1183,7 +1183,7 @@ internal class LauncherUseOldLaunchAnimationFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherAnimationHooks.UseOldLaunchAnimationHook(lpparam)
+    override fun install() = LauncherAnimationHooks.UseOldLaunchAnimationHook(lpparam)
 }
 
 internal class LauncherCloseDrawerOnLaunchFeature(
@@ -1223,7 +1223,7 @@ internal class LauncherHorizontalWidgetSpacingFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherLayoutHooks.HorizontalWidgetSpacingHook(lpparam)
+    override fun install() = LauncherLayoutHooks.HorizontalWidgetSpacingHook(lpparam)
 }
 
 internal class LauncherAssistGestureActionFeature(
@@ -1323,7 +1323,7 @@ internal class LauncherWallpaperColorModeFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherAnimationHooks.WallpaperColorModeHook(lpparam)
+    override fun install() = LauncherAnimationHooks.WallpaperColorModeHook(lpparam)
 }
 
 internal class LauncherIosRecentsDeckFeature(lpparam: PackageReadyParam, mPrefs: PrefMap) : BaseApplicationAttachedFeature(

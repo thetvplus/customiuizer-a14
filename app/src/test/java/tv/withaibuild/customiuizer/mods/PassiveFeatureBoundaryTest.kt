@@ -33,15 +33,41 @@ class PassiveFeatureBoundaryTest {
     @Before fun setUp() { saved = MainModule.mPrefs.getAll(); MainModule.mPrefs.clear(); refresh() }
     @After fun tearDown() { MainModule.mPrefs.replaceSnapshot(saved); refresh() }
     private fun refresh() {
-        LauncherLayoutHooks::class.java.getDeclaredMethod("refreshLayoutSnapshot").apply { isAccessible = true }.invoke(LauncherLayoutHooks)
+        LauncherLayoutHooks.refreshLayoutSnapshot()
         SystemDisplayHooks.refreshDisplaySnapshot()
         SystemLockScreenHooks.refreshNoScreenLockSnapshot()
-        Launcher::class.java.getDeclaredMethod("refreshRecentsBlurPreferences").apply { isAccessible = true }.invoke(Launcher)
+        Launcher.refreshRecentsBlurPreferences()
         LauncherIconHooks.refreshIconStyleSnapshot()
     }
     private fun margin(value: Int) { MainModule.mPrefs.put("launcher_horizwidgetmargin", value); refresh() }
     private fun spec(width: Int, height: Int) = (width.toLong() shl 32) or (height.toLong() and 0xffffffffL)
-    class Signature { fun four(a: Int, b: Int, c: Int, d: Int) = Unit; fun one(a: Int) = Unit }
+    @Test fun gridOptionsAreOrderedAndOwnedByEachCaller() {
+        val hook = LauncherLayoutHooks.GridOptions
+        val first = hook.intercept(Chain())
+        assertEquals(42, first.toSet().size)
+        assertEquals("3x4", first.first())
+        assertEquals("4x4", first[7])
+        assertEquals("8x10", first.last())
+        first.clear()
+        assertEquals(42, hook.intercept(Chain()).size)
+    }
+
+    class Profile
+    object WidgetHost {
+        @JvmStatic fun getMiuiWidgetSizeSpec(x: Int, y: Int, mode: Boolean) = 0L
+        @JvmStatic fun getMiuiWidgetSizeSpec(p: Profile, x: Int, y: Int, mode: Boolean) = 0L
+        @JvmStatic fun getMiuiWidgetSizeSpec(p: Any, x: Int, y: Int, mode: Boolean) = 0
+    }
+
+    @Test fun onlyThePackedProfileOverloadCanAdjustWidth() {
+        val host = WidgetHost::class.java
+        val method = requireNotNull(LauncherLayoutHooks.widgetSizeMethod(host, Profile::class.java))
+        assertEquals(4, method.parameterCount)
+        assertEquals(Profile::class.java, method.parameterTypes.first())
+        assertNull(LauncherLayoutHooks.widgetSizeMethod(host, Any::class.java))
+        assertNull(LauncherLayoutHooks.widgetSizeMethod(host, String::class.java))
+    }
+
     @Test fun widgetDefaultRestoresBothNativeGeometryAndPaddingAfterAnOverride() {
         val size = LauncherLayoutHooks.horizontalWidgetSizeHook()
         val padding = LauncherLayoutHooks.horizontalWidgetPaddingHook()
@@ -52,7 +78,7 @@ class PassiveFeatureBoundaryTest {
         assertEquals(spec(400 - inset, 137), size.intercept(Chain(result = original)))
         assertEquals(Rect(), padding.intercept(Chain(result = nativePadding)))
         margin(0)
-        assertEquals(original, size.intercept(Chain(result = original, signature = "one")))
+        assertEquals(original, size.intercept(Chain(result = original)))
         assertSame(nativePadding, padding.intercept(Chain(result = nativePadding)))
         assertEquals(Rect(8, 4, 9, 5), nativePadding)
     }
@@ -61,8 +87,11 @@ class PassiveFeatureBoundaryTest {
         assertEquals(spec(1, Int.MIN_VALUE), LauncherLayoutHooks.horizontalWidgetSizeHook().intercept(Chain(result = spec(1, Int.MIN_VALUE))))
         margin(1)
         assertEquals(spec(Int.MAX_VALUE, 800), LauncherLayoutHooks.horizontalWidgetSizeHook().intercept(Chain(result = spec(Int.MAX_VALUE, 800))))
-        val one = Chain(result = spec(100, 200), signature = "one")
-        assertEquals(one.result, LauncherLayoutHooks.horizontalWidgetSizeHook().intercept(one))
+        margin(21)
+        val unchanged = Chain(result = spec(100, 200))
+        assertSame(unchanged.result, LauncherLayoutHooks.horizontalWidgetSizeHook().intercept(unchanged))
+        val zero = Rect()
+        assertSame(zero, LauncherLayoutHooks.horizontalWidgetPaddingHook().intercept(Chain(result = zero)))
     }
     @Test fun nativeWidgetFailuresCannotBeReplacedWithSuccessfulPaddingOrDimensions() {
         margin(31)
@@ -354,11 +383,10 @@ class PassiveFeatureBoundaryTest {
         private val args: List<Any?> = emptyList(),
         val result: Any? = null,
         private val failure: Throwable? = null,
-        private val signature: String = "four",
         private val native: () -> Unit = {},
     ) : XposedInterface.Chain {
         var calls = 0; var ownerReads = 0; var argReads = 0
-        override fun getExecutable(): Executable = Signature::class.java.declaredMethods.single { it.name == signature }
+        override fun getExecutable(): Executable = error("method lookup belongs to installation")
         override fun getThisObject(): Any { ownerReads++; return owner ?: error("unrelated event read owner") }
         override fun getArgs(): List<Any?> = error("must not copy arguments")
         override fun getArg(index: Int): Any? { argReads++; return args[index] }

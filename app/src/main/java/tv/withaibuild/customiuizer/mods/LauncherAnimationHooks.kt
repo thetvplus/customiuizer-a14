@@ -1,9 +1,11 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.animation.ValueAnimator
+import android.content.Context
 import android.os.IBinder
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedInterface
+import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
@@ -27,31 +29,49 @@ object LauncherAnimationHooks {
     }
 
     @JvmStatic
-    fun FixAnimHook(lpparam: PackageReadyParam) {
-        LauncherCompatibility.observe()
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.animate.SpringAnimator", lpparam.classLoader, "getSpringForce",
-            Float::class.javaPrimitiveType!!, Float::class.javaPrimitiveType!!, Float::class.javaPrimitiveType!!, object : MethodHook() {
+    fun FixAnimHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val method = XposedHelpers.findMethodExactIfExists("com.miui.home.launcher.animate.SpringAnimator",
+            lpparam.classLoader, "getSpringForce", java.lang.Float.TYPE, java.lang.Float.TYPE, java.lang.Float.TYPE)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        if (!Modifier.isStatic(method.modifiers) || method.returnType.name != "androidx.dynamicanimation.animation.SpringForce") {
+            return FeatureInstallResult.FAILED_PERMANENT
+        }
+        val hook = object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
+                if (!LauncherCompatibility.fixAnim) return chain.proceed()
                 val scale = ValueAnimator.getDurationScale()
                 if (scale == 1.0f) return chain.proceed()
-                if (!LauncherCompatibility.fixAnim) return chain.proceed()
                 val original = chain.getArg(2) as Float
                 val updated = scaleStiffness(original, scale)
                 if (updated == original) return chain.proceed()
-                val args = XposedHelpers.getArgsArray(chain); args[2] = updated
+                val args = XposedHelpers.getArgsArray(chain)
+                args[2] = updated
                 return chain.proceed(args)
             }
-        })
+        }
+        if (ModuleHelper.hookMethod(method, hook) == null) return FeatureInstallResult.FAILED_TRANSIENT
+        LauncherCompatibility.observe()
+        return FeatureInstallResult.INSTALLED
     }
 
     @JvmStatic
-    fun NoUnlockAnimationHook(lpparam: PackageReadyParam) {
-        ModuleHelper.hookAllMethods("com.miui.launcher.utils.MiuiSettingsUtils", lpparam.classLoader, "isSystemAnimationOpen", HookerClassHelper.returnConstant(false))
-    }
+    fun NoUnlockAnimationHook(lpparam: PackageReadyParam): FeatureInstallResult =
+        disableAnimation(XposedHelpers.findMethodExactIfExists("com.miui.launcher.utils.MiuiSettingsUtils",
+            lpparam.classLoader, "isSystemAnimationOpen", Context::class.java, java.lang.Boolean.TYPE), static = true)
 
     @JvmStatic
-    fun UseOldLaunchAnimationHook(lpparam: PackageReadyParam) {
-        ModuleHelper.hookAllMethods("com.miui.home.recents.QuickstepAppTransitionManagerImpl", lpparam.classLoader, "hasControlRemoteAppTransitionPermission", HookerClassHelper.returnConstant(false))
+    fun UseOldLaunchAnimationHook(lpparam: PackageReadyParam): FeatureInstallResult =
+        disableAnimation(XposedHelpers.findMethodExactIfExists("com.miui.home.recents.QuickstepAppTransitionManagerImpl",
+            lpparam.classLoader, "hasControlRemoteAppTransitionPermission"), static = false)
+
+    // Both decisions are consumed during launcher initialization. Retain restart semantics.
+    private fun disableAnimation(method: Method?, static: Boolean): FeatureInstallResult {
+        if (method == null || method.returnType != java.lang.Boolean.TYPE || Modifier.isStatic(method.modifiers) != static) {
+            return FeatureInstallResult.FAILED_PERMANENT
+        }
+        return if (ModuleHelper.hookMethod(method, HookerClassHelper.returnConstant(false)) != null) {
+            FeatureInstallResult.INSTALLED
+        } else FeatureInstallResult.FAILED_TRANSIENT
     }
 
     private const val PREF_LAUNCHER_WALLPAPER_SCALE = "launcher_disable_wallpaperscale"
@@ -150,46 +170,22 @@ object LauncherAnimationHooks {
     }
 
     @JvmStatic
-    fun WallpaperColorModeHook(lpparam: PackageReadyParam) {
+    fun WallpaperColorModeHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val utils = XposedHelpers.findClassIfExists("com.miui.home.launcher.WallpaperUtils", lpparam.classLoader)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        val status = ModuleHelper.findAndHookMethod(utils, "setCurrentStatusBarAreaColorMode", java.lang.Integer.TYPE, WallpaperColor)
+        val home = ModuleHelper.findAndHookMethod(utils, "setCurrentWallpaperColorMode", java.lang.Integer.TYPE, WallpaperColor)
+        if (status == null && home == null) return FeatureInstallResult.FAILED_TRANSIENT
         installWallpaperZoomSnapshot()
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.WallpaperUtils", lpparam.classLoader, "setCurrentStatusBarAreaColorMode", Int::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    val v = wallpaperColorMode
-                    if (v <= 1) return XposedHelpers.proceedOrThrow(chain, null)
-                    val colorMode = if (v == 2) 2 else 0
-                    if (chain.getArg(0) == colorMode) return XposedHelpers.proceedOrThrow(chain, null)
-                    val args = XposedHelpers.getArgsArray(chain)
-                    args[0] = colorMode
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.WallpaperUtils", lpparam.classLoader, "setCurrentWallpaperColorMode", Int::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    val v = wallpaperColorMode
-                    if (v <= 1) return XposedHelpers.proceedOrThrow(chain, null)
-                    val colorMode = if (v == 2) 2 else 0
-                    if (chain.getArg(0) == colorMode) return XposedHelpers.proceedOrThrow(chain, null)
-                    val args = XposedHelpers.getArgsArray(chain)
-                    args[0] = colorMode
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+        return FeatureInstallResult.INSTALLED
     }
 
+    internal object WallpaperColor : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val mode = wallpaperColorMode
+            if (mode <= 1) return chain.proceed()
+            val color = if (mode == 2) 2 else 0
+            return if (chain.getArg(0) == color) chain.proceed() else chain.proceed(arrayOf(color))
+        }
+    }
 }

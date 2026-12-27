@@ -7,19 +7,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.fail
 import org.junit.Test
-import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 
 class LauncherWallpaperColorHotPathTest {
 
     private val modeField = LauncherAnimationHooks::class.java
         .getDeclaredField("wallpaperColorMode").apply { isAccessible = true }
 
-    // Exercise both actual callbacks without installing Launcher hooks on the host JVM.
-    private fun callbacks(): List<MethodHook> = (1..2).map { index ->
-        val name = "${LauncherAnimationHooks::class.java.name}\$WallpaperColorModeHook\$$index"
-        Class.forName(name).getDeclaredConstructor().apply { isAccessible = true }
-            .newInstance() as MethodHook
-    }
+    private val hook = LauncherAnimationHooks.WallpaperColor
 
     private fun withMode(mode: Int, action: () -> Unit) {
         val previous = modeField.getInt(null)
@@ -33,43 +27,37 @@ class LauncherWallpaperColorHotPathTest {
 
     @Test
     fun passThroughDoesNotMaterializeArguments() {
-        for (hook in callbacks()) {
-            for (mode in intArrayOf(-1, 0, 1)) withMode(mode) {
-                val chain = ColorChain(7)
-                assertSame(chain.result, hook.intercept(chain))
-                assertEquals(1, chain.proceedCount)
-                assertEquals(0, chain.argumentListReads)
-                assertEquals(0, chain.argumentReads)
-                assertNull(chain.replacementArgs)
-            }
+        for (mode in intArrayOf(-1, 0, 1)) withMode(mode) {
+            val chain = ColorChain(7)
+            assertSame(chain.result, hook.intercept(chain))
+            assertEquals(1, chain.proceedCount)
+            assertEquals(0, chain.argumentListReads)
+            assertEquals(0, chain.argumentReads)
+            assertNull(chain.replacementArgs)
         }
     }
 
     @Test
     fun unchangedForcedColorDoesNotMaterializeArguments() {
-        for (hook in callbacks()) {
-            for (mode in intArrayOf(2, 3, 4, Int.MAX_VALUE)) withMode(mode) {
-                val requested = if (mode == 2) 2 else 0
-                val chain = ColorChain(requested)
-                assertSame(chain.result, hook.intercept(chain))
-                assertEquals(1, chain.proceedCount)
-                assertEquals(0, chain.argumentListReads)
-                assertNull(chain.replacementArgs)
-            }
+        for (mode in intArrayOf(2, 3, 4, Int.MAX_VALUE)) withMode(mode) {
+            val requested = if (mode == 2) 2 else 0
+            val chain = ColorChain(requested)
+            assertSame(chain.result, hook.intercept(chain))
+            assertEquals(1, chain.proceedCount)
+            assertEquals(0, chain.argumentListReads)
+            assertNull(chain.replacementArgs)
         }
     }
 
     @Test
-    fun changedColorCopiesArgumentsOnceAndKeepsOriginalInput() {
-        for (hook in callbacks()) {
-            for (mode in intArrayOf(2, 3, 4, Int.MAX_VALUE)) withMode(mode) {
-                val chain = ColorChain(7)
-                assertSame(chain.result, hook.intercept(chain))
-                assertEquals(1, chain.proceedCount)
-                assertEquals(1, chain.argumentListReads)
-                assertEquals(if (mode == 2) 2 else 0, chain.replacementArgs!![0])
-                assertEquals(7, chain.originalColor)
-            }
+    fun changedColorReplacesOnlyTheArgumentAndKeepsOriginalInput() {
+        for (mode in intArrayOf(2, 3, 4, Int.MAX_VALUE)) withMode(mode) {
+            val chain = ColorChain(7)
+            assertSame(chain.result, hook.intercept(chain))
+            assertEquals(1, chain.proceedCount)
+            assertEquals(0, chain.argumentListReads)
+            assertEquals(if (mode == 2) 2 else 0, chain.replacementArgs!![0])
+            assertEquals(7, chain.originalColor)
         }
     }
 
@@ -77,18 +65,16 @@ class LauncherWallpaperColorHotPathTest {
     fun originalExceptionsPropagateWithoutRetryingProceed() {
         val failures = listOf(RuntimeException("host failure"), OutOfMemoryError("host OOM"),
             ThreadDeath(), InternalError("host VM error"))
-        for (hook in callbacks()) {
-            for (mode in intArrayOf(1, 2, 3)) withMode(mode) {
-                for (failure in failures) {
-                    val chain = ColorChain(7, failure)
-                    try {
-                        hook.intercept(chain)
-                        fail("Expected the original exception")
-                    } catch (actual: Throwable) {
-                        assertSame(failure, actual)
-                    }
-                    assertEquals(1, chain.proceedCount)
+        for (mode in intArrayOf(1, 2, 3)) withMode(mode) {
+            for (failure in failures) {
+                val chain = ColorChain(7, failure)
+                try {
+                    hook.intercept(chain)
+                    fail("Expected the original exception")
+                } catch (actual: Throwable) {
+                    assertSame(failure, actual)
                 }
+                assertEquals(1, chain.proceedCount)
             }
         }
     }
