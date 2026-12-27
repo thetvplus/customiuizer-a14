@@ -85,7 +85,8 @@ python tools/rom_catalog.py compare class 'Lcom/miui/home/recents/anim/WindowEle
 对 APK / JAR，`locate.dex_count` 只计根目录下的 `classes.dex` 和 `classes数字.dex`。
 其他 DEX（如 `assets/reflection.dex`）列在 `unqueried_dex` 和查询结果的 `skipped` 中，
 需要单独取证；独立 DEX 文件不受文件名限制。清单不深挖 APEX、ART 或 OAT。
-更新失败回滚清单；目录迁移显式 update，官方缓存若引用旧路径，重新 prepare 绑定可用来源。
+更新时移除已下线 ROM 的身份记录，仅清理文件和缓存都不再引用的归档元数据。更新失败会回滚清单。
+迁移目录后执行 `update`。官方缓存若引用旧路径，重新 `prepare` 绑定可用来源。
 
 核心预热仅覆盖 SystemUI、MiuiHome / POCO、SystemUI 插件，以及 `framework / services / miui-framework / miui-services.jar`；
 其他组件保留轻量文件清单，确有需要时 `prepare --rom ... --component ...`。

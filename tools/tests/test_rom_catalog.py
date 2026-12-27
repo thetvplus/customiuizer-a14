@@ -142,8 +142,20 @@ class CatalogTest(unittest.TestCase):
         stats = c.update(self.db, self.root)
         self.assertEqual(stats["hashed"], 1)
         self.assertNotEqual(old["sha256"], self.rows()[0]["sha256"])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM artifacts").fetchone()[0], 1)
         self.file.unlink()
         self.assertEqual(c.update(self.db, self.root)["removed"], 1)
+        self.assertIsNone(self.db.execute("SELECT 1 FROM artifacts").fetchone())
+
+    def test_removed_rom_releases_identity_but_keeps_cached_artifact(self):
+        self.rom("other")
+        c.update(self.db, self.root)
+        c.prepare(self.db, self.index, self.rows(), FakeEngine())
+        (self.root / "fuxi-cn").rename(self.base / "offline")
+        self.assertEqual(c.update(self.db, self.root)["removed"], 1)
+        self.assertIsNone(self.db.execute("SELECT 1 FROM meta WHERE key='identity:fuxi-cn'").fetchone())
+        cached = self.db.execute("SELECT path FROM caches JOIN artifacts USING(sha256)").fetchone()
+        self.assertTrue(Path(cached[0]).is_file())
 
     def test_walk_failure_rolls_back_and_missing_root_never_clears(self):
         c.update(self.db, self.root)

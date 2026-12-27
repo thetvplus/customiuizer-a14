@@ -402,6 +402,11 @@ def update(db, root, rehash=False, reference_rom=None, reference_purpose=None):
             if row[0] not in seen_roms:
                 stats["removed"] += db.execute("DELETE FROM files WHERE rom=?", (row[0],)).rowcount
                 db.execute("DELETE FROM roms WHERE id=?", (row[0],))
+                db.execute("DELETE FROM meta WHERE key=?", ("identity:" + row[0],))
+        if stats["hashed"] or stats["removed"]:
+            db.execute("""DELETE FROM artifacts
+                          WHERE NOT EXISTS (SELECT 1 FROM files WHERE files.sha256=artifacts.sha256)
+                            AND NOT EXISTS (SELECT 1 FROM caches WHERE caches.sha256=artifacts.sha256)""")
         db.execute("INSERT OR REPLACE INTO meta VALUES('root',?)", (str(root),))
         stats["errors"] = db.execute("SELECT count(*) FROM artifacts WHERE error IS NOT NULL AND sha256 IN (SELECT sha256 FROM files)").fetchone()[0]
     stats["unique_artifacts"] = db.execute("SELECT count(DISTINCT sha256) FROM files").fetchone()[0]
