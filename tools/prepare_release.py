@@ -14,10 +14,12 @@ import re
 import sys
 
 try:
-    from tools.check_release_metadata import (CALVER, CURRENT_CHANGELOGS, SOURCE_TAG, changelog_sections,
+    from tools import monthly_notes
+    from tools.check_release_metadata import (CALVER, MONTHLY, CURRENT_CHANGELOGS, SOURCE_TAG, changelog_sections,
                                         check_release_sequence, source_tag, source_version, tag_order)
 except ModuleNotFoundError:
-    from check_release_metadata import (CALVER, CURRENT_CHANGELOGS, SOURCE_TAG, changelog_sections,
+    import monthly_notes
+    from check_release_metadata import (CALVER, MONTHLY, CURRENT_CHANGELOGS, SOURCE_TAG, changelog_sections,
                                         check_release_sequence, source_tag, source_version, tag_order)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +32,7 @@ def require(condition: bool, message: str) -> None:
 
 def plan(root: Path, version: str, code: int, release_date: date, *,
          supersede: str | None = None, base_version: str | None = None,
-         notes_base: str | None = None) -> dict[Path, str]:
+         notes_base: str | None = None, monthly: dict | None = None) -> dict[Path, str]:
     gradle = root / "app/build.gradle.kts"
     source = gradle.read_text(encoding="utf-8")
     previous, previous_code = source_version(source)
@@ -42,8 +44,16 @@ def plan(root: Path, version: str, code: int, release_date: date, *,
                   and notes_base == policy.get("cumulative_releases", {}).get(version, {}).get("notes_base")
                   and notes_base is not None)
     tag = source_tag(version, code, policy)
+    if CALVER.fullmatch(previous):
+        require(CALVER.fullmatch(version), "Cannot revert to a legacy version")
     previous_tag = source_tag(previous, previous_code, policy)
+    closing = bool(MONTHLY.fullmatch(version))
+    require(closing == (monthly is not None), "Only monthly releases require --monthly-notes")
+    if closing:
+        require(supersede is None and notes_base is None and "-rc" not in previous, "Close a stable daily release only")
+        reviewed = monthly_notes.reviewed(root, version, monthly)
     if supersede is not None:
+        require(not CALVER.fullmatch(version), "Daily releases preserve all previous versions")
         require(supersede == previous_tag, "Only the current release may be superseded")
         require(tag_order(base_version) < tag_order(previous_tag), "base-version must precede the superseded release")
     require(tag_order(tag) > tag_order(previous_tag) or transition, "versionName must increase unless policy designates a correction or unpublished trial")
@@ -70,7 +80,7 @@ def plan(root: Path, version: str, code: int, release_date: date, *,
         require(count == 1, f"{filename} current release declaration must be unique")
         changes[path] = text
 
-    for filename, language in CURRENT_CHANGELOGS:
+    for index, (filename, language) in enumerate(CURRENT_CHANGELOGS):
         chinese = language == "简体中文"
         heading = "未发布" if chinese else "Unreleased"
         path = root / filename
@@ -89,10 +99,16 @@ def plan(root: Path, version: str, code: int, release_date: date, *,
         next_heading = re.search(r"^## ", text[match.end():], re.M)
         end = match.end() + next_heading.start() if next_heading else len(text)
         body = text[match.end():end].strip()
+        if closing:
+            body = reviewed[index]
+            intro = monthly_notes.intro(version, chinese)
         require(re.search(r"^[-*] \S", body, re.M) is not None, f"{filename} {heading} needs reviewed change entries")
         require("versionCode" not in body, f"{filename} {heading} must not contain a versionCode declaration")
         require(not re.search(rf"^## {re.escape(tag)}(?=\s|$)", text, re.M), f"{filename} already contains {tag}")
         history = text[end:]
+        if closing:
+            current, history = monthly_notes.split_history(text, version)
+            require(current[0][0] == previous, "Monthly baseline differs from Gradle")
         if notes_base is not None or supersede is not None:
             releases = list(re.finditer(rf"^## ({SOURCE_TAG.pattern})(?=\s|$)[^\n]*", history, re.M))
         if notes_base is not None:
@@ -114,6 +130,9 @@ def plan(root: Path, version: str, code: int, release_date: date, *,
         section = (f"## {heading}\n\n## {tag} — {release_date.isoformat()}\n\n"
                    f"versionCode {code}{'。' if chinese else '.'} {intro}\n\n{body}\n\n")
         changes[path] = text[:match.start()] + section + history
+    if closing:
+        paths = [root / filename for filename, _ in CURRENT_CHANGELOGS]
+        monthly_notes.validate_history(version, [p.read_text(encoding="utf-8") for p in paths], [changes[p] for p in paths])
     return changes
 
 
@@ -122,14 +141,20 @@ def main() -> int:
     parser.add_argument("--version", required=True)
     parser.add_argument("--code", type=int, required=True)
     parser.add_argument("--date", type=date.fromisoformat, default=datetime.now(UTC).date())
+    parser.add_argument("--monthly-draft", action="store_true", help="Print a bilingual review sheet, without changing files")
+    parser.add_argument("--monthly-notes", type=Path, help="Reviewed monthly JSON sheet")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--supersede", help="Explicitly replace the current Changelog section with reviewed cumulative entries")
     parser.add_argument("--base-version", help="Previous retained release used by the cumulative entries")
     parser.add_argument("--notes-base", help="Explicit cumulative notes baseline; preserve every published history section")
     args = parser.parse_args()
     try:
+        if args.monthly_draft:
+            print(json.dumps(monthly_notes.draft(ROOT, args.version), ensure_ascii=False, indent=2))
+            return 0
+        monthly = json.loads(args.monthly_notes.read_text(encoding="utf-8-sig")) if args.monthly_notes else None
         changes = plan(ROOT, args.version, args.code, args.date, supersede=args.supersede, base_version=args.base_version,
-                       notes_base=args.notes_base)
+                       notes_base=args.notes_base, monthly=monthly)
         # Validate every input before writing the release changes.
         for path, text in changes.items():
             if not args.dry_run:

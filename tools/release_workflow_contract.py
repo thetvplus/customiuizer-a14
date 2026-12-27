@@ -28,6 +28,41 @@ def check(workflow: dict, filename: str) -> tuple[list[str], str]:
         if not condition:
             errors.append("CI_PROTECTED_RELEASE: " + message)
 
+    if filename == "a14-monthly.yml":
+        read = {"contents": "read", "actions": "read"}
+        need(workflow.get("permissions") == read and workflow.get("concurrency") ==
+             {"group": "a14-release-publish", "cancel-in-progress": "false"}, "serialize monthly and release writes")
+        events = workflow.get("on", {})
+        need(isinstance(events, dict) and set(events) == {"workflow_dispatch"}, "monthly operations are manual only")
+        inputs = ((events.get("workflow_dispatch") or {}).get("inputs") or {}) if isinstance(events, dict) else {}
+        choice = inputs.get("operation", {})
+        need(set(inputs) == {"operation", "version"} and choice.get("default") == "preview" and
+             choice.get("type") == "choice" and choice.get("options") == ["preview", "finalize", "rollback", "cleanup"],
+             "monthly dispatch must default to preview without ref inputs")
+        guard = ("github.repository == 'thetvplus/customiuizer-a14' && github.event_name == 'workflow_dispatch' "
+                 "&& github.ref == 'refs/heads/main' && ")
+        token = "${{ github.token }}"
+        roles = {
+            "preview": ("inputs.operation == 'preview'", None, {"GH_TOKEN": token}),
+            "history": ("(inputs.operation == 'finalize' || inputs.operation == 'rollback')", "release-monthly",
+                        {"GH_TOKEN": "${{ secrets.A14_MONTHLY_TOKEN }}"}),
+            "cleanup": ("inputs.operation == 'cleanup'", "release-publishing",
+                        {"GH_TOKEN": token, "A14_XPOSED_RELEASE_TOKEN": "${{ secrets.A14_XPOSED_RELEASE_TOKEN }}"}),
+        }
+        need(set(workflow["jobs"]) == set(roles) and "env" not in workflow, "unexpected monthly job or environment")
+        for role, (condition, environment, env) in roles.items():
+            job = workflow["jobs"].get(role, {})
+            permissions = dict(read, contents="write") if role == "cleanup" else read
+            need(job.get("if") == guard + condition and job.get("environment") == environment
+                 and job.get("permissions", read) == permissions and "env" not in job
+                 and job.get("runs-on") == "ubuntu-24.04", "monthly job authorization changed")
+            steps = job.get("steps", [])
+            need(len(steps) == 2 and steps[0] == {
+                "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+                "with": {"ref": "${{ github.sha }}", "fetch-depth": "0", "persist-credentials": "false"}}
+                and steps[1] == {"run": "python tools/monthly_release.py", "env": env},
+                "monthly operations must use the native checkout and isolated credentials")
+        return errors, json.dumps(sanitized)
     if filename != "a14-signed-build.yml":
         return [], json.dumps(sanitized)
     events = workflow.get("on", {})

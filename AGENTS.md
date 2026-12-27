@@ -26,7 +26,7 @@
 - 源码仓的长期主线是 `main`，下载仓使用自己的 `main`。任务成果经 Squash PR 整合，CalVer 与历史升级见[版本与记录](docs/RELEASE.md#版本与记录)，提交节奏见 [DEVELOPMENT](docs/DEVELOPMENT.md#主线提交与发行节奏)。
 - 续接沿用当前聊天的分支、Worktree、授权及证据。首次写入、任务切换或发生冲突时，[核对任务归属](docs/DEVELOPMENT.md#git-与协作)。
 - 授权开发任务完成必要验证后，默认 commit / push 对应工作分支，无需再次确认；推送后读回远端完整 SHA。该授权不包含 merge main、tag 或 Release，用户指定的只读 / 停止点优先。
-- 禁止 force push、破坏性 reset、改写公开历史、无差别 clean 或覆盖未知修改。指定 diff 的只读审查沿用原引用，不建分支。同一 Worktree 只有一个写入者，冲突范围先协调。远端不可用时报告协作状态未知。
+- 日常版本一版一条主干提交。禁止 force push、破坏性 reset、改写公开历史、无差别 clean 或覆盖未知修改。唯一历史例外是用户明确授权的[月度定版与公开前回退](docs/RELEASE.md#月度定版)，只能由受保护工作流按精确租约操作当月范围，永久保留此前月度提交与父链。普通开发或发布授权不包含定版和历史 Release 清理。指定 diff 的只读审查沿用原引用，不建分支。同一 Worktree 只有一个写入者，冲突范围先协调。远端不可用时报告协作状态未知。
 - 获授权清理仓库时，分支核对 [Git 与协作](docs/DEVELOPMENT.md#git-与协作)，Actions 运行与产物核对 [RELEASE](docs/RELEASE.md#actions产物与证明清理)。
 
 ## 验证、发布与证据
