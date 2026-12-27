@@ -535,7 +535,7 @@ internal class LauncherPinchFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherGestureHooks.LauncherPinchHook(lpparam)
+    override fun install() = LauncherGestureHooks.LauncherPinchHook(lpparam)
 }
 
 internal class LauncherFolderColumnsFeature(
@@ -915,7 +915,7 @@ internal class LauncherFsgesturesFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherGestureHooks.FSGesturesHook(lpparam)
+    override fun install() = LauncherGestureHooks.FSGesturesHook(lpparam)
 }
 
 internal class LauncherHideMemoryCleanFeature(
@@ -1263,7 +1263,7 @@ internal class LauncherSwipeAndStopActionFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = LauncherGestureHooks.SwipeAndStopActionHook(lpparam)
+    override fun install() = LauncherGestureHooks.SwipeAndStopActionHook(lpparam)
 }
 
 internal class LauncherCloseOnLaunchFeature(

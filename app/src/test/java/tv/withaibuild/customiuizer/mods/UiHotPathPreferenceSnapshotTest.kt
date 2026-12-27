@@ -222,24 +222,25 @@ class UiHotPathPreferenceSnapshotTest {
     fun pinchAndFsgHooksReadSnapshot() {
         val pinch = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/LauncherGestureHooks.kt",
-            "fun LauncherPinchHook",
+            "fun pinchHooks",
         )
         assertFalse(pinch.contains("MainModule.mPrefs"))
-        assertTrue(pinch.contains("pinchCustom"))
+        assertTrue(pinch.contains("shouldBlockPinchScale()"))
 
         val fsg = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/LauncherGestureHooks.kt",
-            "fun FSGesturesHook",
+            "fun horizontalTouchHook",
         )
         assertFalse(fsg.contains("MainModule.mPrefs"))
         assertTrue(fsg.contains("fsgHorizApps"))
 
         val swipeStop = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/LauncherGestureHooks.kt",
-            "fun SwipeAndStopActionHook",
+            "fun swipeStopHooks",
         )
         assertFalse(swipeStop.contains("MainModule.mPrefs"))
-        assertTrue(swipeStop.contains("disableSwipeAndStopVibrate"))
+        assertTrue(swipeStop.contains("isSwipeAndStopVibrateDisabled()"))
+        assertTrue(swipeStop.contains("swipeStopCustom"))
     }
 
     @Test

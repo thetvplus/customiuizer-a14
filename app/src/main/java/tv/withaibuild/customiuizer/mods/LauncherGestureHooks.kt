@@ -1,12 +1,15 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Rect
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -19,6 +22,8 @@ import io.github.libxposed.api.XposedInterface
 import miui.process.ProcessManager
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
+import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -26,6 +31,8 @@ import tv.withaibuild.customiuizer.mods.utils.ResourceHooks
 import tv.withaibuild.customiuizer.mods.utils.ShakeManager
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.lang.ref.WeakReference
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import tv.withaibuild.customiuizer.utils.HookUtils
 
 /**
@@ -49,6 +56,8 @@ object LauncherGestureHooks {
     private const val PREF_LAUNCHER_SWIPE_DOWN_ACTION = "launcher_swipedown_action"
     private const val PREF_LAUNCHER_SWIPE_UP_ACTION = "launcher_swipeup_action"
     private const val PREF_LAUNCHER_PINCH_ACTION = "launcher_pinch_action"
+    private const val PREF_FSG_HORIZ = "controls_fsg_horiz"
+    private const val PREF_FSG_SWIPE_STOP = "controls_fsg_swipeandstop_action"
     private const val PREF_FSG_HORIZ_APPS = "controls_fsg_horiz_apps"
     private const val PREF_FSG_SWIPE_STOP_DISABLE_VIBRATE = "controls_fsg_swipeandstop_disablevibrate"
 
@@ -62,6 +71,15 @@ object LauncherGestureHooks {
     private var pinchCustom = false
 
     @Volatile
+    private var horizontalGestures = false
+
+    @Volatile
+    private var syncHorizontalWindows: Runnable? = null
+
+    @Volatile
+    private var swipeStopCustom = false
+
+    @Volatile
     private var fsgHorizApps: Set<String> = emptySet()
 
     @Volatile
@@ -69,24 +87,24 @@ object LauncherGestureHooks {
 
     private var homescreenSwipeSnapshotInstalled = false
 
-    internal fun refreshHomescreenSwipeSnapshots() {
-        val prefs = MainModule.mPrefs
-        swipeDownCustom = prefs.getInt(PREF_LAUNCHER_SWIPE_DOWN_ACTION, 1) > 1
-        swipeUpCustom = prefs.getInt(PREF_LAUNCHER_SWIPE_UP_ACTION, 1) > 1
-        pinchCustom = prefs.getInt(PREF_LAUNCHER_PINCH_ACTION, 1) > 1
-        fsgHorizApps = HashSet(prefs.getStringSet(PREF_FSG_HORIZ_APPS))
-        disableSwipeAndStopVibrate = prefs.getBoolean(PREF_FSG_SWIPE_STOP_DISABLE_VIBRATE)
-    }
+    internal fun refreshHomescreenSwipeSnapshots() = onHomescreenSwipePreferenceChanged(null)
 
     internal fun onHomescreenSwipePreferenceChanged(key: String?) {
-        if (key == null ||
-            key == PREF_LAUNCHER_SWIPE_DOWN_ACTION ||
-            key == PREF_LAUNCHER_SWIPE_UP_ACTION ||
-            key == PREF_LAUNCHER_PINCH_ACTION ||
-            key == PREF_FSG_HORIZ_APPS ||
-            key == PREF_FSG_SWIPE_STOP_DISABLE_VIBRATE
-        ) {
-            refreshHomescreenSwipeSnapshots()
+        val prefs = MainModule.mPrefs
+        if (key == null || key == PREF_LAUNCHER_SWIPE_DOWN_ACTION) swipeDownCustom = prefs.getInt(PREF_LAUNCHER_SWIPE_DOWN_ACTION, 1) > 1
+        if (key == null || key == PREF_LAUNCHER_SWIPE_UP_ACTION) swipeUpCustom = prefs.getInt(PREF_LAUNCHER_SWIPE_UP_ACTION, 1) > 1
+        if (key == null || key == PREF_LAUNCHER_PINCH_ACTION) pinchCustom = prefs.getInt(PREF_LAUNCHER_PINCH_ACTION, 1) > 1
+        if (key == null || key == PREF_FSG_HORIZ) {
+            val enabled = prefs.getBoolean(PREF_FSG_HORIZ)
+            if (horizontalGestures != enabled) {
+                horizontalGestures = enabled
+                syncHorizontalWindows?.let { Handler(Looper.getMainLooper()).post(it) }
+            }
+        }
+        if (key == null || key == PREF_FSG_SWIPE_STOP) swipeStopCustom = prefs.getInt(PREF_FSG_SWIPE_STOP, 1) > 1
+        if (key == null || key == PREF_FSG_HORIZ_APPS) fsgHorizApps = HashSet(prefs.getStringSet(PREF_FSG_HORIZ_APPS))
+        if (key == null || key == PREF_FSG_SWIPE_STOP_DISABLE_VIBRATE) {
+            disableSwipeAndStopVibrate = prefs.getBoolean(PREF_FSG_SWIPE_STOP_DISABLE_VIBRATE)
         }
     }
 
@@ -426,131 +444,106 @@ object LauncherGestureHooks {
     }
 
     @JvmStatic
-    fun FSGesturesHook(lpparam: PackageReadyParam) {
-        installHomescreenSwipeSnapshot()
-        val baseRecentsClass = installForceFsgNavBarCallerScope(lpparam.classLoader)
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.DeviceConfig", lpparam.classLoader, "usingFsGesture", HookerClassHelper.returnConstant(true))
-        ModuleHelper.findAndHookMethodSilently(baseRecentsClass, "createAndAddNavStubView", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    val fsg = XposedHelpers.getAdditionalStaticField(
-                        baseRecentsClass,
-                        "REAL_FORCE_FSG_NAV_BAR"
-                    ) as Boolean
-                    if (!fsg) { skipped = true; result = null; throwable = null }
-                    if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
+    fun FSGesturesHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val loader = lpparam.classLoader
+        val base = XposedHelpers.findClassIfExists("com.miui.home.recents.BaseRecentsImpl", loader)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        val read = XposedHelpers.findMethodExactIfExists("com.miui.launcher.utils.MiuiSettingsUtils", loader,
+            "getGlobalBoolean", ContentResolver::class.java, String::class.java) ?: return FeatureInstallResult.FAILED_PERMANENT
+        val touch = XposedHelpers.findMethodExactIfExists("com.miui.home.recents.GestureStubView", loader,
+            "onTouchEvent", MotionEvent::class.java) ?: return FeatureInstallResult.FAILED_PERMANENT
+        if (read.returnType != java.lang.Boolean.TYPE || !Modifier.isStatic(read.modifiers) ||
+            touch.returnType != java.lang.Boolean.TYPE || Modifier.isStatic(touch.modifiers)) return FeatureInstallResult.FAILED_PERMANENT
+
+        val hooks = horizontalWindowHooks(base, read)
+        if (hooks.isEmpty()) return FeatureInstallResult.FAILED_PERMANENT
+        val exclusion = horizontalTouchHook { ProcessManager.getForegroundInfo()?.mForegroundPackageName }
+        val result = PreparedHookBatch().install(hooks + (touch to exclusion))
+        if (result == FeatureInstallResult.INSTALLED) installHomescreenSwipeSnapshot()
+        return result
+    }
+
+    internal fun horizontalTouchHook(foreground: () -> String?) = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            if (!horizontalGestures || fsgHorizApps.isEmpty()) return chain.proceed()
+            val event = chain.getArg(0) as? MotionEvent ?: return chain.proceed()
+            if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                ModuleHelper.guarded(false) { foreground()?.let(::isFsgHorizApp) == true }) return false
+            return chain.proceed()
+        }
+    }
+
+    internal fun horizontalWindowHooks(base: Class<*>, read: Method): List<Pair<Method, MethodHook>> {
+        val callers = resolveForceFsgNavBarCallerMethods(base)
+        if (callers.isEmpty()) return emptyList()
+        val setup = XposedHelpers.findMethodExactIfExists(base, "addFsgGestureWindow") ?: return emptyList()
+        val clear = XposedHelpers.findMethodExactIfExists(base, "clearBackStubWindow") ?: return emptyList()
+        val show = XposedHelpers.findMethodExactIfExists(base, "showBackStubWindow") ?: return emptyList()
+        val hasBar = XposedHelpers.findFieldIfExists(base, "mHasNavigationBar") ?: return emptyList()
+        val gestures = XposedHelpers.findFieldIfExists(base, "mIsFsgNavBar") ?: return emptyList()
+        val secondary = XposedHelpers.findFieldIfExists(base, "mIsInAnotherPro") ?: return emptyList()
+        val home = XposedHelpers.findFieldIfExists(base, "mIsUseMiuiHomeAsDefaultHome") ?: return emptyList()
+        if (listOf(setup, clear, show).any { it.returnType != Void.TYPE || Modifier.isStatic(it.modifiers) } ||
+            listOf(hasBar, gestures, secondary, home).any { it.type != java.lang.Boolean.TYPE }) return emptyList()
+
+        fun buttonMode(owner: Any) = hasBar.getBoolean(owner) && !gestures.getBoolean(owner) &&
+            !secondary.getBoolean(owner) && home.getBoolean(owner)
+
+        fun showSides(owner: Any) = ModuleHelper.guarded(false) {
+            if (!buttonMode(owner)) return@guarded false
+            show.invoke(owner)
+            true
+        }
+
+        val scope = ForceFsgNavBarCallerScope()
+        val hooks = ArrayList<Pair<Method, MethodHook>>(callers.size + 3)
+        for (method in callers) {
+            val update = method.name == "updateFsgWindowState"
+            hooks.add(method to object : MethodHook() {
+                override fun intercept(chain: XposedInterface.Chain): Any? {
+                    if (!horizontalGestures) return chain.proceed()
+                    val owner = chain.thisObject ?: return chain.proceed()
+                    if (!update && !buttonMode(owner)) return chain.proceed()
+                    return scope.call(if (update) owner else null) { chain.proceed() }
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
+            })
+        }
+        hooks.add(read to object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                val result = chain.proceed()
+                return if (result == false && horizontalGestures && chain.getArg(1) == "force_fsg_nav_bar" &&
+                    scope.isActive()) true else result
             }
         })
-
-        ModuleHelper.findAndHookMethodSilently(baseRecentsClass, "updateFsgWindowState", object : MethodHook() {
+        // In button mode let the launcher remove its bottom window on GESTURE_EXECUTOR.
+        // Keep only the side windows, and only for the matching synchronous update.
+        hooks.add(clear to object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.getThisObject()
-
-                    val fsg = XposedHelpers.getAdditionalStaticField(
-                        baseRecentsClass,
-                        "REAL_FORCE_FSG_NAV_BAR"
-                    ) as Boolean
-                    if (fsg) { return XposedHelpers.throwOrReturn(throwable, result) }
-
-                    val mNavStubView = XposedHelpers.getObjectField(thisObject, "mNavStubView")
-                    val mWindowManager = XposedHelpers.getObjectField(thisObject, "mWindowManager")
-                    if (mWindowManager != null && mNavStubView != null) {
-                        XposedHelpers.callMethod(mWindowManager, "removeView", mNavStubView)
-                        XposedHelpers.setObjectField(thisObject, "mNavStubView", null)
-                    }
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                val owner = chain.thisObject ?: return chain.proceed()
+                if (horizontalGestures && scope.updating(owner) && showSides(owner)) return null
+                return chain.proceed()
             }
         })
-
-        ModuleHelper.findAndHookMethodSilently("com.miui.launcher.utils.MiuiSettingsUtils", lpparam.classLoader, "getGlobalBoolean", ContentResolver::class.java, String::class.java, object : MethodHook() {
+        hooks.add(setup to object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                try {
-
-                    if (chain.getArg(1) != "force_fsg_nav_bar") { return XposedHelpers.throwOrReturn(throwable, result) }
-
-                    if (forceFsgNavBarCallerScope.isActive()) {
-                        XposedHelpers.setAdditionalStaticField(
-                            baseRecentsClass,
-                            "REAL_FORCE_FSG_NAV_BAR",
-                            result
-                        )
-                        result = true
-                        throwable = null
-                        return XposedHelpers.throwOrReturn(throwable, result)
+                val result = chain.proceed()
+                val owner = chain.thisObject ?: return result
+                // Preferences arrive off-thread. Never hold the launcher or revive a replaced owner.
+                val ref = WeakReference(owner)
+                syncHorizontalWindows = object : Runnable {
+                    override fun run() {
+                        if (syncHorizontalWindows !== this) return
+                        val current = ref.get() ?: return
+                        ModuleHelper.guarded {
+                            if (buttonMode(current)) (if (horizontalGestures) show else clear).invoke(current)
+                        }
                     }
-                    // The caller wrappers restore depth in finally, including nested failures.
-                    // Non-caller queries keep the ROM result and throwable unchanged.
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                if (horizontalGestures) showSides(owner)
+                return result
             }
         })
-
-        ModuleHelper.findAndHookMethod("com.miui.home.recents.GestureStubView", lpparam.classLoader, "onTouchEvent", MotionEvent::class.java, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                try {
-
-                    val event = chain.getArg(0) as MotionEvent
-                    if (event.action != MotionEvent.ACTION_DOWN) {
-                        if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                        return XposedHelpers.proceedOrThrow(chain, throwable)
-                    }
-                    val foregroundInfo = ProcessManager.getForegroundInfo()
-                    if (foregroundInfo != null) {
-                        val pkgName = foregroundInfo.mForegroundPackageName
-                        if (pkgName != null && pkgName in fsgHorizApps) { skipped = true; result = false; throwable = null }
-                    }
-
-                    if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+        return hooks
     }
 
     internal class DoubleTapController(context: Context) {
@@ -740,199 +733,162 @@ object LauncherGestureHooks {
     }
 
     @JvmStatic
-    fun SwipeAndStopActionHook(lpparam: PackageReadyParam) {
-        installHomescreenSwipeSnapshot()
-        val ReadyStateEnum = XposedHelpers.findClassIfExists("com.miui.home.recents.GestureBackArrowView\$ReadyState", lpparam.classLoader)
-        if (ReadyStateEnum == null) return
-        val states = checkNotNull(ReadyStateEnum.enumConstants) { "ReadyState is not an enum" }
-        val finalBackState = states.singleOrNull { (it as Enum<*>).name == "READY_STATE_BACK" }
-            ?: error("ReadyState is missing READY_STATE_BACK")
-        val finalRecentState = states.singleOrNull { (it as Enum<*>).name == "READY_STATE_RECENT" }
-            ?: error("ReadyState is missing READY_STATE_RECENT")
-        ModuleHelper.findAndHookMethod("com.miui.home.recents.GestureBackArrowView", lpparam.classLoader, "setReadyFinish", ReadyStateEnum, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val thisObject = chain.getThisObject()
-                try {
-
-                    val mReadyState = XposedHelpers.getObjectField(thisObject, "mReadyState")
-                    val readyState = chain.getArg(0)
-                    if (readyState != mReadyState) {
-                        val disableVibrate = disableSwipeAndStopVibrate
-                        val view = thisObject as View
-                        XposedHelpers.setObjectField(view, "mRecentTaskIcon", null)
-                        if (mReadyState == finalBackState && readyState == finalRecentState) {
-                            val mScale = XposedHelpers.getFloatField(view, "mScale")
-                            XposedHelpers.callMethod(view, "changeScale", mScale, 1.17f, 200, false)
-                            if (!disableVibrate) {
-                                HookUtils.performStrongVibration(view.context, true)
-                            }
-                        } else if (mReadyState == finalRecentState) {
-                            val mScale = XposedHelpers.getFloatField(view, "mScale")
-                            XposedHelpers.callMethod(view, "changeScale", mScale, 1.0f, 200, true)
-                        }
-                        XposedHelpers.setObjectField(view, "mReadyState", readyState)
-                    }
-
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        val GestureStubViewClass = XposedHelpers.findClass("com.miui.home.recents.GestureStubView", lpparam.classLoader)
-        ModuleHelper.findAndHookMethod(GestureStubViewClass, "disableQuickSwitch", Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val args = XposedHelpers.getArgsArray(chain)
-                try {
-
-                    args[0] = false
-
-                    result = chain.proceed(args)
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        ModuleHelper.findAndHookMethod(GestureStubViewClass, "isDisableQuickSwitch", HookerClassHelper.returnConstant(false))
-        val gestureStubViews = arrayOfNulls<Any>(1)
-        ModuleHelper.findAndHookMethod("com.miui.home.recents.GestureStubView\$3", lpparam.classLoader, "onSwipeStop", Boolean::class.javaPrimitiveType!!, Float::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val thisObject = chain.getThisObject()
-                try {
-
-                    val isFinished = chain.getArg(0) as Boolean
-                    if (isFinished) {
-                        val outerThis = XposedHelpers.getSurroundingThis(thisObject)
-                        gestureStubViews[0] = outerThis
-                    }
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                try {
-
-                    val isFinished = chain.getArg(0) as Boolean
-                    if (isFinished) {
-                        gestureStubViews[0] = null
-                    }
-
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-        ModuleHelper.findAndHookMethod("com.miui.home.recents.GestureStubView", lpparam.classLoader,
-            "getNextTask", Context::class.java, Boolean::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!,
-            swipeStopResultHook { direction ->
-                val owner = gestureStubViews[0] ?: return@swipeStopResultHook
-                ModuleHelper.callMethodSilently(owner, "onBackCancelled")
-                val context = XposedHelpers.getObjectField(owner, "mContext") as Context
-                val bundle = Bundle().apply { putInt("inDirection", direction) }
-                GlobalActions.handleAction(context, "controls_fsg_swipeandstop", false, bundle)
-            })
+    fun SwipeAndStopActionHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val loader = lpparam.classLoader
+        val stub = XposedHelpers.findClassIfExists("com.miui.home.recents.GestureStubView", loader)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        val callback = XposedHelpers.findClassIfExists("com.miui.home.recents.GestureStubView\$3", loader)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        val entries = swipeStopHooks(stub, callback) { context, direction ->
+            val bundle = Bundle().apply { putInt("inDirection", direction) }
+            GlobalActions.handleAction(context, "controls_fsg_swipeandstop", false, bundle)
+        }
+        val result = PreparedHookBatch().install(entries)
+        if (result == FeatureInstallResult.INSTALLED) installHomescreenSwipeSnapshot()
+        return result
     }
 
-    internal fun swipeStopResultHook(perform: (Int) -> Unit) = object : MethodHook() {
-        override fun intercept(chain: XposedInterface.Chain): Any? {
-            val original = chain.proceed()
-            ModuleHelper.guarded {
-                if (chain.getArg(1) != true) return@guarded
-                val direction = chain.getArg(2) as? Int ?: return@guarded
-                if (direction in 0..1) perform(direction)
-            }
-            return original
+    internal fun swipeStopHooks(stub: Class<*>, callback: Class<*>, perform: (Context, Int) -> Unit): List<Pair<Method, MethodHook>> {
+        val outer = XposedHelpers.findFieldIfExists(callback, "this\$0") ?: return emptyList()
+        val arrow = XposedHelpers.findFieldIfExists(stub, "mGestureBackArrowView") ?: return emptyList()
+        val state = XposedHelpers.findFieldIfExists(arrow.type, "mReadyState") ?: return emptyList()
+        val states = state.type.enumConstants ?: return emptyList()
+        val back = states.singleOrNull { (it as Enum<*>).name == "READY_STATE_BACK" } ?: return emptyList()
+        val recent = states.singleOrNull { (it as Enum<*>).name == "READY_STATE_RECENT" } ?: return emptyList()
+        val scale = XposedHelpers.findFieldIfExists(arrow.type, "mScale") ?: return emptyList()
+        val position = XposedHelpers.findFieldIfExists(stub, "mGestureStubPos") ?: return emptyList()
+        val keyguard = XposedHelpers.findFieldIfExists(stub, "mKeyguardManager") ?: return emptyList()
+        val resolver = XposedHelpers.findFieldIfExists(stub, "mContentResolver") ?: return emptyList()
+        val speed = XposedHelpers.findMethodExactIfExists(stub, "isInSpeedLimit", Integer.TYPE) ?: return emptyList()
+        val supported = XposedHelpers.findMethodExactIfExists(stub, "supportNextTask",
+            KeyguardManager::class.java, ContentResolver::class.java) ?: return emptyList()
+        val changeScale = XposedHelpers.findMethodExactIfExists(arrow.type, "changeScale",
+            java.lang.Float.TYPE, java.lang.Float.TYPE, Integer.TYPE, java.lang.Boolean.TYPE) ?: return emptyList()
+        val ready = XposedHelpers.findMethodExactIfExists(arrow.type, "setReadyFinish", state.type) ?: return emptyList()
+        val disabled = XposedHelpers.findMethodExactIfExists(stub, "isDisableQuickSwitch") ?: return emptyList()
+        val stop = XposedHelpers.findMethodExactIfExists(callback, "onSwipeStop",
+            java.lang.Boolean.TYPE, java.lang.Float.TYPE, java.lang.Boolean.TYPE) ?: return emptyList()
+        if (outer.type != stub || !View::class.java.isAssignableFrom(stub) || !View::class.java.isAssignableFrom(arrow.type) ||
+            position.type != Integer.TYPE || scale.type != java.lang.Float.TYPE || !Modifier.isStatic(supported.modifiers) ||
+            keyguard.type != KeyguardManager::class.java || resolver.type != ContentResolver::class.java ||
+            listOf(speed, disabled, ready, stop, changeScale).any { Modifier.isStatic(it.modifiers) } ||
+            changeScale.returnType != Void.TYPE || supported.returnType != java.lang.Boolean.TYPE || speed.returnType != java.lang.Boolean.TYPE ||
+            disabled.returnType != java.lang.Boolean.TYPE || ready.returnType != Void.TYPE || stop.returnType != Void.TYPE
+        ) return emptyList()
+
+        // Leave disableQuickSwitch(boolean) alone: the host keeps its actual preference while overridden.
+        val quickSwitch = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? =
+                if (swipeStopCustom) false else chain.proceed()
         }
+        val feedback = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                if (swipeStopCustom && chain.getArg(0) === recent) ModuleHelper.guarded {
+                    val view = chain.thisObject as View
+                    if (state.get(view) === back) {
+                        // Preapply just this transition. Native code still owns icon loading and the reverse animation.
+                        changeScale.invoke(view, scale.getFloat(view), 1.17f, 200, false)
+                        state.set(view, recent)
+                        if (!isSwipeAndStopVibrateDisabled()) HookUtils.performStrongVibration(view.context, true)
+                    }
+                }
+                return chain.proceed()
+            }
+        }
+        val finish = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                if (!swipeStopCustom || chain.getArg(0) != true) return chain.proceed()
+                val view = outer.get(chain.thisObject) as? View ?: return chain.proceed()
+                val direction = position.getInt(view)
+                val indicator = arrow.get(view) ?: return chain.proceed()
+                if (direction !in 0..1 || state.get(indicator) !== recent) return chain.proceed()
+                // The ROM downgrades a fast release to BACK or NONE before evaluating the setup/lock gate.
+                val eligible = ModuleHelper.guarded(false) {
+                    speed.invoke(view, 20) == true &&
+                        supported.invoke(null, keyguard.get(view), resolver.get(view)) == true
+                }
+                if (!eligible) return chain.proceed()
+
+                // All three A14 launchers return null from getNextTask and vibrate for 100 ms on failure.
+                // The cancel path finishes the same arrow animation and cancels back exactly once.
+                val result = chain.proceed(arrayOf(false, chain.getArg(1), chain.getArg(2)))
+                if (swipeStopCustom) ModuleHelper.guarded { perform(view.context, direction) }
+                return result
+            }
+        }
+        return listOf(disabled to quickSwitch, ready to feedback, stop to finish)
     }
 
     @JvmStatic
-    fun LauncherPinchHook(lpparam: PackageReadyParam) {
-        installHomescreenSwipeSnapshot()
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.Workspace", lpparam.classLoader, "onPinching", Float::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val thisObject = chain.getThisObject()
-                try {
-
-                    val dampingScale = XposedHelpers.callMethod(thisObject, "getDampingScale", chain.getArg(0)) as Float
-                    val screenScaleRatio = XposedHelpers.callMethod(thisObject, "getScreenScaleRatio") as Float
-                    if (dampingScale < screenScaleRatio)
-                        if (pinchCustom) { skipped = true; result = false; throwable = null }
-
-                    if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
-
-        ModuleHelper.findAndHookMethod("com.miui.home.launcher.Workspace", lpparam.classLoader, "onPinchingEnd", Float::class.javaPrimitiveType!!, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var skipped = false
-                var result: Any? = null
-                var throwable: Throwable? = null
-                val thisObject = chain.getThisObject()
-                try {
-
-                    val dampingScale = XposedHelpers.callMethod(thisObject, "getDampingScale", chain.getArg(0)) as Float
-                    val screenScaleRatio = XposedHelpers.callMethod(thisObject, "getScreenScaleRatio") as Float
-                    if (dampingScale < screenScaleRatio)
-                        if (GlobalActions.handleAction((thisObject as View).context, "launcher_pinch")) {
-                            XposedHelpers.callMethod(thisObject, "finishCurrentGesture")
-
-                            val pinchingStateEnum = XposedHelpers.findClass("com.miui.home.launcher.Workspace\$PinchingState", lpparam.classLoader)
-                            val stateFollow = XposedHelpers.getStaticObjectField(pinchingStateEnum, "FOLLOW")
-                            val stateReadyToEdit = XposedHelpers.getStaticObjectField(pinchingStateEnum, "READY_TO_EDIT")
-
-                            val mState = XposedHelpers.getObjectField(thisObject, "mState")
-                            XposedHelpers.setObjectField(thisObject, "mState", stateFollow)
-                            if (mState == stateReadyToEdit)
-                                XposedHelpers.callMethod(XposedHelpers.getObjectField(thisObject, "mLauncher"), "changeEditingEntryViewToHotseats")
-                            XposedHelpers.callMethod(thisObject, "resetCellScreenScale", chain.getArg(0))
-
-                            skipped = true
-                            result = null
-                            throwable = null
-                        }
-
-                    if (skipped) { return XposedHelpers.throwOrReturn(throwable, result) }
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
-                    throwable = t
-                    result = null
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
-            }
-        })
+    fun LauncherPinchHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val workspace = XposedHelpers.findClassIfExists("com.miui.home.launcher.Workspace", lpparam.classLoader)
+            ?: return FeatureInstallResult.FAILED_PERMANENT
+        val entries = pinchHooks(workspace) { GlobalActions.handleAction(it, "launcher_pinch") }
+        val result = PreparedHookBatch().install(entries)
+        if (result == FeatureInstallResult.INSTALLED) installHomescreenSwipeSnapshot()
+        return result
     }
 
+    internal fun pinchHooks(workspace: Class<*>, perform: (Context) -> Boolean): List<Pair<Method, MethodHook>> {
+        if (!View::class.java.isAssignableFrom(workspace)) return emptyList()
+        val progress = XposedHelpers.findMethodExactIfExists(workspace, "onPinching", java.lang.Float.TYPE) ?: return emptyList()
+        val end = XposedHelpers.findMethodExactIfExists(workspace, "onPinchingEnd", java.lang.Float.TYPE) ?: return emptyList()
+        val enter = XposedHelpers.findMethodExactIfExists(workspace, "enterNormalEditingByGesture") ?: return emptyList()
+        val ratio = XposedHelpers.findMethodExactIfExists(workspace, "getScreenScaleRatio") ?: return emptyList()
+        val reset = XposedHelpers.findMethodExactIfExists(workspace, "resetCellScreenScale", java.lang.Float.TYPE) ?: return emptyList()
+        val state = XposedHelpers.findFieldIfExists(workspace, "mState") ?: return emptyList()
+        val states = state.type.enumConstants ?: return emptyList()
+        val follow = states.singleOrNull { (it as Enum<*>).name == "FOLLOW" } ?: return emptyList()
+        val ready = states.singleOrNull { (it as Enum<*>).name == "READY_TO_EDIT" } ?: return emptyList()
+        val launcher = XposedHelpers.findFieldIfExists(workspace, "mLauncher") ?: return emptyList()
+        val restore = XposedHelpers.findMethodExactIfExists(launcher.type, "changeEditingEntryViewToHotseats") ?: return emptyList()
+        if (progress.returnType != java.lang.Boolean.TYPE || Modifier.isStatic(progress.modifiers) ||
+            ratio.returnType != java.lang.Float.TYPE || !Modifier.isStatic(ratio.modifiers) ||
+            listOf(end, enter, reset, restore).any { it.returnType != Void.TYPE || Modifier.isStatic(it.modifiers) }
+        ) return emptyList()
+
+        val move = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                // getDampingScale(p) = 1 - (1 - ratio) * p. Avoid two reflective calls per sample.
+                if (shouldBlockPinchScale() && (chain.getArg(0) as Float) >= 1f) return false
+                return chain.proceed()
+            }
+        }
+        // Let Workspace decide split mode, edit eligibility and the final threshold. SuperDraglayer
+        // also enters editing directly and must never trigger a pinch action.
+        val finishing = ThreadLocal<View>()
+        val finish = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                if (!shouldBlockPinchScale()) return chain.proceed()
+                val previous = finishing.get()
+                finishing.set(chain.thisObject as View)
+                return try {
+                    chain.proceed()
+                } finally {
+                    if (previous == null) finishing.remove() else finishing.set(previous)
+                }
+            }
+        }
+        val edit = object : MethodHook() {
+            override fun intercept(chain: XposedInterface.Chain): Any? {
+                if (!shouldBlockPinchScale()) return chain.proceed()
+                val view = finishing.get() ?: return chain.proceed()
+                if (view !== chain.thisObject) return chain.proceed()
+                finishing.remove()
+                val scale = ModuleHelper.guarded(0f) { ratio.invoke(null) as Float }
+                if (!(scale > 0f && scale < 1f) || !ModuleHelper.guarded(false) { perform(view.context) }) return chain.proceed()
+
+                // ScreenView already finished the gesture. Workspace just applied the edit ratio,
+                // which is the spring's starting scale, not the pointer progress.
+                ModuleHelper.guarded {
+                    val wasReady = state.get(view) === ready
+                    state.set(view, follow)
+                    if (wasReady) restore.invoke(launcher.get(view))
+                }
+                ModuleHelper.guarded { reset.invoke(view, scale) }
+                return null
+            }
+        }
+        return listOf(progress to move, end to finish, enter to edit)
+    }
 }
