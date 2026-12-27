@@ -165,6 +165,18 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(len(self.rows()), 1)
         self.assertEqual(c.select_files(self.db, component="launcher")[0]["component"], "poco")
 
+    def test_host_package_and_full_filename_exclude_related_components(self):
+        base = self.root / "fuxi-cn"
+        archive(base / "product/Accessibility.apk", "com.android.systemui.accessibility")
+        for name in ("services.jar", "miui-services.jar", "helper_services.jar"):
+            archive(base / "system/framework" / name, "example")
+        c.update(self.db, self.root)
+        self.assertEqual(c.select_files(self.db, component="com.android.systemui"), self.rows())
+        self.assertEqual(c.select_files(self.db, component="SystemUI"), self.rows())
+        self.assertEqual([r["path"] for r in c.select_files(self.db, component="services.jar")],
+                         ["system/framework/services.jar"])
+        self.assertEqual(len(c.select_files(self.db, component="services")), 3)
+
     def test_duplicate_roms_share_one_cache_and_one_query(self):
         duplicate = self.rom("fuxi-tw") / "system_ext/MiuiSystemUI.apk"
         duplicate.parent.mkdir(parents=True)
@@ -178,6 +190,47 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(len(result["results"][0]["sources"]), 2)
         result = c.search(self.db, self.rows(), engine, "class", "Type")
         self.assertEqual((result["dexsql_calls"], result["answer_hits"]), (0, 1))
+
+    def test_shared_cache_rechecks_unselected_owner_on_answer_hit(self):
+        duplicate = self.rom("fuxi-tw") / "product/Copy.apk"
+        duplicate.parent.mkdir()
+        duplicate.write_bytes(self.file.read_bytes())
+        c.update(self.db, self.root)
+        engine = FakeEngine()
+        c.prepare(self.db, self.index, self.rows(), engine)
+        selected = c.select_files(self.db, "tw", "systemui")
+        c.search(self.db, selected, engine, "class", "Type")
+        archive(self.file, payload=b"cache owner changed")
+        with self.assertRaisesRegex(c.CatalogError, "Cache source changed"):
+            c.search(self.db, selected, engine, "class", "Type")
+
+    def test_batch_reuses_single_answers_and_keeps_empty_pages_in_order(self):
+        c.update(self.db, self.root)
+        engine = FakeEngine()
+        rows = self.rows()
+        c.prepare(self.db, self.index, rows, engine)
+        first = c.search(self.db, rows, engine, "class", "Type", limit=1)
+        header = "| a14_row |\n"
+        page = header + "| V41:V42 |\n| V43:V44 |\n"
+        with patch.object(engine, "query", return_value=header + page) as execute:
+            batch = c.search(self.db, rows, engine, "class", ["Missing", "Type", "More", "Type"], limit=1)
+            execute.assert_called_once()
+            self.assertEqual(len(execute.call_args.args[1]), 2)
+        self.assertEqual((batch["dexsql_calls"], batch["answer_hits"]), (1, 1))
+        self.assertEqual([q["needle"] for q in batch["queries"]], ["Missing", "Type", "More"])
+        empty, cached, more = (q["results"][0] for q in batch["queries"])
+        self.assertEqual((empty["rows"], empty["next_offset"]), ([], None))
+        self.assertEqual(cached, first["results"][0])
+        self.assertEqual((more["rows"], more["next_offset"]), ([["A", "B"]], 1))
+        self.assertEqual(c.search(self.db, rows, engine, "class", "Missing", limit=1)["dexsql_calls"], 0)
+
+    def test_partial_batch_is_never_saved(self):
+        c.update(self.db, self.root)
+        engine = FakeEngine()
+        c.prepare(self.db, self.index, self.rows(), engine)
+        with self.assertRaisesRegex(c.CatalogError, "result headers"):
+            c.search(self.db, self.rows(), engine, "class", ["Type", "Other"])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM answers").fetchone()[0], 0)
 
     def test_pair_comparison_requires_two_unambiguous_sources_before_querying(self):
         duplicate = self.rom("fuxi-tw") / "system_ext/MiuiSystemUI.apk"
@@ -319,6 +372,24 @@ class CatalogTest(unittest.TestCase):
         result = c.search(self.db, [invalid_row], FakeEngine(), "class", "Type")
         self.assertEqual(result["skipped"][0]["status"], "metadata_error")
 
+    def test_embedded_dex_is_not_reported_as_searched(self):
+        with zipfile.ZipFile(self.file, "a") as apk:
+            apk.writestr("classes10.dex", b"secondary")
+            apk.writestr("assets/classes.dex", b"loaded separately")
+        assets = self.file.with_name("Assets.apk")
+        with zipfile.ZipFile(assets, "w") as apk:
+            apk.writestr("assets/other.dex", b"asset only")
+        c.update(self.db, self.root)
+        rows = self.rows() + c.select_files(self.db, component="Assets.apk")
+        engine = FakeEngine()
+        stats = c.prepare(self.db, self.index, rows, engine)
+        self.assertEqual((stats["built"], stats["no_dex"]), (1, 1))
+        info = c.location(self.db, rows[0])
+        self.assertEqual((info["dex_count"], info["unqueried_dex"]), (2, ["assets/classes.dex"]))
+        result = c.search(self.db, rows, engine, "class", "Type")
+        self.assertEqual(result["dexsql_calls"], 1)
+        self.assertEqual([r["entries"] for r in result["skipped"]], [["assets/classes.dex"], ["assets/other.dex"]])
+
     def test_root_movement_rehashes_and_preserves_rom_identity(self):
         c.update(self.db, self.root)
         new = self.base / "relocated"
@@ -327,7 +398,26 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(result["hashed"], 1)
         self.assertTrue(c.source(self.rows()[0]).is_relative_to(new))
 
+    def test_local_index_follows_root_and_is_never_inventoried(self):
+        index = self.root / ".index"
+        with patch.object(os, "environ", dict(os.environ, A14_ROM_ROOT=str(self.root), A14_ROM_INDEX="")):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(c.main(["update", "--root", str(self.root)]), 0)
+            self.assertEqual(c.default_index(), index.resolve())
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(c.main(["status"]), 0)
+            self.assertEqual(json.loads(output.getvalue())["files"], 1)
+            os.environ["A14_ROM_INDEX"] = str(self.index)
+            self.assertEqual(c.default_index(self.root), self.index.resolve())
+        self.rom(".index")
+        with self.assertRaises(c.CatalogError):
+            c.outside_sources(index, self.root)
+        c.update(self.db, self.root)
+        self.assertEqual([r[0] for r in self.db.execute("SELECT id FROM roms")], ["fuxi-cn"])
+
     def test_index_must_stay_outside_source_and_repository(self):
+        with self.assertRaises(c.CatalogError):
+            c.outside_sources(self.root / "fuxi-cn/.index", self.root)
         with self.assertRaises(c.CatalogError):
             c.outside_sources(self.root / "index", self.root)
         with self.assertRaises(c.CatalogError):

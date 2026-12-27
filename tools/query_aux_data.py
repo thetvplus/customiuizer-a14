@@ -49,11 +49,12 @@ def query(args: argparse.Namespace) -> dict[str, Any]:
     if args.dataset == "context":
         try:
             from .agent_context import query as context_query
-            from .rom_catalog import CatalogError
+            from .rom_catalog import CatalogError, default_index
         except ImportError:
             from agent_context import query as context_query
-            from rom_catalog import CatalogError
+            from rom_catalog import CatalogError, default_index
         try:
+            args.index_dir = args.index_dir or default_index()
             return context_query(args)
         except CatalogError as error:
             raise ValueError(str(error)) from error
@@ -141,12 +142,6 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--dex-calls requires --dex-method")
     if args.dataset != "context" and any((args.index_dir, args.device, args.region, args.refresh, args.dex_class, args.dex_method, args.dex_calls)):
         parser.error("--index-dir/--device/--region/--dex-class/--dex-method apply only to context")
-    if args.dataset == "context":
-        try:
-            from .rom_catalog import default_index
-        except ImportError:
-            from rom_catalog import default_index
-        args.index_dir = args.index_dir or default_index()
     args.limit = args.limit if args.limit is not None else (3 if args.dataset == "context" else 10)
     if args.offset < 0 or not 1 <= args.limit <= 100:
         parser.error("--offset must be non-negative and --limit must be 1..100")
