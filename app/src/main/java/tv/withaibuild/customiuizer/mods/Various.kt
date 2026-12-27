@@ -1141,17 +1141,35 @@ object Various {
     }
 
     @JvmStatic
-    fun ShowCallUIHook(lpparam: PackageReadyParam) {
-        installVariousSnapshot()
-        ModuleHelper.findAndHookMethod("com.android.incallui.InCallPresenter", lpparam.classLoader, "startUi",
-            "com.android.incallui.InCallPresenter\$InCallState", showCallUiHook())
+    fun ShowCallUIHook(lpparam: PackageReadyParam): FeatureInstallResult {
+        val presenter = lpparam.classLoader.loadClass("com.android.incallui.InCallPresenter")
+        val state = lpparam.classLoader.loadClass("com.android.incallui.InCallPresenter\$InCallState")
+        val start = presenter.getDeclaredMethod("startUi", state)
+        val show = presenter.getDeclaredMethod("showInCall", Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType)
+        val hook = CallUiHook()
+        val result = PreparedHookBatch().install(listOf(start to hook, show to hook.nativeShow))
+        if (result.isActive) installVariousSnapshot()
+        return result
     }
 
-    internal fun showCallUiHook(
-        foregroundPackage: () -> String? = ::currentForegroundPackage,
-    ) = object : MethodHook() {
+    internal class CallUiHook(
+        private val foregroundPackage: () -> String? = ::currentForegroundPackage,
+    ) : MethodHook() {
+        private val pending = NotificationLaunchScope<XposedInterface.Chain>()
+        val nativeShow = object : MethodHook() {
+            override fun after(callback: HookerClassHelper.AfterHookCallback) {
+                if (callback.getThrowable() == null) pending.consumeIf { it.thisObject === callback.getThisObject() }
+            }
+        }
+
         override fun intercept(chain: XposedInterface.Chain): Any? {
-            val result = chain.proceed()
+            if (variousConfig.showCallUi !in 1..3) return chain.proceed()
+            // Both the notification and the native full-screen path return true from startUi.
+            val result = pending.within(chain) {
+                val started = chain.proceed()
+                if (pending.consumeIf { it === chain } == null) return started
+                started
+            }
             val mode = variousConfig.showCallUi
             if (result != true || mode !in 1..3) return result
             try {

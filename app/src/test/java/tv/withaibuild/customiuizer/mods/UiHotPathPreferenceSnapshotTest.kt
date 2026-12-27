@@ -354,10 +354,10 @@ class UiHotPathPreferenceSnapshotTest {
             "fun ShowCallUIHook",
         )
         assertTrue(callUiBinding.contains("installVariousSnapshot()"))
-        assertTrue(callUiBinding.contains("showCallUiHook()"))
+        assertTrue(callUiBinding.contains("CallUiHook()"))
         val callUi = methodBody(
             "app/src/main/java/tv/withaibuild/customiuizer/mods/Various.kt",
-            "internal fun showCallUiHook",
+            "internal class CallUiHook",
         )
         assertFalse(callUi.contains("MainModule.mPrefs"))
         assertTrue(callUi.contains("variousConfig.showCallUi"))

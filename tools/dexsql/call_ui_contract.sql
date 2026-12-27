@@ -11,6 +11,13 @@ SELECT field_descriptor FROM class_fields WHERE
      AND field_name IN ('INCOMING','OUTGOING','PENDING_OUTGOING'))
 ORDER BY member;
 
+-- A successful startUi may already have launched the activity. Decode both return paths.
+SELECT DISTINCT method, callee FROM method_calls
+WHERE method_class='Lcom/android/incallui/InCallPresenter;'
+  AND ((method_name='startUi' AND callee_name IN ('showInCall','updateNotification'))
+    OR (method_name='showInCall' AND callee_name='startActivity'))
+ORDER BY method, callee;
+
 -- SystemUI. Resolve the listener from the field type, never from an anonymous class number.
 SELECT field_descriptor AS member FROM class_fields WHERE
     (class_descriptor='Lcom/android/systemui/statusbar/phone/CentralSurfacesImpl;'

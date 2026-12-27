@@ -59,7 +59,7 @@ internal class PhoneShowCallUiFeature(
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun installHook() = Various.ShowCallUIHook(lpparam)
+    override fun install() = Various.ShowCallUIHook(lpparam)
 }
 
 internal class PhoneInCallBrightnessFeature(

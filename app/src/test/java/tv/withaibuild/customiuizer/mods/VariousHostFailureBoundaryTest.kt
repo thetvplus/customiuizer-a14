@@ -2,6 +2,7 @@ package tv.withaibuild.customiuizer.mods
 
 import android.app.Activity
 import android.app.Application
+import android.content.Intent
 import android.os.Message
 import android.provider.Settings
 import com.android.incallui.InCallPresenter as Presenter
@@ -34,7 +35,7 @@ class VariousHostFailureBoundaryTest {
     @After fun restore() { Various.variousConfig = saved }
 
     private fun hooks(): List<MethodHook> = listOf(Various.batteryTemperatureHook("owner"),
-        Various.showCallUiHook(), Various.inCallBrightnessHook(javaClass.classLoader!!))
+        Various.CallUiHook(), Various.inCallBrightnessHook(javaClass.classLoader!!))
 
     @Test fun nativeFailureDoesNotReadIncompleteOwners() {
         for (hook in hooks()) {
@@ -72,32 +73,68 @@ class VariousHostFailureBoundaryTest {
             assertEquals(1, chain.calls)
         }
     }
-    @Test fun onlyNativeStateOverloadIsHookedAndDefaultStopsTheInstalledCallback() {
+    private fun withCallUi(test: (XposedInterface.Hooker, XposedInterface.Hooker) -> Unit) {
         val previous = MainModule.mPrefs.getAll()
         try {
             MainModule.mPrefs.replaceSnapshot(mapOf("various_showcallui" to "2"))
-            withPackageHooks(javaClass.classLoader!!, Various::ShowCallUIHook) { installed ->
+            withPackageHooks(javaClass.classLoader!!, install = {
+                assertTrue(Various.ShowCallUIHook(it).isActive)
+            }) { installed ->
                 val start = Presenter::class.java.getDeclaredMethod("startUi", Presenter.InCallState::class.java)
-                assertEquals(setOf(start), installed.keys)
-                val hook = installed.getValue(start)
-                for (mode in listOf("2", "0", "2")) {
-                    MainModule.mPrefs.replaceSnapshot(mapOf("various_showcallui" to mode))
-                    ModuleHelper.handlePreferenceChanged("pref_key_various_showcallui")
-                    val owner = Presenter(RuntimeEnvironment.getApplication())
-                    val chain = Chain(owner = owner)
-                    assertEquals(true, hook.intercept(chain))
-                    assertEquals(1, chain.calls)
-                    assertEquals(if (mode == "2") 1 else 0, owner.shows)
-                    assertEquals(owner.shows, owner.mStatusBarNotifier.cancels)
-                }
+                val show = Presenter::class.java.getDeclaredMethod("showInCall", Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType)
+                assertEquals(setOf(start, show), installed.keys)
+                test(installed.getValue(start), installed.getValue(show))
             }
         } finally { MainModule.mPrefs.replaceSnapshot(previous) }
     }
+
+    @Test fun onlyNativeStateOverloadIsHookedAndDefaultStopsTheInstalledCallback() = withCallUi { hook, _ ->
+        for (mode in listOf("2", "0", "2")) {
+            MainModule.mPrefs.replaceSnapshot(mapOf("various_showcallui" to mode))
+            ModuleHelper.handlePreferenceChanged("pref_key_various_showcallui")
+            val owner = Presenter(RuntimeEnvironment.getApplication())
+            val chain = Chain(owner = owner)
+            assertEquals(true, hook.intercept(chain))
+            assertEquals(1, chain.calls)
+            assertEquals(if (mode == "2") 1 else 0, owner.shows)
+            assertEquals(owner.shows, owner.mStatusBarNotifier.cancels)
+        }
+    }
+
+    @Test fun nativeLaunchOnlyConsumesItsOwnStartAndDoesNotCancelTheNativeNotification() = withCallUi { start, show ->
+        val owner = Presenter(RuntimeEnvironment.getApplication())
+        val other = Presenter(owner.mContext)
+        fun nativeShow(presenter: Presenter) {
+            val call = Chain(owner = presenter, result = null, native = { presenter.showInCall(false, false) })
+            show.intercept(call)
+            assertEquals(1, call.calls)
+        }
+        val incoming = Chain(owner = owner, native = { nativeShow(owner) })
+        assertEquals(true, start.intercept(incoming))
+        assertEquals(1, incoming.calls)
+        assertEquals(1, owner.shows)
+        assertEquals(0, owner.mStatusBarNotifier.cancels)
+        // An independent launch, including one inside another presenter's call, must not mask the next notification.
+        nativeShow(owner)
+        assertEquals(true, start.intercept(Chain(owner = owner, native = { nativeShow(other) })))
+        assertEquals(3, owner.shows)
+        assertEquals(1, owner.mStatusBarNotifier.cancels)
+        assertEquals(1, other.shows)
+        val failure = IllegalStateException("native start")
+        val failed = Chain(owner = owner, native = { nativeShow(owner); throw failure })
+        assertSame(failure, assertThrows(IllegalStateException::class.java) { start.intercept(failed) })
+        assertEquals(1, failed.calls)
+        assertEquals(true, start.intercept(Chain(owner = owner)))
+        assertEquals(5, owner.shows)
+        assertEquals(2, owner.mStatusBarNotifier.cancels)
+    }
+
     @Test fun onlyDesktopModeReadsForegroundAndUnknownForegroundLeavesNativeUiAlone() {
         val app = RuntimeEnvironment.getApplication()
         var queries = 0
         var top: String? = null
-        val hook = Various.showCallUiHook { queries++; top }
+        val hook = Various.CallUiHook { queries++; top }
         fun checkCall(mode: Int, expected: Int, state: Presenter.InCallState = Presenter.InCallState.INCOMING) {
             Various.variousConfig = saved.copy(showCallUi = mode)
             val owner = Presenter(app)
@@ -129,7 +166,7 @@ class VariousHostFailureBoundaryTest {
     }
     @Test fun unsuccessfulNativeStartCannotShowCallUi() {
         val owner = Presenter(RuntimeEnvironment.getApplication()); val chain = Chain(owner = owner, result = false)
-        assertEquals(false, Various.showCallUiHook().intercept(chain)); assertEquals(0, owner.shows)
+        assertEquals(false, Various.CallUiHook().intercept(chain)); assertEquals(0, owner.shows)
         assertEquals(0, owner.mStatusBarNotifier.cancels); assertEquals(1, chain.calls)
     }
     @Test fun successfulCreationStillAppliesConfiguredBrightness() {
@@ -141,15 +178,14 @@ class VariousHostFailureBoundaryTest {
         } finally { controller.pause().stop().destroy() }
     }
     @Test fun successfulBatteryMessageUpdatesTheCurrentWeakOwner() {
-        val activity = Robolectric.buildActivity(Activity::class.java).setup()
-        try {
-            activity.get().sendStickyBroadcast(android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED).putExtra("temperature", 235))
+        Robolectric.buildActivity(SecurityCenterViewLifecycleTest.BatteryActivity::class.java).setup().use { activity ->
+            activity.get().reading = Intent(Intent.ACTION_BATTERY_CHANGED).putExtra("temperature", 235)
             val fragment = Fragment(activity.get())
             val owner = BatteryOwner(fragment)
             val chain = Chain(owner = owner, result = null)
             assertNull(Various.batteryTemperatureHook("owner").intercept(chain))
             assertEquals("23℃", fragment.preference.text); assertEquals(1, chain.calls)
-        } finally { activity.pause().stop().destroy() }
+        }
     }
     @Test fun installedBindingsUseTheTestedCallbacks() {
         val path = "app/src/main/java/tv/withaibuild/customiuizer/mods/Various.kt"
@@ -166,13 +202,14 @@ class VariousHostFailureBoundaryTest {
     }
     class BatteryOwner(fragment: Fragment) { @JvmField val owner = java.lang.ref.WeakReference(fragment) }
     private class Chain(val owner: Any = Any(), val result: Any? = true, val state: Presenter.InCallState = Presenter.InCallState.INCOMING,
-        val nativeFailure: Throwable? = null, val ownerFailure: Throwable? = null) : XposedInterface.Chain {
+        val nativeFailure: Throwable? = null, val ownerFailure: Throwable? = null,
+        val native: (() -> Unit)? = null) : XposedInterface.Chain {
         var calls = 0; var ownerReads = 0; var argReads = 0
         override fun getExecutable(): Executable = error("No reflective chain access")
         override fun getThisObject(): Any { ownerReads++; ownerFailure?.let { throw it }; return owner }
         override fun getArgs(): List<Any?> = error("No argument copies")
         override fun getArg(index: Int): Any? { argReads++; return if (owner is BatteryOwner) Message.obtain().apply { what = 1 } else state }
-        override fun proceed(): Any? { calls++; nativeFailure?.let { throw it }; return result }
+        override fun proceed(): Any? { calls++; nativeFailure?.let { throw it }; native?.invoke(); return result }
         override fun proceed(args: Array<Any?>): Any? = error("No rewriting")
         override fun proceedWith(receiver: Any): Any? = error("No receiver rewriting")
         override fun proceedWith(receiver: Any, args: Array<Any>): Any? = error("No receiver rewriting")

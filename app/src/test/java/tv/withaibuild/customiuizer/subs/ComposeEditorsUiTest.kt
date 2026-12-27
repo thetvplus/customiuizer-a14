@@ -2,6 +2,8 @@ package tv.withaibuild.customiuizer.subs
 
 import android.app.Activity
 import android.app.Application
+import android.app.TimePickerDialog
+import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -15,6 +17,7 @@ import org.robolectric.*
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowDialog
 import tv.withaibuild.customiuizer.*
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.utils.AppHelper
@@ -56,6 +59,63 @@ class ComposeEditorsUiTest {
         compose.onNodeWithText(activity.getString(R.string.launcher_gestures_action)).performClick()
         compose.onAllNodesWithText(labels[values.indexOf(id)]).onLast().performScrollTo().performClick(); settle()
     }
+    @Test fun callBrightnessRangeUsesMidnightAndDiscardsCancelledTime() {
+        val prefix = "pref_key_various_calluibright_night"
+        prefs.edit().putBoolean("pref_key_various_calluibright", true).putBoolean(prefix, true).commit()
+        page().openSubFragment(Various_CallUIBright(), null, AppHelper.SettingsType.Preference,
+            AppHelper.ActionBarType.HomeUp, R.string.various_calluibright_title, R.id.prefs_various_calluibright)
+        settle()
+        fun openStart(): TimePickerDialog {
+            compose.onNodeWithText(activity.getString(R.string.various_calluibright_night_start_title))
+                .performScrollTo().performClick()
+            settle()
+            return (ShadowDialog.getLatestDialog() as TimePickerDialog).also { assertTrue(it.isShowing) }
+        }
+        val first = openStart()
+        assertEquals(0, Shadows.shadowOf(first).hourOfDay)
+        first.updateTime(22, 15)
+        first.cancel()
+        settle()
+        assertFalse(prefs.contains(prefix + "_start_hour"))
+        val second = openStart()
+        assertNotSame(first, second)
+        assertEquals(0, Shadows.shadowOf(second).minute)
+        second.updateTime(21, 30)
+        second.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        settle()
+        assertEquals(21, prefs.getInt(prefix + "_start_hour", -1))
+        assertEquals(30, prefs.getInt(prefix + "_start_minute", -1))
+        assertFalse(prefs.contains(prefix + "_end_hour"))
+        val reopened = openStart()
+        assertEquals(21, Shadows.shadowOf(reopened).hourOfDay)
+        assertEquals(30, Shadows.shadowOf(reopened).minute)
+        host.recreate(); activity = host.get(); settle()
+        assertFalse(reopened.isShowing)
+    }
+
+    @Test fun vibrationRangeKeepsItsOwnEndTimeWhenStartIsUnset() {
+        val key = "pref_key_system_vibration_amp_period_end"
+        prefs.edit().putBoolean("pref_key_system_vibration_amp", true)
+            .putInt(key + "_hour", 6).putInt(key + "_minute", 45).commit()
+        page().openSubFragment(System_VibrationAmp(), null, AppHelper.SettingsType.Preference,
+            AppHelper.ActionBarType.HomeUp, R.string.system_vibration_amp_title, R.id.prefs_system_vibration_amp)
+        settle()
+        compose.onNodeWithText(activity.getString(R.string.various_calluibright_night_end_title))
+            .performScrollTo().performClick()
+        settle()
+        val picker = ShadowDialog.getLatestDialog() as TimePickerDialog
+        assertTrue(picker.isShowing)
+        assertEquals(6, Shadows.shadowOf(picker).hourOfDay)
+        assertEquals(45, Shadows.shadowOf(picker).minute)
+        picker.updateTime(7, 15)
+        picker.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        settle()
+        assertEquals(7, prefs.getInt(key + "_hour", -1))
+        assertEquals(15, prefs.getInt(key + "_minute", -1))
+        assertFalse(prefs.contains("pref_key_system_vibration_amp_period_start_hour"))
+        assertFalse(prefs.contains("pref_key_various_calluibright_night_end_hour"))
+    }
+
     @Test fun actionAndTargetSurviveRecreationWithoutWritingUntilDone() {
         val key = "pref_key_editor_test"
         open(MultiAction(), key, R.id.prefs_multiaction); chooseAction(8)

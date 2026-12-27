@@ -90,7 +90,10 @@ class PhonePolicyBoundaryTest {
         }
     }
     @Test fun existingNonUiAnswerNeverQueriesForeground() {
-        val chain = Chain(showUi = false); Various.answerCallInHeadUpHook { error("unnecessary query") }.intercept(chain)
+        var queries = 0
+        val chain = Chain(showUi = false)
+        Various.answerCallInHeadUpHook { queries++; "example.app" }.intercept(chain)
+        assertEquals(0, queries)
         assertEquals(1, chain.calls); assertEquals(chain.args, chain.received)
     }
     @Test fun foregroundAppOnlyChangesShowUiAndKeepsOtherArguments() {
@@ -108,7 +111,10 @@ class PhonePolicyBoundaryTest {
         val old = Various.variousConfig; val activity = Robolectric.buildActivity(Activity::class.java).setup()
         try {
             Various.variousConfig = old.copy(callUiBrightType = 3, callUiBrightNight = false, callUiBrightVal = 45)
-            val chain = Chain(owner = activity.get()); Various.inCallBrightnessHook(javaClass.classLoader!!) { error("unnecessary clock") }.intercept(chain)
+            var reads = 0
+            val chain = Chain(owner = activity.get())
+            Various.inCallBrightnessHook(javaClass.classLoader!!) { reads++; Calendar.getInstance() }.intercept(chain)
+            assertEquals(0, reads)
             assertEquals(.45f, activity.get().window.attributes.screenBrightness, .001f); assertEquals(1, chain.calls)
         } finally { Various.variousConfig = old; activity.pause().stop().destroy() }
     }
