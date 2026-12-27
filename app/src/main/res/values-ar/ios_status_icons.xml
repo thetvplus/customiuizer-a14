@@ -1,0 +1,9 @@
+<resources>
+    <string name="system_statusbar_battery_presentation_title">الأسلوب</string>
+    <string name="statusbar_ios_battery_color_normal">عادي</string>
+    <string name="statusbar_ios_battery_color_full">كامل</string>
+    <string name="statusbar_ios_battery_color_low">بطارية منخفضة</string>
+    <string name="statusbar_ios_battery_color_saver">توفير الطاقة الكهربائية</string>
+    <string name="statusbar_ios_battery_color_charging">الشحن</string>
+    <string name="statusbar_ios_battery_color_quick">الشحن السريع</string>
+</resources>

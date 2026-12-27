@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<item name="additem" type="id"/>
+	<item name="deleteitem" type="id"/>
+	<item name="update_alert" type="id"/>
+	<item name="search_highlight_animator" type="id"/>
+	<item name="search_highlight_background" type="id"/>
+    <item name="preference_compose" type="id"/>
+    <item type="id" name="fragment_selectcolor" />
+    <item type="id" name="prefs_app_selector" />
+    <item type="id" name="prefs_bt_networks" />
+    <item type="id" name="prefs_multiaction" />
+    <item type="id" name="prefs_sortable_list" />
+    <item type="id" name="prefs_wifi_networks" />
+    <item type="id" name="about" />
+    <item type="id" name="backuprestore" />
+    <item type="id" name="edit_confirm" />
+    <item type="id" name="fragment_container" />
+    <item type="id" name="mainActionBar" />
+    <item type="id" name="prefs_controls" />
+    <item type="id" name="prefs_controls_cat" />
+    <item type="id" name="prefs_controls_fingerprint" />
+    <item type="id" name="prefs_controls_fsg" />
+    <item type="id" name="prefs_controls_navbar" />
+    <item type="id" name="prefs_controls_power" />
+    <item type="id" name="prefs_controls_volume" />
+    <item type="id" name="prefs_launcher" />
+    <item type="id" name="prefs_launcher_bugfixes" />
+    <item type="id" name="prefs_launcher_cat" />
+    <item type="id" name="prefs_launcher_dock" />
+    <item type="id" name="prefs_launcher_folders" />
+    <item type="id" name="prefs_launcher_gestures" />
+    <item type="id" name="prefs_launcher_other" />
+    <item type="id" name="prefs_launcher_privacyapps" />
+    <item type="id" name="prefs_launcher_titles" />
+    <item type="id" name="prefs_main" />
+    <item type="id" name="prefs_system" />
+    <item type="id" name="prefs_system_alarmonlock" />
+    <item type="id" name="prefs_system_albumartonlock" />
+    <item type="id" name="prefs_system_appbehavior" />
+    <item type="id" name="prefs_system_applock" />
+    <item type="id" name="prefs_system_audio" />
+    <item type="id" name="prefs_system_autobrightness" />
+    <item type="id" name="prefs_system_automation" />
+    <item type="id" name="prefs_system_batteryindicator" />
+    <item type="id" name="prefs_system_betterpopups" />
+    <item type="id" name="prefs_system_cat" />
+    <item type="id" name="prefs_system_charginginfo" />
+    <item type="id" name="prefs_system_controlcenter_clock" />
+    <item type="id" name="prefs_system_controlcenter_themestyle" />
+    <item type="id" name="prefs_system_detailednetspeed" />
+    <item type="id" name="prefs_system_drawer" />
+    <item type="id" name="prefs_system_floatingwindows" />
+    <item type="id" name="prefs_system_hideicons" />
+    <item type="id" name="prefs_system_island" />
+    <item type="id" name="prefs_system_island_actions" />
+    <item type="id" name="prefs_system_island_effects" />
+    <item type="id" name="prefs_system_island_feedback" />
+    <item type="id" name="prefs_system_island_layout" />
+    <item type="id" name="prefs_system_island_music" />
+    <item type="id" name="prefs_system_island_notifications" />
+    <item type="id" name="prefs_system_lockscreen" />
+    <item type="id" name="prefs_system_lockscreenshortcuts" />
+    <item type="id" name="prefs_system_noscreenlock" />
+    <item type="id" name="prefs_system_notifications" />
+    <item type="id" name="prefs_system_other" />
+    <item type="id" name="prefs_system_qs" />
+    <item type="id" name="prefs_system_recents" />
+    <item type="id" name="prefs_system_screen" />
+    <item type="id" name="prefs_system_screenshot" />
+    <item type="id" name="prefs_system_secureqs" />
+    <item type="id" name="prefs_system_statusbar" />
+    <item type="id" name="prefs_system_statusbar_batterystyle" />
+    <item type="id" name="prefs_system_statusbar_batterytempandcurrent" />
+    <item type="id" name="prefs_system_statusbar_clock" />
+    <item type="id" name="prefs_system_statusbar_duo" />
+    <item type="id" name="prefs_system_statusbar_mobilesignal" />
+    <item type="id" name="prefs_system_statusbar_righticons" />
+    <item type="id" name="prefs_system_statusbar_showdevicetemperature" />
+    <item type="id" name="prefs_system_statusbarcontrols" />
+    <item type="id" name="prefs_system_toasts" />
+    <item type="id" name="prefs_system_vibration" />
+    <item type="id" name="prefs_system_vibration_amp" />
+    <item type="id" name="prefs_system_visualizer" />
+    <item type="id" name="prefs_system_vpnauto" />
+    <item type="id" name="prefs_system_locationauto" />
+    <item type="id" name="prefs_system_wifiauto" />
+    <item type="id" name="prefs_various" />
+    <item type="id" name="prefs_various_calls" />
+    <item type="id" name="prefs_various_calluibright" />
+    <item type="id" name="prefs_various_cat" />
+    <item type="id" name="prefs_various_exclusive" />
+    <item type="id" name="prefs_various_gboard" />
+    <item type="id" name="prefs_various_general" />
+    <item type="id" name="prefs_various_hiddenfeatures" />
+    <item type="id" name="prefs_various_package_installer" />
+    <item type="id" name="prefs_various_security_center" />
+    <item type="id" name="prefs_various_settings" />
+    <item type="id" name="resetsettings" />
+    <item type="id" name="restart_menu" />
+    <item type="id" name="restartlauncher" />
+    <item type="id" name="restartsecuritycenter" />
+    <item type="id" name="restartsystemui" />
+    <item type="id" name="search_btn" />
+    <item type="id" name="softreboot" />
+    <item type="id" name="prefs_system_island_live" />
+</resources>

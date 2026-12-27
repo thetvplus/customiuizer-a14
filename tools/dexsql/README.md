@@ -1,0 +1,70 @@
+# DexSQL 开发查询入口
+
+用于开发期 APK / DEX 取证，不参与 Gradle、APK runtime 或默认 CI。
+安装、MCP 操作、证据边界及实测结果见 [DexSQL 指引](../../docs/rom-intelligence/DEXSQL.md)。
+已提取的 ROM 先用[离线知识库](../../docs/rom-intelligence/DEXSQL.md#离线-rom-知识库)定位组件、复用缓存；本目录继续维护复杂查询，避免在统一入口重写匹配条件。
+
+每个 `.sql` 文件包含一条或多条只读语句。多条语句按语句边界分别传给 CLI 的多个 `--sql` 参数或 MCP 的 `query.sql` 数组。DEX 描述符内部也含分号。
+
+| 文件 | 输入 | 用途 |
+| --- | --- | --- |
+| `definition_sources.sql` | 宿主、插件 / split、必要 boot framework | 统一记录 DEX 定义来源；跨目标比较使用完整描述符和样本哈希，不比较局部索引。 |
+| `share_menu_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / SecurityCoreAdd.apk | 分享和打开方式的查询重载、分身启动目标与选择框。结合 Manifest、对话框类型和资源表核对进程、控件及用户映射。 |
+| `display_power_contract.sql` | services.jar / framework.jar / MiuiSystemUI.apk | 屏幕旋转、动画、自动亮度、变暗时长、充电与状态栏读数。解码确认方向参数与系统默认值的读取、亮度限制顺序、熄屏复位消息、唤醒原因、动画清理入口及电池温度和电压的广播条件。 |
+| `key_power_contract.sql` | services.jar / miui-services.jar / framework.jar / MiuiSystemUI.apk | 电源键、音量键与手电筒。核对双击来源、相机键共用调用、显式开关灯和抬起唤醒的参数传递。 |
+| `app_clear_data_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 应用详情和存储占用的管理空间分支。核对应用信息刷新、菜单和选择回调、系统应用与设备管理检查及原生确认框。 |
+| `app_restriction_contract.sql` | SecurityCenter / PowerKeeper | 核对「全限制」的页面初始化、应用信息副本、防火墙服务进程和 Wi-Fi 规则加载顺序，以及省电策略分组与图标查询。核对电池优化白名单的 UID 批处理、休眠进出与恢复。 |
+| `audio_visualizer_contract.sql` | MiuiSystemUI.apk | 核对音频可视化的亮灭屏、Doze、锁屏、面板和媒体回调，以及 SystemUI 重建时的初始状态。 |
+| `wallpaper_dark_mode_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / Settings.apk | 壁纸插值和强制深色列表。核对设置进程身份、客户端时间戳、用户参数、应用实际开关值与服务端缓存。 |
+| `drawer_blur_contract.sql` | MiuiSystemUI.apk / MIUISystemUIPlugin.apk | 通知栏和控制中心背景模糊。核对互切、复位和通知弹窗各自传给 `applyBlur` 的对象与窗口，以及插件 `asView` 的返回值。 |
+| `window_blur_contract.sql` | services.jar / miui-services.jar | 系统窗口级模糊。核对控制器创建和偏好补读顺序、开发者选项写入、各 ROM 的限制条件及锁内通知。 |
+| `wallpaper_dimming_contract.sql` | WallpaperT.apk | 静态壁纸压暗。核对桌面和锁屏传给 `updateMaskLayerStatus` 的参数顺序、渲染器重绘与销毁入口，以及着色器的 `uDarkMode` 和 `uDarken`。 |
+| `wallpaper_zoom_contract.sql` | MiuiHome / MiLauncherGlobal / framework.jar / WallpaperT.apk | 壁纸缩放。核对桌面反射入口、窗口令牌和缩放量、POCO 动画、系统能力标记与壁纸进程的解锁判断。 |
+| `app_behavior_contract.sql` | services.jar / miui-services.jar / framework.jar | 按应用旋转、窗口亮度和媒体音量记忆。解码主屏配置重算、手动亮度记录的创建与清理及音频焦点交接，核对关闭后的系统处理和输出切换。 |
+| `automation_contract.sql` | services / miui-services / framework / MITSMClient / NQNfcNci / SettingsProvider / framework-connectivity | 外链核对启动参数、来源令牌和默认浏览器，刷卡核对小米快捷入口、页面状态与 NFC 开关。VPN、定位和 Wi-Fi 核对前台切换、最近任务移除、设置行 ID 和网络回调顺序。对照 IKEv2 失败与正常退出时的会话清理。联网框架以设备实际加载的 APEX 为准。 |
+| `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 「我的设备」触发更新的条件、版本提示与安装就绪状态、启动时的任务调度与服务校验、组件默认值恢复、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对服务声明与默认状态。 |
+| `apk_hook_api_definitions.sql` | 最终 R8 模块 APK | 应为零行：检查 compileOnly Hook API 未被打包，Service SDK 不在禁止范围。 |
+| `apk_settings_api_refs.sql` | 最终 R8 模块 APK | 检查 Manifest 入口的直接 Hook API 指令引用；结合 mapping、类加载回归及设备启动复核间接路径。 |
+| `screenshot_candidates.sql` | MIUIScreenshot APK | 当前 DexKit 子串、排除包和第 5 个参数约束；生产入口要求唯一候选。 |
+| `screenshot_callers.sql` | MIUIScreenshot APK | 字符串目标的直接调用者；仍需用 candidates 查询筛选、用 decode 复核。 |
+| `guardprovider_candidates.sql` | GuardProvider APK | 同一 DEX、同一方法同时使用两个子串；零结果只约束输入样本。 |
+| `background_services_contract.sql` | SecurityCenter / PowerKeeper / GuardProvider / MiuiDaemon / AnalyticsCore | 任务入口与 Job / Alarm / WakeLock 调用；需完整读取 Manifest、decode 分支 / 周期 / 用户开关，调用存在不证明执行或耗电。 |
+| `notification_m03_contract.sql` | CN/TW SystemUI、Settings、framework / services 及 miui-framework / miui-services | 通知启动事务、Heads-up、频道 / NMS 与 Count/Fold 的定义、调用和 owner 字段；须完整 decode，交接目标和实机矩阵见 [M03 精校](../../docs/rom-intelligence/M03_NOTIFICATION_CONTRACT.md)。 |
+| `island_input_audio_contract.sql` | SystemUI 与 boot framework.jar | 动态岛内部 Insets 监听、Token UID 与音轨会话接口声明；授予权限、AppOps、路由与隐藏 API 实际可用性仍须实机。 |
+| `ios_volume_style_contract.sql` | A14 SystemUI + plugin | iOS 音量方法 / 字段、原生按键回调与展开委托调用；双参数包装不重复挂钩。 |
+| `duo_statusbar_contract.sql` | A14 SystemUI | Duo 网络、订阅、电池与可选蓝牙合同；完整描述符及字段定义。 |
+| `volume_contract.sql` | SystemUI 宿主 + plugin APK | 查询按钮、计时器、超时 / 无障碍、窗口模糊及百分比 owner 声明；宿主亮度与插件音量分别确认来源。宽度资源 ID、默认材质和关闭时序须结合 Smali。 |
+| `control_center_collapse_contract.sql` | A14 SystemUI | 自动收起的原生 click 与异步状态提示出口；结合 Smali 区分业务刷新和晚到的 Header 提示。 |
+| `custom_tiles_contract.sql` | SystemUI / miui-framework.jar / TeleService.apk 或 MtkTeleService.apk | 自定义磁贴的工厂重载、NFC 代理方法、状态字段、监听释放与 5G 入口。另核对电话服务清单的导出状态。 |
+| `control_center_resource_contract.sql` | A14 控制中心 plugin | 页眉、步数和磁贴的实现声明、资源字段与继承；使用 AAPT2 核对同一插件的资源表。 |
+| `launcher_dock_contract.sql` | Launcher、必要时加入 SystemUI / framework | Dock 显示、编辑 / 拖拽、几何与材质；原图标 / FloatingIconView2 的隐藏、取消 / merge / 换目标清理、实例字段读写与坐标消费者，以及原生焦点通知 IPC。结合完整 decode 确认 owner，不由异步 lambda 或 skip 标志名称推断竞态，不推进动画或强制显示图标。 |
+| `launcher_compatibility_contract.sql` | MiuiHome / POCO | 兼容与修复。核对应用详情参数与返回值、弹簧刚度、统计任务入口和 OneTrack 常量的初始化及读取点。 |
+| `launcher_unlock_contract.sql` | Launcher | HotSeats 解锁参与者、V12 原生准备 / 弹簧 / 重置与属性更新；背景交由同一原生控制器，不能把编辑 AnimationSet 当作解锁链。 |
+| `launcher_recents_deck_contract.sql` | A14 Launcher | Deck 类继承、完整方法 / 字段描述符、内容 alpha 与触摸 / 回弹直接调用者及字段读写；用关键 Smali 确认调用顺序，按样本哈希比较，不跨 Dataset 连接局部索引。 |
+| `navigation_gestures_contract.sql` | Launcher | 返回区域初始化 / setSize、侧滑停顿、快速切换和输入声明；核对无参初始化、字段重置及配置变化调用者。 |
+| `home_indicator_contract.sql` | A14 SystemUI、MiuiHome / POCO | 普通 NavigationHandle、Quick Switch 独立窗口及横屏最近任务 FakeNavigationBarView 的绘制与可见性入口；结合 Smali 和实机明确每个 owner。 |
+| `statusbar_layout_refresh.sql` | SystemUI | Insets / 开孔、布局重建、网络订阅与电池回调声明，以及双卡图标状态与原生绘制调用。 |
+| `statusbar_gestures_contract.sql` | SystemUI + 控制中心 plugin | 状态栏拦截 / 触摸分发、插件 owner 的 attach / destroy 与 external 标志调用；独立于 Launcher 导航链。 |
+| `toast_presentation_contract.sql` | SystemUI 与 boot framework.jar | 普通 Toast 的窗口插入 / 回收、旋转重排、安全区与原生 StrongToast 文本模型；decode 核对 text_bitmap 分支、展示门禁、队列和 finishToken，不能只凭方法存在判定兼容。 |
+| `island_activity_contract.sql` | 双区域 SystemUI 与 boot framework.jar | 原生主播放器、媒体 / 状态栏 / Keyguard 回调及通知接管字段；decode 复核独立锁屏门禁、bind 提交、Heads-up 内容释放与列表可见性的边界。 |
+| `island_launcher_return.sql` | 实际 HyperOS 1 Launcher APK | 音乐窗口回桌面的 WindowElement / RectFParams、任务身份及原生图标复位链；仅限选中且正在播放的任务，不改最近任务、分屏或通用弹簧。 |
+| `island_music_gestures.sql` | 双区域 SystemUI、plugin 与 boot framework.jar | 已实现音乐手势的 TransportControls / 音量能力、既有音量面板声明和选中会话回调；2026-10-23 静态取证及哈希见[音乐手势](../../docs/features/island/MUSIC_GESTURES.md#cn--tw-静态取证2026-10-23)，不据静态结果宣称设备通过。 |
+| `statusbar_height_contract.sql` | 双区域 services.jar 与 framework.jar | InsetsSource、WindowState、DecorInsets 缓存及应用 Insets 消费链；区分挖孔安全区、旧 API 与应用缓存，不据此扩大全局 Hook。 |
+| `audio_focus_contract.sql` | 两份适用 ROM 的 services.jar | 声音页焦点 / 首次音量按键的精确声明、状态字段和定义来源；结合 decode 核对语义。 |
+| `audio_focus_calls.sql` | 与上述相同的 Dataset | 焦点失去 / 恢复 / 释放与原生栈操作的直接调用；核对放弃焦点和 Binder 死亡路径。 |
+| `safe_volume_contract.sql` | 两份适用 ROM 的 SystemUI 宿主 + framework.jar + services.jar | 高音量警告工作线程、owner / 原生门禁、确认接口及服务端重新限幅声明；decode 核对消息 14 与独立 CSD 消息 17，不混入音量插件加载器。 |
+| `safe_volume_calls.sql` | 与上述相同的 Dataset | 原生确认、重新限幅、警告分发与待处理音量命令回放的直接调用；消息合并、权限、失败回退和按键是否消耗仍须结合 Smali 与实机。 |
+| `audio_haptics_contract.sql` | 两份适用 ROM 的 services.jar + framework.jar | 按应用振动的 uid / deviceId / opPkg 签名、原生缩放调用及 Effect / Segment 实现；核对时长、重复与预制效果，不因旧目标缺失直接退役。 |
+| `bootstrap_contract.sql` | SystemUI 宿主及插件 APK | 查询既有初始化 / 插件创建的声明与来源；boot framework 缺失仍是 UNKNOWN。 |
+| `api102_bridge_calls.sql` | 最终 R8 模块 APK | 统一统计 setId / getId / replaceHook 的 invoke；结合 mapping 核对原生安装策略及禁止替换，替代旧 setId 单项查询。 |
+| `api102_hook_ids.sql` | 最终 R8 模块 APK | 找到三个固定 ID 的指令使用位置；需结合 mapping 和设备回读。 |
+
+修改生产匹配条件或 API 102 入口时同步审查对应查询。查询结果是 ARTIFACT 证据，
+不能直接生成生产 Hook、推断实际 ClassLoader 或标记设备功能验收。
+SQL 保留 `file_id` 连接键与确定排序；不要将字符串子串搜索改成精确相等。
+R8 类合并 / 内联时同时查成员映射；输出类名不能单独证明原安装器归属。
+
+ROM 定位依次运行来源查询、对应功能查询及直接调用者查询，再 decode 唯一候选；
+目标差异交给已有 ROM contracts / `rom_target_diff.py`，不另建匹配引擎。
+构建产物复核运行来源、两个 `apk_*` 边界查询及 `api102_*` 查询，保存同产物 mapping 的哈希。
+这些查询共用官方 CLI 的一次多 SQL 调用或 MCP 数据集，只在相关开发 / 适配任务运行。
