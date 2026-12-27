@@ -918,7 +918,7 @@
       "target": "SYSTEM_UI",
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
-      "installHook": "SystemUINotificationHooks.HideNoficationAccessIconHook(lpparam)",
+      "installHook": "SystemUINotificationHooks.HideNotificationAccessIconHook(lpparam)",
       "enableCondition": "prefs.getBoolean(\"system_drawer_removeshortcut\")",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
@@ -3271,7 +3271,7 @@
       "target": "SYSTEM_SERVER",
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
-      "installHook": "{ lpparam.classLoader.let(IslandApplicationOverlayHooks::install) }",
+      "installHook": "IslandApplicationOverlayHooks.install(lpparam.classLoader)",
       "enableCondition": "{ prefs -> IslandApplicationOverlayFeature.evaluateEnabled(prefs) }",
       "allowedProcess": "system_server",
       "deniedProcess": ""
