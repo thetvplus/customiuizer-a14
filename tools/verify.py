@@ -160,6 +160,13 @@ def run(cmd: list[str]) -> int:
     if result.returncode != 0:
         print(output)
         return result.returncode
+    # Lint can skip every compiled class and still return success. Check the
+    # original output before the middle of a successful build is abbreviated.
+    if any(arg.rsplit(":", 1)[-1].startswith("lint") for arg in cmd):
+        skipped = re.search(r"broken class file\? \((Unsupported class file major version \d+)\)", output)
+        if skipped:
+            print(f"verify: incomplete Android lint analysis ({skipped[1]}). Check androidLintTool ASM.", file=sys.stderr)
+            return 1
     print(_summarize(output, fold_diagnostics=os.environ.get("GITHUB_ACTIONS") == "true"))
     print(f"verify: {' '.join(cmd)} ok")
     return 0

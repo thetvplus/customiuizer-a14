@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SharedMemory
 import android.os.UserHandle
+import android.view.SurfaceControl
 import android.view.View
 import android.widget.FrameLayout
 import java.io.File
@@ -279,14 +280,14 @@ class IslandReturnFusionTest {
     }
 
     private fun withSession(mesh: Boolean, block: (Any) -> Unit) {
-        val ctor = LauncherWindowAbsorption::class.java.declaredConstructors.single { it.parameterCount == 2 }
-            .apply { isAccessible = true }
-        // Only inspect a session's allocations; none of the ROM access methods are invoked.
-        val unsafe = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe")
-            .apply { isAccessible = true }.get(null)
-        val inertAccess = unsafe.javaClass.getMethod("allocateInstance", Class::class.java)
-            .invoke(unsafe, LauncherWindowAbsorption.Access::class.java)
-        val owner = ctor.newInstance(inertAccess, Handler(Looper.getMainLooper())) as LauncherWindowAbsorption
+        // Inspect session allocations without a launcher, capture or native surface.
+        val owner = LauncherWindowAbsorption(object : LauncherWindowAbsorption.NativeAccess {
+            override fun current(element: Any, copy: Any) = error("Unexpected window lookup")
+            override fun translucent(copy: Any) = error("Unexpected window lookup")
+            override fun surface(element: Any, copy: Any) = error("Unexpected surface lookup")
+            override fun root() = error("Unexpected launcher lookup")
+            override fun capture(surface: SurfaceControl, width: Int, height: Int) = error("Unexpected capture")
+        }, Handler(Looper.getMainLooper()))
         val type = LauncherWindowAbsorption::class.java.declaredClasses.single { it.simpleName == "Session" }
         val sessionCtor = type.declaredConstructors.single().apply { isAccessible = true }
         val root = View(RuntimeEnvironment.getApplication())

@@ -2,6 +2,13 @@ package tv.withaibuild.customiuizer.mods.recents
 
 import android.graphics.RectF
 import android.view.View
+import com.miui.home.recents.anim.RectFParams as Params
+import com.miui.home.recents.anim.WindowAnimParamsProvider as Provider
+import com.miui.home.recents.anim.WindowElement as Element
+import com.miui.home.recents.util.ClipAnimationHelper
+import com.miui.home.recents.util.RectFSpringAnim
+import com.miui.home.recents.util.RectFSpringAnim.AnimType as Type
+import com.miui.home.recents.util.RemoteAnimationTargetSet
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,33 +18,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[34],application=android.app.Application::class)
 class DeckWindowApiTest {
-    enum class Type { OPEN_FROM_RECENTS,CLOSE_TO_RECENTS,CLOSE_TO_DRAG,CLOSE_TO_HOME }
-    class Params(val targetApps: Any?,val startRect: RectF,val targetRect: RectF,
-        val startRadius: Float,val endRadius: Float,val startAlpha: Float,val endAlpha: Float,
-        val animType: Type,val ignoreIcon: Boolean,val showTask: Boolean,val isQuickSwitchMode: Boolean,
-        val targetView: View?,val animListener: Any?,val clipAnimationHelper: Any?,val clearLastListener: Boolean,
-        val currentDisplayRotation: Int,val homeRotation: Int,val needFinishOnAnimEnd: Boolean,
-        val currentTaskIndex: Int,val isSplitModeBack: Boolean,val isUseTranslucentAnim: Boolean)
-    class Element {
-        @JvmField var currentRectFParams: Params?=null
-        @JvmField val mAnim=Spring()
-        fun animTo(value: Any) { currentRectFParams=value as Params }
-        fun updateElementValue(a: Float,b: RectF,c: Float,d: Float,e: Boolean,f: android.graphics.Rect,g: RectF) {}
-    }
-    class Spring {
-        val start=RectF(1f,2f,3f,4f)
-        fun getStartRect()=start
-    }
-    class Provider { fun getClosingWindowToRecentAnimParams(a: Any,b: Any,c: Any): Any=a }
     class StaticElement { companion object { @JvmStatic fun animTo(value: Any) {} } }
     companion object {
-        internal fun windowApi()=DeckWindowApi(Element::class.java,Params::class.java,Provider::class.java,
-            Any::class.java,Any::class.java,Any::class.java)
         internal fun params(type: Type,rotation: Int=0,split: Boolean=false,homeRotation: Int=0,view: View?=null)=
-            Params(Any(),RectF(1f,2f,3f,4f),RectF(10f,20f,30f,40f),12f,18f,.2f,.9f,type,true,false,false,view,
-                Any(),Any(),false,rotation,homeRotation,true,7,split,true)
+            Params(RemoteAnimationTargetSet(),RectF(1f,2f,3f,4f),RectF(10f,20f,30f,40f),12f,18f,.2f,.9f,type,true,false,false,view,
+                RectFSpringAnim.RectFSpringAnimListener(),ClipAnimationHelper(),false,rotation,homeRotation,true,7,split,true)
     }
-    private val api=windowApi()
+    private val api=DeckWindowApi(javaClass.classLoader!!)
     @Test fun newWindowCopiesOnlyTheCorrespondingCardRadiusAndPreservesItsNativeOwners() {
         for(type in arrayOf(Type.OPEN_FROM_RECENTS,Type.CLOSE_TO_RECENTS)) {
             val original=params(type,rotation=1,homeRotation=3); val opening=api.scene(original)!!

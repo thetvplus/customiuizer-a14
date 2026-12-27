@@ -1,81 +1,35 @@
 package tv.withaibuild.customiuizer.mods.recents
 
 import android.app.Activity
-import android.graphics.Rect
 import android.graphics.RectF
-import android.widget.FrameLayout
 import android.view.Surface
+import android.widget.FrameLayout
+import com.miui.home.recents.views.TaskViewTransform as Transform
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers.getField
 import org.robolectric.util.ReflectionHelpers.setField
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
-import java.util.IdentityHashMap
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[34],application=android.app.Application::class,qualifiers="port")
-class DeckOrientationTest {
-    class Container(context: android.content.Context): FrameLayout(context) {
-        @JvmField var mRecentsContainerRotation=1
-    }
-    // Only the selected native ABI is supplied. No launcher constructor, Hook
-    // installation or physical/visual orientation equivalence is simulated.
-    open class Algorithm {
-        @JvmField var visual=true
-        @JvmField var window=Rect(0,0,2400,1080)
-        @JvmField var insets=Rect(90,0,30,40)
-        @JvmField var base=RectF(0f,0f,1100f,600f)
-        @JvmField var padding=Rect()
-        @JvmField var count=4
-        @JvmField var gap=30f
-        @JvmField var minimum=-99f
-        @JvmField var header=52
-        var minimumCalls=0
-        fun isLandscapeVisually()=visual
-        fun calculateMinScrollP(): Float { minimumCalls++; return -7f }
-    }
-    class Transform {
-        @JvmField var rect=RectF()
-        @JvmField var scale=1f
-        @JvmField var visible=false
-        @JvmField var z=0f
-    }
-    private fun <T> unconstructed(type: Class<T>): T {
-        val field=Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible=true }
-        return requireNotNull(type.cast(field.type.getMethod("allocateInstance",Class::class.java).invoke(field.get(null),type)))
-    }
+class DeckOrientationTest : DeckOwnerTestBase() {
     @Test fun visualAxesDriveGeometryAndRotationRetiresAllOldEndpoints() {
         val host=Robolectric.buildActivity(Activity::class.java).setup().get()
         try {
-            val api=unconstructed(DeckNativeApi::class.java)
-            setField(api,"recentsRotation",Container::class.java.getField("mRecentsContainerRotation"))
-            val container=Container(host)
-            for((target,source) in mapOf("window" to "window","visualInsets" to "insets","base" to "base",
-                "padding" to "padding","count" to "count","gap" to "gap","headerHeight" to "header"))
-                setField(api,target,Algorithm::class.java.getField(source))
-            setField(api,"visualLandscape",Algorithm::class.java.getMethod("isLandscapeVisually"))
-            setField(api,"minimum",Algorithm::class.java.getField("minimum"))
-            setField(api,"minimumScroll",Algorithm::class.java.getMethod("calculateMinScrollP"))
-            for(name in listOf("rect","scale","visible","z")) setField(api,name,Transform::class.java.getField(name))
-            val owner=unconstructed(DeckOwner::class.java)
-            setField(owner,"gestureBoundary",DeckGestureBoundary())
-            val stack=FrameLayout(host)
-            val frozen=HashMap<Int,Any>()
-            val pairs=IdentityHashMap<Any,Any>().apply { put(Any(),Any()) }
-            for((name,value) in mapOf("api" to api,"stack" to stack,"container" to container,"headerConfig" to DeckHeaderConfig(0,0),
-                "frozen" to frozen,"pairs" to pairs,"cards" to LinkedHashMap<Any,Any>(),
-                "drawCards" to ArrayList<Any>(),"linkedSprings" to ArrayList<Any>(),
-                "router" to DeckTouchRouter { false },"ticketTimeout" to Runnable {})) setField(owner,name,value)
-            setField(owner,"rotation",1)
-            setField(owner,"baseAllowed",true);setField(owner,"tasksAllowed",true);setField(owner,"transition",1L)
-            val algorithm=Algorithm()
-            val scope=owner.Scope(algorithm)
-            setField(owner,"current",scope)
-            setField(owner,"geometryReady",true)
+            val f=fixture(DeckLauncherProfile.WINDOW_ELEMENT,context=host)
+            val owner=f.owner
+            val stack=f.stack
+            val container=f.container
+            val algorithm=f.algorithm
+            val scope=owner.current
+            val frozen=getField<Map<Int,*>>(owner,"frozen")
+            val pairs=getField<MutableMap<Any,Any>>(owner,"pairs").apply { put(Any(),Any()) }
             val transform=Transform()
             assertTrue("Portrait host, landscape visual window",scope.write(0,0f,transform))
             val motion=DeckMotion.modern(DeckModernSpringParametersTest.Native::class.java)
@@ -127,9 +81,9 @@ class DeckOrientationTest {
             assertFalse("Mixed visual flag/window must fall back",scope.write(0,0f,transform))
             assertFalse("All Deck input and scroll hooks must return to native",owner.allowed)
             assertNull(owner.snap(0f))
-            assertEquals("Native scrolling bounds are returned with input",-7f,algorithm.minimum,0f)
+            assertEquals("Native scrolling bounds are returned with input",-7f,algorithm.mMinScrollP,0f)
             assertTrue(transform.rect.width()>0f)
-            algorithm.window.set(0,0,1080,2400)
+            algorithm.mWindowRect.set(0,0,1080,2400)
             owner.refreshGeometry()
             assertTrue("A native layout update can restore the shared contract",owner.allowed)
             assertTrue(scope.write(0,0f,transform))
@@ -159,8 +113,8 @@ class DeckOrientationTest {
                 assertEquals(0L,owner.transition)
                 assertFalse(receipt.matches(owner))
                 assertFalse(previous.copyTo(Transform()))
-                if(algorithm.visual) algorithm.window.set(0,0,2400,1080)
-                else algorithm.window.set(0,0,1080,2400)
+                if(algorithm.visual) algorithm.mWindowRect.set(0,0,2400,1080)
+                else algorithm.mWindowRect.set(0,0,1080,2400)
                 owner.refreshGeometry()
                 assertEquals(generation+1,owner.geometryGeneration)
                 setField(owner,"transition",(turn+3).toLong())
@@ -176,13 +130,12 @@ class DeckOrientationTest {
             }
             // The two landscape directions share width/height and the visual
             // boolean, but an old window receipt still belongs to different axes.
-            setField(api,"recents",Algorithm::class.java)
             host.setContentView(stack)
             val display=shadowOf(stack.display)
             try {
                 display.setRotation(Surface.ROTATION_90)
                 container.mRecentsContainerRotation=1
-                algorithm.visual=true;algorithm.window.set(0,0,2400,1080)
+                algorithm.visual=true;algorithm.mWindowRect.set(0,0,2400,1080)
                 owner.refreshGeometry()
                 assertEquals(android.content.res.Configuration.ORIENTATION_PORTRAIT,stack.resources.configuration.orientation)
                 val ticket=owner.beginTransition(true)

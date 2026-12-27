@@ -1,35 +1,21 @@
 package tv.withaibuild.customiuizer.mods.recents
 
-import android.widget.FrameLayout
+import com.miui.home.recents.views.TaskStackViewsAlgorithmHorizontal
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.util.ReflectionHelpers.setField
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[34],application=android.app.Application::class)
-class DeckMotionTest {
-    class Algorithm(private val landscape: Boolean) {
-        fun isLandscapeVisually()=landscape
-    }
-    private fun <T> unconstructed(type: Class<T>): T {
-        val field=Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible=true }
-        return requireNotNull(type.cast(field.type.getMethod("allocateInstance",Class::class.java).invoke(field.get(null),type)))
-    }
+class DeckMotionTest : DeckOwnerTestBase() {
     private fun owner(landscape: Boolean=false): DeckOwner {
-        val api=unconstructed(DeckNativeApi::class.java)
-        setField(api,"visualLandscape",Algorithm::class.java.getMethod("isLandscapeVisually"))
-        val owner=unconstructed(DeckOwner::class.java)
-        setField(owner,"gestureBoundary",DeckGestureBoundary())
-        setField(owner,"api",api)
-        setField(owner,"stack",FrameLayout(RuntimeEnvironment.getApplication()))
-        setField(owner,"current",owner.Scope(Algorithm(landscape)))
-        setField(owner,"baseAllowed",true);setField(owner,"tasksAllowed",true)
-        setField(owner,"geometryReady",true);setField(owner,"transition",1L)
-        return owner
+        val algorithm=TaskStackViewsAlgorithmHorizontal().apply {
+            visual=landscape
+            if(!landscape) mWindowRect.set(0,0,1080,2400)
+        }
+        return fixture(algorithm=algorithm).owner
     }
     private fun motion(legacy: Boolean)=if(legacy)
         DeckMotion.legacy(DeckSpringParametersTest.Native::class.java) { 1f }
@@ -69,7 +55,7 @@ class DeckMotionTest {
             try {
                 // The native closing provider begins a fresh transition inside
                 // performAppToRecents before it creates/configures the spring.
-                setField(owner,"transition",2L)
+                assertEquals(2L,owner.beginTransition(true))
                 assertEquals(DeckSpringScene.GESTURE,motion.closingScene(owner))
                 assertEquals(DeckSpringScene.TOGGLE,motion.closingScene(unrelated))
                 motion.enter(owner,motion.closingScene(owner))
@@ -112,7 +98,7 @@ class DeckMotionTest {
             val motion=motion(legacy);val owner=owner();val spring=spring(legacy)
             motion.mark(spring,owner,DeckSpringScene.OPEN)
             configure(motion,spring,DeckSpringScene.OPEN)
-            setField(owner,"transition",2L)
+            assertEquals(2L,owner.beginTransition(true))
             motion.mark(spring,owner,DeckSpringScene.GESTURE)
             assertEquals(200f,width(spring),0f)
             configure(motion,spring,DeckSpringScene.GESTURE)
@@ -130,7 +116,7 @@ class DeckMotionTest {
             val motion=motion(legacy);val owner=owner();val spring=spring(legacy)
             motion.mark(spring,owner,DeckSpringScene.OPEN)
             configure(motion,spring,DeckSpringScene.OPEN)
-            setField(owner,"transition",2L)
+            assertEquals(2L,owner.beginTransition(true))
             configure(motion,spring,DeckSpringScene.OPEN)
             assertEquals(200f,width(spring),0f)
             motion.mark(spring,owner,DeckSpringScene.GESTURE)

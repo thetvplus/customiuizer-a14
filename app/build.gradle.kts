@@ -234,6 +234,8 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.jvmArgs(
+                    // Catch tests that rely on rewriting immutable host or module state.
+                    "--illegal-final-field-mutation=deny",
                     // Robolectric's Conscrypt provider loads JNI under JDK 27.
                     "--enable-native-access=ALL-UNNAMED",
                     "--add-opens=java.base/java.lang=ALL-UNNAMED",
@@ -366,6 +368,11 @@ dependencies {
     constraints {
         // AGP's isolated lint tool does not inherit the root buildscript constraints.
         // Apply lint's constraints to its host configuration only.
+        listOf("asm", "asm-tree", "asm-commons", "asm-analysis", "asm-util").forEach { module ->
+            add("androidLintTool", "org.ow2.asm:$module:${libs.versions.lint.asm.get()}") {
+                because("Lint must read JVM 27 classes instead of silently skipping them with ASM 9.9")
+            }
+        }
         listOf(libs.host.guava, libs.commons.lang3, libs.host.bcprov, libs.host.bcpkix,
             libs.host.bcutil, libs.host.httpclient).forEach {
             add("androidLintTool", it) {

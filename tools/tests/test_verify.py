@@ -38,6 +38,17 @@ class ManagedGradleTests(unittest.TestCase):
 
 
 class DiagnosticSummaryTests(unittest.TestCase):
+    def test_lint_skipping_bytecode_fails_even_when_gradle_reports_success(self):
+        skipped = "Error processing Foo.class: broken class file? (Unsupported class file major version 71)"
+        output = "\n".join(["task"] * 20 + [skipped] + ["task"] * 20 + ["BUILD SUCCESSFUL"])
+        result = subprocess.CompletedProcess([], 0, stdout=output, stderr="")
+        with patch.object(subprocess, "run", return_value=result), redirect_stdout(io.StringIO()), \
+                redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(1, _verify.run(["gradlew", "testDebugUnitTest", "lintDebug"]))
+            self.assertIn("Unsupported class file major version 71", errors.getvalue())
+            result.stdout = "warning: deprecated API\nBUILD SUCCESSFUL"
+            self.assertEqual(0, _verify.run(["gradlew", ":app:lintDebug"]))
+
     def test_failed_full_reports_current_cases_and_lint_locations_and_keeps_exit_code(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
