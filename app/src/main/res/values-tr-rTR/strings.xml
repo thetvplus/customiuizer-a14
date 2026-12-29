@@ -1257,6 +1257,15 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_vpnauto_configure">Bir VPN hedefi ve 1 ile 256 arasında tetikleyici uygulama seçin.</string>
     <string name="system_vpnauto_delay">Bağlantı kesme gecikmesi</string>
     <string name="system_vpnauto_delay_summary">Varsayılan: 3 saniye. 0 hemen keser. Seçilen bir uygulamayı yeniden açmak geri sayımı iptal eder. Gecikme değişince beklenen süre hesaba katılır.</string>
+    <string name="system_vpnauto_exclusions">Hariç tutulan ağlar</string>
+    <string name="system_vpnauto_exclusions_summary">Bu ağlarda VPN otomatik olarak başlatılmaz. Uygulamalar kapanınca bağlantıyı kesme açıksa bu ağlara geçildiğinde yalnızca bu özelliğin başlattığı VPN hemen kesilir. Ağdan ayrıldığınızda seçili bir uygulama son kullanılanlar arasındaysa VPN bağlanır.</string>
+    <string name="system_vpnauto_exclude_mobile">Mobil veriyi hariç tut</string>
+    <string name="system_vpnauto_exclude_wifi">Tüm Wi-Fi ağlarını hariç tut</string>
+    <string name="system_vpnauto_add_wifi">Elle Wi-Fi ekle</string>
+    <string name="system_vpnauto_wifi_summary">Wi-Fi adı tam olarak eşleşmelidir. Aynı adlı tüm erişim noktalarını dahil etmek için BSSID alanını boş bırakın.</string>
+    <string name="system_vpnauto_wifi_list">Hariç tutulan Wi-Fi ağları</string>
+    <string name="system_vpnauto_excluded">Bu ağ hariç tutulduğu için otomatik bağlantı duraklatıldı</string>
+    <string name="system_vpnauto_waiting_network">Ağ veya Wi-Fi bilgileri bekleniyor. Konumu ve izinleri kontrol edin.</string>
     <string name="appbehavior_title">Uygulama davranışı</string>
     <string name="appbehavior_summary">Döndürme, medya sesi belleği ve pencere parlaklığı</string>
     <string name="appbehavior_note_title">Etkinleştirme ve kapsam</string>
@@ -1285,7 +1294,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="wifiauto_permissions">Erişim ve uyumluluk</string>
     <string name="wifiauto_dnd_access">Bildirim ilkesine erişim izni verin. Yalnızca kesinti filtresi değişir. Etkin otomatik kurallar ve zamanlı Rahatsız etmeyin önceliklidir; bu durumlarda Wi-Fi değişiklikleri atlanır.</string>
     <string name="wifiauto_location">Kesin konuma her zaman ve yakındaki Wi-Fi erişimine izin verip Konumu açın. Ağ tanınamıyorsa eylemler duraklatılır. Yakın ağlar taranmaz.</string>
-    <string name="wifiauto_vpn">Otomatik VPN hedefini kullanır. Uygulama VPN otomasyonu önceliklidir. Otomatik başlatma ve durdurma sistem IKEv2 profillerini destekler; diğer istemciler, sürekli açık ve kilitli VPN korunur.</string>
+    <string name="wifiauto_vpn">Yalnızca sistem IKEv2 profilleri için otomatik VPN hedefini kullanır. Uygulama otomasyonu açıksa bu işlem atlanır. Ağları otomatik VPN ayarlarında hariç tutun. Her zaman açık VPN ve kilitleme modu korunur.</string>
     <string name="wifiauto_priority">Öncelik</string>
     <string name="wifiauto_order">Önce yüksek sayı, sonra tam BSSID, ardından liste sırası geçerlidir. En çok 32 kural. Elle değiştirilen özellik, eşleşen tüm ağlardan çıkana kadar yönetilmez. Rahatsız etmeyin, çakışan zil ayarlarından önceliklidir.</string>
     <string name="wifiauto_name">Kural adı</string>

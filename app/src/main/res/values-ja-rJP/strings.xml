@@ -1251,6 +1251,15 @@
     <string name="system_vpnauto_configure">接続先 VPN と、起動条件にするアプリを 1〜256 個選択してください。</string>
     <string name="system_vpnauto_delay">自動切断までの時間</string>
     <string name="system_vpnauto_delay_summary">初期値は 3 秒です。0 秒は即時切断です。選択したアプリを開き直すと切断を取り消します。時間の変更時は、すでに待機した時間を含めて計算します。</string>
+    <string name="system_vpnauto_exclusions">除外するネットワーク</string>
+    <string name="system_vpnauto_exclusions_summary">除外したネットワークでは自動接続しません。アプリ終了後の切断が有効な場合、切り替え時にこの機能で接続した VPN をすぐに切断します。離れたときに対象アプリが履歴に残っていれば自動接続します。</string>
+    <string name="system_vpnauto_exclude_mobile">モバイルデータ通信を除外</string>
+    <string name="system_vpnauto_exclude_wifi">すべての Wi-Fi を除外</string>
+    <string name="system_vpnauto_add_wifi">Wi-Fi を手動で追加</string>
+    <string name="system_vpnauto_wifi_summary">Wi-Fi 名は完全一致で判定します。BSSID が空欄の場合、同名のすべてのアクセスポイントが対象になります。</string>
+    <string name="system_vpnauto_wifi_list">除外した Wi-Fi</string>
+    <string name="system_vpnauto_excluded">除外したネットワークのため自動接続を一時停止中</string>
+    <string name="system_vpnauto_waiting_network">接続または Wi-Fi 情報を待っています。位置情報と権限を確認してください。</string>
     <string name="appbehavior_title">アプリの動作</string>
     <string name="appbehavior_summary">回転、メディア音量の記憶、ウィンドウの明るさ</string>
     <string name="appbehavior_note_title">有効化と適用範囲</string>
@@ -1279,7 +1288,7 @@
     <string name="wifiauto_permissions">権限と互換性</string>
     <string name="wifiauto_dnd_access">システム設定で通知ポリシーへのアクセスを許可してください。割り込みフィルターのみ変更します。既存の有効な自動ルールや時間指定の通知制限を優先し、この場合 Wi-Fi による変更は行いません。</string>
     <string name="wifiauto_location">正確な位置情報の常時利用と付近の Wi-Fi を許可し、位置情報をオンにしてください。識別できない場合は動作を停止します。周辺ネットワークはスキャンしません。</string>
-    <string name="wifiauto_vpn">自動 VPN の接続先を使います。アプリによる自動 VPN が優先です。自動接続・切断はシステムの IKEv2 のみ対応し、他のクライアントや常時接続・ロックダウン VPN は維持します。</string>
+    <string name="wifiauto_vpn">自動 VPN の接続先を使用します。システムの IKEv2 のみ対応。アプリによる自動接続が有効な場合はこの操作を行いません。VPN 自動切り替えでネットワークを除外してください。常時接続とロックダウン VPN は維持します。</string>
     <string name="wifiauto_priority">優先順位</string>
     <string name="wifiauto_order">数値が高い順、BSSID の完全一致、一覧順に選びます。最大32件。手動変更した項目は、該当するネットワークをすべて離れるまで操作しません。着信音と競合する場合は通知制限が優先です。</string>
     <string name="wifiauto_name">ルール名</string>

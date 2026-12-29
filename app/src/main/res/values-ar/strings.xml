@@ -1247,6 +1247,15 @@
     <string name="system_vpnauto_configure">انتقِ a VPN هدف و بين 1 و.</string>
     <string name="system_vpnauto_delay">افصل التأخير</string>
     <string name="system_vpnauto_delay_summary">افتراضي: 3 ثوان. 0 ينفصل فورا. إعادة فتح تطبيق الزناد تلغي العد التنازلي. تغيير التأخير يشمل الوقت الذي انتظره بالفعل.</string>
+    <string name="system_vpnauto_exclusions">الشبكات المستثناة</string>
+    <string name="system_vpnauto_exclusions_summary">لا يبدأ اتصال VPN تلقائيًا على هذه الشبكات. عند تفعيل قطع الاتصال بعد إغلاق التطبيقات، يؤدي الانتقال إليها فورًا إلى قطع اتصال VPN الذي أنشأته هذه الميزة فقط. عند مغادرتها يعود الاتصال إذا بقي تطبيق محدد ضمن التطبيقات الأخيرة.</string>
+    <string name="system_vpnauto_exclude_mobile">استثناء بيانات الجوّال</string>
+    <string name="system_vpnauto_exclude_wifi">استثناء جميع شبكات Wi-Fi</string>
+    <string name="system_vpnauto_add_wifi">إضافة شبكة Wi-Fi يدويًا</string>
+    <string name="system_vpnauto_wifi_summary">يجب أن يتطابق اسم الشبكة تمامًا. اترك BSSID فارغًا لتضمين جميع نقاط الوصول التي تحمل الاسم نفسه.</string>
+    <string name="system_vpnauto_wifi_list">شبكات Wi-Fi المستثناة</string>
+    <string name="system_vpnauto_excluded">الاتصال التلقائي متوقف مؤقتًا على هذه الشبكة المستثناة</string>
+    <string name="system_vpnauto_waiting_network">في انتظار الشبكة أو معلومات Wi-Fi. تحقّق من الموقع الجغرافي والأذونات.</string>
     <string name="appbehavior_title">سلوك التطبيق</string>
     <string name="appbehavior_summary">تدوير الشاشة وتذكّر مستوى صوت الوسائط وسطوع النافذة</string>
     <string name="appbehavior_note_title">النشاط والنطاق</string>
@@ -1275,7 +1284,7 @@
     <string name="wifiauto_permissions">الوصول والتوافق</string>
     <string name="wifiauto_dnd_access">امنح الوصول إلى سياسة الإشعارات من إعدادات النظام. يتغير مرشّح المقاطعات فقط. إذا أبقت قاعدة تلقائية وضع عدم الإزعاج نشطًا، تُتخطّى تغييرات وضع عدم الإزعاج المرتبطة بشبكة Wi-Fi.</string>
     <string name="wifiauto_location">اسمح بموقع دقيق طوال الوقت و قريب وصول Wi-Fi، و شغل الموقع. هويات الشبكة غير مقروءة توقف عن العمل. لا يوجد مسح شبكي قريب.</string>
-    <string name="wifiauto_vpn">إعادة استخدام تلقائي VPN هدف تطبيق VPN التشغيل التشغيل تلقائي تشغيل/ إيقاف دعم نظام IKEV2 خصائص عميل آخر و دائماً يعمل/ يغلق VPN.</string>
+    <string name="wifiauto_vpn">يستخدم وجهة VPN التلقائية لملفات IKEv2 الخاصة بالنظام فقط. عند تفعيل الاتصال حسب التطبيق يتم تخطي هذا الإجراء. استثنِ الشبكات في إعدادات VPN التلقائية. لا يتغير وضع الاتصال الدائم أو التأمين.</string>
     <string name="wifiauto_priority">الأولوية</string>
     <string name="wifiauto_order">الأولوية الأعلى يفوز، ثم يضبط BSSID، ثم يدرج الترتيب. حتى 32 قاعدة. الدليل يغير حق النقض في الملكية إلى أن يترك جميع الشبكات المتطابقة. DND يأخذ الأولوية على التغييرات المتضاربة.</string>
     <string name="wifiauto_name">اسم القاعدة</string>

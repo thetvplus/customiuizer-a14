@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.location.LocationManager
 import android.os.Handler
 import android.os.SystemClock
 import io.github.libxposed.api.XposedInterface
@@ -15,6 +16,7 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.CustomMethodUnho
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.NetworkDecision
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings as Settings
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -27,6 +29,9 @@ internal object VpnAutoSwitchHooks {
 
     /** Includes a retiring asynchronous client start after application rules were disabled. */
     internal fun busyForWifi(): Boolean = options?.enabled == true || runtime != null
+
+    /** Settings can return from a permission grant without changing any preference or network. */
+    internal fun refreshWifiAccess() = runtime?.refreshWifiAccess()
 
     fun install(loader: ClassLoader) {
         val activity = Class.forName("com.android.server.wm.ActivityRecord", false, loader)
@@ -144,6 +149,7 @@ internal object VpnAutoSwitchHooks {
     private class Runtime(private val context: Context, loader: ClassLoader, config: Settings.Options, private val handler: Handler) {
         private val coordinator = VpnAutoSwitchCoordinator(config, VpnAutoSwitchAccess(context, loader))
         val policy: VpnAutoSwitchPolicy get() = coordinator.policy
+        private var networks: VpnNetworkMonitor? = null
         private val currentUser = ActivityManager::class.java.getDeclaredMethod("getCurrentUser")
         @Volatile private var closed = false
         private val queued = AtomicBoolean()
@@ -155,12 +161,33 @@ internal object VpnAutoSwitchHooks {
                 if (intent.action == "android.intent.action.USER_SWITCHED") handler.post { ModuleHelper.guarded {
                     close()
                 } }
+                if (intent.action == LocationManager.MODE_CHANGED_ACTION) handler.post { ModuleHelper.guarded {
+                    refreshWifiAccess()
+                } }
             }
         }
 
         fun start() {
             check(ModuleHelper.registerModuleReceiver(context, "vpnAutoUserSwitch", userSwitch,
-                IntentFilter("android.intent.action.USER_SWITCHED"), Context.RECEIVER_NOT_EXPORTED))
+                IntentFilter("android.intent.action.USER_SWITCHED").apply { addAction(LocationManager.MODE_CHANGED_ACTION) },
+                Context.RECEIVER_NOT_EXPORTED))
+        }
+
+        fun refreshWifiAccess() {
+            if (policy.options.exclusions.needsIdentity && networks?.wifiAccessChanged() == true) check()
+        }
+
+        private fun networkDecision(): NetworkDecision {
+            val rules = policy.options.exclusions
+            if (!rules.active || !policy.options.configured || !policy.active || (!policy.hasTasks && !policy.options.autoClose)) {
+                networks?.close()
+                networks = null
+                return NetworkDecision.ALLOW
+            }
+            return ModuleHelper.guarded(NetworkDecision.WAIT) {
+                val monitor = networks ?: VpnNetworkMonitor(context, handler, ::signal).also { networks = it }
+                monitor.decision(rules)
+            }
         }
 
         fun signal() {
@@ -176,7 +203,7 @@ internal object VpnAutoSwitchHooks {
             }
             val startedAt = SystemClock.elapsedRealtime()
             if (updated != null) coordinator.configure(updated, startedAt)
-            val next = coordinator.reconcile(startedAt)
+            val next = coordinator.reconcile(startedAt, networkDecision())
             status = coordinator.status.name
             if (!coordinator.active) return close()
             handler.removeCallbacks(timer)
@@ -190,6 +217,8 @@ internal object VpnAutoSwitchHooks {
             handler.removeCallbacks(reconcile)
             handler.removeCallbacks(timer)
             coordinator.abandon()
+            networks?.close()
+            networks = null
             ModuleHelper.unregisterModuleReceiver("vpnAutoUserSwitch", userSwitch)
         }
     }

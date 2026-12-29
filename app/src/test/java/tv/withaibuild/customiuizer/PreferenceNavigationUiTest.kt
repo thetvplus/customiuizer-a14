@@ -1378,6 +1378,81 @@ class PreferenceNavigationUiTest {
         }
     }
 
+    @Test fun vpnExclusionsSaveSpecificWifiWithoutTurningOffMobileOrRequiringWifiAutomation() {
+        val prefix = "pref_key_system_vpnauto_"
+        openSettingsPage("pref_key_various", "pref_key_system_vpnauto_cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
+        val all = requireNotNull(page.findPreference<CheckBoxPreferenceEx>(prefix + "exclude_wifi"))
+        val mobile = requireNotNull(page.findPreference<CheckBoxPreferenceEx>(prefix + "exclude_mobile"))
+        val add = requireNotNull(page.findPreference<Preference>(prefix + "add"))
+        val current = requireNotNull(page.findPreference<Preference>(prefix + "current"))
+        val list = requireNotNull(page.findPreference<androidx.preference.PreferenceCategory>(prefix + "wifi_list"))
+        fun stored() = AppHelper.appPrefs!!.getStringSet(prefix + "exclude_networks", emptySet())
+        fun open(row: Preference): AlertDialog {
+            row.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            return ShadowDialog.getLatestDialog() as AlertDialog
+        }
+        assertFalse(all.isChecked || mobile.isChecked || list.isVisible)
+        assertTrue(add.isEnabled && current.isEnabled)
+        val editor = open(add)
+        val fields = editor.findViewById<View>(android.R.id.content)!!
+        val name = fields.findViewWithTag<android.widget.EditText>("ssid")
+        val mac = fields.findViewWithTag<android.widget.EditText>("bssid")
+        name.setText("Home|5G")
+        mac.setText("02:00:00:00:00:00")
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertTrue(editor.isShowing)
+        assertTrue(stored()!!.isEmpty())
+        mac.setText("")
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(setOf("|Home|5G"), stored())
+        assertEquals("Home|5G", list.getPreference(0).title)
+        assertTrue(list.isVisible)
+        assertFalse(AppHelper.appPrefs!!.getBoolean("pref_key_system_wifiauto_enabled", false))
+        all.isChecked = true
+        assertFalse(add.isEnabled || current.isEnabled || mobile.isChecked)
+        all.isChecked = false
+        assertTrue(add.isEnabled && current.isEnabled)
+        val edit = open(list.getPreference(0))
+        edit.findViewById<View>(android.R.id.content)!!.findViewWithTag<android.widget.EditText>("bssid")
+            .setText("AA:BB:CC:DD:EE:FF")
+        edit.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(setOf("aa:bb:cc:dd:ee:ff|Home|5G"), stored())
+        open(list.getPreference(0)).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(stored()!!.isEmpty())
+        assertFalse(list.isVisible)
+        mobile.isChecked = true
+        assertTrue(AppHelper.appPrefs!!.getBoolean(prefix + "exclude_mobile", false))
+    }
+
+    @Test fun addCurrentVpnExclusionStartsWithTheWifiNameAndCancelLeavesNoRule() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(true)
+        val wifi = app.getSystemService(android.net.wifi.WifiManager::class.java)
+        shadowOf(wifi).setConnectionInfo(android.net.wifi.WifiInfo.Builder()
+            .setSsid("Mesh".toByteArray()).setBssid("aa:bb:cc:dd:ee:ff").build())
+        openSettingsPage("pref_key_various", "pref_key_system_vpnauto_cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
+        val current = requireNotNull(page.findPreference<Preference>("pref_key_system_vpnauto_current"))
+        fun editor(): AlertDialog {
+            current.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            return ShadowDialog.getLatestDialog() as AlertDialog
+        }
+        val cancel = editor()
+        val fields = cancel.findViewById<View>(android.R.id.content)!!
+        assertEquals("Mesh", fields.findViewWithTag<android.widget.EditText>("ssid").text.toString())
+        assertEquals("", fields.findViewWithTag<android.widget.EditText>("bssid").text.toString())
+        cancel.cancel()
+        val key = "pref_key_system_vpnauto_exclude_networks"
+        assertTrue(AppHelper.appPrefs!!.getStringSet(key, emptySet())!!.isEmpty())
+        editor().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(setOf("|Mesh"), AppHelper.appPrefs!!.getStringSet(key, emptySet()))
+    }
+
     @Test fun vpnRulesUseOneClientOrProfileAndAMultiAppSelector() {
         openSettingsPage("pref_key_various", "pref_key_system_vpnauto_cat")
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch

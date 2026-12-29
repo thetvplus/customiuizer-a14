@@ -9,6 +9,7 @@ import tv.withaibuild.customiuizer.mods.locationauto.LocationAutomationOptions
 internal object CommittedSystemPreferences {
     private const val APP = "pref_key_system_appbehavior_"
     private const val WIFI = "pref_key_system_wifiauto_"
+    private const val VPN = "pref_key_" + VpnAutoSwitchSettings.PREFIX
     private const val LOCATION = "pref_key_" + LocationAutomationOptions.PREFIX
     private const val CHARGE_WAKE = "pref_key_system_nolightuponcharges"
     private const val MEDIA_UP = "pref_key_controls_volumemedia_up"
@@ -31,6 +32,16 @@ internal object CommittedSystemPreferences {
         put(APP + "block_limit", 0)
         put(WIFI + "enabled", false)
         put(WIFI + "rules", "")
+        put(VPN + "enabled", false)
+        put(VPN + "kind", "app")
+        put(VPN + "client", "")
+        put(VPN + "profile", "")
+        put(VPN + "apps", emptySet<String>())
+        put(VPN + "close", true)
+        put(VPN + "delay", VpnAutoSwitchSettings.DEFAULT_CLOSE_DELAY_SECONDS)
+        put(VPN + "exclude_networks", emptySet<String>())
+        put(VPN + "exclude_wifi", false)
+        put(VPN + "exclude_mobile", false)
         put(LOCATION + "enabled", false)
         put(LOCATION + "mode", LocationAutomationOptions.ALLOW)
         put(LOCATION + "apps", emptySet<String>())
@@ -84,9 +95,13 @@ internal object CommittedSystemPreferences {
                     }
                     else -> {
                         val apps = value as Set<*>
-                        val names = if (name == APP + "brightness_apps" && apps.size > AppBehaviorPolicy.MAX_APPS)
-                            AppBehaviorPolicy.brightnessApps(apps)
-                        else apps.take(256).filterIsInstance<String>().filter { it.length <= 255 }
+                        val names = when {
+                            name == VPN + "apps" && apps.size > VpnAutoSwitchSettings.MAX_APPS -> emptyList()
+                            name == VPN + "exclude_networks" && apps.size > WifiAutomaticSettings.MAX_RULES -> emptyList()
+                            name == APP + "brightness_apps" && apps.size > AppBehaviorPolicy.MAX_APPS ->
+                                AppBehaviorPolicy.brightnessApps(apps)
+                            else -> apps.take(256).filterIsInstance<String>().filter { it.length <= 255 }
+                        }
                         putStringArrayList(name, ArrayList(names))
                     }
                 }

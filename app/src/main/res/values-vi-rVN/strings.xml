@@ -1251,6 +1251,15 @@
     <string name="system_vpnauto_configure">Chọn một đích VPN và từ 1 đến 256 ứng dụng kích hoạt.</string>
     <string name="system_vpnauto_delay">Thời gian chờ ngắt VPN</string>
     <string name="system_vpnauto_delay_summary">Mặc định: 3 giây. 0 ngắt ngay. Mở lại một ứng dụng đã chọn sẽ hủy đếm ngược. Khi đổi thời gian chờ, thời gian đã chờ vẫn được tính.</string>
+    <string name="system_vpnauto_exclusions">Mạng loại trừ</string>
+    <string name="system_vpnauto_exclusions_summary">VPN không tự kết nối trên các mạng này. Nếu bật ngắt kết nối khi đóng ứng dụng, khi chuyển vào mạng này chỉ VPN do tính năng này khởi động mới bị ngắt ngay. Khi rời mạng, VPN tự kết nối nếu ứng dụng đã chọn vẫn còn trong danh sách gần đây.</string>
+    <string name="system_vpnauto_exclude_mobile">Loại trừ dữ liệu di động</string>
+    <string name="system_vpnauto_exclude_wifi">Loại trừ mọi mạng Wi-Fi</string>
+    <string name="system_vpnauto_add_wifi">Thêm Wi-Fi thủ công</string>
+    <string name="system_vpnauto_wifi_summary">Tên Wi-Fi phải khớp chính xác. Để trống BSSID để áp dụng cho mọi điểm truy cập cùng tên.</string>
+    <string name="system_vpnauto_wifi_list">Wi-Fi đã loại trừ</string>
+    <string name="system_vpnauto_excluded">Đã tạm dừng kết nối tự động trên mạng bị loại trừ này</string>
+    <string name="system_vpnauto_waiting_network">Đang chờ mạng hoặc thông tin Wi-Fi. Hãy kiểm tra vị trí và quyền truy cập.</string>
     <string name="appbehavior_title">Hành vi ứng dụng</string>
     <string name="appbehavior_summary">Xoay màn hình, nhớ âm lượng đa phương tiện và độ sáng cửa sổ</string>
     <string name="appbehavior_note_title">Kích hoạt và phạm vi</string>
@@ -1279,7 +1288,7 @@
     <string name="wifiauto_permissions">Quyền và tương thích</string>
     <string name="wifiauto_dnd_access">Cấp quyền truy cập chính sách thông báo. Chỉ đổi bộ lọc gián đoạn. Quy tắc tự động đang bật và Không làm phiền có thời hạn được ưu tiên; khi đó bỏ qua thay đổi theo Wi-Fi.</string>
     <string name="wifiauto_location">Cho phép vị trí chính xác mọi lúc và Wi-Fi lân cận, rồi bật Vị trí. Tạm dừng hành động khi không nhận diện được mạng. Không quét mạng xung quanh.</string>
-    <string name="wifiauto_vpn">Dùng đích VPN tự động. Tự động VPN theo ứng dụng được ưu tiên. Tự bật/tắt hỗ trợ cấu hình IKEv2 hệ thống; giữ nguyên ứng dụng khác, VPN luôn bật và chế độ khóa.</string>
+    <string name="wifiauto_vpn">Dùng đích VPN tự động chỉ với IKEv2 của hệ thống. Khi bật tự động hóa theo ứng dụng, thao tác này sẽ bị bỏ qua. Hãy loại trừ mạng trong cài đặt VPN tự động. Giữ nguyên VPN luôn bật và chế độ khóa.</string>
     <string name="wifiauto_priority">Ưu tiên</string>
     <string name="wifiauto_order">Số cao hơn ưu tiên hơn, rồi BSSID khớp chính xác, cuối cùng là thứ tự danh sách. Tối đa 32 quy tắc. Thay đổi thủ công sẽ ngừng quản lý thuộc tính đến khi rời mọi mạng phù hợp. Không làm phiền ưu tiên hơn chế độ chuông xung đột.</string>
     <string name="wifiauto_name">Tên quy tắc</string>

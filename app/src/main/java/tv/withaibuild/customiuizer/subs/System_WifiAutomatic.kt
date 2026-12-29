@@ -1,11 +1,6 @@
 package tv.withaibuild.customiuizer.subs
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.location.LocationManager
-import android.net.wifi.WifiManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -28,6 +23,7 @@ import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.prefs.PreferenceEx
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.utils.AppHelper
+import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings as Config
 import java.util.Locale
 import java.util.UUID
@@ -91,20 +87,14 @@ class System_WifiAutomatic : SubFragment() {
         for (key in listOf("add", "current")) findPreference<Preference>(prefix + key)?.isEnabled = values.size < Config.MAX_RULES
     }
 
-    @SuppressLint("MissingPermission")
-    @Suppress("DEPRECATION")
     private fun current(onGranted: () -> Unit): Config.Identity? {
         val ctx = requireContext()
-        if (ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ||
-            ctx.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED) {
+        if (!WifiNetworkAccess.canReadCurrent(ctx)) {
             permissionContinuation = onGranted
-            requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.NEARBY_WIFI_DEVICES), 771)
+            requestPermissions(WifiNetworkAccess.foregroundPermissions(), 771)
             return null
         }
-        if (!ctx.getSystemService(LocationManager::class.java).isLocationEnabled) { message(); return null }
-        val info = try { ctx.getSystemService(WifiManager::class.java).connectionInfo } catch (_: SecurityException) { null }
-        val identity = Config.identity(info?.ssid, info?.bssid)
+        val identity = WifiNetworkAccess.current(ctx)
         if (identity == null) message()
         return identity
     }
@@ -124,8 +114,7 @@ class System_WifiAutomatic : SubFragment() {
         pendingCurrentAdd = false
         if (!isAdded || view == null || parentFragmentManager.isStateSaved) return
         val ctx = requireContext()
-        if (ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
-            ctx.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED) {
+        if (WifiNetworkAccess.canReadCurrent(ctx)) {
             if (addCurrentAfterGrant) addCurrent() else continuation?.invoke()
         }
         else message()

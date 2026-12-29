@@ -3,8 +3,6 @@ package tv.withaibuild.customiuizer.mods.wifiauto
 import android.app.NotificationManager
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
-import android.location.LocationManager
 import android.media.AudioManager
 import android.os.Binder
 import android.provider.Settings
@@ -15,6 +13,7 @@ import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchHooks
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings
+import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 import tv.withaibuild.customiuizer.mods.wifiauto.WifiAutomationCoordinator.Property
 
 /** Cold-resolved interfaces, with explicit module authorization checks even inside system_server. */
@@ -31,11 +30,7 @@ internal class WifiAutomationAccess(private val context: Context, private val lo
     private val vpnAccess = lazy { ModuleHelper.guarded<VpnAutoSwitchCoordinator.Backend?>(null) { VpnAutoSwitchAccess(context, loader) } }
     var needsVpn = false
 
-    fun identityAllowed(): Boolean = context.packageManager.checkPermission(android.Manifest.permission.ACCESS_FINE_LOCATION, Helpers.modulePkg) == PackageManager.PERMISSION_GRANTED &&
-        context.packageManager.checkPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION, Helpers.modulePkg) == PackageManager.PERMISSION_GRANTED &&
-        context.packageManager.checkPermission(android.Manifest.permission.NEARBY_WIFI_DEVICES, Helpers.modulePkg) == PackageManager.PERMISSION_GRANTED &&
-        context.packageManager.checkPermission(android.Manifest.permission.ACCESS_WIFI_STATE, Helpers.modulePkg) == PackageManager.PERMISSION_GRANTED &&
-        context.getSystemService(LocationManager::class.java).isLocationEnabled
+    fun identityAllowed(): Boolean = WifiNetworkAccess.canReadInBackground(context)
 
     private fun policyGranted(): Boolean = grant.invoke(notifications, Helpers.modulePkg) == true
 

@@ -1250,6 +1250,15 @@
     <string name="system_vpnauto_configure">Выберите VPN и от 1 до 256 приложений для её запуска.</string>
     <string name="system_vpnauto_delay">Задержка отключения</string>
     <string name="system_vpnauto_delay_summary">По умолчанию: 3 секунды. 0 отключает сразу. Повторное открытие выбранного приложения отменяет отсчёт. При изменении задержки учитывается уже прошедшее время.</string>
+    <string name="system_vpnauto_exclusions">Исключения для сетей</string>
+    <string name="system_vpnauto_exclusions_summary">В этих сетях VPN не запускается автоматически. Если включено отключение при выходе из приложений, при переходе в такую сеть сразу отключается только VPN, запущенная этой функцией. При смене сети VPN подключится, если выбранное приложение осталось в недавних.</string>
+    <string name="system_vpnauto_exclude_mobile">Исключить мобильный интернет</string>
+    <string name="system_vpnauto_exclude_wifi">Исключить все сети Wi-Fi</string>
+    <string name="system_vpnauto_add_wifi">Добавить Wi-Fi вручную</string>
+    <string name="system_vpnauto_wifi_summary">Имя Wi-Fi должно совпадать точно. Оставьте BSSID пустым для всех точек доступа с этим именем.</string>
+    <string name="system_vpnauto_wifi_list">Исключённые сети Wi-Fi</string>
+    <string name="system_vpnauto_excluded">В этой сети автоматическое подключение приостановлено</string>
+    <string name="system_vpnauto_waiting_network">Ожидание сети или сведений о Wi-Fi. Проверьте геолокацию и разрешения.</string>
     <string name="appbehavior_title">Поведение приложений</string>
     <string name="appbehavior_summary">Поворот, запоминание громкости мультимедиа и яркость окна</string>
     <string name="appbehavior_note_title">Включение и область действия</string>
@@ -1278,7 +1287,7 @@
     <string name="wifiauto_permissions">Доступ и совместимость</string>
     <string name="wifiauto_dnd_access">Разрешите доступ к политике уведомлений. Меняется только фильтр прерываний. Включённые автоматические правила и временный режим «Не беспокоить» имеют приоритет; изменения по Wi-Fi в этих случаях пропускаются.</string>
     <string name="wifiauto_location">Разрешите точное местоположение всегда и доступ к ближайшим Wi-Fi, включите геолокацию. При неизвестной сети действия приостанавливаются. Поиск соседних сетей не выполняется.</string>
-    <string name="wifiauto_vpn">Используется цель автоматического VPN. Автоматизация по приложениям имеет приоритет. Автозапуск и остановка доступны для системных профилей IKEv2; другие клиенты, постоянный VPN и блокировка сохраняются.</string>
+    <string name="wifiauto_vpn">Используется цель автоматической VPN, только системная IKEv2. При включённой автоматизации по приложениям это действие пропускается. Исключите сети в настройках автоматической VPN. Постоянная VPN и режим блокировки не меняются.</string>
     <string name="wifiauto_priority">Приоритет</string>
     <string name="wifiauto_order">Выше число — выше приоритет, затем точный BSSID, затем порядок списка. До 32 правил. Ручное изменение блокирует параметр до выхода из всех подходящих сетей. Режим «Не беспокоить» важнее несовместимого режима звонка.</string>
     <string name="wifiauto_name">Название правила</string>

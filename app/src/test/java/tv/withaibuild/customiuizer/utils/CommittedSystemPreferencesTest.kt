@@ -39,7 +39,7 @@ class CommittedSystemPreferencesTest {
         }
         val snapshot = read(committed)
         assertEquals(1, committed.getAllCount)
-        assertEquals(40, snapshot.size)
+        assertEquals(50, snapshot.size)
         assertEquals(false, snapshot["pref_key_system_external_links"])
         assertEquals(emptySet<String>(), snapshot["pref_key_system_external_links_apps"])
         assertEquals(false, snapshot["pref_key_system_card_nfc"])
@@ -50,6 +50,40 @@ class CommittedSystemPreferencesTest {
         assertFalse(snapshot.containsKey("pref_key_other_private"))
         apps.clear()
         assertEquals(setOf("sample.player"), snapshot["pref_key_system_appbehavior_rotation_apps"])
+    }
+
+    @Test fun vpnTargetTriggersAndExclusionsRefreshTogetherAndDeletionClearsStaleRules() {
+        val prefix = "pref_key_system_vpnauto_"
+        val key = prefix + "exclude_networks"
+        val home = WifiAutomaticSettings.Identity(" 家|Home ", "aa:bb:cc:dd:ee:ff")
+        val rules = setOf(VpnAutoSwitchSettings.Exclusions.encode(home), "|Mesh")
+        val committed = FakeSharedPreferences().apply {
+            put(prefix + "enabled", true)
+            put(prefix + "apps", setOf("app.a"))
+            put(prefix + "client", "vpn.client")
+            put(key, rules)
+            put(prefix + "exclude_mobile", true)
+        }
+        val stale = FakeSharedPreferences().apply { put(key, setOf("|old")) }
+        val prefs = PrefMap()
+        val snapshots = mutableListOf<VpnAutoSwitchSettings.Options>()
+        val bootstrap = PreferenceBootstrap.create(prefs, { stale }) { snapshots.add(VpnAutoSwitchSettings.Options.read(prefs)) }
+        assertTrue(bootstrap.bootstrap())
+        bootstrap.refreshRemoteKey(null, read(committed))
+        val initial = snapshots.single()
+        assertTrue(initial.configured)
+        assertEquals(setOf(home, WifiAutomaticSettings.Identity("Mesh", null)), initial.exclusions.wifi)
+        assertTrue(initial.exclusions.mobile)
+        assertFalse(initial.exclusions.allWifi)
+        committed.edit().remove(key).commit()
+        bootstrap.refreshRemoteKey(key, read(committed, key))
+        assertEquals(initial.copy(exclusions = VpnAutoSwitchSettings.Exclusions(mobile = true)), snapshots.last())
+        committed.put(key, (0..WifiAutomaticSettings.MAX_RULES).map { "|wifi$it" }.toSet())
+        committed.put(prefix + "apps", (0..VpnAutoSwitchSettings.MAX_APPS).map { "app.$it" }.toSet())
+        assertEquals(emptySet<String>(), read(committed, key)[key])
+        assertEquals(emptySet<String>(), read(committed)[prefix + "apps"])
+        val backup = mapOf(key to rules, prefix + "exclude_wifi" to true, prefix + "exclude_mobile" to false)
+        assertEquals(backup, BackupRestore.validateAndNormalizeEntries(backup).first)
     }
 
     @Test fun numericChargeChoiceDoesNotBreakBulkAutomationOrSingleUpdates() {

@@ -1250,6 +1250,15 @@
     <string name="system_vpnauto_configure">Selecciona un destino VPN y entre 1 y 256 aplicaciones que la activen.</string>
     <string name="system_vpnauto_delay">Demora de desconexión</string>
     <string name="system_vpnauto_delay_summary">Por defecto: 3 segundos. 0 desconecta inmediatamente. Reabrir una aplicación seleccionada cancela la cuenta atrás. Los cambios incluyen el tiempo ya transcurrido.</string>
+    <string name="system_vpnauto_exclusions">Redes excluidas</string>
+    <string name="system_vpnauto_exclusions_summary">La VPN no se inicia en estas redes. Si se activa la desconexión al cerrar las aplicaciones, al entrar se desconecta de inmediato solo la VPN iniciada por esta función. Al salir se conecta si una aplicación elegida sigue en Recientes.</string>
+    <string name="system_vpnauto_exclude_mobile">Excluir datos móviles</string>
+    <string name="system_vpnauto_exclude_wifi">Excluir todas las redes Wi-Fi</string>
+    <string name="system_vpnauto_add_wifi">Añadir Wi-Fi manualmente</string>
+    <string name="system_vpnauto_wifi_summary">El nombre debe coincidir exactamente. Deja el BSSID en blanco para incluir todos los puntos de acceso con ese nombre.</string>
+    <string name="system_vpnauto_wifi_list">Redes Wi-Fi excluidas</string>
+    <string name="system_vpnauto_excluded">Conexión automática en pausa en esta red excluida</string>
+    <string name="system_vpnauto_waiting_network">Esperando red o información de Wi-Fi. Comprueba la ubicación y los permisos.</string>
     <string name="appbehavior_title">Comportamiento de apps</string>
     <string name="appbehavior_summary">Rotación, memoria del volumen multimedia y brillo de ventana</string>
     <string name="appbehavior_note_title">Activación y alcance</string>
@@ -1278,7 +1287,7 @@
     <string name="wifiauto_permissions">Acceso y compatibilidad</string>
     <string name="wifiauto_dnd_access">Concede acceso a la política de notificaciones. Solo cambia el filtro de interrupciones. Las reglas automáticas activadas y No molestar temporizado tienen prioridad; en esos casos se omiten los cambios por Wi-Fi.</string>
     <string name="wifiauto_location">Permite ubicación precisa siempre y acceso a Wi-Fi cercano, y activa Ubicación. Si no se identifica la red, se pausan las acciones. No se buscan redes cercanas.</string>
-    <string name="wifiauto_vpn">Usa el destino del VPN automático. La automatización por aplicación tiene prioridad. Inicio y parada automáticos admiten perfiles IKEv2 del sistema; se preservan otros clientes y VPN permanente o bloqueado.</string>
+    <string name="wifiauto_vpn">Usa el destino de la VPN automática solo para IKEv2 del sistema. La automatización por aplicación omite esta acción. Excluye redes en los ajustes de VPN automática. Se conservan la VPN permanente y el modo de bloqueo.</string>
     <string name="wifiauto_priority">Prioridad</string>
     <string name="wifiauto_order">Gana el número mayor, luego BSSID exacto y finalmente el orden de la lista. Máximo 32 reglas. Los cambios manuales bloquean esa propiedad hasta salir de todas las redes coincidentes. No molestar tiene prioridad sobre timbres incompatibles.</string>
     <string name="wifiauto_name">Nombre de la regla</string>

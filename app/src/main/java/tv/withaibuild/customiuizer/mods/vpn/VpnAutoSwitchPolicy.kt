@@ -17,7 +17,8 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         val connection: Connection = Connection.CONNECTED,
     )
     enum class Action { NONE, START, STOP }
-    enum class Status { READY, CONNECTING, OWNED, EXISTING, PROTECTED, PAUSED, FAILED, UNAVAILABLE }
+    enum class NetworkDecision { ALLOW, EXCLUDE, WAIT }
+    enum class Status { READY, CONNECTING, OWNED, EXISTING, PROTECTED, PAUSED, FAILED, UNAVAILABLE, EXCLUDED, WAITING_NETWORK }
     private data class TaskKey(val id: Int, val pkg: String)
     private val tasks = HashMap<TaskKey, Any>()
     private var overflow = false
@@ -74,7 +75,8 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         val key = TaskKey(taskId, pkg)
         val retry = blocked == Status.FAILED || blocked == Status.UNAVAILABLE
         if (retry) blocked = null
-        if (tasks[key] === taskOwner) return retry || (blocked == null && status == Status.UNAVAILABLE)
+        if (tasks[key] === taskOwner) return retry ||
+            (blocked == null && (status == Status.UNAVAILABLE || status == Status.WAITING_NETWORK))
         tasks.entries.removeIf { it.key.id == taskId && it.value !== taskOwner }
         if (tasks.size >= Settings.MAX_TASKS && key !in tasks) {
             // Unknown live tasks must never cause a premature automatic disconnect.
@@ -99,7 +101,7 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         return true
     }
 
-    fun evaluate(snapshot: Snapshot, now: Long): Action {
+    fun evaluate(snapshot: Snapshot, now: Long, network: NetworkDecision = NetworkDecision.ALLOW): Action {
         if (!snapshot.known) {
             if (pendingUntil > 0 && now >= pendingUntil) startFailed()
             else {
@@ -125,6 +127,9 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
                 if (now <= pendingUntil && snapshot.session.target == options.target) owned = snapshot.session
                 else pauseUntilExit()
                 pendingUntil = 0
+            } else if (now >= pendingUntil && network == NetworkDecision.EXCLUDE) {
+                // Retain the original claim window for a late client, but allow a fresh start on exit.
+                pendingUntil = 0
             } else if (now >= pendingUntil || systemFailure) {
                 startFailed()
                 return Action.NONE
@@ -134,6 +139,10 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
             // IKEv2 can publish FAILED and shut down its executor while mVpnRunner is still set.
             if (systemFailure) {
                 startFailed()
+                return Action.STOP
+            }
+            if (network == NetworkDecision.EXCLUDE && options.autoClose) {
+                status = Status.EXCLUDED
                 return Action.STOP
             }
             if (tasks.isEmpty() && !overflow && options.autoClose && now >= (idleSince ?: now) + options.closeDelayMs) {
@@ -156,6 +165,11 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         if (overflow) { status = Status.PAUSED; return Action.NONE }
         if (pendingUntil > 0) { status = Status.CONNECTING; return Action.NONE }
         if (!options.configured) { status = Status.UNAVAILABLE; return Action.NONE }
+        // Keep the triggering tasks. A network handoff can resume them without a new Activity transition.
+        if (network != NetworkDecision.ALLOW) {
+            status = if (network == NetworkDecision.EXCLUDE) Status.EXCLUDED else Status.WAITING_NETWORK
+            return Action.NONE
+        }
         pendingUntil = now + Settings.START_TIMEOUT
         status = Status.CONNECTING
         return Action.START

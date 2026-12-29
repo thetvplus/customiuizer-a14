@@ -27,6 +27,7 @@ internal object VpnAutoSwitchBridge {
                                 VpnAutoSwitchAccess(context, loader).profiles()
                             }
                             val rules = VpnAutoSwitchSettings.Options.read(MainModule.mPrefs)
+                            VpnAutoSwitchHooks.refreshWifiAccess()
                             pending.setResultExtras(Bundle().apply {
                                 if (profiles != null) {
                                     putStringArrayList("keys", profiles.mapTo(ArrayList()) { it.first })

@@ -1,5 +1,8 @@
 package tv.withaibuild.customiuizer.utils
 
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
+import java.util.Locale
+
 /** Shared wire/data contract. Safe to load in the settings process without the Hook API. */
 internal object VpnAutoSwitchSettings {
     const val PREFIX = "system_vpnauto_"
@@ -23,8 +26,35 @@ internal object VpnAutoSwitchSettings {
         }
     }
 
+    data class Exclusions(
+        val wifi: Set<Identity> = emptySet(),
+        val allWifi: Boolean = false,
+        val mobile: Boolean = false,
+    ) {
+        val active get() = allWifi || mobile || wifi.isNotEmpty()
+        val needsIdentity get() = !allWifi && wifi.isNotEmpty()
+
+        companion object {
+            // Store BSSID first so an SSID can contain spaces, quotes or the separator itself.
+            fun encode(identity: Identity) = identity.bssid.orEmpty() + PrefPair.DELIMITER + identity.ssid
+
+            fun decode(entries: Set<*>?): Set<Identity> {
+                if (entries.isNullOrEmpty() || entries.size > WifiAutomaticSettings.MAX_RULES) return emptySet()
+                return buildSet {
+                    for (entry in entries) {
+                        if (entry !is String || entry.length > 50 || PrefPair.DELIMITER !in entry) continue
+                        val ssid = entry.substringAfter(PrefPair.DELIMITER)
+                        val bssid = PrefPair.first(entry).lowercase(Locale.ROOT).ifEmpty { null }
+                        if (WifiAutomaticSettings.validSsid(ssid) && (bssid == null || WifiAutomaticSettings.validBssid(bssid)))
+                            add(Identity(ssid, bssid))
+                    }
+                }
+            }
+        }
+    }
+
     data class Options(val enabled: Boolean, val target: Target, val apps: Set<String>, val autoClose: Boolean,
-        val closeDelaySeconds: Int = DEFAULT_CLOSE_DELAY_SECONDS) {
+        val closeDelaySeconds: Int = DEFAULT_CLOSE_DELAY_SECONDS, val exclusions: Exclusions = Exclusions()) {
         val configured: Boolean = enabled && target.valid && apps.isNotEmpty() && apps.size <= MAX_APPS
         val closeDelayMs: Long = closeDelaySeconds.coerceIn(0, MAX_CLOSE_DELAY_SECONDS) * 1_000L
 
@@ -41,7 +71,10 @@ internal object VpnAutoSwitchSettings {
                 return Options(values["${PREFIX}enabled"] as? Boolean ?: false,
                     target, selected,
                     values["${PREFIX}close"] as? Boolean ?: true,
-                    (values["${PREFIX}delay"] as? Int ?: DEFAULT_CLOSE_DELAY_SECONDS).coerceIn(0, MAX_CLOSE_DELAY_SECONDS))
+                    (values["${PREFIX}delay"] as? Int ?: DEFAULT_CLOSE_DELAY_SECONDS).coerceIn(0, MAX_CLOSE_DELAY_SECONDS),
+                    Exclusions(Exclusions.decode(values["${PREFIX}exclude_networks"] as? Set<*>),
+                        allWifi = values["${PREFIX}exclude_wifi"] == true,
+                        mobile = values["${PREFIX}exclude_mobile"] == true))
             }
         }
     }

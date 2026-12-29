@@ -1258,6 +1258,15 @@
     <string name="system_vpnauto_configure">Vyberte cíl VPN a 1 až 256 spouštěcích aplikací.</string>
     <string name="system_vpnauto_delay">Prodleva odpojení</string>
     <string name="system_vpnauto_delay_summary">Výchozí hodnota: 3 sekundy. 0 odpojí okamžitě. Opětovné otevření vybrané aplikace zruší odpojení. Změna prodlevy započítá již uplynulý čas.</string>
+    <string name="system_vpnauto_exclusions">Vyloučené sítě</string>
+    <string name="system_vpnauto_exclusions_summary">V těchto sítích se VPN automaticky nepřipojí. Je-li zapnuto odpojení po ukončení aplikací, přechod do takové sítě ihned odpojí pouze VPN spuštěnou touto funkcí. Po opuštění sítě se VPN připojí, pokud je vybraná aplikace stále mezi nedávnými.</string>
+    <string name="system_vpnauto_exclude_mobile">Vyloučit mobilní data</string>
+    <string name="system_vpnauto_exclude_wifi">Vyloučit všechny sítě Wi-Fi</string>
+    <string name="system_vpnauto_add_wifi">Přidat Wi-Fi ručně</string>
+    <string name="system_vpnauto_wifi_summary">Název Wi-Fi musí přesně odpovídat. Pro všechny přístupové body se stejným názvem nechte BSSID prázdné.</string>
+    <string name="system_vpnauto_wifi_list">Vyloučené sítě Wi-Fi</string>
+    <string name="system_vpnauto_excluded">Automatické připojení je v této vyloučené síti pozastaveno</string>
+    <string name="system_vpnauto_waiting_network">Čekání na síť nebo údaje o Wi-Fi. Zkontrolujte polohu a oprávnění.</string>
     <string name="appbehavior_title">Chování aplikací</string>
     <string name="appbehavior_summary">Otáčení, paměť hlasitosti médií a jas okna</string>
     <string name="appbehavior_note_title">Aktivace a rozsah</string>
@@ -1286,7 +1295,7 @@
     <string name="wifiauto_permissions">Přístup a kompatibilita</string>
     <string name="wifiauto_dnd_access">Povolte přístup k zásadám oznámení. Mění se jen filtr vyrušení. Zapnutá automatická pravidla a časovaný režim Nerušit mají přednost; změny podle Wi-Fi se v těchto případech přeskočí.</string>
     <string name="wifiauto_location">Povolte přesnou polohu vždy a přístup k okolním Wi-Fi, zapněte Polohu. Pokud síť nelze určit, akce se pozastaví. Okolní sítě se nevyhledávají.</string>
-    <string name="wifiauto_vpn">Používá cíl automatické VPN. Automatizace podle aplikace má přednost. Automatické spuštění a zastavení podporuje systémové profily IKEv2; ostatní klienti, trvalá VPN a uzamčení zůstávají zachovány.</string>
+    <string name="wifiauto_vpn">Používá cíl automatické VPN pouze pro systémové profily IKEv2. Automatizace podle aplikací tuto akci přeskočí. Sítě vylučte v nastavení automatické VPN. Trvalá VPN a uzamčení zůstanou zachovány.</string>
     <string name="wifiauto_priority">Priorita</string>
     <string name="wifiauto_order">Vyhrává vyšší číslo, pak přesné BSSID a nakonec pořadí v seznamu. Nejvýše 32 pravidel. Ruční změna zablokuje vlastnost do opuštění všech odpovídajících sítí. Nerušit má přednost před konfliktním vyzváněním.</string>
     <string name="wifiauto_name">Název pravidla</string>
