@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 
 internal object WifiNetworkAccess {
@@ -17,10 +18,9 @@ internal object WifiNetworkAccess {
 
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION") // One explicit settings action, without a scan or a second network subscription.
-    fun current(context: Context): WifiAutomaticSettings.Identity? {
+    fun current(context: Context): WifiInfo? {
         if (!canReadCurrent(context) || !context.getSystemService(LocationManager::class.java).isLocationEnabled) return null
-        val info = try { context.getSystemService(WifiManager::class.java).connectionInfo } catch (_: SecurityException) { null }
-        return WifiAutomaticSettings.identity(info?.ssid, info?.bssid)
+        return try { context.getSystemService(WifiManager::class.java).connectionInfo } catch (_: SecurityException) { null }
     }
 
     /** system_server must check the module's grants, even when the caller itself is privileged. */

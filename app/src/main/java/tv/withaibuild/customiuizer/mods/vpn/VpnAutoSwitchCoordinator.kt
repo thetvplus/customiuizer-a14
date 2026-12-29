@@ -12,8 +12,7 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
         fun stop(expected: VpnAutoSwitchPolicy.Session): Boolean
     }
 
-    private data class RetiringStart(val target: Settings.Target, val until: Long)
-    private var retiring: RetiringStart? = null
+    private var retiring: VpnAutoSwitchPolicy.PendingStart? = null
     var policy = VpnAutoSwitchPolicy(options)
         private set
     var status = policy.status
@@ -30,9 +29,9 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
             // A manual disconnect can precede its updateState callback. Only our own stop permits a handoff.
             if (!updated.autoClose || !backend.stop(owned)) next.pauseUntilExit()
         }
-        if (policy.pendingStartDeadline > now) {
+        policy.pendingStart?.takeIf { it.until > now }?.let {
             check(retiring == null) { "A retiring VPN start must finish before another start" }
-            retiring = RetiringStart(policy.options.target, policy.pendingStartDeadline)
+            retiring = it
         }
         policy.relinquish()
         policy = next
@@ -49,12 +48,13 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
         var snapshot = backend.snapshot()
         retiring?.let { lease ->
             val session = snapshot.session
+            lease.observe(network, session)
             // A protected or different session ends our claim, even if the same target returns later.
             when {
                 now > lease.until || snapshot.protected || (session != null && session.target != lease.target) -> Unit
-                policy.hasTasks && policy.options.target == lease.target -> policy.continuePendingStart(lease.until)
+                policy.hasTasks && policy.options.target == lease.target -> policy.continuePendingStart(lease)
                 snapshot.known && session != null -> {
-                    if (policy.options.autoClose) {
+                    if (!lease.interrupted && policy.options.autoClose) {
                         if (!backend.stop(session)) policy.pauseUntilExit()
                         snapshot = backend.snapshot()
                     }

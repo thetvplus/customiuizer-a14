@@ -1265,13 +1265,16 @@
     <string name="system_vpnauto_configure">請選擇有效的 VPN 目標，以及 1–256 個觸發應用程式。</string>
     <string name="system_vpnauto_delay">自動中斷延遲</string>
     <string name="system_vpnauto_delay_summary">預設 3 秒，0 秒立即中斷。等待期間重新開啟觸發應用程式會取消中斷；修改延遲時計入已等待的時間。</string>
-    <string name="system_vpnauto_exclusions">網路排除</string>
-    <string name="system_vpnauto_exclusions_summary">使用排除的網路時不會自動連線。若啟用「應用程式全部結束後中斷」，切入時立即中斷此功能建立的 VPN。離開後，若觸發的應用程式仍在最近使用清單中，就會自動連線。</string>
-    <string name="system_vpnauto_exclude_mobile">排除行動數據</string>
-    <string name="system_vpnauto_exclude_wifi">排除所有 Wi-Fi</string>
+    <string name="system_vpnauto_networks">網路規則</string>
+    <string name="system_vpnauto_network_mode">生效範圍</string>
+    <string name="system_vpnauto_network_exclude">排除所選網路</string>
+    <string name="system_vpnauto_network_include">僅限所選網路</string>
+    <string name="system_vpnauto_networks_summary">選擇「僅限所選網路」且未選網路時，暫停自動連線。切換到範圍外時，若已開啟自動中斷，則立即中斷此功能建立的 VPN。回到範圍內時，若觸發應用程式仍在最近使用的應用程式中，則自動連線。</string>
+    <string name="system_vpnauto_mobile">行動數據</string>
+    <string name="system_vpnauto_all_wifi">所有 Wi-Fi</string>
     <string name="system_vpnauto_add_wifi">手動新增 Wi-Fi</string>
     <string name="system_vpnauto_wifi_summary">Wi-Fi 名稱須完全相符。留空 BSSID 即可涵蓋所有同名存取點。</string>
-    <string name="system_vpnauto_wifi_list">已排除的 Wi-Fi</string>
+    <string name="system_vpnauto_wifi_list">已選 Wi-Fi</string>
     <string name="system_vpnauto_excluded">目前網路已排除，暫停自動連線</string>
     <string name="system_vpnauto_waiting_network">等待連上網路或辨識 Wi-Fi，請檢查定位和權限。</string>
 
@@ -1303,7 +1306,7 @@
     <string name="wifiauto_permissions">權限與相容性</string>
     <string name="wifiauto_dnd_access">請在系統設定中授予通知政策存取權。僅調整勿擾模式；既有啟用的自動勿擾規則或定時勿擾優先，此時略過 Wi-Fi 勿擾動作。</string>
     <string name="wifiauto_location">請允許一律存取精確位置及附近 Wi-Fi，並開啟定位。網路身分無法讀取時暫停動作，不掃描附近網路。</string>
-    <string name="wifiauto_vpn">沿用自動 VPN 的目標，僅支援系統 IKEv2。啟用應用程式自動連線時會略過此動作，請在 VPN 自動切換中設定網路排除。一律啟用及鎖定的 VPN 保持不變。</string>
+    <string name="wifiauto_vpn">沿用自動 VPN 的目標，僅支援系統 IKEv2。啟用應用程式自動連線時會略過此動作，請在 VPN 自動切換中設定網路規則。一律啟用及鎖定的 VPN 保持不變。</string>
     <string name="wifiauto_priority">優先順序</string>
     <string name="wifiauto_order">數值越高越優先，其次為 BSSID 精確比對，最後為清單順序。最多 32 條規則；手動修改的屬性暫停干預，直到離開所有符合的網路。勿擾優先，衝突的鈴聲設定略過。</string>
     <string name="wifiauto_name">規則名稱</string>

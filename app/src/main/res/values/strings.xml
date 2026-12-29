@@ -1305,13 +1305,17 @@
     <string name="system_vpnauto_configure">Select a VPN target and between 1 and 256 trigger apps.</string>
     <string name="system_vpnauto_delay">Disconnect delay</string>
     <string name="system_vpnauto_delay_summary">Default: 3 seconds. 0 disconnects immediately. Reopening a trigger app cancels the countdown. Delay changes include time already waited.</string>
-    <string name="system_vpnauto_exclusions">Network exclusions</string>
-    <string name="system_vpnauto_exclusions_summary">VPN will not start on excluded networks. If “Disconnect after apps exit” is on, switching to one immediately disconnects a VPN started by this feature. Leaving reconnects if a trigger app is still in Recents.</string>
-    <string name="system_vpnauto_exclude_mobile">Exclude mobile data</string>
-    <string name="system_vpnauto_exclude_wifi">Exclude all Wi-Fi</string>
+    <string name="system_vpnauto_networks">Network rules</string>
+    <string name="system_vpnauto_network_mode">Apply automatic VPN to</string>
+    <string name="system_vpnauto_network_exclude">All except selected networks</string>
+    <string name="system_vpnauto_network_include">Selected networks only</string>
+    <string name="system_vpnauto_networks_summary">In “Selected networks only” mode, selecting nothing pauses automatic connections. On leaving an allowed network, automatic disconnection immediately closes only a VPN started by this feature. Returning reconnects if a trigger app is still in Recents.</string>
+    <string name="system_vpnauto_mobile">Mobile data</string>
+    <string name="system_vpnauto_all_wifi">All Wi-Fi networks</string>
     <string name="system_vpnauto_add_wifi">Add Wi-Fi manually</string>
     <string name="system_vpnauto_wifi_summary">The Wi-Fi name must match exactly. Leave BSSID blank to include all access points with that name.</string>
-    <string name="system_vpnauto_wifi_list">Excluded Wi-Fi networks</string>
+    <string name="system_vpnauto_wifi_list">Selected Wi-Fi networks</string>
+    <string name="system_vpnauto_hex_ssid" translatable="false">%1$s (HEX)</string>
     <string name="system_vpnauto_excluded">Automatic connection paused on this excluded network</string>
     <string name="system_vpnauto_waiting_network">Waiting for a network or Wi-Fi details. Check location and permissions.</string>
 
@@ -1343,7 +1347,7 @@
     <string name="wifiauto_permissions">Access and compatibility</string>
     <string name="wifiauto_dnd_access">Grant notification policy access in system settings. Only the interruption filter changes. Existing enabled automatic rules or timed DND keep priority; in these cases Wi-Fi DND changes are skipped.</string>
     <string name="wifiauto_location">Allow precise location all the time and nearby Wi-Fi access, and turn on Location. Unreadable network identities pause actions. No nearby network scans.</string>
-    <string name="wifiauto_vpn">Uses the automatic VPN target for system IKEv2 only. App automation takes priority and skips this action. Set network exclusions in VPN Auto Switch. Always-on and lockdown VPNs stay unchanged.</string>
+    <string name="wifiauto_vpn">Uses the automatic VPN target for system IKEv2 only. App automation takes priority and skips this action. Set network rules in VPN Auto Switch. Always-on and lockdown VPNs stay unchanged.</string>
     <string name="wifiauto_priority">Priority</string>
     <string name="wifiauto_order">Higher priority wins, then exact BSSID, then list order. Up to 32 rules. Manual changes veto that property until leaving all matched networks. DND takes priority over conflicting ringer changes.</string>
     <string name="wifiauto_name">Rule name</string>

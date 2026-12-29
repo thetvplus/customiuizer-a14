@@ -120,15 +120,17 @@ class System_VpnAutoSwitch : SubFragment() {
     private val savedNetworks get() = requireNotNull(
         findPreference<MultiSelectListPreference>("pref_key_system_vpnauto_exclude_networks"))
 
+    private fun Identity.displayName() = if (binary) getString(R.string.system_vpnauto_hex_ssid, ssid) else ssid
+
     private fun showNetworks() {
-        val networks = Settings.Exclusions.decode(savedNetworks.values)
+        val networks = Settings.NetworkRules.decode(savedNetworks.values)
         val list = requireNotNull(findPreference<PreferenceCategory>("pref_key_system_vpnauto_wifi_list"))
         list.removeAll()
         list.isVisible = networks.isNotEmpty()
         for (network in networks.sortedWith(compareBy({ it.ssid }, { it.bssid }))) {
             list.addPreference(PreferenceEx(requireContext(), null).apply {
                 isPersistent = false
-                title = network.ssid
+                title = network.displayName()
                 summary = network.bssid
                 setOnPreferenceClickListener { editWifi(existing = network); true }
             })
@@ -138,16 +140,16 @@ class System_VpnAutoSwitch : SubFragment() {
     }
 
     private fun saveWifi(existing: Identity?, replacement: Identity?) {
-        val networks = Settings.Exclusions.decode(savedNetworks.values).toMutableSet()
+        val networks = Settings.NetworkRules.decode(savedNetworks.values).toMutableSet()
         if (existing != null) networks.remove(existing)
         if (replacement != null) networks.add(replacement)
         if (networks.size > WifiAutomaticSettings.MAX_RULES) return
-        savedNetworks.values = networks.mapTo(mutableSetOf(), Settings.Exclusions::encode)
+        savedNetworks.values = networks.mapTo(mutableSetOf(), Settings.NetworkRules::encode)
         showNetworks()
     }
 
     private fun addCurrentWifi() {
-        val current = WifiNetworkAccess.current(requireContext())
+        val current = WifiNetworkAccess.current(requireContext())?.let { Settings.NetworkRules.identity(it.ssid, it.bssid) }
         if (current != null) editWifi(current = current)
         else wifiDialog = AlertDialog.Builder(requireContext()).setMessage(R.string.wifiauto_unavailable)
             .setPositiveButton(android.R.string.ok, null).show()
@@ -171,7 +173,9 @@ class System_VpnAutoSwitch : SubFragment() {
                 layout.addView(this)
             }
         }
-        val ssid = field(R.string.wifiauto_ssid, existing?.ssid ?: current?.ssid, "ssid")
+        val network = existing ?: current
+        val binary = network?.binary == true
+        val ssid = field(R.string.wifiauto_ssid, network?.displayName(), "ssid").apply { isEnabled = !binary }
         val bssid = field(R.string.wifiauto_bssid, existing?.bssid, "bssid")
         current?.bssid?.let { address ->
             layout.addView(Button(ctx).apply { text = address; setOnClickListener { bssid.setText(address) } })
@@ -184,13 +188,13 @@ class System_VpnAutoSwitch : SubFragment() {
         wifiDialog = builder.create().also { dialog ->
             dialog.setOnShowListener {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                    val name = ssid.text.toString()
+                    val name = if (binary) network.ssid else ssid.text.toString()
                     val address = bssid.text.toString().trim().lowercase(Locale.ROOT).ifEmpty { null }
                     when {
-                        !WifiAutomaticSettings.validSsid(name) -> ssid.error = getString(R.string.wifiauto_invalid)
+                        !binary && !WifiAutomaticSettings.validSsid(name) -> ssid.error = getString(R.string.wifiauto_invalid)
                         address != null && !WifiAutomaticSettings.validBssid(address) -> bssid.error = getString(R.string.wifiauto_invalid)
                         else -> {
-                            saveWifi(existing, Identity(name, address))
+                            saveWifi(existing, Identity(name, address, binary))
                             dialog.dismiss()
                         }
                     }

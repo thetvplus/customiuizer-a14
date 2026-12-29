@@ -21,28 +21,37 @@ internal object VpnAutoSwitchBridge {
                 val handler = ModuleHelper.guarded<Handler?>(null) { VpnAutoSwitchHooks.backgroundHandler(loader) } ?: return
                 val pending = goAsync()
                 val queued = handler.post {
+                    var deferred = false
                     try {
                         ModuleHelper.guarded {
                             val profiles = ModuleHelper.guarded<List<Pair<String, String>>?>(null) {
                                 VpnAutoSwitchAccess(context, loader).profiles()
                             }
-                            val rules = VpnAutoSwitchSettings.Options.read(MainModule.mPrefs)
-                            VpnAutoSwitchHooks.refreshWifiAccess()
-                            pending.setResultExtras(Bundle().apply {
+                            val extras = Bundle().apply {
                                 if (profiles != null) {
                                     putStringArrayList("keys", profiles.mapTo(ArrayList()) { it.first })
                                     putStringArrayList("names", profiles.mapTo(ArrayList()) { it.second })
                                 }
-                                putString("status", when {
+                            }
+                            fun setResult() {
+                                val rules = VpnAutoSwitchSettings.Options.read(MainModule.mPrefs)
+                                extras.putString("status", when {
                                     !rules.enabled -> "DISABLED"
                                     profiles == null && rules.target.kind == "system" -> "UNAVAILABLE"
                                     !rules.configured -> "CONFIGURE"
                                     else -> VpnAutoSwitchHooks.status
                                 })
-                            })
-                            pending.setResultCode(-1)
+                                pending.setResultExtras(extras)
+                                pending.setResultCode(-1)
+                            }
+                            deferred = VpnAutoSwitchHooks.refreshWifiAccess {
+                                ModuleHelper.guarded {
+                                    try { setResult() } finally { pending.finish() }
+                                }
+                            }
+                            if (!deferred) setResult()
                         }
-                    } finally { pending.finish() }
+                    } finally { if (!deferred) pending.finish() }
                 }
                 if (!queued) pending.finish()
             }

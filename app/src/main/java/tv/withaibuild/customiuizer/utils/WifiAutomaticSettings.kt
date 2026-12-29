@@ -12,7 +12,7 @@ internal object WifiAutomaticSettings {
     const val KEEP = -1
     private val mac = Regex("[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 
-    data class Identity(val ssid: String, val bssid: String?)
+    data class Identity(val ssid: String, val bssid: String?, val binary: Boolean = false)
     data class Rule(val id: String, val name: String, val ssid: String, val bssid: String = "",
         val enabled: Boolean = true, val priority: Int = 0, val dnd: Int = KEEP, val ringer: Int = KEEP,
         val rotation: Int = KEEP, val vpn: Int = KEEP) {
@@ -51,11 +51,11 @@ internal object WifiAutomaticSettings {
 
     fun validSsid(value: String): Boolean = value.isNotEmpty() && value != "<unknown ssid>" && value.toByteArray(Charsets.UTF_8).size <= 32
     fun validBssid(value: String): Boolean = mac.matches(value) && value != "02:00:00:00:00:00" && value != "00:00:00:00:00:00"
+    fun normalizedBssid(raw: String?) = raw?.lowercase(Locale.ROOT)?.takeIf(::validBssid)
     fun identity(rawSsid: String?, rawBssid: String?): Identity? {
         val ssid = rawSsid?.let { if (it.length >= 2 && it.first() == '"' && it.last() == '"') it.substring(1, it.length - 1) else it } ?: return null
         if (!validSsid(ssid)) return null
-        val bssid = rawBssid?.lowercase(Locale.ROOT)?.takeIf(::validBssid)
-        return Identity(ssid, bssid)
+        return Identity(ssid, normalizedBssid(rawBssid))
     }
 
     fun decode(text: String): List<Rule> {

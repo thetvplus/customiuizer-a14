@@ -5,6 +5,7 @@ import android.app.Application
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.TransportInfo
 import android.net.wifi.WifiInfo
 import android.os.Handler
 import android.os.Looper
@@ -20,15 +21,16 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowNetworkCapabilities
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.NetworkDecision.*
-import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.Exclusions
+import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.NetworkRules
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class VpnNetworkMonitorTest {
     private val app get() = RuntimeEnvironment.getApplication()
     private val callbacks get() = shadowOf(app.getSystemService(ConnectivityManager::class.java)).networkCallbacks
-    private val rules = Exclusions(setOf(Identity("Home", null)))
+    private val rules = NetworkRules(setOf(Identity("Home", null)))
     private val home = ShadowNetwork.newInstance(101)
     private val mobile = ShadowNetwork.newInstance(102)
     private var changes = 0
@@ -51,6 +53,81 @@ class VpnNetworkMonitorTest {
         caps(NetworkCapabilities.TRANSPORT_WIFI).apply {
             shadowOf(this).setTransportInfo(WifiInfo.Builder().setSsid(name.toByteArray()).setBssid(mac).build())
         }
+
+    @Test fun includeAndExcludeAreComplementsOnlyForKnownNetworks() {
+        val cellular = caps(NetworkCapabilities.TRANSPORT_CELLULAR)
+        val ethernet = caps(NetworkCapabilities.TRANSPORT_ETHERNET)
+        val unknownWifi = caps(NetworkCapabilities.TRANSPORT_WIFI)
+        val mixed = caps(NetworkCapabilities.TRANSPORT_WIFI).apply {
+            shadowOf(this).addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+        }
+        for (only in listOf(false, true)) {
+            val hit = if (only) ALLOW else EXCLUDE
+            val miss = if (only) EXCLUDE else ALLOW
+            fun verify(filter: NetworkRules, vararg expected: Pair<NetworkCapabilities, VpnAutoSwitchPolicy.NetworkDecision>) {
+                val config = filter.copy(onlySelected = only)
+                assertEquals(WAIT, monitor.decision(config))
+                val callback = callbacks.single()
+                callback.onAvailable(home)
+                for ((caps, result) in expected) {
+                    callback.onCapabilitiesChanged(home, caps)
+                    assertEquals("$config / $caps", result, monitor.decision(config))
+                }
+            }
+            verify(rules, wifi("Home") to hit, wifi("Cafe") to miss, cellular to miss, ethernet to miss,
+                unknownWifi to WAIT, mixed to WAIT)
+            verify(rules.copy(mobile = true), cellular to hit, wifi("Home") to hit, wifi("Cafe") to miss)
+            verify(NetworkRules(mobile = true), cellular to hit, unknownWifi to miss, ethernet to miss)
+            verify(NetworkRules(allWifi = true), cellular to miss, unknownWifi to hit, ethernet to miss)
+            assertEquals(miss, monitor.decision(NetworkRules(onlySelected = only)))
+            assertTrue(callbacks.isEmpty())
+        }
+    }
+
+    @Test fun nonUtf8SsidsAreDistinctFromTextAndRoundTripUpTo32Bytes() {
+        val short = NetworkRules.identity("fffe", null)!!
+        val literal = NetworkRules.identity("\"fffe\"", null)!!
+        val long = NetworkRules.identity("ff".repeat(32), "aa:bb:cc:dd:ee:ff")!!
+        assertNotEquals(literal, short)
+        assertTrue(short.binary && long.binary)
+        assertFalse(literal.binary)
+        val saved = setOf(short, literal, long)
+        assertEquals(saved, NetworkRules.decode(saved.mapTo(mutableSetOf(), NetworkRules::encode)))
+        assertTrue(NetworkRules.decode(setOf("#|fg", "#|f", "#|" + "ff".repeat(33))).isEmpty())
+        val config = NetworkRules(setOf(short, long))
+        monitor.decision(config)
+        val callback = callbacks.single()
+        callback.onAvailable(home)
+        fun check(bytes: ByteArray, expected: VpnAutoSwitchPolicy.NetworkDecision) {
+            callback.onCapabilitiesChanged(home, caps(NetworkCapabilities.TRANSPORT_WIFI).apply {
+                shadowOf(this).setTransportInfo(WifiInfo.Builder().setSsid(bytes).setBssid("aa:bb:cc:dd:ee:ff").build())
+            })
+            assertEquals(expected, monitor.decision(config))
+        }
+        check("fffe".toByteArray(), ALLOW)
+        check(byteArrayOf(-1, -2), EXCLUDE)
+        check(ByteArray(32) { -1 }, EXCLUDE)
+        check(ByteArray(17) { -1 }, ALLOW)
+    }
+
+    @Test fun carrierVcnUsesItsUnderlyingWifiAndDoesNotGuessWhenRedacted() {
+        val vcn = Class.forName("android.net.vcn.VcnTransportInfo")
+        val overWifi = vcn.getConstructor(WifiInfo::class.java)
+        val sim = vcn.getConstructor(Int::class.javaPrimitiveType)
+        monitor.decision(rules)
+        val callback = callbacks.single()
+        callback.onAvailable(home)
+        fun check(info: Any, expected: VpnAutoSwitchPolicy.NetworkDecision) {
+            callback.onCapabilitiesChanged(home, caps(NetworkCapabilities.TRANSPORT_CELLULAR).apply {
+                shadowOf(this).setTransportInfo(info as TransportInfo)
+            })
+            assertEquals(expected, monitor.decision(rules))
+        }
+        check(overWifi.newInstance(wifi("Home").transportInfo), EXCLUDE)
+        check(overWifi.newInstance(wifi("Other").transportInfo), ALLOW)
+        check(sim.newInstance(1), ALLOW)
+        check(sim.newInstance(-1), WAIT)
+    }
 
     @Test fun bestNetworkHandoffsIgnoreStaleEventsAndDuplicateCapabilities() {
         assertEquals(WAIT, monitor.decision(rules))
@@ -83,7 +160,7 @@ class VpnNetworkMonitorTest {
 
     @Test fun revokingAndRestoringAccessOnTheSameWifiReplacesOnlyTheAffectedCallback() {
         val location = shadowOf(app.getSystemService(LocationManager::class.java))
-        assertEquals(ALLOW, monitor.decision(Exclusions()))
+        assertEquals(ALLOW, monitor.decision(NetworkRules()))
         assertTrue(callbacks.isEmpty())
         monitor.decision(rules)
         val initial = callbacks.single()
@@ -107,12 +184,48 @@ class VpnNetworkMonitorTest {
         restored.onCapabilitiesChanged(home, wifi("Home"))
         initial.onCapabilitiesChanged(home, wifi("Other"))
         assertEquals(EXCLUDE, monitor.decision(rules))
-        assertEquals(ALLOW, monitor.decision(Exclusions()))
+        assertEquals(ALLOW, monitor.decision(NetworkRules()))
         assertTrue(callbacks.isEmpty())
     }
 
+    @Test fun permissionReplyFollowsReconciliationAndFinishesOnceOnTimeoutReplacementOrClose() {
+        val handler = Handler(Looper.getMainLooper())
+        val queue = shadowOf(handler.looper)
+        val events = mutableListOf<String>()
+        val watcher = VpnNetworkMonitor(app, handler) { handler.post { events.add("reconcile") } }
+        try {
+            watcher.decision(rules)
+            val first = callbacks.single()
+            assertTrue(watcher.awaitInitialIdentity { events.add(watcher.decision(rules).name) })
+            first.onAvailable(home)
+            first.onCapabilitiesChanged(home, wifi("Home"))
+            queue.idle()
+            assertEquals(listOf("reconcile", "EXCLUDE"), events)
+            assertFalse(watcher.awaitInitialIdentity { fail() })
+            first.onLost(home)
+            assertFalse(watcher.awaitInitialIdentity { fail() })
+            queue.idle()
+            assertEquals("reconcile", events.last())
+            watcher.close()
+            watcher.decision(rules)
+            assertTrue(watcher.awaitInitialIdentity { events.add("replaced") })
+            assertTrue(watcher.awaitInitialIdentity { events.add("timeout") })
+            first.onCapabilitiesChanged(home, wifi("Other"))
+            queue.idle()
+            assertEquals("replaced", events.last())
+            queue.idleFor(Duration.ofSeconds(1))
+            assertEquals("timeout", events.last())
+            assertTrue(watcher.awaitInitialIdentity { events.add("closed") })
+            watcher.close()
+            queue.idleFor(Duration.ofSeconds(2))
+            assertEquals(listOf("reconcile", "EXCLUDE", "reconcile", "replaced", "timeout", "closed"), events)
+        } finally {
+            watcher.close()
+        }
+    }
+
     @Test fun exactAccessPointNeedsBothIdentifiersAndRejectsVpnOverlays() {
-        val exact = Exclusions(setOf(Identity("Home", "aa:bb:cc:dd:ee:ff")))
+        val exact = NetworkRules(setOf(Identity("Home", "aa:bb:cc:dd:ee:ff")))
         monitor.decision(exact)
         val callback = callbacks.single()
         callback.onAvailable(home)
@@ -146,7 +259,7 @@ class VpnNetworkMonitorTest {
         second.onCapabilitiesChanged(home, caps(NetworkCapabilities.TRANSPORT_WIFI))
         first.onLost(mobile)
         assertEquals(EXCLUDE, monitor.decision(all))
-        val cellular = Exclusions(mobile = true)
+        val cellular = NetworkRules(mobile = true)
         monitor.decision(cellular)
         val third = callbacks.single()
         third.onAvailable(home)

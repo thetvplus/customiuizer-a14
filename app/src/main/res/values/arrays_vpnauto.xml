@@ -7,4 +7,12 @@
         <item>app</item>
         <item>system</item>
     </string-array>
+    <string-array name="system_vpnauto_network_modes">
+        <item>@string/system_vpnauto_network_exclude</item>
+        <item>@string/system_vpnauto_network_include</item>
+    </string-array>
+    <string-array name="system_vpnauto_network_mode_values" translatable="false">
+        <item>exclude</item>
+        <item>include</item>
+    </string-array>
 </resources>

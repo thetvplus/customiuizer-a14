@@ -4,7 +4,7 @@ English | [简体中文](CHANGELOG.md)
 
 ## Unreleased
 
-- Automatic VPN can now skip specific Wi-Fi networks, all Wi-Fi, or mobile data. On an excluded network, automatic connections pause. If automatic disconnection is enabled, the module immediately disconnects the VPN it started. When you leave, it reconnects if a trigger app is still in Recents.
+- Automatic VPN can now exclude selected networks or run only on them. Choose specific Wi-Fi networks, all Wi-Fi, or mobile data. When you leave an allowed network, automatic disconnection closes only a connection the module has already identified as its own. New connections of uncertain origin during a network change are preserved. Automatic connection resumes on an allowed network if a trigger app is still in Recents.
 
 ## r2612 — 2026-12-27
 

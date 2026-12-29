@@ -9,6 +9,18 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
     data class Session(val target: Settings.Target, val token: Any) {
         fun same(other: Session?): Boolean = other != null && target == other.target && token === other.token
     }
+    // A client start is asynchronous. Once excluded, its package alone can no longer identify
+    // a later session. Keep the deadline solely to prevent overlapping start commands.
+    class PendingStart(val target: Settings.Target, val until: Long) {
+        var interrupted = false
+            private set
+
+        fun observe(network: NetworkDecision, session: Session?) {
+            // A session first seen during a gap may already be a manual one on the new route.
+            if (network == NetworkDecision.EXCLUDE || (network == NetworkDecision.WAIT && session != null))
+                interrupted = true
+        }
+    }
     enum class Connection { CONNECTING, CONNECTED, FAILED }
     data class Snapshot(
         val known: Boolean,
@@ -24,15 +36,15 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
     private var overflow = false
     // A failed command waits for another foreground transition. Manual changes wait for all tasks to exit.
     private var blocked: Status? = null
-    private var pendingUntil = 0L
+    var pendingStart: PendingStart? = null
+        private set
     private var idleSince: Long? = null
-    val pendingStartDeadline: Long get() = pendingUntil
     var owned: Session? = null
         private set
     var status = Status.READY
         private set
     val hasTasks: Boolean get() = tasks.isNotEmpty()
-    val active: Boolean get() = hasTasks || overflow || owned != null || pendingUntil > 0
+    val active: Boolean get() = hasTasks || overflow || owned != null || pendingStart != null
 
     fun forOptions(updated: Settings.Options): VpnAutoSwitchPolicy = VpnAutoSwitchPolicy(updated).also { next ->
         if (options.configured && updated.configured) {
@@ -46,9 +58,9 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         if (hasTasks) blocked = Status.PAUSED
     }
 
-    fun continuePendingStart(until: Long) {
-        check(owned == null && pendingUntil == 0L)
-        pendingUntil = until
+    fun continuePendingStart(start: PendingStart) {
+        check(owned == null && pendingStart == null && start.target == options.target)
+        pendingStart = start
     }
 
     fun update(updated: Settings.Options, now: Long) {
@@ -62,8 +74,7 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         }
     }
 
-    val deadline: Long get() = when {
-        pendingUntil > 0 -> pendingUntil
+    val deadline: Long get() = pendingStart?.until ?: when {
         owned != null && tasks.isEmpty() && !overflow && options.autoClose -> (idleSince ?: 0L) + options.closeDelayMs
         else -> 0
     }
@@ -102,17 +113,20 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
     }
 
     fun evaluate(snapshot: Snapshot, now: Long, network: NetworkDecision = NetworkDecision.ALLOW): Action {
+        val start = pendingStart
+        start?.observe(network, snapshot.session)
         if (!snapshot.known) {
-            if (pendingUntil > 0 && now >= pendingUntil) startFailed()
-            else {
+            status = Status.UNAVAILABLE
+            if (start != null && now >= start.until) {
+                if (start.interrupted) pendingStart = null else startFailed()
+            } else if (hasTasks && owned == null && start == null && blocked == null) {
                 // An unknown first read may hide a manual connection. A later disconnect is not a trigger.
-                if (hasTasks && owned == null && pendingUntil == 0L && blocked == null) blocked = Status.UNAVAILABLE
-                status = Status.UNAVAILABLE
+                blocked = Status.UNAVAILABLE
             }
             return Action.NONE
         }
         if (snapshot.protected) {
-            owned = null; pendingUntil = 0
+            relinquish()
             pauseUntilExit()
             status = Status.PROTECTED
             return Action.NONE
@@ -122,15 +136,15 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
             pauseUntilExit()
         }
         val systemFailure = snapshot.connection == Connection.FAILED && options.target.kind == "system"
-        if (pendingUntil > 0) {
+        if (start != null) {
             if (snapshot.session != null) {
-                if (now <= pendingUntil && snapshot.session.target == options.target) owned = snapshot.session
+                if (!start.interrupted && now <= start.until && snapshot.session.target == start.target) owned = snapshot.session
                 else pauseUntilExit()
-                pendingUntil = 0
-            } else if (now >= pendingUntil && network == NetworkDecision.EXCLUDE) {
-                // Retain the original claim window for a late client, but allow a fresh start on exit.
-                pendingUntil = 0
-            } else if (now >= pendingUntil || systemFailure) {
+                pendingStart = null
+            } else if (now >= start.until && start.interrupted) {
+                // The handoff may already be in WAIT or ALLOW when the original deadline arrives.
+                pendingStart = null
+            } else if (now >= start.until || systemFailure) {
                 startFailed()
                 return Action.NONE
             }
@@ -153,7 +167,7 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
             return Action.NONE
         }
         if (tasks.isEmpty() && !overflow) {
-            status = if (pendingUntil > 0) Status.CONNECTING else Status.READY
+            status = if (pendingStart != null) Status.CONNECTING else Status.READY
             return Action.NONE
         }
         if (snapshot.session != null) {
@@ -163,23 +177,23 @@ internal class VpnAutoSwitchPolicy(options: Settings.Options) {
         }
         blocked?.let { status = it; return Action.NONE }
         if (overflow) { status = Status.PAUSED; return Action.NONE }
-        if (pendingUntil > 0) { status = Status.CONNECTING; return Action.NONE }
         if (!options.configured) { status = Status.UNAVAILABLE; return Action.NONE }
         // Keep the triggering tasks. A network handoff can resume them without a new Activity transition.
         if (network != NetworkDecision.ALLOW) {
             status = if (network == NetworkDecision.EXCLUDE) Status.EXCLUDED else Status.WAITING_NETWORK
             return Action.NONE
         }
-        pendingUntil = now + Settings.START_TIMEOUT
         status = Status.CONNECTING
+        if (pendingStart != null) return Action.NONE
+        pendingStart = PendingStart(options.target, now + Settings.START_TIMEOUT)
         return Action.START
     }
 
     fun startFailed() {
-        pendingUntil = 0
+        pendingStart = null
         if (hasTasks) blocked = Status.FAILED
         status = Status.FAILED
     }
-    fun relinquish() { owned = null; pendingUntil = 0 }
+    fun relinquish() { owned = null; pendingStart = null }
 
 }

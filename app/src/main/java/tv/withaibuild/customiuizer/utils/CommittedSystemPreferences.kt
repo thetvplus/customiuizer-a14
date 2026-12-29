@@ -39,6 +39,7 @@ internal object CommittedSystemPreferences {
         put(VPN + "apps", emptySet<String>())
         put(VPN + "close", true)
         put(VPN + "delay", VpnAutoSwitchSettings.DEFAULT_CLOSE_DELAY_SECONDS)
+        put(VPN + "network_mode", "exclude")
         put(VPN + "exclude_networks", emptySet<String>())
         put(VPN + "exclude_wifi", false)
         put(VPN + "exclude_mobile", false)

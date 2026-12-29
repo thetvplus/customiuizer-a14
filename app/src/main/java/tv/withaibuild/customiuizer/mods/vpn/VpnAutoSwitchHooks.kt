@@ -31,7 +31,7 @@ internal object VpnAutoSwitchHooks {
     internal fun busyForWifi(): Boolean = options?.enabled == true || runtime != null
 
     /** Settings can return from a permission grant without changing any preference or network. */
-    internal fun refreshWifiAccess() = runtime?.refreshWifiAccess()
+    internal fun refreshWifiAccess(reply: Runnable): Boolean = runtime?.refreshWifiAccess(reply) == true
 
     fun install(loader: ClassLoader) {
         val activity = Class.forName("com.android.server.wm.ActivityRecord", false, loader)
@@ -173,16 +173,20 @@ internal object VpnAutoSwitchHooks {
                 Context.RECEIVER_NOT_EXPORTED))
         }
 
-        fun refreshWifiAccess() {
-            if (policy.options.exclusions.needsIdentity && networks?.wifiAccessChanged() == true) check()
+        fun refreshWifiAccess(reply: Runnable? = null): Boolean {
+            if (policy.options.networkRules.needsIdentity && networks?.wifiAccessChanged() == true) check()
+            // An owned VPN can still be disconnected by the first unredacted Wi-Fi callback.
+            return reply != null && !closed && networks?.awaitInitialIdentity(reply) == true
         }
 
         private fun networkDecision(): NetworkDecision {
-            val rules = policy.options.exclusions
-            if (!rules.active || !policy.options.configured || !policy.active || (!policy.hasTasks && !policy.options.autoClose)) {
+            val rules = policy.options.networkRules
+            val fixed = if (!policy.options.configured || !policy.active || (!policy.hasTasks && !policy.options.autoClose))
+                NetworkDecision.ALLOW else rules.fixedDecision()
+            if (fixed != null) {
                 networks?.close()
                 networks = null
-                return NetworkDecision.ALLOW
+                return fixed
             }
             return ModuleHelper.guarded(NetworkDecision.WAIT) {
                 val monitor = networks ?: VpnNetworkMonitor(context, handler, ::signal).also { networks = it }

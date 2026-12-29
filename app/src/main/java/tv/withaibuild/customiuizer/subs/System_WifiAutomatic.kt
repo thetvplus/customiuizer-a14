@@ -94,7 +94,7 @@ class System_WifiAutomatic : SubFragment() {
             requestPermissions(WifiNetworkAccess.foregroundPermissions(), 771)
             return null
         }
-        val identity = WifiNetworkAccess.current(ctx)
+        val identity = WifiNetworkAccess.current(ctx)?.let { Config.identity(it.ssid, it.bssid) }
         if (identity == null) message()
         return identity
     }

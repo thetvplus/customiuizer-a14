@@ -1384,6 +1384,9 @@ class PreferenceNavigationUiTest {
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
         val all = requireNotNull(page.findPreference<CheckBoxPreferenceEx>(prefix + "exclude_wifi"))
         val mobile = requireNotNull(page.findPreference<CheckBoxPreferenceEx>(prefix + "exclude_mobile"))
+        val mode = requireNotNull(page.findPreference<ListPreference>(prefix + "network_mode"))
+        assertEquals("exclude", mode.value)
+        assertEquals(listOf("exclude", "include"), mode.entryValues.toList())
         val add = requireNotNull(page.findPreference<Preference>(prefix + "add"))
         val current = requireNotNull(page.findPreference<Preference>(prefix + "current"))
         val list = requireNotNull(page.findPreference<androidx.preference.PreferenceCategory>(prefix + "wifi_list"))
@@ -1408,6 +1411,11 @@ class PreferenceNavigationUiTest {
         editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertEquals(setOf("|Home|5G"), stored())
         assertEquals("Home|5G", list.getPreference(0).title)
+        mode.value = "include"
+        assertEquals("include", AppHelper.appPrefs!!.getString(prefix + "network_mode", ""))
+        assertEquals(setOf("|Home|5G"), stored())
+        assertFalse(mobile.isChecked)
+        mode.value = "exclude"
         assertTrue(list.isVisible)
         assertFalse(AppHelper.appPrefs!!.getBoolean("pref_key_system_wifiauto_enabled", false))
         all.isChecked = true
@@ -1451,6 +1459,14 @@ class PreferenceNavigationUiTest {
         assertTrue(AppHelper.appPrefs!!.getStringSet(key, emptySet())!!.isEmpty())
         editor().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertEquals(setOf("|Mesh"), AppHelper.appPrefs!!.getStringSet(key, emptySet()))
+        shadowOf(wifi).setConnectionInfo(android.net.wifi.WifiInfo.Builder().setSsid(ByteArray(32) { -1 })
+            .setBssid("aa:bb:cc:dd:ee:ff").build())
+        val binary = editor()
+        val hexName = binary.findViewById<View>(android.R.id.content)!!.findViewWithTag<android.widget.EditText>("ssid")
+        assertFalse(hexName.isEnabled)
+        assertTrue(hexName.text.endsWith("(HEX)"))
+        binary.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(setOf("|Mesh", "#|" + "ff".repeat(32)), AppHelper.appPrefs!!.getStringSet(key, emptySet()))
     }
 
     @Test fun vpnRulesUseOneClientOrProfileAndAMultiAppSelector() {
