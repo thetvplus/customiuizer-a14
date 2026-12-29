@@ -73,15 +73,45 @@ class VpnNetworkMonitorTest {
                     callback.onCapabilitiesChanged(home, caps)
                     assertEquals("$config / $caps", result, monitor.decision(config))
                 }
+                callback.onLost(home)
             }
             verify(rules, wifi("Home") to hit, wifi("Cafe") to miss, cellular to miss, ethernet to miss,
                 unknownWifi to WAIT, mixed to WAIT)
             verify(rules.copy(mobile = true), cellular to hit, wifi("Home") to hit, wifi("Cafe") to miss)
-            verify(NetworkRules(mobile = true), cellular to hit, unknownWifi to miss, ethernet to miss)
-            verify(NetworkRules(allWifi = true), cellular to miss, unknownWifi to hit, ethernet to miss)
+            verify(NetworkRules(mobile = true), cellular to hit, unknownWifi to miss, ethernet to miss, mixed to WAIT)
+            verify(NetworkRules(allWifi = true), cellular to miss, unknownWifi to hit, ethernet to miss, mixed to WAIT)
+            verify(NetworkRules(allWifi = true, mobile = true), mixed to hit, ethernet to miss)
             assertEquals(miss, monitor.decision(NetworkRules(onlySelected = only)))
             assertTrue(callbacks.isEmpty())
         }
+    }
+
+    @Test fun editingRulesUsesTheLatestIdentityWithoutRestartingTheRequest() {
+        monitor.decision(rules)
+        val callback = callbacks.single()
+        callback.onAvailable(home)
+        callback.onCapabilitiesChanged(home, wifi("Home"))
+        assertEquals(EXCLUDE, monitor.decision(rules))
+        assertEquals(ALLOW, monitor.decision(rules.copy(onlySelected = true)))
+        val exact = NetworkRules(setOf(Identity("Home", "aa:bb:cc:dd:ee:44")))
+        // Roaming within the same SSID does not change the current decision, but matters for the next edit.
+        callback.onCapabilitiesChanged(home, wifi("Home", "aa:bb:cc:dd:ee:44"))
+        assertEquals(EXCLUDE, monitor.decision(exact))
+        assertEquals(ALLOW, monitor.decision(NetworkRules(setOf(Identity("Cafe", null)))))
+        assertEquals(1, changes)
+        assertSame(callback, callbacks.single())
+
+        callback.onCapabilitiesChanged(home, caps(NetworkCapabilities.TRANSPORT_WIFI))
+        assertEquals(WAIT, monitor.decision(exact))
+        callback.onCapabilitiesChanged(home, wifi("Home"))
+        callback.onAvailable(mobile)
+        assertEquals(WAIT, monitor.decision(rules))
+        callback.onCapabilitiesChanged(mobile, caps(NetworkCapabilities.TRANSPORT_CELLULAR))
+        callback.onLost(home)
+        assertEquals(EXCLUDE, monitor.decision(rules.copy(mobile = true)))
+        callback.onLost(mobile)
+        assertEquals(WAIT, monitor.decision(rules))
+        assertSame(callback, callbacks.single())
     }
 
     @Test fun nonUtf8SsidsAreDistinctFromTextAndRoundTripUpTo32Bytes() {
@@ -127,6 +157,17 @@ class VpnNetworkMonitorTest {
         check(overWifi.newInstance(wifi("Other").transportInfo), ALLOW)
         check(sim.newInstance(1), ALLOW)
         check(sim.newInstance(-1), WAIT)
+        val both = NetworkRules(allWifi = true, mobile = true)
+        monitor.decision(both)
+        val next = callbacks.single()
+        next.onAvailable(home)
+        next.onCapabilitiesChanged(home, caps(NetworkCapabilities.TRANSPORT_CELLULAR).apply {
+            shadowOf(this).setTransportInfo(sim.newInstance(-1) as TransportInfo)
+        })
+        assertEquals(EXCLUDE, monitor.decision(both))
+        assertEquals(ALLOW, monitor.decision(both.copy(onlySelected = true)))
+        assertEquals(WAIT, monitor.decision(both.copy(mobile = false)))
+        assertSame(next, callbacks.single())
     }
 
     @Test fun bestNetworkHandoffsIgnoreStaleEventsAndDuplicateCapabilities() {

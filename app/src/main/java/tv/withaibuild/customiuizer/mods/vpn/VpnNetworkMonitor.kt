@@ -12,6 +12,7 @@ import tv.withaibuild.customiuizer.mods.utils.ReceiverRegistry
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.NetworkDecision
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.NetworkRules
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
 import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 
 private fun NetworkRules.result(selected: Boolean) =
@@ -62,7 +63,8 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
             return it
         }
         val current = callback
-        if (current != null && current.rules == rules && !wifiAccessChanged()) return current.decision
+        if (current != null && current.rules.needsIdentity == rules.needsIdentity && !wifiAccessChanged())
+            return current.applyRules(rules)
         close()
         val next = Watch(rules, rules.needsIdentity && identityAllowed())
         // Do not start against a guessed default or a synchronous, location-redacted capabilities read.
@@ -78,28 +80,41 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
         ReceiverRegistry.releaseOwnedRegistration("vpnAutoNetwork") { connectivity.unregisterNetworkCallback(previous) }
     }
 
-    private inner class Watch(val rules: NetworkRules, val readIdentity: Boolean) :
+    private enum class Route { UNKNOWN, WIFI, MOBILE, WIFI_OR_MOBILE, OTHER }
+
+    private inner class Watch(rules: NetworkRules, val readIdentity: Boolean) :
         ConnectivityManager.NetworkCallback(if (readIdentity) FLAG_INCLUDE_LOCATION_INFO else 0) {
+        var rules = rules
+            private set
         private var current: Network? = null
+        private var route = Route.UNKNOWN
+        private var identity: Identity? = null
+        val onWifi get() = route == Route.WIFI
         var awaitingIdentity = readIdentity
             private set
-        var onWifi = false
-            private set
-        var decision = NetworkDecision.WAIT
-            private set
+        private var decision = NetworkDecision.WAIT
+
+        // Called from reconciliation. Recheck the last route without a second registration or signal.
+        fun applyRules(updated: NetworkRules): NetworkDecision {
+            if (rules != updated) {
+                rules = updated
+                decision = classify()
+            }
+            return decision
+        }
 
         override fun onAvailable(network: Network) = ModuleHelper.guarded {
             if (callback !== this) return@guarded
-            current = network
-            onWifi = false
-            publish(NetworkDecision.WAIT)
+            reset(network)
         }
 
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = ModuleHelper.guarded {
             if (callback !== this || current != network) return@guarded
             awaitingIdentity = false
             val wasWifi = onWifi
-            val next = ModuleHelper.guarded(NetworkDecision.WAIT) { classify(caps) }
+            identity = null
+            route = ModuleHelper.guarded(Route.UNKNOWN) { readRoute(caps) }
+            val next = classify()
             // A grant may have changed on mobile while no Wi-Fi identity was needed.
             if (!wasWifi && onWifi && rules.needsIdentity && next == decision) changed() else publish(next)
             releaseReply()
@@ -107,11 +122,16 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
 
         override fun onLost(network: Network) = ModuleHelper.guarded {
             if (callback !== this || current != network) return@guarded
-            current = null
-            onWifi = false
             awaitingIdentity = false
-            publish(NetworkDecision.WAIT)
+            reset(null)
             releaseReply()
+        }
+
+        private fun reset(network: Network?) {
+            current = network
+            route = Route.UNKNOWN
+            identity = null
+            publish(NetworkDecision.WAIT)
         }
 
         private fun publish(next: NetworkDecision) {
@@ -120,28 +140,36 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
             changed()
         }
 
-        private fun classify(caps: NetworkCapabilities): NetworkDecision {
-            onWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return NetworkDecision.WAIT
+        private fun readRoute(caps: NetworkCapabilities): Route {
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return Route.UNKNOWN
             val mobile = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
             val transport = caps.transportInfo
             val info = if (mobile && transport?.javaClass?.name == "android.net.vcn.VcnTransportInfo") {
                 // A14 labels carrier VCN as cellular even when its underlying network is Wi-Fi.
                 val wifi = XposedHelpers.callMethod(transport, "getWifiInfo") as? WifiInfo
                 if (wifi == null) {
-                    if ((XposedHelpers.callMethod(transport, "getSubId") as Int) >= 0) return rules.result(rules.mobile)
-                    return NetworkDecision.WAIT
+                    return if ((XposedHelpers.callMethod(transport, "getSubId") as Int) >= 0) Route.MOBILE else Route.WIFI_OR_MOBILE
                 }
-                onWifi = true
                 wifi
             } else {
-                if (!onWifi) return rules.result(mobile && rules.mobile)
-                if (mobile && transport !is WifiInfo) return NetworkDecision.WAIT
+                if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return if (mobile) Route.MOBILE else Route.OTHER
+                if (mobile && transport !is WifiInfo) return Route.WIFI_OR_MOBILE
                 transport as? WifiInfo
             }
+            if (readIdentity && info != null) identity = NetworkRules.identity(info.ssid, info.bssid)
+            return Route.WIFI
+        }
+
+        private fun classify(): NetworkDecision {
+            when (route) {
+                Route.UNKNOWN -> return NetworkDecision.WAIT
+                Route.OTHER -> return rules.result(false)
+                Route.MOBILE -> return rules.result(rules.mobile)
+                Route.WIFI_OR_MOBILE -> return if (rules.mobile && rules.allWifi) rules.result(true) else NetworkDecision.WAIT
+                Route.WIFI -> Unit
+            }
             if (!rules.needsIdentity) return rules.result(rules.allWifi)
-            if (!readIdentity || info == null) return NetworkDecision.WAIT
-            val wifi = NetworkRules.identity(info.ssid, info.bssid) ?: return NetworkDecision.WAIT
+            val wifi = identity ?: return NetworkDecision.WAIT
             var result = rules.result(false)
             for (rule in rules.wifi) {
                 if (rule.binary != wifi.binary || rule.ssid != wifi.ssid) continue
