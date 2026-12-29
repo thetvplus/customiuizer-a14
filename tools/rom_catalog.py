@@ -505,10 +505,11 @@ class Engine:
         self.calls += 1
         return run([self.exe, "--threads", "4", *argv], timeout=180)
 
-    def query(self, path, sql, cached=True):
-        argv = ["query-cache", "--cache-file", path] if cached else ["query", "--input", path]
+    def query(self, path, sql, cache=None):
+        argv = ["query-cache", "--cache-file", cache] if cache else ["query"]
         statements = [sql] if isinstance(sql, str) else sql
-        return self.execute([*argv, *("--sql=" + statement for statement in statements)]).stdout
+        return self.execute([*argv, "--input", path, "--mode", "table",
+                             *("--sql=" + statement for statement in statements)]).stdout
 
 
 def cache_for(db, row, engine):
@@ -519,8 +520,9 @@ def cache_for(db, row, engine):
 
 
 def checked_cache(db, row, result):
-    path = Path(result["path"])
-    if not path.is_file() or stamp(path) != (result["size"], result["mtime"], result["ctime"]):
+    # An empty path records a verified direct query. A missing on-disk cache is still an error.
+    path = Path(result["path"]) if result["path"] else None
+    if path and (not path.is_file() or stamp(path) != (result["size"], result["mtime"], result["ctime"])):
         raise CatalogError("Cache missing or modified; run prepare --rebuild")
     # A shared cache can be bound to a different copy than the selected ROM.
     # Check that copy even on answer hits, when query-cache does not run.
@@ -552,7 +554,9 @@ def location(db, row):
     caches = []
     for cached in db.execute("SELECT * FROM caches WHERE sha256=? ORDER BY built DESC", (row["sha256"],)):
         try:
-            caches.append(str(checked_cache(db, row, cached)))
+            cache = checked_cache(db, row, cached)
+            if cache:
+                caches.append(str(cache))
         except CatalogError:
             continue  # The original is still usable for decode or prepare.
     count, excluded = dex_coverage(row)
@@ -562,8 +566,15 @@ def location(db, row):
     return dict(info, dex_count=count, absolute_path=str(path), cache_files=caches)
 
 
+def verify_input(engine, path, cache, row):
+    output = engine.query(path, "SELECT count(*) AS dex_count FROM dex_files", cache)
+    cells = [line.strip("| ") for line in output.splitlines() if line.startswith("|")]
+    if cells != ["dex_count", str(dex_coverage(row)[0])]:
+        raise CatalogError(f"Unexpected DexSQL file count for {path.name}: {cells}")
+
+
 def prepare(db, index, rows, engine, rebuild=False, reference_purpose=None):
-    stats = dict(built=0, reused=0, no_dex=0, selected=len(rows), build_ms=0)
+    stats = dict(built=0, reused=0, direct=0, no_dex=0, selected=len(rows), build_ms=0)
     done = set()
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -581,8 +592,8 @@ def prepare(db, index, rows, engine, rebuild=False, reference_purpose=None):
                 try:
                     cached = cache_for(db, row, engine)
                     # Validate with the engine as well as the catalog: never use trusted-input.
-                    engine.query(cached, "SELECT count(*) FROM dex_files")
-                    stats["reused"] += 1
+                    verify_input(engine, path, cached, row)
+                    stats["reused" if cached else "direct"] += 1
                     continue
                 except CatalogError:
                     pass
@@ -595,16 +606,20 @@ def prepare(db, index, rows, engine, rebuild=False, reference_purpose=None):
             started = time.perf_counter()
             with tempfile.TemporaryDirectory(prefix="build-", dir=directory) as temporary:
                 engine.execute(["prepare-cache", "--input", path, "--output", temporary])
+                # Windows 0.2.0 can exit successfully with an empty output directory.
+                folder = Path(temporary)
+                container = folder / "cache.dxa3" if any(folder.iterdir()) else None
+                verify_input(engine, path, container, row)
                 if sha256(path) != digest:
                     raise CatalogError(f"Source changed while preparing: {path}")
-                container = Path(temporary) / "cache.dxc2"
-                engine.query(container, "SELECT count(*) FROM dex_files")
-                destination = directory / "cache.dxc2"
-                os.replace(container, destination)
+                destination = directory / container.name if container else None
+                if container:
+                    os.replace(container, destination)
             elapsed = (time.perf_counter() - started) * 1000
+            signature = stamp(destination) if destination else (0, 0, 0)
             db.execute("INSERT OR REPLACE INTO caches VALUES(?,?,?,?,?,?,?,?,?)", (digest, engine.key,
-                       str(destination), str(path), *stamp(destination), time.time(), elapsed))
-            stats["built"] += 1
+                       str(destination or ""), str(path), *signature, time.time(), elapsed))
+            stats["built" if destination else "direct"] += 1
             stats["build_ms"] += elapsed
     return stats
 
@@ -704,7 +719,7 @@ def search(db, rows, engine, kind, needle, limit=20, offset=0, exact=False, fres
             else:
                 missing[i] = key
         if missing:
-            output = engine.query(cache, [statements[i] for i in missing])
+            output = engine.query(source(copies[0]), [statements[i] for i in missing], cache)
             calls += 1
             for (i, key), table in zip(missing.items(), parse_tables(output, len(missing))):
                 matches[i] = table
@@ -743,6 +758,8 @@ def benchmark(db, rows, engine, kind, needle, repeats, exact=False):
     row = rows[0]
     authorize(row)
     path, cache = source(row), cache_for(db, row, engine)
+    if not cache:
+        raise CatalogError("Direct query only: benchmark requires a prepared cache.dxa3")
     sql = search_sql(kind, needle, 21, exact=exact)
     timings = {"raw": [], "cache": []}
     outputs = {}
@@ -750,7 +767,7 @@ def benchmark(db, rows, engine, kind, needle, repeats, exact=False):
         # Alternate order. OS caches are deliberately not flushed.
         for mode in (("raw", "cache") if i % 2 == 0 else ("cache", "raw")):
             start = time.perf_counter()
-            output = engine.query(cache if mode == "cache" else path, sql, mode == "cache")
+            output = engine.query(path, sql, cache if mode == "cache" else None)
             timings[mode].append((time.perf_counter() - start) * 1000)
             decoded = parse_rows(output)
             if outputs and decoded != next(iter(outputs.values())):
@@ -764,7 +781,7 @@ def benchmark(db, rows, engine, kind, needle, repeats, exact=False):
         compact = dump(search(db, rows, engine, kind, needle, exact=exact))
         memo_ms.append((time.perf_counter() - started) * 1000)
     # This compares the same results' CLI/JSON representations, not model billing.
-    raw_text = engine.query(path, search_sql(kind, needle, 20, exact=exact, transport=False), cached=False)
+    raw_text = engine.query(path, search_sql(kind, needle, 20, exact=exact, transport=False))
     build_ms = db.execute("SELECT build_ms FROM caches WHERE sha256=? AND engine=?", (row["sha256"], engine.key)).fetchone()[0]
     return dict(kind=kind, needle=needle, sha256=row["sha256"], engine=engine.version,
                 timings_ms=timings, median_ms=dict(raw=raw_ms, cache=cache_ms),
@@ -833,7 +850,7 @@ def parser():
             else:
                 s.add_argument("--limit", type=int, default=20, help="Rows per source, maximum 100")
                 s.add_argument("--offset", type=int, default=0)
-                s.add_argument("--fresh", action="store_true", help="Bypass bounded answer reuse and revalidate through official query-cache")
+                s.add_argument("--fresh", action="store_true", help="Bypass bounded answer reuse and query the official engine again")
     return p
 
 
@@ -870,7 +887,8 @@ def main(argv=None):
                     result = dict(index_dir=str(index), roms=identities,
                         files=db.execute("SELECT count(*) FROM files").fetchone()[0],
                         unique_artifacts=db.execute("SELECT count(DISTINCT sha256) FROM files").fetchone()[0],
-                        caches=db.execute("SELECT count(*) FROM caches").fetchone()[0],
+                        caches=db.execute("SELECT count(*) FROM caches WHERE path!=''").fetchone()[0],
+                        direct=db.execute("SELECT count(*) FROM caches WHERE path=''").fetchone()[0],
                         answers=db.execute("SELECT count(*) FROM answers").fetchone()[0],
                         metadata_errors=db.execute("SELECT count(*) FROM files JOIN artifacts USING(sha256) WHERE error IS NOT NULL").fetchone()[0],
                         cache_bytes=db.execute("SELECT coalesce(sum(size),0) FROM caches").fetchone()[0],
