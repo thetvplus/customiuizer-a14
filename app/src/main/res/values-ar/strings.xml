@@ -1231,7 +1231,7 @@
     <string name="system_vpnauto_close">اقطع الاتصال بعد خروج التطبيقات</string>
     <string name="system_vpnauto_close_summary">انتظر حتى تُزال جميع التطبيقات المختارة من التطبيقات الحديثة، ثم تُفصل بعد التأخير المهيأ. فقط أغلق اتصال بدأ بهذه الميزة.</string>
     <string name="system_vpnauto_status">الحالة الراهنة</string>
-    <string name="system_vpnauto_loading">قراءة خيارات النظام VPN...</string>
+    <string name="system_vpnauto_loading">قراءة خيارات النظام VPN…</string>
     <string name="system_vpnauto_no_profiles">لم يتم حفظ الملف الشخصي المدعوم. أضف ملف IKEv2 في إعدادات النظام VPN أولاً.</string>
     <string name="system_vpnauto_protection">حماية الإتصالات</string>
     <string name="system_vpnauto_protection_summary">المستخدم الرئيسي فقط. الاتصالات الموجودة، دائماً على شبكة VPN والإغلاق تأخذ الأولوية. أي فصل يدوي يتوقف عن إعادة الاتصال التلقائي إلى أن تخرج جميع تطبيقات الزناد ويعاد فتح واحد. لا تنتظر الشبكة قبل إطلاق التطبيق.</string>

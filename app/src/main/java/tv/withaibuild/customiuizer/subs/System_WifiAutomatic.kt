@@ -14,6 +14,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
@@ -33,6 +34,15 @@ class System_WifiAutomatic : SubFragment() {
     private var dialog: AlertDialog? = null
     private var permissionContinuation: (() -> Unit)? = null
     private var pendingCurrentAdd = false
+    private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        val resume = if (pendingCurrentAdd) ::addCurrent else permissionContinuation
+        permissionContinuation = null
+        pendingCurrentAdd = false
+        if (resume != null && isAdded && view != null && !parentFragmentManager.isStateSaved) {
+            if (WifiNetworkAccess.canReadCurrent(requireContext())) resume() else message()
+        }
+    }
+
     private fun rules() = Config.decode(AppHelper.appPrefs?.getString(prefix + "rules", "").orEmpty())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,7 +101,7 @@ class System_WifiAutomatic : SubFragment() {
         val ctx = requireContext()
         if (!WifiNetworkAccess.canReadCurrent(ctx)) {
             permissionContinuation = onGranted
-            requestPermissions(WifiNetworkAccess.foregroundPermissions(), 771)
+            wifiPermission.launch(WifiNetworkAccess.foregroundPermissions())
             return null
         }
         val identity = WifiNetworkAccess.current(ctx)?.let { Config.identity(it.ssid, it.bssid) }
@@ -103,21 +113,6 @@ class System_WifiAutomatic : SubFragment() {
         pendingCurrentAdd = false
         current(::addCurrent)?.let { edit(Config.Rule(UUID.randomUUID().toString(), it.ssid, it.ssid)) }
         pendingCurrentAdd = permissionContinuation != null
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != 771) return
-        val continuation = permissionContinuation
-        val addCurrentAfterGrant = pendingCurrentAdd
-        permissionContinuation = null
-        pendingCurrentAdd = false
-        if (!isAdded || view == null || parentFragmentManager.isStateSaved) return
-        val ctx = requireContext()
-        if (WifiNetworkAccess.canReadCurrent(ctx)) {
-            if (addCurrentAfterGrant) addCurrent() else continuation?.invoke()
-        }
-        else message()
     }
 
     private fun message() { AlertDialog.Builder(requireContext()).setMessage(R.string.wifiauto_unavailable).setPositiveButton(android.R.string.ok, null).show() }
