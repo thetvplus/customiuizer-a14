@@ -21,10 +21,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import tv.withaibuild.customiuizer.mods.SystemLockScreenHooks
 import tv.withaibuild.customiuizer.subs.CurrentWifiRequest
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
 import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 import java.time.Duration
+
+internal fun connectedWifiInfo(ssid: ByteArray, bssid: String): WifiInfo =
+    WifiInfo.Builder().setSsid(ssid).setBssid(bssid).build().also {
+        shadowOf(it).setSupplicantState(SupplicantState.COMPLETED)
+    }
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -50,10 +56,7 @@ class CurrentWifiRequestTest {
         }
     }
 
-    private fun connected(name: String, bssid: String): WifiInfo =
-        WifiInfo.Builder().setSsid(name.toByteArray()).setBssid(bssid).build().also {
-            shadowOf(it).setSupplicantState(SupplicantState.COMPLETED)
-        }
+    private fun connected(name: String, bssid: String) = connectedWifiInfo(name.toByteArray(), bssid)
 
     @Before fun setup() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.NEARBY_WIFI_DEVICES)
@@ -79,6 +82,42 @@ class CurrentWifiRequestTest {
         wifi.setConnectionInfo(info)
         assertNull(WifiNetworkAccess.connectedForSettings(app))
         assertFalse(app.getSystemService(LocationManager::class.java).isLocationEnabled)
+    }
+
+    @Test fun aVisibleNameAndAddressDuringAssociationAreNotACurrentConnection() {
+        val info = connected("Home", address)
+        val transport = Transport(app)
+        for (state in listOf(SupplicantState.ASSOCIATING, SupplicantState.FOUR_WAY_HANDSHAKE, SupplicantState.DISCONNECTED)) {
+            shadowOf(info).setSupplicantState(state)
+            wifi.setConnectionInfo(info)
+            assertNull(WifiNetworkAccess.connectedForSettings(app))
+            reader.read(transport) { replies.add(it) }
+            reader.read(transport, requireBssid = true) { replies.add(it) }
+            assertFalse(reader.waiting)
+        }
+        assertEquals(List<Identity?>(6) { null }, replies)
+        assertEquals(0, transport.requests)
+    }
+
+    @Test fun lockScreenRequiresTheConnectedAccessPointEvenWithLocationOff() {
+        val saved = MainModule.mPrefs.getAll()
+        try {
+            wifi.setWifiState(WifiManager.WIFI_STATE_ENABLED)
+            val key = "system_noscreenlock_wifi"
+            val info = connected("Home", address)
+            wifi.setConnectionInfo(info)
+            MainModule.mPrefs.put(key, setOf("AA:BB:CC:DD:EE:FF|Home"))
+            assertTrue(SystemLockScreenHooks.isTrustedWiFi(app))
+            shadowOf(info).setSupplicantState(SupplicantState.FOUR_WAY_HANDSHAKE)
+            assertFalse(SystemLockScreenHooks.isTrustedWiFi(app))
+            wifi.setConnectionInfo(connected("Home", "aa:bb:cc:dd:ee:00"))
+            assertFalse(SystemLockScreenHooks.isTrustedWiFi(app))
+            MainModule.mPrefs.put(key, setOf("02:00:00:00:00:00|Home"))
+            wifi.setConnectionInfo(connected("Home", "02:00:00:00:00:00"))
+            assertFalse(SystemLockScreenHooks.isTrustedWiFi(app))
+        } finally {
+            MainModule.mPrefs.replaceSnapshot(saved)
+        }
     }
 
     @Test fun newRequestPauseRevocationAndTimeoutCannotPublishStaleIdentities() {

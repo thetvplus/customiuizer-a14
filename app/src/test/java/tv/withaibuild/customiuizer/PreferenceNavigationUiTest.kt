@@ -1273,7 +1273,7 @@ class PreferenceNavigationUiTest {
         shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
         shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
         shadowOf(app.getSystemService(android.net.wifi.WifiManager::class.java)).setConnectionInfo(
-            android.net.wifi.WifiInfo.Builder().setSsid("Mesh".toByteArray()).setBssid("aa:bb:cc:dd:ee:ff").build())
+            connectedWifiInfo("Mesh".toByteArray(), "aa:bb:cc:dd:ee:ff"))
         val prefix = "pref_key_system_wifiauto_"
         openSettingsPage("pref_key_various", prefix + "cat")
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
@@ -1463,8 +1463,7 @@ class PreferenceNavigationUiTest {
         shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
         shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(true)
         val wifi = app.getSystemService(android.net.wifi.WifiManager::class.java)
-        shadowOf(wifi).setConnectionInfo(android.net.wifi.WifiInfo.Builder()
-            .setSsid("Mesh".toByteArray()).setBssid("aa:bb:cc:dd:ee:ff").build())
+        shadowOf(wifi).setConnectionInfo(connectedWifiInfo("Mesh".toByteArray(), "aa:bb:cc:dd:ee:ff"))
         openSettingsPage("pref_key_various", "pref_key_system_vpnauto_cat")
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
         val current = requireNotNull(page.findPreference<Preference>("pref_key_system_vpnauto_current"))
@@ -1483,8 +1482,7 @@ class PreferenceNavigationUiTest {
         shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
         editor().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertEquals(setOf("|Mesh"), AppHelper.appPrefs!!.getStringSet(key, emptySet()))
-        shadowOf(wifi).setConnectionInfo(android.net.wifi.WifiInfo.Builder().setSsid(ByteArray(32) { -1 })
-            .setBssid("aa:bb:cc:dd:ee:ff").build())
+        shadowOf(wifi).setConnectionInfo(connectedWifiInfo(ByteArray(32) { -1 }, "aa:bb:cc:dd:ee:ff"))
         val binary = editor()
         val hexName = binary.findViewById<View>(android.R.id.content)!!.findViewWithTag<android.widget.EditText>("ssid")
         assertFalse(hexName.isEnabled)

@@ -3,7 +3,6 @@ package tv.withaibuild.customiuizer.subs
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.net.wifi.SupplicantState
 import android.os.Handler
 import android.os.Looper
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
@@ -34,9 +33,9 @@ internal class CurrentWifiRequest {
     fun read(context: Context, requireBssid: Boolean = false, deliver: (Identity?) -> Unit) {
         cancel()
         val app = context.applicationContext
-        val info = WifiNetworkAccess.current(app)
-        val local = info?.let { NetworkRules.identity(it.ssid, it.bssid) }
-        if ((local != null && (!requireBssid || local.bssid != null)) || info?.supplicantState != SupplicantState.COMPLETED) {
+        val info = WifiNetworkAccess.current(app) ?: return deliver(null)
+        val local = NetworkRules.identity(info.ssid, info.bssid)
+        if (local != null && (!requireBssid || local.bssid != null)) {
             deliver(local)
             return
         }

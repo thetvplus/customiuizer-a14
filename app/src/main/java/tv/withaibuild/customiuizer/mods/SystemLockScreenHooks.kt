@@ -49,6 +49,8 @@ import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.HookUtils
 import tv.withaibuild.customiuizer.utils.PrefMap
 import tv.withaibuild.customiuizer.utils.PrefPair
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
+import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 import java.io.FileInputStream
 import java.lang.ref.WeakReference
 import java.lang.reflect.Proxy
@@ -311,11 +313,13 @@ object SystemLockScreenHooks {
         return isTrustedWiFi(mContext) || isTrustedBt(mContext, classLoader)
     }
 
-    private fun isTrustedWiFi(mContext: Context): Boolean {
+    internal fun isTrustedWiFi(mContext: Context): Boolean {
+        val trustedNetworks = MainModule.mPrefs.getStringSet("system_noscreenlock_wifi")
+        if (trustedNetworks.isEmpty()) return false
         val wifiManager = mContext.getSystemService(Context.WIFI_SERVICE) as WifiManager?
         if (wifiManager == null || !wifiManager.isWifiEnabled) return false
-        val trustedNetworks = MainModule.mPrefs.getStringSet("system_noscreenlock_wifi")
-        val bssid = wifiManager.connectionInfo.bssid ?: ""
+        val info = WifiNetworkAccess.connectedInfo(wifiManager) ?: return false
+        val bssid = WifiAutomaticSettings.normalizedBssid(info.bssid) ?: return false
         return PrefPair.containsFirst(trustedNetworks, bssid)
     }
 

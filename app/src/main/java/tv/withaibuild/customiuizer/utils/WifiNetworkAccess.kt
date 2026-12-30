@@ -19,11 +19,18 @@ internal object WifiNetworkAccess {
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
             context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
 
-    @SuppressLint("MissingPermission")
-    @Suppress("DEPRECATION") // One explicit settings action, without a scan or a second network subscription.
     fun current(context: Context): WifiInfo? {
         if (!canReadCurrent(context)) return null
-        return try { context.getSystemService(WifiManager::class.java).connectionInfo } catch (_: SecurityException) { null }
+        return connectedInfo(context.getSystemService(WifiManager::class.java))
+    }
+
+    // A14 populates both identifiers during association and preserves the state even in redacted copies.
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION") // One snapshot, without a scan or a second network subscription.
+    fun connectedInfo(manager: WifiManager): WifiInfo? = try {
+        manager.connectionInfo?.takeIf { it.supplicantState == SupplicantState.COMPLETED }
+    } catch (_: SecurityException) {
+        null
     }
 
     /** system_server must check the module's grants, even when the caller itself is privileged. */
@@ -40,7 +47,6 @@ internal object WifiNetworkAccess {
     fun connectedForSettings(context: Context): Bundle? {
         if (!moduleHasAccess(context, background = false)) return null
         val info = current(context) ?: return null
-        if (info.supplicantState != SupplicantState.COMPLETED) return null
         val name = info.ssid
         if (name == null || name == WifiManager.UNKNOWN_SSID) return null
         return Bundle().apply {
