@@ -289,15 +289,33 @@ class WifiListLifecycleTest {
         assertEquals(NetworkSelectionRow(id, "Home", current = true), rows().single())
         refresh()
         assertEquals(0, shadow.scans)
+        val before = shadow.connectionReads
         shadowOf(current).setSupplicantState(SupplicantState.ASSOCIATING)
         controller.get().sendBroadcast(Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION))
         awaitReads()
+        assertEquals(before + 1, shadow.connectionReads)
         assertTrue(rows().isEmpty())
         shadow.setConnectionInfo(connectedWifiInfo("Home".toByteArray(), "02:00:00:00:00:00"))
         controller.get().sendBroadcast(Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION))
         awaitReads()
         assertTrue(rows().isEmpty())
         assertEquals(0, shadow.scans)
+    }
+
+    @Test fun fastResultsCannotBlockLaterNetworkChanges() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(false)
+        shadow.setConnectionInfo(connectedWifiInfo("Home".toByteArray(), "aa:bb:cc:dd:ee:ff"))
+        launch()
+        assertTrue(rows().single().current)
+        // Main.immediate can assign the launch return value after its body already finished.
+        WiFiList::class.java.getDeclaredField("resultsJob").apply { isAccessible = true }
+            .set(page, Job().apply { complete() })
+        shadow.setConnectionInfo(connectedWifiInfo("Office".toByteArray(), "aa:bb:cc:dd:ee:00"))
+        controller.get().sendBroadcast(Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION))
+        awaitReads()
+        assertEquals("Office", rows().single().name)
     }
     @Test fun manualRefreshAfterLosingScanAccessClearsNearbyResultsAndExplainsMissingGrant() {
         val app = RuntimeEnvironment.getApplication()

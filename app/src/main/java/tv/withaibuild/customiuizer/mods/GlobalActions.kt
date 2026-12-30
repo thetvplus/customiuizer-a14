@@ -42,6 +42,7 @@ import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchHooks.backgroundHandler
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.HookUtils
 import java.lang.ref.WeakReference
@@ -200,6 +201,65 @@ object GlobalActions {
 
     @JvmStatic
     fun getActionResId(action: Int): Int = GlobalActionPresentation.titleResId(action)
+
+    // The state reads and the requests wait for Binder. Use the process's serial worker
+    // only after sender validation, and finish each delivery even when the queue rejects it.
+    private fun BroadcastReceiver.dispatchRadioChange(context: Context, action: String) {
+        val ordered = isOrderedBroadcast
+        if (ordered) resultCode = ACTION_FAILED
+        val handler = backgroundHandler(context.classLoader)
+        val pending = goAsync()
+        var queued = false
+        try {
+            queued = handler.post {
+                ModuleHelper.guarded {
+                    try {
+                        val label = ModuleHelper.guarded(0) { requestRadioChange(context, action) }
+                        if (ordered && label != 0) pending.resultCode = ACTION_HANDLED
+                        context.mainExecutor.execute {
+                            ModuleHelper.guarded {
+                                val id = if (label == 0) R.string.preference_unavailable else label
+                                Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(id), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
+        } finally {
+            if (!queued) pending.finish()
+        }
+    }
+
+    /** A true service reply acknowledges the request. The radio can still be transitioning. */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun requestRadioChange(context: Context, action: String): Int {
+        return when (action) {
+            ACTION_PREFIX + "ToggleWiFi" -> {
+                val wifi = context.getSystemService(WifiManager::class.java) ?: return 0
+                val enable = !wifi.isWifiEnabled
+                if (!wifi.setWifiEnabled(enable)) return 0
+                if (enable) R.string.toggle_wifi_on else R.string.toggle_wifi_off
+            }
+            ACTION_PREFIX + "ToggleBluetooth" -> {
+                val bt = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return 0
+                val enable = !bt.isEnabled
+                val accepted = if (enable) bt.enable() else bt.disable()
+                if (!accepted) return 0
+                if (enable) R.string.toggle_bt_on else R.string.toggle_bt_off
+            }
+            ACTION_PREFIX + "ToggleNFC" -> {
+                val nfc = XposedHelpers.callStaticMethod(NfcAdapter::class.java, "getNfcAdapter",
+                    context.applicationContext) as? NfcAdapter ?: return 0
+                val enable = !nfc.isEnabled
+                if (XposedHelpers.callMethod(nfc, if (enable) "enable" else "disable") != true) return 0
+                if (enable) R.string.toggle_nfc_on else R.string.toggle_nfc_off
+            }
+            else -> 0
+        }
+    }
 
     @JvmField
     val mSBReceiver: BroadcastReceiver = object : BroadcastReceiver() {
@@ -390,43 +450,9 @@ object GlobalActions {
                         val nightMode = mUiModeManager.nightMode == 2
                         XposedHelpers.callMethod(mUiModeManager, "setNightModeActivated", !nightMode)
                     }
-                    ACTION_PREFIX + "ToggleWiFi" -> {
-                        val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
-                        if (wifiManager.isWifiEnabled) {
-                            wifiManager.setWifiEnabled(false)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_wifi_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            wifiManager.setWifiEnabled(true)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_wifi_on), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    ACTION_PREFIX + "ToggleBluetooth" -> {
-                        val mBluetoothAdapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
-                        if (mBluetoothAdapter.isEnabled) {
-                            mBluetoothAdapter.disable()
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_bt_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            mBluetoothAdapter.enable()
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_bt_on), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    ACTION_PREFIX + "ToggleNFC" -> {
-                        val clsNfcAdapter = XposedHelpers.findClass("android.nfc.NfcAdapter", null)
-                        val mNfcAdapter = XposedHelpers.callStaticMethod(clsNfcAdapter, "getNfcAdapter", context) as NfcAdapter?
-                        if (mNfcAdapter == null) return
-
-                        val enableNFC = clsNfcAdapter.getDeclaredMethod("enable")
-                        val disableNFC = clsNfcAdapter.getDeclaredMethod("disable")
-                        enableNFC.isAccessible = true
-                        disableNFC.isAccessible = true
-
-                        if (mNfcAdapter.isEnabled) {
-                            disableNFC.invoke(mNfcAdapter)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_nfc_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            enableNFC.invoke(mNfcAdapter)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_nfc_on), Toast.LENGTH_SHORT).show()
-                        }
+                    ACTION_PREFIX + "ToggleWiFi", ACTION_PREFIX + "ToggleBluetooth", ACTION_PREFIX + "ToggleNFC" -> {
+                        dispatchRadioChange(context, action)
+                        return
                     }
                     ACTION_PREFIX + "ToggleSoundProfile" -> {
                         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager

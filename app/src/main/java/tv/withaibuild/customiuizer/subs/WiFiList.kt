@@ -71,7 +71,7 @@ class WiFiList : SubFragment() {
                         stopWaiting()
                     }
                     // An in-flight results read will request the new connection when it returns.
-                    if (resultsJob == null) readCurrent() else refreshRows()
+                    if (resultsJob?.isActive == true) refreshRows() else readCurrent()
                 }
                 WifiManager.WIFI_STATE_CHANGED_ACTION, LocationManager.MODE_CHANGED_ACTION -> {
                     // Cancel work queued behind a slow connection read before asking the service again.
@@ -105,7 +105,8 @@ class WiFiList : SubFragment() {
         if (!receiverRegistered || mode == Refresh.MANUAL && loading) return
         val app = requireContext().applicationContext
         val manager = wifiManager
-        val reuse = if (mode == Refresh.MANUAL && resultsJob == null) wifiList else null
+        // An immediate launch can return a completed job after its body cleared the field.
+        val reuse = if (mode == Refresh.MANUAL && resultsJob?.isActive != true) wifiList else null
         // A queued location or radio broadcast can replace the read before it returns.
         if (mode == Refresh.MANUAL) manualRefresh = true
         resultsJob?.cancel()
