@@ -42,7 +42,7 @@
 | `control_center_collapse_contract.sql` | A14 SystemUI | 自动收起与磁贴开关提示。核对点击序号、状态位、刷新和提示出口，解码 Handler 区分策略说明页与实际开关操作。 |
 | `custom_tiles_contract.sql` | SystemUI / miui-framework.jar / TeleService.apk 或 MtkTeleService.apk | 自定义磁贴的工厂重载、NFC 代理方法、状态字段、监听释放与 5G 入口。另核对电话服务清单的导出状态。 |
 | `control_center_resource_contract.sql` | A14 控制中心 plugin | 页眉、步数和磁贴的实现声明、资源字段与继承；使用 AAPT2 核对同一插件的资源表。 |
-| `launcher_dock_contract.sql` | Launcher、必要时加入 SystemUI / framework | Dock 显示、编辑 / 拖拽、几何与材质；原图标 / FloatingIconView2 的隐藏、取消 / merge / 换目标清理、实例字段读写与坐标消费者，以及原生焦点通知 IPC。结合完整 decode 确认 owner，不由异步 lambda 或 skip 标志名称推断竞态，不推进动画或强制显示图标。 |
+| `launcher_dock_contract.sql` | Launcher、必要时加入 SystemUI / framework | Dock 显隐、最近任务切换、编辑与拖拽、图标几何和原生材质。桌面与系统界面都有同名模糊视图，按 `file_id` 区分构造方法来源。结合完整 decode 核对原图标与 FloatingIconView2 的隐藏、取消、合并、换目标清理、坐标读取及焦点通知 IPC，不推进动画或强制显示图标。 |
 | `launcher_compatibility_contract.sql` | MiuiHome / POCO | 兼容与修复。核对应用详情参数与返回值、弹簧刚度、统计任务入口和 OneTrack 常量的初始化及读取点。 |
 | `launcher_unlock_contract.sql` | Launcher | HotSeats 解锁参与者、V12 原生准备 / 弹簧 / 重置与属性更新；背景交由同一原生控制器，不能把编辑 AnimationSet 当作解锁链。 |
 | `launcher_recents_deck_contract.sql` | A14 Launcher | Deck 类继承、内容 alpha、触摸与回弹调用链。按 `setAnimParam` 重载区分属性、枚举和字符串三类弹簧参数，核对四轴名称及还原方法。用 Smali 确认调用顺序，按样本哈希比较，不跨 Dataset 连接局部索引。 |

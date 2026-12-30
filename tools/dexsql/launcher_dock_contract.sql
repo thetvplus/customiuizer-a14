@@ -4,9 +4,13 @@ SELECT 'method' AS kind, file_id, method_descriptor AS descriptor
 FROM class_methods
 WHERE (class_descriptor = 'Lcom/miui/home/launcher/Launcher;'
   AND method_name IN ('isFolderShowing', 'fadeInOrOutScreenContentWhenFolderAnimate',
-    'resetScreenContent', 'setScreenContentAlpha', 'showBottomAreaEditPanelIfNeed'))
+    'resetScreenContent', 'setScreenContentAlpha', 'showBottomAreaEditPanelIfNeed', 'getStateManager'))
+   OR (class_descriptor = 'Lcom/miui/home/launcher/LauncherStateManager;' AND method_name = 'getState')
+   OR (class_descriptor = 'Lcom/miui/home/recents/OverviewState;'
+  AND method_name IN ('onStateEnabled', 'onExitState'))
    OR (class_descriptor = 'Lcom/miui/home/launcher/hotseats/HotSeats;'
-  AND method_name IN ('updateContent', 'onMeasure', 'onWallpaperColorChanged'))
+  AND method_name IN ('updateContent', 'onMeasure', 'onWallpaperColorChanged', 'getUserPresentAnimationChildList',
+    'setTranslationX', 'setTranslationY', 'setScaleY'))
    OR (class_descriptor = 'Lcom/miui/home/launcher/hotseats/HotSeatsScreenViewContent;'
   AND method_name IN ('onLayout', 'layoutImmediately', 'addItemIcon', 'removeItemIcon', 'onDrop', 'onDragExit'))
    OR (class_descriptor = 'Lcom/miui/home/launcher/DragController;'
@@ -22,6 +26,8 @@ WHERE (class_descriptor = 'Lcom/miui/home/launcher/Launcher;'
    OR (class_descriptor = 'Lcom/miui/blur/sdk/backdrop/BackdropBlurRelativeLayout;'
   AND method_name IN ('isGoogleBlurSupported', 'setBlurEnabled', 'setBlurRadius',
     'setCornerRadius', 'onAttachedToWindow', 'getParentAlpha', 'onVisibilityAggregated'))
+   OR (method_descriptor = 'Lcom/miui/blur/sdk/backdrop/BackdropBlurRelativeLayout;-><init>(Landroid/content/Context;)V'
+  AND (access_flags & 1) = 1)
    OR (class_descriptor = 'Lcom/android/internal/graphics/drawable/BackgroundBlurDrawable;'
   AND method_name IN ('setBounds', 'updatePath', 'setAlpha'))
    OR (class_descriptor = 'Landroid/app/WallpaperManager$Globals;'
@@ -40,13 +46,13 @@ UNION ALL
 SELECT 'field' AS kind, file_id, field_descriptor AS descriptor
 FROM class_fields
 WHERE (class_descriptor = 'Lcom/miui/home/launcher/Launcher;'
-  AND field_name IN ('mHotseatEditingEnter', 'mHotseatEditingExit'))
+  AND field_name IN ('mHotseatEditingEnter', 'mHotseatEditingExit', 'mHotSeats'))
+   OR (class_descriptor = 'Lcom/miui/home/launcher/ItemIcon;'
+  AND field_name IN ('mIconImageView', 'mTitleContainer', 'mIsHideTitle'))
    OR (class_descriptor = 'Lcom/miui/home/launcher/hotseats/HotSeats;'
   AND field_name IN ('mContent', 'mDragController'))
    OR (class_descriptor = 'Lcom/miui/home/launcher/DragController;'
   AND field_name IN ('mLauncher', 'mDragging'))
-   OR (class_descriptor = 'Lcom/miui/home/launcher/Launcher;'
-  AND field_name = 'mHotSeats')
 ORDER BY file_id, kind, descriptor;
 
 -- Native icon ownership, independent of Dock decoration. Query declarations first,
