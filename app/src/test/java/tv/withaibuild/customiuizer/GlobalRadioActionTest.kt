@@ -16,6 +16,8 @@ import android.net.wifi.WifiManager
 import android.nfc.NfcAdapter
 import android.os.Looper
 import android.provider.Settings
+import android.telephony.SubscriptionManager
+import android.telephony.TelephonyManager
 import com.android.systemui.Dependency
 import com.android.systemui.statusbar.policy.HotspotController
 import com.android.systemui.statusbar.policy.LocationController
@@ -31,9 +33,11 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowBluetoothAdapter
 import org.robolectric.shadows.ShadowBroadcastReceiver
 import org.robolectric.shadows.ShadowNfcAdapter
+import org.robolectric.shadows.ShadowSubscriptionManager
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.shadows.ShadowUIModeManager
 import org.robolectric.shadows.ShadowWifiManager
@@ -69,6 +73,10 @@ class GlobalRadioActionTest {
         private var markerAtRequest: String? = null
         private var profile = AudioManager.RINGER_MODE_NORMAL
         private var zenMode = 0
+        private const val VOICE = 7
+        private const val DATA = 9
+        private var switchDataDuringRead = false
+        private var simState = TelephonyManager.SIM_STATE_READY
 
         private fun record(name: String, enable: Boolean? = null): Boolean {
             val call = "$name:${enable ?: "read"}"
@@ -139,6 +147,32 @@ class GlobalRadioActionTest {
 
         @Implementation fun setZenMode(mode: Int, condition: Uri?, reason: String) {
             if (record("Zen[$mode,$condition,$reason]", true)) zenMode = mode
+        }
+    }
+
+    @Implements(TelephonyManager::class)
+    class Cellular {
+        private var subscription = VOICE
+
+        @Implementation fun createForSubscriptionId(id: Int): TelephonyManager {
+            record("bind[$id]")
+            val phone = Shadow.newInstanceOf(TelephonyManager::class.java)
+            Shadow.extract<Cellular>(phone).subscription = id
+            return phone
+        }
+
+        @Implementation fun isDataCapable() = true
+        @Implementation fun getSimState() = simState
+
+        @Implementation fun isDataEnabled(): Boolean {
+            record("data[$subscription]")
+            if (switchDataDuringRead) ShadowSubscriptionManager.setDefaultDataSubscriptionId(VOICE)
+            return subscription == VOICE
+        }
+
+        @Implementation fun setDataEnabledForReason(reason: Int, value: Boolean) {
+            // MIUI enqueues the request. The setting can still hold its previous value.
+            record("data[$subscription,$reason]", value)
         }
     }
 
@@ -215,6 +249,8 @@ class GlobalRadioActionTest {
         markerAtRequest = null
         profile = AudioManager.RINGER_MODE_NORMAL
         zenMode = 0
+        switchDataDuringRead = false
+        simState = TelephonyManager.SIM_STATE_READY
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_NFC, true)
         ShadowNfcAdapter.setNfcHardwareExists(true)
         // Android's adapter constructor calls getService(), which itself reads isEnabled().
@@ -222,7 +258,7 @@ class GlobalRadioActionTest {
         calls.clear()
         onMain.clear()
         app.registerReceiver(receiver, IntentFilter().apply {
-            (radios + listOf("GPS", "Hotspot", "NightMode", "AutoRotation", "SoundProfile", "ZenMode")).forEach {
+            (radios + listOf("GPS", "Hotspot", "NightMode", "AutoRotation", "SoundProfile", "ZenMode", "MobileData")).forEach {
                 addAction(GlobalActions.ACTION_PREFIX + "Toggle" + it)
             }
         }, Context.RECEIVER_EXPORTED)
@@ -469,6 +505,50 @@ class GlobalRadioActionTest {
         assertEquals(0, zenMode)
         assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
         assertEquals(0, Zen.policyWrites)
+    }
+
+    @Config(shadows = [Cellular::class])
+    @Test fun mobileDataUsesTheDataSubscriptionAndSkipsWritesDuringASwitch() {
+        ShadowSubscriptionManager.setDefaultDataSubscriptionId(DATA)
+        try {
+            assertEquals(GlobalActions.ACTION_HANDLED, send("MobileData"))
+            assertEquals(listOf("bind[$DATA]:read", "data[$DATA]:read", "data[$DATA,0]:true"), calls.toList())
+            assertEquals(app.getString(R.string.toggle_mobiledata_on), ShadowToast.getTextOfLatestToast())
+            calls.clear()
+            switchDataDuringRead = true
+            assertEquals(GlobalActions.ACTION_FAILED, send("MobileData"))
+            assertEquals(listOf("bind[$DATA]:read", "data[$DATA]:read"), calls.toList())
+            assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
+            assertTrue(onMain.isEmpty())
+        } finally {
+            ShadowSubscriptionManager.setDefaultDataSubscriptionId(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        }
+    }
+
+    @Config(shadows = [Cellular::class])
+    @Test fun mobileDataFallsBackToTheFirstActiveSimAndRequiresReadyState() {
+        val subscriptions = shadowOf(app.getSystemService(SubscriptionManager::class.java)!!)
+        ShadowSubscriptionManager.setDefaultDataSubscriptionId(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        subscriptions.setActiveSubscriptionInfos()
+        try {
+            assertEquals(GlobalActions.ACTION_FAILED, send("MobileData"))
+            assertTrue(calls.isEmpty())
+            subscriptions.setActiveSubscriptionInfos(
+                ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder().setId(VOICE).buildSubscriptionInfo(),
+                ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder().setId(DATA).buildSubscriptionInfo()
+            )
+            simState = TelephonyManager.SIM_STATE_NOT_READY
+            assertEquals(GlobalActions.ACTION_FAILED, send("MobileData"))
+            assertEquals(listOf("bind[$VOICE]:read"), calls.toList())
+            calls.clear()
+            simState = TelephonyManager.SIM_STATE_READY
+            assertEquals(GlobalActions.ACTION_HANDLED, send("MobileData"))
+            assertEquals(listOf("bind[$VOICE]:read", "data[$VOICE]:read", "data[$VOICE,0]:false"), calls.toList())
+            assertEquals(app.getString(R.string.toggle_mobiledata_off), ShadowToast.getTextOfLatestToast())
+            assertTrue(onMain.isEmpty())
+        } finally {
+            subscriptions.setActiveSubscriptionInfos()
+        }
     }
 
     @Config(shadows = [Ringer::class])

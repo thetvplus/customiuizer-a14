@@ -713,8 +713,8 @@
     <string name="toggle_autobright_off">Brilho automático desativado</string>
     <string name="toggle_autorotate_on">Rotação automática ativada</string>
     <string name="toggle_autorotate_off">Rotação automática desativada</string>
-    <string name="toggle_mobiledata_on">Dados móveis ativado</string>
-    <string name="toggle_mobiledata_off">Dados móveis desativado</string>
+    <string name="toggle_mobiledata_on">Ativação dos dados móveis solicitada</string>
+    <string name="toggle_mobiledata_off">Desativação dos dados móveis solicitada</string>
     <string name="qs_toggle_autorotate">Bloqueio de rotação</string>
     <string name="qs_toggle_autorotate_off">Irrestrito</string>
     <string name="qs_toggle_autorotate_portrait">Retrato</string>

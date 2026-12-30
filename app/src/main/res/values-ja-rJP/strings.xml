@@ -713,8 +713,8 @@
     <string name="toggle_autobright_off">自動明るさ調整を無効</string>
     <string name="toggle_autorotate_on">画面の自動回転を有効</string>
     <string name="toggle_autorotate_off">画面の自動回転を無効</string>
-    <string name="toggle_mobiledata_on">モバイルデータを有効</string>
-    <string name="toggle_mobiledata_off">モバイルデータを無効</string>
+    <string name="toggle_mobiledata_on">モバイルデータの有効化をリクエストしました</string>
+    <string name="toggle_mobiledata_off">モバイルデータの無効化をリクエストしました</string>
     <string name="qs_toggle_autorotate">方向をロック</string>
     <string name="qs_toggle_autorotate_off">制限なし</string>
     <string name="qs_toggle_autorotate_portrait">縦方向の画面</string>

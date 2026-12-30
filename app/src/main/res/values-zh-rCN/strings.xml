@@ -735,8 +735,8 @@
     <string name="toggle_autobright_off">自动亮度已禁用</string>
     <string name="toggle_autorotate_on">自动旋转已启用</string>
     <string name="toggle_autorotate_off">自动旋转已禁用</string>
-    <string name="toggle_mobiledata_on">移动数据已启用</string>
-    <string name="toggle_mobiledata_off">移动数据已禁用</string>
+    <string name="toggle_mobiledata_on">已请求开启移动数据</string>
+    <string name="toggle_mobiledata_off">已请求关闭移动数据</string>
     <string name="qs_toggle_autorotate">旋转锁定</string>
     <string name="qs_toggle_autorotate_off">无限制</string>
     <string name="qs_toggle_autorotate_portrait">竖屏</string>

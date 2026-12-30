@@ -44,6 +44,7 @@
 | `control_center_collapse_contract.sql` | A14 SystemUI | 自动收起与磁贴开关提示。核对点击序号、状态位、刷新和提示出口，解码 Handler 区分策略说明页与实际开关操作。 |
 | `custom_tiles_contract.sql` | SystemUI / miui-framework.jar / TeleService.apk 或 MtkTeleService.apk | 自定义磁贴的工厂重载、NFC 代理方法、状态字段、监听释放与 5G 入口。另核对电话服务清单的导出状态。 |
 | `global_toggles_contract.sql` | SystemUI / framework.jar / services.jar / miui-framework.jar / miui-services.jar | 对照原生磁贴核对定位拒绝、热点切换中、定时深色、亮度监听与当前用户缓存、旋转锁定角度。铃声沿外部模式检查无效写入，勿扰区分手动模式与通知视觉策略。Wi-Fi、蓝牙与 NFC 的服务应答见 `automation_contract.sql`，蓝牙独立打包时另查 btservices APEX 的 framework-bluetooth.jar。 |
+| `mobile_data_contract.sql` | SystemUI / framework.jar / telephony-common.jar / miui-framework.jar / miui-telephony-common.jar / TeleService.apk 或 MtkTeleService.apk | 对比默认语音与默认数据订阅，沿电话服务核对用户开关的策略检查和异步请求。区分双卡设置键的逻辑卡槽后缀与订阅编号，另查国际版的无后缀写入。 |
 | `control_center_resource_contract.sql` | A14 控制中心 plugin | 页眉、步数和磁贴的实现声明、资源字段与继承；使用 AAPT2 核对同一插件的资源表。 |
 | `launcher_dock_contract.sql` | Launcher、必要时加入 SystemUI / framework | Dock 显隐、最近任务切换、编辑与拖拽、图标几何和原生材质。桌面与系统界面都有同名模糊视图，按 `file_id` 区分构造方法来源。结合完整 decode 核对原图标与 FloatingIconView2 的隐藏、取消、合并、换目标清理、坐标读取及焦点通知 IPC，不推进动画或强制显示图标。 |
 | `launcher_compatibility_contract.sql` | MiuiHome / POCO | 兼容与修复。核对应用详情参数与返回值、弹簧刚度、统计任务入口和 OneTrack 常量的初始化及读取点。 |

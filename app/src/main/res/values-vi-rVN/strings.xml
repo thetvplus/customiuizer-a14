@@ -713,8 +713,8 @@
     <string name="toggle_autobright_off">Đã tắt độ sáng tự động</string>
     <string name="toggle_autorotate_on">Đã bật tự động xoay</string>
     <string name="toggle_autorotate_off">Đã tắt tự động xoay</string>
-    <string name="toggle_mobiledata_on">Đã bật dữ liệu di động</string>
-    <string name="toggle_mobiledata_off">Đã tắt dữ liệu di động</string>
+    <string name="toggle_mobiledata_on">Đã gửi yêu cầu bật dữ liệu di động</string>
+    <string name="toggle_mobiledata_off">Đã gửi yêu cầu tắt dữ liệu di động</string>
     <string name="qs_toggle_autorotate">Khoá xoay màn hình</string>
     <string name="qs_toggle_autorotate_off">Không hạn chế</string>
     <string name="qs_toggle_autorotate_portrait">Chiều dọc</string>

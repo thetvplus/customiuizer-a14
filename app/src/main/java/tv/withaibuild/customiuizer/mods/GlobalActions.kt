@@ -22,6 +22,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.util.MiuiMultiWindowUtils
 import android.view.InputDevice
@@ -264,6 +265,18 @@ object GlobalActions {
                 if (XposedHelpers.callMethod(nfc, if (enable) "enable" else "disable") != true) return 0
                 if (enable) R.string.toggle_nfc_on else R.string.toggle_nfc_off
             }
+            ACTION_PREFIX + "ToggleMobileData" -> {
+                val id = dataSubscription(context) ?: return 0
+                val phone = context.getSystemService(TelephonyManager::class.java)
+                    ?.createForSubscriptionId(id) ?: return 0
+                if (!phone.isDataCapable || phone.simState != TelephonyManager.SIM_STATE_READY) return 0
+                val enable = !phone.isDataEnabled
+                // MIUI dispatches the user request asynchronously across phones. Never
+                // apply a direction computed before a change of the selected data SIM.
+                if (dataSubscription(context) != id) return 0
+                phone.setDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_USER, enable)
+                if (enable) R.string.toggle_mobiledata_on else R.string.toggle_mobiledata_off
+            }
             ACTION_PREFIX + "ToggleSoundProfile" -> {
                 val audio = context.getSystemService(AudioManager::class.java) ?: return 0
                 val target = when (audio.ringerMode) {
@@ -308,6 +321,15 @@ object GlobalActions {
             }
             else -> 0
         }
+    }
+
+    // Match DataUsageController. An unbound TelephonyManager can default to the voice SIM.
+    private fun dataSubscription(context: Context): Int? {
+        val id = SubscriptionManager.getDefaultDataSubscriptionId()
+        if (SubscriptionManager.isUsableSubscriptionId(id)) return id
+        val manager = context.getSystemService(SubscriptionManager::class.java) ?: return null
+        val active = XposedHelpers.callMethod(manager, "getActiveSubscriptionIdList") as? IntArray
+        return active?.firstOrNull { SubscriptionManager.isUsableSubscriptionId(it) }
     }
 
     private fun requestLocationChange(context: Context): Int {
@@ -530,19 +552,10 @@ object GlobalActions {
                         return
                     }
                     ACTION_PREFIX + "ToggleWiFi", ACTION_PREFIX + "ToggleBluetooth", ACTION_PREFIX + "ToggleNFC",
-                    ACTION_PREFIX + "ToggleAutoRotation", ACTION_PREFIX + "ToggleSoundProfile" -> {
+                    ACTION_PREFIX + "ToggleAutoRotation", ACTION_PREFIX + "ToggleSoundProfile",
+                    ACTION_PREFIX + "ToggleMobileData" -> {
                         dispatchServiceToggle(context, action)
                         return
-                    }
-                    ACTION_PREFIX + "ToggleMobileData" -> {
-                        val telManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-                        if (telManager.isDataEnabled) {
-                            telManager.setDataEnabledForReason(0, false)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_mobiledata_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            telManager.setDataEnabledForReason(0, true)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_mobiledata_on), Toast.LENGTH_SHORT).show()
-                        }
                     }
                     ACTION_PREFIX + "WakeUp" -> {
                         XposedHelpers.callMethod(context.getSystemService(Context.POWER_SERVICE), "wakeUp", SystemClock.uptimeMillis())

@@ -787,8 +787,8 @@
     <string name="toggle_autobright_off">Auto brightness disabled</string>
     <string name="toggle_autorotate_on">Auto rotation enabled</string>
     <string name="toggle_autorotate_off">Auto rotation disabled</string>
-    <string name="toggle_mobiledata_on">Mobile data enabled</string>
-    <string name="toggle_mobiledata_off">Mobile data disabled</string>
+    <string name="toggle_mobiledata_on">Request sent to turn on mobile data</string>
+    <string name="toggle_mobiledata_off">Request sent to turn off mobile data</string>
     <string name="qs_toggle_autorotate">Rotation lock</string>
     <string name="qs_toggle_autorotate_off">Unrestricted</string>
     <string name="qs_toggle_autorotate_portrait">Portrait</string>

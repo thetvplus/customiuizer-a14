@@ -226,6 +226,60 @@ class IslandSystemActivitiesTest {
         }
     }
 
+    @Test fun mobileDataObservesTheMiuiSlotAndStillReadsFromTheSelectedSubscription() {
+        val scheduler = TestCoroutineScheduler()
+        val dispatcher = StandardTestDispatcher(scheduler)
+        Dispatchers.setMain(dispatcher)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val context = RuntimeEnvironment.getApplication()
+        val resolver = context.contentResolver
+        val subscriptions = shadowOf(context.getSystemService(SubscriptionManager::class.java)!!)
+        val phone = context.getSystemService(TelephonyManager::class.java)!!
+        val radio = shadowOf(phone)
+        val subscription = 42
+        fun moveTo(slot: Int) {
+            subscriptions.setActiveSubscriptionInfos(ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder()
+                .setId(subscription).setSimSlotIndex(slot).buildSubscriptionInfo())
+        }
+        fun listeners(suffix: String) = shadowOf(resolver).getContentObservers(
+            Settings.Global.getUriFor("mobile_data$suffix")).size
+        val events = mutableListOf<IslandSystemActivity>()
+        val source = IslandSystemActivities(context, scope, dispatcher, setOf(IslandSystemKind.DATA)) { events.add(it) }
+        fun drain() { scheduler.runCurrent(); shadowOf(Looper.getMainLooper()).idle(); scheduler.runCurrent() }
+        try {
+            ShadowSubscriptionManager.setDefaultDataSubscriptionId(subscription)
+            moveTo(1)
+            radio.setTelephonyManagerForSubscriptionId(subscription, phone)
+            radio.setDataEnabled(false)
+            source.start(); drain()
+            assertEquals(1, listeners("1"))
+            assertEquals(0, listeners("$subscription"))
+            assertEquals(1, listeners(""))
+            assertTrue(events.isEmpty())
+
+            radio.setDataEnabled(true)
+            Settings.Global.putInt(resolver, "mobile_data1", 1); drain()
+            assertEquals(listOf(IslandSystemActivity(IslandSystemKind.DATA, 1)), events)
+            moveTo(0)
+            resolver.notifyChange(Settings.Global.getUriFor("multi_sim_data_call"), null); drain()
+            assertEquals(0, listeners("1"))
+            assertEquals(1, listeners("0"))
+            radio.setDataEnabled(false)
+            Settings.Global.putInt(resolver, "mobile_data1", 0); drain()
+            assertEquals(1, events.size)
+            Settings.Global.putInt(resolver, "mobile_data0", 0); drain()
+            assertEquals(IslandSystemActivity(IslandSystemKind.DATA, 0), events.last())
+            assertEquals(2, events.size)
+            source.dispose(); drain()
+            assertEquals(0, listeners("0"))
+            assertEquals(0, listeners(""))
+        } finally {
+            source.dispose(); scope.cancel(); scheduler.runCurrent(); Dispatchers.resetMain()
+            subscriptions.setActiveSubscriptionInfos()
+            ShadowSubscriptionManager.setDefaultDataSubscriptionId(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+        }
+    }
+
     @Test @Config(shadows = [HotspotWifiShadow::class])
     fun deniedDataReadStaysUnknownOrRetainsLastStateWithoutDisablingOtherSources() {
         val scheduler = TestCoroutineScheduler()

@@ -744,8 +744,8 @@
     <string name="toggle_autobright_off">تم تعطيل السهام التلقائي</string>
     <string name="toggle_autorotate_on">تم تفعيل الدوران التلقائي</string>
     <string name="toggle_autorotate_off">عطّل التناوب التلقائي</string>
-    <string name="toggle_mobiledata_on">البيانات المتنقلة ممكّنة</string>
-    <string name="toggle_mobiledata_off">تم تعطيل البيانات المتنقلة</string>
+    <string name="toggle_mobiledata_on">تم طلب تشغيل بيانات الجوّال</string>
+    <string name="toggle_mobiledata_off">تم طلب إيقاف بيانات الجوّال</string>
     <string name="qs_toggle_autorotate">قفل الدوران</string>
     <string name="qs_toggle_autorotate_off">غير مقيد</string>
     <string name="qs_toggle_autorotate_portrait">صورة</string>

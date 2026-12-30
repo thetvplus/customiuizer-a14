@@ -694,8 +694,8 @@
     <string name="toggle_autobright_off">Авторегулировка яркости отключена</string>
     <string name="toggle_autorotate_on">Автоповорот экрана включен</string>
     <string name="toggle_autorotate_off">Автоповорот экрана отключен</string>
-    <string name="toggle_mobiledata_on">Мобильный интернет включен</string>
-    <string name="toggle_mobiledata_off">Мобильный интернет отключен</string>
+    <string name="toggle_mobiledata_on">Отправлен запрос на включение мобильного интернета</string>
+    <string name="toggle_mobiledata_off">Отправлен запрос на отключение мобильного интернета</string>
     <string name="qs_toggle_autorotate">Закрепить ориентацию</string>
     <string name="qs_toggle_autorotate_off">Отключено</string>
     <string name="qs_toggle_autorotate_portrait">Портрет</string>

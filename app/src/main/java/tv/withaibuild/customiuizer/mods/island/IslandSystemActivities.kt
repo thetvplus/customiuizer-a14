@@ -112,8 +112,7 @@ internal class IslandSystemActivities(
     private var generation = 0L
     private var torchId: String? = null
     private var observersActive = false // IO, under readMutex.
-    private var dataSubscription = SubscriptionManager.INVALID_SUBSCRIPTION_ID
-    private var dataObserverRegistered = false
+    private var dataSettingIndex = -1
     private val resolver = context.contentResolver
 
     fun current(kind: IslandSystemKind): Int? = edges.current(kind)
@@ -178,9 +177,8 @@ internal class IslandSystemActivities(
                     readMutex.withLock {
                         observersActive = false
                         if (observerRegistered) ModuleHelper.guarded { resolver.unregisterContentObserver(observer) }
-                        if (dataObserverRegistered) ModuleHelper.guarded { resolver.unregisterContentObserver(dataObserver) }
-                        dataObserverRegistered = false
-                        dataSubscription = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                        if (dataSettingIndex >= 0) ModuleHelper.guarded { resolver.unregisterContentObserver(dataObserver) }
+                        dataSettingIndex = -1
                     }
                     if (torchRegistered) ModuleHelper.guarded { camera?.unregisterTorchCallback(torch) }
                 }
@@ -273,7 +271,7 @@ internal class IslandSystemActivities(
             val subscription = SubscriptionManager.getDefaultDataSubscriptionId()
             observeDataSubscription(subscription)
             val manager = context.getSystemService(TelephonyManager::class.java)
-            if (manager != null && SubscriptionManager.isValidSubscriptionId(subscription)) {
+            if (manager != null && SubscriptionManager.isUsableSubscriptionId(subscription)) {
                 try {
                     put(IslandSystemKind.DATA, if (manager.createForSubscriptionId(subscription).isDataEnabled) 1 else 0)
                 } catch (error: SecurityException) {
@@ -285,16 +283,20 @@ internal class IslandSystemActivities(
     }
 
     private fun observeDataSubscription(subscription: Int) {
-        if (!observersActive || disposed || subscription == dataSubscription) return
-        if (dataObserverRegistered) {
+        if (!observersActive || disposed) return
+        // MIUI keys mobile_data by phone ID (logical slot), even when the subscription
+        // ID is unchanged. Keep the subscription suffix if no slot mapping is available.
+        val index = if (SubscriptionManager.isUsableSubscriptionId(subscription)) {
+            SubscriptionManager.getSlotIndex(subscription).takeIf { it >= 0 } ?: subscription
+        } else -1
+        if (index == dataSettingIndex) return
+        if (dataSettingIndex >= 0) {
             resolver.unregisterContentObserver(dataObserver)
-            dataObserverRegistered = false
+            dataSettingIndex = -1
         }
-        dataSubscription = SubscriptionManager.INVALID_SUBSCRIPTION_ID
-        if (SubscriptionManager.isValidSubscriptionId(subscription)) {
-            resolver.registerContentObserver(Settings.Global.getUriFor("mobile_data$subscription"), false, dataObserver)
-            dataSubscription = subscription
-            dataObserverRegistered = true
+        if (index >= 0) {
+            resolver.registerContentObserver(Settings.Global.getUriFor("mobile_data$index"), false, dataObserver)
+            dataSettingIndex = index
         }
     }
 

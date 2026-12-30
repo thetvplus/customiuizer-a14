@@ -708,8 +708,8 @@
     <string name="toggle_autobright_off">Automatický jas zakázán</string>
     <string name="toggle_autorotate_on">Automatické otáčení povoleno</string>
     <string name="toggle_autorotate_off">Automatické otáčení zakázáno</string>
-    <string name="toggle_mobiledata_on">Mobilní data povolena</string>
-    <string name="toggle_mobiledata_off">Mobilní data vypnuta</string>
+    <string name="toggle_mobiledata_on">Odeslán požadavek na zapnutí mobilních dat</string>
+    <string name="toggle_mobiledata_off">Odeslán požadavek na vypnutí mobilních dat</string>
     <string name="qs_toggle_autorotate">Zámek otáčení</string>
     <string name="qs_toggle_autorotate_off">Bez omezení</string>
     <string name="qs_toggle_autorotate_portrait">Na výšku</string>

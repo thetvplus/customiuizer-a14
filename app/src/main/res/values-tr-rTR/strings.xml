@@ -647,8 +647,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="toggle_autobright_off">Otomatik parlaklık devre dışı</string>
     <string name="toggle_autorotate_on">Otomatik döndürme etkin</string>
     <string name="toggle_autorotate_off">Otomatik döndürme devre dışı</string>
-    <string name="toggle_mobiledata_on">Mobil veri etkin</string>
-    <string name="toggle_mobiledata_off">Mobil veri devre dışı</string>
+    <string name="toggle_mobiledata_on">Mobil veriyi açma isteği gönderildi</string>
+    <string name="toggle_mobiledata_off">Mobil veriyi kapatma isteği gönderildi</string>
     <string name="qs_toggle_autorotate">Döndürme kilidi</string>
     <string name="qs_toggle_autorotate_off">Sınırsız</string>
     <string name="qs_toggle_autorotate_portrait">Portre</string>

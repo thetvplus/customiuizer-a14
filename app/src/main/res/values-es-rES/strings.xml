@@ -669,8 +669,8 @@
     <string name="toggle_autobright_off">Brillo automático deshabilitado</string>
     <string name="toggle_autorotate_on">Rotación automática habilitada</string>
     <string name="toggle_autorotate_off">Rotación automática deshabilitada</string>
-    <string name="toggle_mobiledata_on">Datos móviles habilitados</string>
-    <string name="toggle_mobiledata_off">Datos móviles inhabilitados</string>
+    <string name="toggle_mobiledata_on">Se ha solicitado activar los datos móviles</string>
+    <string name="toggle_mobiledata_off">Se ha solicitado desactivar los datos móviles</string>
     <string name="qs_toggle_autorotate">Bloqueo de rotación</string>
     <string name="qs_toggle_autorotate_off">Sin restricciones</string>
     <string name="qs_toggle_autorotate_portrait">Vertical</string>
