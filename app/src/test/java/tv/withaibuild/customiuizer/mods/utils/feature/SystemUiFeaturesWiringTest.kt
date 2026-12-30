@@ -20,6 +20,24 @@ import java.lang.reflect.Proxy
 class SystemUiFeaturesWiringTest {
 
     @Test
+    fun networkSpeedFeaturesOnlyInstallForSupportedChoicesOrIndependentStyling() {
+        val prefs = PrefMap()
+        for (interval in listOf(0, 1, 4, 10, 11)) {
+            prefs.put("system_netspeedinterval", interval)
+            assertEquals(interval == 1 || interval == 10, NetSpeedIntervalFeature.evaluateEnabled(prefs))
+        }
+        for (style in listOf("1", "2", "3", "99")) {
+            prefs.put("system_detailednetspeed_style", style)
+            val detailed = style == "2" || style == "3"
+            assertEquals(detailed, DetailedNetSpeedFeature.evaluateEnabled(prefs))
+            assertEquals(detailed, NetSpeedStyleFeature.evaluateEnabled(prefs))
+        }
+        prefs.put("system_netspeed_boldfont", true)
+        assertTrue(NetSpeedStyleFeature.evaluateEnabled(prefs))
+        assertFalse(DetailedNetSpeedFeature.evaluateEnabled(prefs))
+    }
+
+    @Test
     fun installMethodNoLongerContainsDirectIfConditions() {
         // 1. Reflection: the public static install() signature is stable.
         val installerClass = Class.forName("tv.withaibuild.customiuizer.installers.SystemUiInstaller")

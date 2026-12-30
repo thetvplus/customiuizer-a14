@@ -45,3 +45,44 @@ WHERE callee = 'Lcom/android/systemui/statusbar/StatusBarMobileView;->applyDarkn
  'Lcom/android/systemui/statusbar/phone/StatusBarIconControllerImpl;->removeAllIconsForSlot(Ljava/lang/String;)V',
  'Lcom/android/systemui/statusbar/phone/StatusBarIconControllerImpl;->setMobileIcons(Ljava/lang/String;Ljava/util/List;)V'))
 ORDER BY file_id, method;
+
+-- The controller uses two instances of the same Handler class. Follow the field
+-- types and this$0 before attributing a tick to the background instance.
+SELECT file_id, field_descriptor, access_flags FROM class_fields
+WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/policy/NetworkSpeedController;'
+       AND field_name IN ('mBgHandler','mHandler','mNetworkSpeedState','mLastTime','mContext','EMPTY'))
+ OR (class_descriptor LIKE 'Lcom/android/systemui/statusbar/policy/NetworkSpeedController$%'
+       AND field_name = 'this$0')
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/policy/NetworkSpeedState;'
+       AND field_name IN ('visible','networkSpeedNumber','networkSpeedUnit'))
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/views/NetworkSpeedView;'
+       AND field_name IN ('mNetworkSpeedNumberText','mNetworkSpeedUnitText'))
+ORDER BY file_id, field_descriptor;
+
+SELECT file_id, method_idx, method_descriptor FROM class_methods
+WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/policy/NetworkSpeedController;'
+       AND method_name IN ('updateVisibility','onMinimalismModeChanged','updateText'))
+ OR (class_descriptor LIKE 'Lcom/android/systemui/statusbar/policy/NetworkSpeedController$%'
+       AND method_name = 'handleMessage')
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/views/NetworkSpeedView;'
+       AND method_name IN ('onFinishInflate','onDensityOrFontScaleChanged','setNetworkSpeed','updateNetworkSpeed'))
+ORDER BY file_id, method_descriptor;
+
+-- Decode the two handler branches to separate the UI visibility change and
+-- immediate restart from the background successor (200001 after 4000 ms).
+SELECT DISTINCT file_id, method, long_value FROM method_using_numbers
+WHERE method_class LIKE 'Lcom/android/systemui/statusbar/policy/NetworkSpeedController$%'
+ AND method_name = 'handleMessage' AND long_value IN (200001,100004,4000)
+ORDER BY file_id, method, long_value;
+
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE ((method_class LIKE 'Lcom/android/systemui/statusbar/policy/NetworkSpeedController$%'
+        AND method_name = 'handleMessage')
+    OR (method_class = 'Lcom/android/systemui/statusbar/policy/NetworkSpeedController;'
+        AND method_name IN ('updateVisibility','onMinimalismModeChanged','updateText'))
+    OR (method_class = 'Lcom/android/systemui/statusbar/views/NetworkSpeedView;'
+        AND method_name IN ('onDensityOrFontScaleChanged','setNetworkSpeed','updateNetworkSpeed')))
+ AND callee_name IN ('removeMessages','sendEmptyMessageDelayed','updateVisibility','updateText',
+                     'setNetworkSpeedIcon','getTotalRxBytes','getTotalTxBytes','getTxBytes','getRxBytes',
+                     'setTextAppearance','updateNetworkSpeed','setText')
+ORDER BY file_id, method, callee;

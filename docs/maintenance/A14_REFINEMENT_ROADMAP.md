@@ -226,7 +226,8 @@ r14.27.9 的 309 试用包经受控重建确认 SystemUI 加载 API 102。离线
 - StrongToast 在存在高度匹配基线时才查找并恢复原生子视图。岛体几何与窗口生命周期由动态岛路径负责，StrongToast 已移除无生产调用的旧几何实现及对应专项。
 - 网速样式跟随四份 ROM 经 `StatusIconDisplayable` 分发的 `NetworkSpeedView.onDensityOrFontScaleChanged()`。原生更新数字、单位和暗色状态后，模块恢复这两个子视图的字形并使完整样式失效。选择时钟样式时在应用样式的位置恢复字形。移除进程级 `TextView.setTextAppearance` Hook 和只剩测试调用的样式分支。
 - 温度与电流监控按原生 `NetworkSpeedController` 构造签名读取 Context 和后台 Looper。单行自定义图标只在准确的 `IconManager.addHolder(int, String, boolean, StatusBarIconHolder)` 安装成功后注册。普通图标只访问 holder 的 `mType`，原生链继续执行一次。网速格式、时钟控制器、移动信号状态与暗色回调、挖孔布局也改用四份样本共同的确切签名。
-- 四份 ROM 的网速后台 Handler 在原生 `200001` 节拍结束后安排 4 秒后继。间隔 Hook 仅处理控制器当前后台 Handler 的成功回调，恢复 4 秒时复用原生消息。详细网速在原生隐藏状态跳过网络查询、接口采样和自定义格式化，并保留 `updateVisibility` 传入的 `EMPTY` 清空数组。上下行样本按控制器发布为一对，原生重置或无可用默认网络时重新取基线。
+- [网速与布局查询](../../tools/dexsql/statusbar_layout_refresh.sql)及指令复核覆盖六份 A14 ROM。网速前后台 Handler 同类，后台在原生 `200001` 结束时安排 4 秒后继。仅对当前后台 Handler 成功回调中仍可见且有后继的节拍调整间隔。隐藏、取消、恢复 4 秒或间隔越界时保留原生队列。首次读取间隔、样式和状态栏图标显隐时保留已由偏好回调发布的新值。
+- 详细网速隐藏或切回默认样式时跳过网络查询、接口采样和自定义格式化，保留原生数字、单位及 `updateVisibility` 传入的 `EMPTY` 清空数组。上下行样本按控制器发布为一对，原生重置或无可用默认网络时重新取基线。显隐与样式切换的实际显示仍待实机验收。
 - 四份 ROM 的 `MiuiPhoneStatusBarView.handleEvent(MotionEvent)` 都以 `mMotionToControlCenter` 保存手势归属，并在抬手或取消时清除。左右对调保留状态栏每个事件的原生处理，包括焦点通知。与 `ControlPanelWindowManager.dispatchToControlPanel(MotionEvent, float)` 成对安装，安装时解析字段及插件窗口接口，触摸时按原生 `downX` 分流。左侧按下由控制中心实际接收后才保留归属。窗口未加入、窗口缺失或插件拒收时，清除标记并将本次按下交回通知栏。Host 回归覆盖上述回退、后续手势恢复、跨越中线、取消及关闭控制中心。
 - iOS 音量面板只在进入最小或最大档位的回弹路径安排 600 ms 释放任务。离开边界即取消该任务，普通档位保留原生音量状态与按键回调的 32 ms 合并窗口。
 - 四份 ROM 的两版控制中心插件均从 `QSTileItemView.updateSize()` 读取 `R.id.icon_frame` 和原生视图缓存。自定义列数在安装时解析同一资源 ID、缓存入口和高度字段，按磁贴自身密度换算。原生更新仍负责标签高度与折叠布局，只有 `onFinishInflate()` 后补做一次折叠布局。圆角比例随插件安装捕获。面板动画在安装时解析成员，透明度未变时跳过模块自己的竖排判断与写入，仍使用原生方向和强制竖排规则。

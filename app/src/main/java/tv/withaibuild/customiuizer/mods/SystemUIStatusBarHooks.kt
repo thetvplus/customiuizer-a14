@@ -287,6 +287,9 @@ object SystemUIStatusBarHooks {
         /** Process-scoped, atomically published snapshot for the detailed network-speed text hot path. */
         val currentSnapshot = AtomicReference<DetailedNetSpeedFormatSnapshot?>(null)
 
+        @Synchronized
+        fun invalidate() = currentSnapshot.set(null)
+
         /** Monotonic id generator for [DetailedNetSpeedFormatSnapshot]. */
         val idGenerator = AtomicLong(0L)
 
@@ -315,12 +318,10 @@ object SystemUIStatusBarHooks {
                     styleState?.takeIf { key in it.relevantKeys }?.let {
                         it.currentSnapshot.set(buildNetSpeedTextStyleSnapshot(MainModule.mPrefs, it.idGenerator))
                     }
-                    detailedState?.takeIf { key in it.relevantKeys }?.let {
-                        it.currentSnapshot.set(null)
-                    }
+                    detailedState?.takeIf { key in it.relevantKeys }?.invalidate()
                 } else {
                     styleState?.let { it.currentSnapshot.set(buildNetSpeedTextStyleSnapshot(MainModule.mPrefs, it.idGenerator)) }
-                    detailedState?.currentSnapshot?.set(null)
+                    detailedState?.invalidate()
                 }
             }
         }
@@ -1890,6 +1891,8 @@ object SystemUIStatusBarHooks {
     internal class NetSpeedTickAccess private constructor(
         private val backgroundHandler: Field,
         private val handlerOwner: Field,
+        private val nativeState: Field,
+        private val visible: Field,
     ) {
         val handlerType: Class<*> get() = backgroundHandler.type
 
@@ -1898,11 +1901,15 @@ object SystemUIStatusBarHooks {
             return owner.takeIf { backgroundHandler.get(it) === handler }
         }
 
+        fun isVisible(owner: Any): Boolean = visible.getBoolean(nativeState.get(owner))
+
         companion object {
             fun resolve(controller: Class<*>): NetSpeedTickAccess? {
                 val handler = XposedHelpers.findFieldIfExists(controller, "mBgHandler") ?: return null
                 val owner = XposedHelpers.findFieldIfExists(handler.type, "this\$0") ?: return null
-                return NetSpeedTickAccess(handler, owner)
+                val nativeState = XposedHelpers.findFieldIfExists(controller, "mNetworkSpeedState") ?: return null
+                val visible = XposedHelpers.findFieldIfExists(nativeState.type, "visible") ?: return null
+                return NetSpeedTickAccess(handler, owner, nativeState, visible)
             }
         }
     }
@@ -1983,51 +1990,63 @@ object SystemUIStatusBarHooks {
         val controller = XposedHelpers.findClassIfExists(NETWORK_SPEED_CONTROLLER, lpparam.classLoader) ?: return
         val tick = NetSpeedTickAccess.resolve(controller) ?: return
         val context = XposedHelpers.findField(controller, "mContext")
-        val nativeState = XposedHelpers.findField(controller, "mNetworkSpeedState")
-        val visible = XposedHelpers.findField(nativeState.type, "visible")
         val lastNativeTime = XposedHelpers.findField(controller, "mLastTime")
         val emptyText = XposedHelpers.findField(controller, "EMPTY")
 
-        val sampleHook = ModuleHelper.findAndHookMethod(tick.handlerType, "handleMessage", Message::class.java, object : MethodHook() {
-            override fun before(callback: BeforeHookCallback) {
-                if ((callback.getArg(0) as Message).what != NETWORK_SPEED_TICK) return
-                val handler = callback.getThisObject() ?: return
-                val owner = tick.controller(handler) ?: return
-                if (!visible.getBoolean(nativeState.get(owner))) {
-                    // Minimalism mode can leave the stock tick running while the icon is hidden.
-                    trafficSpeedSampler(owner)?.reset()
-                    return
-                }
-                val hostContext = context.get(owner) as Context
-                sampleDetailedNetSpeed(owner, hostContext, lastNativeTime.getLong(owner) == 0L)
-            }
-        }) ?: return
+        val snapshot = ::currentOrBuildDetailedNetSpeedFormatSnapshot
+        val sampleHook = ModuleHelper.findAndHookMethod(
+            tick.handlerType, "handleMessage", Message::class.java,
+            createDetailedNetSpeedSampleHook(tick, lastNativeTime, snapshot) { owner, reset ->
+                sampleDetailedNetSpeed(owner, context.get(owner) as Context, reset)
+            },
+        ) ?: return
 
         val formatHook = ModuleHelper.findAndHookMethod(
             controller, "updateText", Array<String>::class.java,
-            createDetailedNetSpeedTextHook(emptyText, nativeState, visible) { owner ->
+            createDetailedNetSpeedTextHook(emptyText, tick, snapshot) { owner, config ->
                 val hostContext = context.get(owner) as Context
                 val sample = trafficSpeedSampler(owner)?.latest
                 formatDetailedNetSpeedText(
                     sample?.txSpeed ?: 0L, sample?.rxSpeed ?: 0L,
-                    currentOrBuildDetailedNetSpeedFormatSnapshot(), ModuleHelper.getModuleRes(hostContext),
+                    config, ModuleHelper.getModuleRes(hostContext),
                 )
             },
         )
         if (formatHook == null) ModuleHelper.guarded { sampleHook.unhook() }
     }
 
+    internal fun createDetailedNetSpeedSampleHook(
+        tick: NetSpeedTickAccess,
+        lastNativeTime: Field,
+        snapshot: () -> DetailedNetSpeedFormatSnapshot,
+        sample: (Any, Boolean) -> Unit,
+    ) = object : MethodHook() {
+        override fun before(callback: BeforeHookCallback) {
+            if ((callback.getArg(0) as Message).what != NETWORK_SPEED_TICK) return
+            val owner = tick.controller(callback.getThisObject() ?: return) ?: return
+            // Minimalism mode or restoring the default style can leave the stock tick running.
+            if (!tick.isVisible(owner) || snapshot().speedStyle !in 2..3) {
+                trafficSpeedSampler(owner)?.reset()
+                return
+            }
+            sample(owner, lastNativeTime.getLong(owner) == 0L)
+        }
+    }
+
     internal fun createDetailedNetSpeedTextHook(
         emptyText: Field,
-        nativeState: Field,
-        visible: Field,
-        format: (Any) -> Array<String?>,
+        tick: NetSpeedTickAccess,
+        snapshot: () -> DetailedNetSpeedFormatSnapshot,
+        format: (Any, DetailedNetSpeedFormatSnapshot) -> Array<String?>,
     ) = object : MethodHook() {
         override fun before(callback: BeforeHookCallback) {
             val owner = callback.getThisObject() ?: return
             // updateVisibility passes its own EMPTY array when clearing the hidden icon.
-            if (callback.getArg(0) === emptyText.get(owner) || !visible.getBoolean(nativeState.get(owner))) return
-            callback.getArgs()[0] = format(owner)
+            if (callback.getArg(0) === emptyText.get(owner) || !tick.isVisible(owner)) return
+            val config = snapshot()
+            if (config.speedStyle !in 2..3) return
+            val text = format(owner, config)
+            callback.getArgs()[0] = text
         }
     }
 
@@ -2035,8 +2054,8 @@ object SystemUIStatusBarHooks {
         XposedHelpers.getAdditionalInstanceField(owner, DETAILED_SPEED_SAMPLE) as? TrafficSpeedSampler
 
     private fun sampleDetailedNetSpeed(owner: Any, context: Context, nativeBaselineReset: Boolean) {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
-        val capabilities = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities)
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val capabilities = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
         val existing = trafficSpeedSampler(owner)
         if (capabilities == null ||
             (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
@@ -2188,10 +2207,13 @@ object SystemUIStatusBarHooks {
         return buildNetSpeedTextStyleSnapshot(prefs, state.idGenerator)
     }
 
+    private fun netSpeedStyle(prefs: PrefMap): Int =
+        prefs.getStringAsInt("system_detailednetspeed_style", 1).takeIf { it in 2..3 } ?: 1
+
     private fun buildNetSpeedTextStyleSnapshot(prefs: PrefMap, idGenerator: AtomicLong): NetSpeedTextStyleSnapshot {
         return NetSpeedTextStyleSnapshot(
             id = idGenerator.incrementAndGet(),
-            speedStyle = prefs.getStringAsInt("system_detailednetspeed_style", 1),
+            speedStyle = netSpeedStyle(prefs),
             bold = prefs.getBoolean("system_netspeed_boldfont"),
             fontSize = prefs.getInt("system_netspeed_fontsize", 13),
             fixedWidth = prefs.getInt("system_netspeed_fixedcontent_width", 10),
@@ -2210,8 +2232,7 @@ object SystemUIStatusBarHooks {
         if (existing != null) return existing
 
         val built = buildNetSpeedTextStyleSnapshot(MainModule.mPrefs, state.idGenerator)
-        state.currentSnapshot.set(built)
-        return built
+        return state.currentSnapshot.compareAndExchange(null, built) ?: built
     }
 
     /**
@@ -2231,7 +2252,7 @@ object SystemUIStatusBarHooks {
             id = idGenerator.incrementAndGet(),
             hideLow = prefs.getBoolean("system_detailednetspeed_low"),
             lowLevelBytes = prefs.getInt("system_detailednetspeed_lowlevel", 1) * 1024,
-            speedStyle = prefs.getStringAsInt("system_detailednetspeed_style", 1),
+            speedStyle = netSpeedStyle(prefs),
             icons = prefs.getStringAsInt("system_detailednetspeed_icon", 2),
             hideSecUnit = prefs.getBoolean("system_detailednetspeed_secunit"),
         )
@@ -2243,9 +2264,11 @@ object SystemUIStatusBarHooks {
         val existing = state.currentSnapshot.get()
         if (existing != null) return existing
 
-        val built = buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs, state.idGenerator)
-        state.currentSnapshot.set(built)
-        return built
+        // The background sampler and UI formatter may both miss just as preferences change.
+        return synchronized(state) {
+            state.currentSnapshot.get() ?: buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs, state.idGenerator)
+                .also { state.currentSnapshot.set(it) }
+        }
     }
 
     /**
@@ -2300,8 +2323,7 @@ object SystemUIStatusBarHooks {
         if (existing != null) return existing
 
         val built = buildStatusBarIconVisibilitySnapshot(MainModule.mPrefs, state.idGenerator)
-        state.currentSnapshot.set(built)
-        return built
+        return state.currentSnapshot.compareAndExchange(null, built) ?: built
     }
 
     /**
@@ -2355,8 +2377,7 @@ object SystemUIStatusBarHooks {
         val existing = state.currentSnapshot.get()
         if (existing != null) return existing
         val built = buildStatusBarLayoutSnapshot(MainModule.mPrefs, state.idGenerator)
-        state.currentSnapshot.set(built)
-        return built
+        return state.currentSnapshot.compareAndExchange(null, built) ?: built
     }
 
     /**
@@ -2666,11 +2687,12 @@ object SystemUIStatusBarHooks {
         override fun after(callback: AfterHookCallback) {
             if (callback.getThrowable() != null || (callback.getArg(0) as Message).what != NETWORK_SPEED_TICK) return
             val delay = intervalMs()
-            if (delay <= 0L || delay == NATIVE_NETWORK_SPEED_INTERVAL_MS) return
+            if (delay !in 1000L..10_000L || delay == NATIVE_NETWORK_SPEED_INTERVAL_MS) return
             val handler = callback.getThisObject() as Handler
-            if (tick.controller(handler) == null) return
+            val owner = tick.controller(handler) ?: return
+            if (!tick.isVisible(owner) || !handler.hasMessages(NETWORK_SPEED_TICK)) return
 
-            // The native tick has already queued its successor.
+            // Only retime an existing successor. Visibility changes can cancel it.
             handler.removeMessages(NETWORK_SPEED_TICK)
             handler.sendEmptyMessageDelayed(NETWORK_SPEED_TICK, delay)
         }

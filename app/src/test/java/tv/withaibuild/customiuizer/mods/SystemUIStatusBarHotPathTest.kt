@@ -27,6 +27,7 @@ import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.ResourceHooks
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import tv.withaibuild.customiuizer.testsupport.changePreferenceDuringRead
 import tv.withaibuild.customiuizer.testsupport.installPreferenceReadProbe
 import tv.withaibuild.customiuizer.utils.PrefMap
 
@@ -612,6 +613,18 @@ class SystemUIStatusBarHotPathTest {
         assertEquals(textChangesBeforeApply, number.onTextChangedCalls.size)
     }
 
+    @Test
+    fun firstStyleReadCannotOverwriteAReturnToNativeUnits() {
+        MainModule.mPrefs.changePreferenceDuringRead(
+            "system_detailednetspeed_style", "2", "1", getNetSpeedTextStyleObserver()::onChange,
+        )
+        val current = SystemUIStatusBarHooks::class.java.getDeclaredMethod("currentOrBuildNetSpeedTextStyleSnapshot")
+            .apply { isAccessible = true }
+        val style = current.invoke(SystemUIStatusBarHooks) as NetSpeedTextStyleSnapshot
+        assertEquals(1, style.speedStyle)
+        assertSame(style, current.invoke(SystemUIStatusBarHooks))
+    }
+
     // 6. 相关偏好变化只重建一次 snapshot
     @Test
     fun netSpeedTextStyleObserver_relevantKey_rebuildsSnapshotOnce() {
@@ -769,6 +782,8 @@ class SystemUIStatusBarHotPathTest {
 
         // Even with invalid values the function completes and applies typeface.
         assertTrue(number.setTypefaceCalls.size >= 1)
+        assertEquals(1, snapshot.speedStyle)
+        assertFalse(unit.setVisibilityCalls.contains(View.GONE))
     }
 
     // 14. 重复应用不产生累计字号、padding、margin 或位移

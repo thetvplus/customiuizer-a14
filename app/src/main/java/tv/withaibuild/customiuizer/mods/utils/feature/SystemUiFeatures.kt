@@ -1303,7 +1303,8 @@ internal class NetSpeedIntervalFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getInt("system_netspeedinterval", 4) != 4
+        fun evaluateEnabled(prefs: PrefMap): Boolean =
+            prefs.getInt("system_netspeedinterval", 4).let { it in 1..10 && it != 4 }
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
@@ -1322,7 +1323,7 @@ internal class DetailedNetSpeedFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_detailednetspeed_style", 1) > 1
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_detailednetspeed_style", 1) in 2..3
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
@@ -1341,7 +1342,7 @@ internal class NetSpeedStyleFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_detailednetspeed_style", 1) > 1 ||
+        fun evaluateEnabled(prefs: PrefMap): Boolean = DetailedNetSpeedFeature.evaluateEnabled(prefs) ||
         prefs.getBoolean("system_statusbar_dualrows") ||
         prefs.getBoolean("system_netspeed_boldfont") ||
         prefs.getBoolean("system_netspeed_use_clock_style") ||
