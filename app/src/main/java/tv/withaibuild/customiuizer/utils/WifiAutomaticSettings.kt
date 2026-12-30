@@ -32,6 +32,9 @@ internal object WifiAutomaticSettings {
         val vpn = ordered.any { it.vpn != KEEP }
         fun current(prefs: PrefMap) = source == publishedRules(prefs)
 
+        // A higher-priority name rule wins on every AP. Otherwise keep the exact-AP choice pending.
+        fun needsBssid(ssid: String) = !ordered.firstOrNull { it.ssid == ssid }?.bssid.isNullOrEmpty()
+
         fun match(identity: Identity): Rule? {
             for (rule in ordered) if (rule.ssid == identity.ssid && (rule.bssid.isEmpty() || rule.bssid == identity.bssid)) return rule
             return null

@@ -5,6 +5,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import tv.withaibuild.customiuizer.mods.wifiauto.WifiNetworkTracker
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings as Settings
 
 @RunWith(RobolectricTestRunner::class)
@@ -73,6 +74,27 @@ class WifiAutomaticSettingsTest {
         assertFalse(options(true, listOf(any.copy(enabled = false))).active)
         assertFalse(options(true, listOf(any.copy(dnd = -1))).active)
     }
+    @Test fun sameNameOverlapRechecksAddressRulesWithoutDiscardingEitherAccessPoint() {
+        val tracker = WifiNetworkTracker()
+        val any = Settings.Rule("home", "Home", "home", dnd = 2)
+        val exact = any.copy(id = "ap", bssid = "00:11:22:33:44:55", dnd = 3)
+        val names = options(true, listOf(any, exact.copy(ssid = "office")))
+        val pinned = options(true, listOf(any, exact))
+        tracker.initialReadComplete()
+        tracker.wifi("a", Settings.Identity("home", exact.bssid))
+        tracker.wifi("b", Settings.Identity("home", "aa:bb:cc:dd:ee:ff"))
+        assertEquals(any, tracker.state(names).identity?.let(names::match))
+        assertFalse(tracker.state(pinned).known)
+        val priority = options(true, listOf(exact, any.copy(priority = 1)))
+        assertEquals(any.id, tracker.state(priority).identity?.let(priority::match)?.id)
+        tracker.wifi("b", Settings.Identity("home", null))
+        assertFalse(tracker.state(pinned).known)
+        val disabled = options(true, listOf(any, exact.copy(enabled = false)))
+        assertEquals(any, tracker.state(disabled).identity?.let(disabled::match))
+        tracker.lost("b")
+        assertEquals(exact, tracker.state(pinned).identity?.let(pinned::match))
+    }
+
     @Test fun roundTripAndTypedBackupPreserveAllIndependentChoices() {
         val rules = listOf(Settings.Rule("a", "Home", "家里的网络", dnd = 4, ringer = 1, rotation = 1, vpn = 0))
         val encoded = Settings.encode(rules)

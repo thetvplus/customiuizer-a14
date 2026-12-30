@@ -3,8 +3,32 @@ package tv.withaibuild.customiuizer.mods.wifiauto
 import org.junit.Assert.*
 import org.junit.Test
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Options
 
 class WifiNetworkTrackerTest {
+    private val namesOnly = Options("")
+    private fun WifiNetworkTracker.state() = state(namesOnly)
+
+    @Test fun overlappingAccessPointsShareOnlyTheirExactNetworkName() {
+        val tracker = WifiNetworkTracker()
+        val home = Identity("home", "00:11:22:33:44:55")
+        val other = home.copy(bssid = "aa:bb:cc:dd:ee:ff")
+        tracker.initialReadComplete()
+        tracker.wifi("a", home)
+        tracker.wifi("b", other)
+        assertEquals(WifiNetworkTracker.State(true, home.copy(bssid = null)), tracker.state())
+        tracker.wifi("b", other.copy(bssid = null))
+        assertEquals(WifiNetworkTracker.State(true, home.copy(bssid = null)), tracker.state())
+        tracker.wifi("b", other.copy(ssid = "Home"))
+        assertFalse(tracker.state().known)
+        tracker.wifi("b", other.copy(binary = true))
+        assertFalse(tracker.state().known)
+        tracker.wifi("b", null)
+        assertFalse(tracker.state().known)
+        tracker.lost("b")
+        assertEquals(home, tracker.state().identity)
+    }
+
     @Test fun vpnDefaultChangesNeverHideUnderlyingWifi() {
         val tracker = WifiNetworkTracker()
         assertFalse(tracker.state().known)
