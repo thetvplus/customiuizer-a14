@@ -4,6 +4,12 @@ import android.Manifest
 import android.app.Application
 import android.location.LocationManager
 import android.os.Bundle
+import android.os.Looper
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.Preference
 import org.junit.Assert.*
@@ -23,6 +29,7 @@ import tv.withaibuild.customiuizer.subs.WiFiList
 import tv.withaibuild.customiuizer.subs.BTList
 import tv.withaibuild.customiuizer.ui.NetworkSelectionRow
 import tv.withaibuild.customiuizer.utils.AppHelper
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
 import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 
 @RunWith(RobolectricTestRunner::class)
@@ -41,6 +48,52 @@ class PermissionContinuationTest {
 
     @Test fun vpnCurrentNetworkPermissionContinuesOnceAfterActivityRecreation() {
         checkRecreatedRequest(System_VpnAutoSwitch(), R.id.prefs_system_vpnauto, "vpnauto", "exclude_networks")
+    }
+
+    @Test fun unavailableNetworkPromptClosesWithTheWifiSettingsView() = checkWifiPrompt(false)
+    @Test fun savedNetworkChooserClosesWithTheWifiEditorAndDoesNotSaveTheDraft() = checkWifiPrompt(true)
+
+    private fun checkWifiPrompt(choose: Boolean) {
+        val app = RuntimeEnvironment.getApplication()
+        val previous = AppHelper.appPrefs
+        val prefix = "pref_key_system_wifiauto_"
+        val prefs = app.getSharedPreferences(AppHelper.prefsName, 0)
+        AppHelper.appPrefs = prefs
+        val saved = WifiAutomaticSettings.encode(listOf(WifiAutomaticSettings.Rule("a", "Known", "Home")))
+        prefs.edit().putString(prefix + "rules", saved).apply()
+        shadowOf(app).grantPermissions(*WifiNetworkAccess.foregroundPermissions())
+        val controller = Robolectric.buildActivity(HostActivity::class.java).setup()
+        val main = shadowOf(Looper.getMainLooper())
+        try {
+            val page = System_WifiAutomatic().apply { arguments = Bundle().apply {
+                putInt("contentResId", R.id.prefs_system_wifiauto)
+                putInt("settingsType", AppHelper.SettingsType.Preference.ordinal)
+            } }
+            val manager = controller.get().supportFragmentManager
+            manager.beginTransaction().add(android.R.id.content, page).commitNow()
+            val action = if (choose) "add" else "current"
+            requireNotNull(page.findPreference<Preference>(prefix + action)).performClick()
+            main.idle()
+            val first = ShadowDialog.getLatestDialog() as AlertDialog
+            if (choose) {
+                val field = first.findViewById<View>(android.R.id.content)!!.findViewWithTag<EditText>("ssid")
+                val layout = field.parent as LinearLayout
+                (0 until layout.childCount).map { layout.getChildAt(it) }.filterIsInstance<Button>()
+                    .single { it.text == app.getString(R.string.wifi_networks) }.performClick()
+                main.idle()
+            }
+            val prompt = ShadowDialog.getLatestDialog() as AlertDialog
+            if (choose) assertEquals("Home", prompt.listView.getItemAtPosition(0))
+            assertTrue(first.isShowing && prompt.isShowing)
+            manager.beginTransaction().remove(page).commitNow()
+            main.idle()
+            assertFalse("No Wi-Fi prompt should keep the old window", prompt.isShowing)
+            assertFalse(first.isShowing)
+            assertEquals(saved, prefs.getString(prefix + "rules", null))
+        } finally {
+            controller.pause().stop().destroy()
+            AppHelper.appPrefs = previous
+        }
     }
 
     @Test fun trustedWifiPermissionReturnsToTheWifiList() = checkTrustedList(true)

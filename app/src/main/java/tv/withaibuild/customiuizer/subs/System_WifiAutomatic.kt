@@ -32,6 +32,7 @@ import java.util.UUID
 class System_WifiAutomatic : SubFragment() {
     private val prefix = "pref_key_system_wifiauto_"
     private var dialog: AlertDialog? = null
+    private var networkPrompt: AlertDialog? = null
     private val currentWifi = CurrentWifiRequest()
     private var pendingChoice: ((Config.Identity?) -> Unit)? = null
     private var pendingCurrentAdd = false
@@ -114,10 +115,17 @@ class System_WifiAutomatic : SubFragment() {
         if (identity == null) message() else edit(current = identity)
     }
 
-    private fun message() { AlertDialog.Builder(requireContext()).setMessage(R.string.wifiauto_unavailable).setPositiveButton(android.R.string.ok, null).show() }
+    private fun showNetworkPrompt(builder: AlertDialog.Builder) {
+        networkPrompt?.dismiss()
+        networkPrompt = builder.setOnDismissListener { if (networkPrompt === it) networkPrompt = null }.show()
+    }
+
+    private fun message() = showNetworkPrompt(AlertDialog.Builder(requireContext())
+        .setMessage(R.string.wifiauto_unavailable).setPositiveButton(android.R.string.ok, null))
 
     private fun edit(existing: Config.Rule? = null, current: Config.Identity? = null) {
         currentWifi.cancel()
+        networkPrompt?.dismiss()
         val original = existing ?: Config.Rule(UUID.randomUUID().toString(), current?.ssid.orEmpty(),
             current?.ssid.orEmpty(), binary = current?.binary == true)
         val builder = AlertDialog.Builder(requireContext())
@@ -150,12 +158,12 @@ class System_WifiAutomatic : SubFragment() {
                     if (networks.isEmpty()) message()
                     else {
                         val names = networks.map { ctx.displaySsid(it.ssid, it.binary) }.toTypedArray()
-                        AlertDialog.Builder(ctx).setTitle(R.string.wifi_networks).setItems(names) { _, which ->
+                        showNetworkPrompt(AlertDialog.Builder(ctx).setTitle(R.string.wifi_networks).setItems(names) { _, which ->
                             val choice = networks[which]
                             rawHex = choice.ssid.takeIf { choice.binary }
                             ssid.isEnabled = rawHex == null
                             ssid.setText(names[which])
-                        }.show()
+                        })
                     }
                 }
             }
@@ -184,6 +192,12 @@ class System_WifiAutomatic : SubFragment() {
         if (existing != null) builder.setNeutralButton(R.string.wifiauto_delete) { _, _ -> save(rules().filter { it.id != existing.id }) }
         dialog?.dismiss()
         dialog = builder.create().also { value ->
+            value.setOnDismissListener {
+                if (dialog === it) {
+                    dialog = null
+                    pendingChoice = null
+                }
+            }
             value.setOnShowListener {
                 value.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val rule = original.copy(name = name.text.toString().trim(), ssid = rawHex ?: ssid.text.toString(), binary = rawHex != null,
@@ -219,6 +233,7 @@ class System_WifiAutomatic : SubFragment() {
         currentWifi.cancel()
         pendingChoice = null
         if (isRemoving) pendingCurrentAdd = false
+        networkPrompt?.dismiss(); networkPrompt = null
         dialog?.dismiss(); dialog = null
         super.onDestroyView()
     }
