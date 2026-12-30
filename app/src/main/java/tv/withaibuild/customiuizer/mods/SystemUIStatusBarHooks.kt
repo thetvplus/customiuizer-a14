@@ -1258,7 +1258,7 @@ object SystemUIStatusBarHooks {
     private val DUAL_SIGNAL_BLACK_TINT by lazy { ColorStateList.valueOf(Color.BLACK) }
 
     private val MOBILE_STATE_SYNC_FIELDS = arrayOf("showName", "activityIn", "activityOut", "dataConnected")
-    private val dualSignalLevelTag = ResourceHooks.getFakeResId("dual_signal_secondary_level")
+    private val dualSignalPairTag = ResourceHooks.getFakeResId("dual_signal_pair")
 
     internal class DualRowSignalBinding(
         controllerClass: Class<*>,
@@ -1284,15 +1284,28 @@ object SystemUIStatusBarHooks {
         private val levels = SparseIntArray()
         private var resources: Resources? = null
         private var primarySubId = -1
+        private var secondarySubId = -1
         private var secondaryLevel = 0
+
+        private fun ready(row: Int, level: Int): Boolean {
+            val modes = drawables[row][level]
+            return modes[0] != 0 && modes[1] != 0 && (!hasTintAssets || modes[2] != 0)
+        }
+
+        private fun shown(state: Any) = visible.getBoolean(state) && !airplane.getBoolean(state)
 
         val capturePair = object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
+                primarySubId = -1
                 val states = callback.getArg(1) as List<*>
-                if (states.size != 2) {
-                    primarySubId = -1
-                    return
-                }
+                if (states.size != 2) return
+                val primary = states[0] ?: return
+                val secondary = states[1] ?: return
+                if (!shown(primary) || !shown(secondary)) return
+                val first = subId.getInt(primary)
+                val second = subId.getInt(secondary)
+                if (first == second || !SubscriptionManager.isUsableSubscriptionId(first) ||
+                    !SubscriptionManager.isUsableSubscriptionId(second)) return
                 val res = resources ?: (context.get(callback.getThisObject()) as Context).resources.also { res ->
                     for (level in 0..5) {
                         levels.put(res.getIdentifier("stat_sys_signal_$level", "drawable", "com.android.systemui"), level)
@@ -1300,14 +1313,14 @@ object SystemUIStatusBarHooks {
                     levels.put(res.getIdentifier("stat_sys_signal_null", "drawable", "com.android.systemui"), 0)
                     resources = res
                 }
-                val primary = states[0]
-                val secondary = states[1]
                 secondaryLevel = getSignalLevel(res, strength.getInt(secondary), levels)
-                primarySubId = subId.getInt(primary)
-                visible.setBoolean(secondary, false)
+                if (!ready(0, getSignalLevel(res, strength.getInt(primary), levels)) || !ready(1, secondaryLevel)) return
                 if (dataConnected.getBoolean(secondary)) {
                     for (field in syncFields) field.set(primary, field.get(secondary))
                 }
+                visible.setBoolean(secondary, false)
+                primarySubId = first
+                secondarySubId = second
             }
         }
 
@@ -1315,46 +1328,82 @@ object SystemUIStatusBarHooks {
             override fun after(callback: AfterHookCallback) {
                 if (primarySubId == -1 || callback.getThrowable() != null) return
                 // setSubs may publish the old list before removing its views, then return without publishing another list.
-                if ((callback.getArg(0) as List<*>).size != 2) primarySubId = -1
+                val subscriptions = callback.getArg(0) as List<*>
+                if (subscriptions.size != 2 ||
+                    (subscriptions[0] as? SubscriptionInfo)?.subscriptionId != primarySubId ||
+                    (subscriptions[1] as? SubscriptionInfo)?.subscriptionId != secondarySubId) primarySubId = -1
             }
         }
 
-        private fun isPrimary(state: Any): Boolean =
-            primarySubId != -1 && subId.getInt(state) == primarySubId &&
-                visible.getBoolean(state) && !airplane.getBoolean(state)
+        private fun isPrimary(state: Any?): Boolean =
+            primarySubId != -1 && state != null && subId.getInt(state) == primarySubId && shown(state)
 
-        private fun updateVisibility(view: Any?, state: Any) {
-            if (!isPrimary(state)) return
-            (hdImage.get(view) as ImageView?)?.visibility = View.GONE
-            (secondaryImage.get(view) as ImageView?)?.visibility = View.VISIBLE
+        // The native update skips an unchanged strength. Keep the last native image
+        // on its own view and only undo values still owned by this drawing.
+        private class Row(val image: ImageView) {
+            private var original = image.drawable
+            private var originalTint = image.imageTintList
+            private var applied = original
+            private var appliedTint = originalTint
+
+            fun draw(resource: Int, tint: ColorStateList) {
+                if (image.drawable !== applied) original = image.drawable
+                if (image.imageTintList !== appliedTint) originalTint = image.imageTintList
+                image.setImageResource(resource)
+                if (image.imageTintList !== tint) image.imageTintList = tint
+                applied = image.drawable
+                appliedTint = tint
+            }
+
+            fun restore() {
+                if (image.drawable === applied) image.setImageDrawable(original)
+                if (image.imageTintList === appliedTint) image.imageTintList = originalTint
+            }
+        }
+
+        private class PairDrawing(primary: ImageView, secondary: ImageView, private val hd: ImageView?) {
+            val upper = Row(primary)
+            val lower = Row(secondary)
+            var level = -1
+            private var lowerVisibility = -1
+            private var hdVisibility = -1
+
+            fun showRows(nativeUpdate: Boolean) {
+                if (lowerVisibility >= 0 && !nativeUpdate) return
+                lowerVisibility = lower.image.visibility
+                hdVisibility = hd?.visibility ?: -1
+                lower.image.visibility = View.VISIBLE
+                hd?.visibility = View.GONE
+            }
+
+            fun restore() {
+                upper.restore()
+                lower.restore()
+                if (lowerVisibility >= 0 && lower.image.visibility == View.VISIBLE) lower.image.visibility = lowerVisibility
+                if (hdVisibility >= 0 && hd?.visibility == View.GONE) hd.visibility = hdVisibility
+            }
+        }
+
+        private fun release(view: View) {
+            val pair = view.getTag(dualSignalPairTag) as? PairDrawing ?: return
+            view.setTag(dualSignalPairTag, null)
+            pair.restore()
         }
 
         val stateUpdate = object : MethodHook() {
-            private var initAction = false
-
             override fun before(callback: BeforeHookCallback) {
-                if (callback.getMember().name != "updateState") {
-                    initAction = primarySubId != -1 && currentState.get(callback.getThisObject()) == null
-                }
+                if (!isPrimary(callback.getArg(0))) release(callback.getThisObject() as View)
             }
 
             override fun after(callback: AfterHookCallback) {
-                if (callback.getMember().name == "updateState") {
-                    if (primarySubId == -1 || callback.getThrowable() != null) return
-                    val state = callback.getArg(0) ?: return
-                    updateVisibility(callback.getThisObject(), state)
-                    return
-                }
-                val wasInitializing = initAction
-                initAction = false
-                if (primarySubId == -1 || callback.getThrowable() != null) return
+                if (primarySubId == -1 || callback.getThrowable() != null || callback.getArg(0) == null) return
                 val view = callback.getThisObject() as View
-                if (wasInitializing) {
-                    val state = callback.getArg(0) ?: return
-                    updateVisibility(view, state)
-                } else {
-                    refreshSecondary(view)
-                }
+                val state = currentState.get(view) ?: return
+                if (!isPrimary(state)) return
+                // An unchanged primary bypasses both updateState and applyDarknessInternal.
+                val pair = view.getTag(dualSignalPairTag) as? PairDrawing ?: drawPair(view, state) ?: return
+                pair.showRows(callback.getMember().name == "updateState")
+                if (pair.level != secondaryLevel) drawLower(view, pair)
             }
         }
 
@@ -1364,44 +1413,46 @@ object SystemUIStatusBarHooks {
             else -> 1
         }
 
-        private fun refreshSecondary(view: View) {
-            val displayed = view.getTag(dualSignalLevelTag) as? Int ?: return
-            val level = secondaryLevel
-            if (displayed == level) return
-            val state = currentState.get(view) ?: return
-            if (!isPrimary(state)) return
-            val secondary = secondaryImage.get(view) as ImageView? ?: return
-            val drawable = drawables[1][level][colorMode(view, light.getBoolean(view))]
+        private fun tint(view: View, isLight: Boolean): ColorStateList =
+            (roamingImage.get(view) as ImageView?)?.imageTintList
+                ?: if (isLight) DUAL_SIGNAL_WHITE_TINT else DUAL_SIGNAL_BLACK_TINT
+
+        private fun drawLower(view: View, pair: PairDrawing) {
+            val isLight = light.getBoolean(view)
+            val drawable = drawables[1][secondaryLevel][colorMode(view, isLight)]
             if (drawable == 0) return
-            // Equal primary states bypass native drawing. Replace only the changed lower row.
-            secondary.setImageResource(drawable)
-            view.setTag(dualSignalLevelTag, level)
+            pair.lower.draw(drawable, tint(view, isLight))
+            pair.level = secondaryLevel
+        }
+
+        private fun drawPair(view: View, state: Any): PairDrawing? {
+            val res = resources ?: return null
+            val isLight = light.getBoolean(view)
+            val mode = colorMode(view, isLight)
+            val primaryLevel = getSignalLevel(res, strength.getInt(state), levels)
+            val primaryDrawable = drawables[0][primaryLevel][mode]
+            val secondaryDrawable = drawables[1][secondaryLevel][mode]
+            if (primaryDrawable == 0 || secondaryDrawable == 0) return null
+            val pair = view.getTag(dualSignalPairTag) as? PairDrawing ?: PairDrawing(
+                primaryImage.get(view) as? ImageView ?: return null,
+                secondaryImage.get(view) as? ImageView ?: return null,
+                hdImage.get(view) as? ImageView
+            ).also { view.setTag(dualSignalPairTag, it) }
+            val tint = tint(view, isLight)
+            pair.upper.draw(primaryDrawable, tint)
+            pair.lower.draw(secondaryDrawable, tint)
+            pair.level = secondaryLevel
+            return pair
         }
 
         // Preserve the final drawable write for paired SIMs when the dots style also hooks this method.
         val drawAfterDarkness = object : MethodHook(XposedInterface.PRIORITY_HIGHEST) {
             override fun after(callback: AfterHookCallback) {
                 if (callback.getThrowable() != null) return
-                val res = resources ?: return
                 val view = callback.getThisObject() as View
-                val state = currentState.get(view) ?: return
-                if (!isPrimary(state)) return
-                val primary = primaryImage.get(view) as ImageView? ?: return
-                val secondary = secondaryImage.get(view) as ImageView? ?: return
-                val isLight = light.getBoolean(view)
-                val mode = colorMode(view, isLight)
-                val primaryLevel = getSignalLevel(res, strength.getInt(state), levels)
-                val level = secondaryLevel
-                val primaryDrawable = drawables[0][primaryLevel][mode]
-                val secondaryDrawable = drawables[1][level][mode]
-                if (primaryDrawable == 0 || secondaryDrawable == 0) return
-                primary.setImageResource(primaryDrawable)
-                secondary.setImageResource(secondaryDrawable)
-                val tint = (roamingImage.get(view) as ImageView?)?.imageTintList
-                    ?: if (isLight) DUAL_SIGNAL_WHITE_TINT else DUAL_SIGNAL_BLACK_TINT
-                primary.imageTintList = tint
-                secondary.imageTintList = tint
-                view.setTag(dualSignalLevelTag, level)
+                val state = currentState.get(view)
+                if (state != null && isPrimary(state)) drawPair(view, state)
+                else release(view)
             }
         }
     }
@@ -1435,6 +1486,7 @@ object SystemUIStatusBarHooks {
                                 if (hasTintAssets || colorMode != "tint") {
                                     val dualIconResName = "statusbar_signal_${slot}_${lvl}" + (if (colorMode.isNotEmpty()) "_$colorMode" else "") + (if (selectedIconStyle.isNotEmpty()) "_$selectedIconStyle" else "")
                                     val iconResId = modRes.getIdentifier(dualIconResName, "drawable", Helpers.modulePkg)
+                                    if (iconResId == 0) continue
                                     dualSignalResIds[slotIndex][lvl][colorModeIndex] =
                                         MainModule.getResourceHooks().addFakeResource(dualIconResName, iconResId, "drawable")
                                 }

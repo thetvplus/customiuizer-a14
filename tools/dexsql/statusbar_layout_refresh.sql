@@ -41,14 +41,16 @@ WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/StatusBarMobileView;'
 ORDER BY file_id,field_descriptor;
 
 -- Decode onDarkChanged to confirm this draw call follows its native tint and image writes.
+-- applyMobileState can skip drawing for an equal primary row. setDripEnd reuses the same
+-- state in updateState. setSubs compares each subscription ID even when the count is unchanged.
 SELECT file_id, method, callee FROM method_calls
 WHERE callee = 'Lcom/android/systemui/statusbar/StatusBarMobileView;->applyDarknessInternal()V'
+ OR callee = 'Lcom/android/systemui/statusbar/StatusBarMobileView;->updateState(Lcom/android/systemui/statusbar/phone/StatusBarSignalPolicy$MobileIconState;)Z'
  OR (method LIKE 'Lcom/android/systemui/statusbar/StatusBarMobileView;->applyMobileState(%'
- AND callee IN (
- 'Lcom/android/systemui/statusbar/phone/StatusBarSignalPolicy$MobileIconState;->equals(Ljava/lang/Object;)Z',
- 'Lcom/android/systemui/statusbar/StatusBarMobileView;->updateState(Lcom/android/systemui/statusbar/phone/StatusBarSignalPolicy$MobileIconState;)Z'))
+ AND callee = 'Lcom/android/systemui/statusbar/phone/StatusBarSignalPolicy$MobileIconState;->equals(Ljava/lang/Object;)Z')
  OR (method = 'Lcom/android/systemui/statusbar/phone/MiuiStatusBarSignalPolicy;->setSubs(Ljava/util/List;)V'
  AND callee IN (
+ 'Landroid/telephony/SubscriptionInfo;->getSubscriptionId()I',
  'Lcom/android/systemui/statusbar/phone/StatusBarIconControllerImpl;->removeAllIconsForSlot(Ljava/lang/String;)V',
  'Lcom/android/systemui/statusbar/phone/StatusBarIconControllerImpl;->setMobileIcons(Ljava/lang/String;Ljava/util/List;)V'))
 ORDER BY file_id, method;
