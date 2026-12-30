@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer
 
 import android.app.Application
+import android.app.NotificationManager
 import android.app.UiModeManager
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
@@ -9,6 +10,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.media.AudioManager
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.nfc.NfcAdapter
 import android.os.Looper
@@ -16,6 +19,7 @@ import android.provider.Settings
 import com.android.systemui.Dependency
 import com.android.systemui.statusbar.policy.HotspotController
 import com.android.systemui.statusbar.policy.LocationController
+import com.android.systemui.statusbar.policy.ZenModeController
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -63,6 +67,8 @@ class GlobalRadioActionTest {
         private val requests = mutableListOf<Boolean>()
         private var resetNightMarker = false
         private var markerAtRequest: String? = null
+        private var profile = AudioManager.RINGER_MODE_NORMAL
+        private var zenMode = 0
 
         private fun record(name: String, enable: Boolean? = null): Boolean {
             val call = "$name:${enable ?: "read"}"
@@ -109,6 +115,42 @@ class GlobalRadioActionTest {
             if (resetNightMarker) Settings.System.putInt(resolver, MANUAL_NIGHT, 0)
             if (denied) throw SecurityException("night mode denied")
             return accepted
+        }
+    }
+
+    // SystemUI dependencies retain the same identity for the lifetime of a class loader.
+    private object Zen : ZenModeController {
+        var ready = true
+        var policyWrites = 0
+        fun isZenAvailable() = ready
+        fun isZenModeOn() = false // Controller callback has not caught up yet.
+        fun setZen(mode: Int, @Suppress("UNUSED_PARAMETER") reason: String) {
+            zenMode = mode
+            if (mode != 0) policyWrites++
+        }
+    }
+
+    @Implements(NotificationManager::class)
+    class Notifications {
+        @Implementation fun getZenMode(): Int {
+            record("Zen")
+            return zenMode
+        }
+
+        @Implementation fun setZenMode(mode: Int, condition: Uri?, reason: String) {
+            if (record("Zen[$mode,$condition,$reason]", true)) zenMode = mode
+        }
+    }
+
+    @Implements(AudioManager::class)
+    class Ringer {
+        @Implementation fun getRingerMode(): Int {
+            record("Ringer")
+            return profile
+        }
+
+        @Implementation fun setRingerMode(value: Int) {
+            if (record("Ringer[$value]", true)) profile = value
         }
     }
 
@@ -171,6 +213,8 @@ class GlobalRadioActionTest {
         configuredNightMode = UiModeManager.MODE_NIGHT_AUTO
         resetNightMarker = false
         markerAtRequest = null
+        profile = AudioManager.RINGER_MODE_NORMAL
+        zenMode = 0
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_NFC, true)
         ShadowNfcAdapter.setNfcHardwareExists(true)
         // Android's adapter constructor calls getService(), which itself reads isEnabled().
@@ -178,7 +222,7 @@ class GlobalRadioActionTest {
         calls.clear()
         onMain.clear()
         app.registerReceiver(receiver, IntentFilter().apply {
-            (radios + listOf("GPS", "Hotspot", "NightMode", "AutoRotation")).forEach {
+            (radios + listOf("GPS", "Hotspot", "NightMode", "AutoRotation", "SoundProfile", "ZenMode")).forEach {
                 addAction(GlobalActions.ACTION_PREFIX + "Toggle" + it)
             }
         }, Context.RECEIVER_EXPORTED)
@@ -189,6 +233,9 @@ class GlobalRadioActionTest {
         ModuleHelper.unregisterModuleReceiver("autoBrightnessReceiver")
         Dependency.location = null
         Dependency.hotspot = null
+        Dependency.zen = null
+        Zen.ready = true
+        Zen.policyWrites = 0
     }
 
     private fun action(name: String) = Intent(GlobalActions.ACTION_PREFIX + "Toggle" + name).setPackage(app.packageName)
@@ -393,6 +440,60 @@ class GlobalRadioActionTest {
         send("AutoBrightness")
         assertTrue("The original controller must still own the action", good.stored)
         assertFalse(broken.stored)
+    }
+
+    @Config(shadows = [Notifications::class])
+    @Test fun zenGestureKeepsVisualSuppressionPolicyAndTogglesTheLiveMode() {
+        Dependency.zen = Zen
+        accepted = true
+        for ((before, after) in listOf(0 to 1, 1 to 0, 2 to 0, 3 to 0)) {
+            zenMode = before
+            calls.clear()
+            assertEquals(GlobalActions.ACTION_HANDLED, send("ZenMode"))
+            assertEquals(0, Zen.policyWrites)
+            assertEquals(after, zenMode)
+            assertEquals(listOf("Zen:read", "Zen[$after,null,DNDTile]:true", "Zen:read"), calls.toList())
+            assertNull(ShadowToast.getTextOfLatestToast())
+        }
+        assertTrue(onMain.isEmpty())
+    }
+
+    @Config(shadows = [Notifications::class])
+    @Test fun zenGestureRespectsSetupAndServiceRejection() {
+        Dependency.zen = Zen
+        Zen.ready = false
+        assertEquals(GlobalActions.ACTION_FAILED, send("ZenMode"))
+        assertTrue(calls.isEmpty())
+        Zen.ready = true
+        assertEquals(GlobalActions.ACTION_FAILED, send("ZenMode"))
+        assertEquals(0, zenMode)
+        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
+        assertEquals(0, Zen.policyWrites)
+    }
+
+    @Config(shadows = [Ringer::class])
+    @Test fun soundProfileOnlyReportsTheModeAppliedByAudioService() {
+        // Fixed-volume and single-volume configurations can ignore a void setter.
+        assertEquals(GlobalActions.ACTION_FAILED, send("SoundProfile"))
+        assertEquals(AudioManager.RINGER_MODE_NORMAL, profile)
+        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
+        accepted = true
+        for ((mode, label) in listOf(
+            AudioManager.RINGER_MODE_SILENT to R.string.toggle_sound_silent,
+            AudioManager.RINGER_MODE_VIBRATE to R.string.toggle_sound_vibrate,
+            AudioManager.RINGER_MODE_NORMAL to R.string.toggle_sound_normal
+        )) {
+            calls.clear()
+            assertEquals(GlobalActions.ACTION_HANDLED, send("SoundProfile"))
+            assertEquals(listOf("Ringer:read", "Ringer[$mode]:true", "Ringer:read"), calls.toList())
+            assertEquals(mode, profile)
+            assertEquals(app.getString(label), ShadowToast.getTextOfLatestToast())
+        }
+        calls.clear()
+        profile = -1
+        assertEquals(GlobalActions.ACTION_FAILED, send("SoundProfile"))
+        assertEquals(listOf("Ringer:read"), calls.toList())
+        assertTrue(onMain.isEmpty())
     }
 
     @Config(shadows = [Rotation::class])

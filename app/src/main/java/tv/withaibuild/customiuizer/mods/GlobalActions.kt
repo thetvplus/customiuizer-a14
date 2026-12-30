@@ -113,6 +113,7 @@ object GlobalActions {
     const val ACTION_UNHANDLED = Activity.RESULT_CANCELED
     const val ACTION_HANDLED = Activity.RESULT_OK
     const val ACTION_FAILED = Activity.RESULT_FIRST_USER
+    private const val TOGGLE_WITHOUT_TOAST = -1
 
     @JvmStatic
     fun handleAction(context: Context, key: String?): Boolean {
@@ -215,7 +216,9 @@ object GlobalActions {
                     try {
                         val label = ModuleHelper.guarded(0) { requestServiceToggle(context, action) }
                         if (ordered && label != 0) pending.resultCode = ACTION_HANDLED
-                        context.mainExecutor.execute { ModuleHelper.guarded { showToggleFeedback(context, label) } }
+                        if (label != TOGGLE_WITHOUT_TOAST) {
+                            context.mainExecutor.execute { ModuleHelper.guarded { showToggleFeedback(context, label) } }
+                        }
                     } finally {
                         pending.finish()
                     }
@@ -236,7 +239,7 @@ object GlobalActions {
         showToggleFeedback(context, label)
     }
 
-    /** Radios acknowledge requests while transitioning. WindowManager writes rotation synchronously. */
+    /** Radios acknowledge requests while transitioning. Read back modes written synchronously. */
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     private fun requestServiceToggle(context: Context, action: String): Int {
@@ -260,6 +263,35 @@ object GlobalActions {
                 val enable = !nfc.isEnabled
                 if (XposedHelpers.callMethod(nfc, if (enable) "enable" else "disable") != true) return 0
                 if (enable) R.string.toggle_nfc_on else R.string.toggle_nfc_off
+            }
+            ACTION_PREFIX + "ToggleSoundProfile" -> {
+                val audio = context.getSystemService(AudioManager::class.java) ?: return 0
+                val target = when (audio.ringerMode) {
+                    AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_SILENT
+                    AudioManager.RINGER_MODE_SILENT -> AudioManager.RINGER_MODE_VIBRATE
+                    AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_NORMAL
+                    else -> return 0
+                }
+                audio.ringerMode = target
+                if (audio.ringerMode != target) return 0
+                when (target) {
+                    AudioManager.RINGER_MODE_SILENT -> R.string.toggle_sound_silent
+                    AudioManager.RINGER_MODE_VIBRATE -> R.string.toggle_sound_vibrate
+                    else -> R.string.toggle_sound_normal
+                }
+            }
+            ACTION_PREFIX + "ToggleZenMode" -> {
+                val manager = context.getSystemService(NotificationManager::class.java) ?: return 0
+                fun mode() = XposedHelpers.callMethod(manager, "getZenMode") as Int
+                val target = when (mode()) {
+                    0 -> 1 // Off to priority interruptions.
+                    in 1..3 -> 0
+                    else -> return 0
+                }
+                // Use the same manual request as QuietModeTile. MIUI's wrapper also
+                // replaces the user's suppressedVisualEffects when turning Zen on.
+                XposedHelpers.callMethod(manager, "setZenMode", target, null, "DNDTile")
+                if (mode() == target) TOGGLE_WITHOUT_TOAST else 0
             }
             ACTION_PREFIX + "ToggleAutoRotation" -> {
                 // Match the tile's foreground user. Let WindowManager choose the current
@@ -479,13 +511,14 @@ object GlobalActions {
                         return
                     }
                     ACTION_PREFIX + "ToggleZenMode" -> {
-                        val zenModeController = ModuleHelper.getDepInstance(context.classLoader, "com.android.systemui.statusbar.policy.ZenModeController")
-                        val zenModeEnabled = XposedHelpers.callMethod(zenModeController, "isZenModeOn") as Boolean
-                        if (zenModeEnabled) {
-                            XposedHelpers.callMethod(zenModeController, "setZen", 0, "DNDTile")
-                        } else {
-                            XposedHelpers.callMethod(zenModeController, "setZen", 1, "DNDTile")
+                        val available = ModuleHelper.guarded(false) {
+                            val controller = ModuleHelper.getDepInstance(context.classLoader,
+                                "com.android.systemui.statusbar.policy.ZenModeController")
+                            controller != null && XposedHelpers.callMethod(controller, "isZenAvailable") == true
                         }
+                        if (available) dispatchServiceToggle(context, action)
+                        else reportControllerToggle(this, context, 0)
+                        return
                     }
                     ACTION_PREFIX + "ToggleFlashlight" -> {
                         XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.miui.systemui.util.CommonUtil", context.classLoader), "toggleTorch")
@@ -497,27 +530,9 @@ object GlobalActions {
                         return
                     }
                     ACTION_PREFIX + "ToggleWiFi", ACTION_PREFIX + "ToggleBluetooth", ACTION_PREFIX + "ToggleNFC",
-                    ACTION_PREFIX + "ToggleAutoRotation" -> {
+                    ACTION_PREFIX + "ToggleAutoRotation", ACTION_PREFIX + "ToggleSoundProfile" -> {
                         dispatchServiceToggle(context, action)
                         return
-                    }
-                    ACTION_PREFIX + "ToggleSoundProfile" -> {
-                        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                        val currentMode = am.ringerMode
-                        when (currentMode) {
-                            0 -> {
-                                am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE)
-                                Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_sound_vibrate), Toast.LENGTH_SHORT).show()
-                            }
-                            1 -> {
-                                am.setRingerMode(AudioManager.RINGER_MODE_NORMAL)
-                                Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_sound_normal), Toast.LENGTH_SHORT).show()
-                            }
-                            2 -> {
-                                am.setRingerMode(AudioManager.RINGER_MODE_SILENT)
-                                Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_sound_silent), Toast.LENGTH_SHORT).show()
-                            }
-                        }
                     }
                     ACTION_PREFIX + "ToggleMobileData" -> {
                         val telManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager

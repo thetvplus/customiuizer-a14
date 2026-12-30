@@ -1,4 +1,4 @@
--- Query MiuiSystemUI.apk, framework.jar, services.jar and miui-services.jar separately.
+-- Query MiuiSystemUI.apk, framework.jar, services.jar, miui-framework.jar and miui-services.jar separately.
 -- Decode Dependency.start and CentralSurfacesImpl.start to check controller ownership.
 -- Compare the location refusal branch with the void hotspot setter and its early return.
 SELECT file_id, method_descriptor FROM class_methods
@@ -110,4 +110,38 @@ WHERE (method_class='Lcom/android/systemui/qs/tiles/MiuiRotationLockTile;'
        AND callee_class='Lcom/android/server/wm/DisplayRotation;')
    OR (method_class='Lcom/android/server/wm/DisplayRotation;' AND method_name='setUserRotation'
        AND callee='Landroid/provider/Settings$System;->putIntForUser(Landroid/content/ContentResolver;Ljava/lang/String;II)Z')
+ORDER BY method, callee;
+
+-- Ringer profiles use the external mode. Check fixed/single volume and vibrator branches
+-- before the synchronous update, and the policy check on changes that could affect Zen.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor='Landroid/media/AudioManager;' AND method_name IN ('getRingerMode','setRingerMode'))
+   OR (class_descriptor='Lcom/android/server/audio/AudioService;'
+       AND method_name IN ('getRingerModeExternal','setRingerModeExternal','setRingerMode','setRingerModeExt'))
+ORDER BY method_descriptor;
+
+-- Follow QuietModeTile's availability gate and compare the manual Zen request with the
+-- separate policy update in miui-framework.jar. Check when the effective mode becomes visible.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor='Lcom/android/systemui/qs/tiles/QuietModeTile;' AND method_name='handleClick')
+   OR (class_descriptor='Lcom/android/systemui/statusbar/policy/ZenModeControllerImpl;'
+       AND method_name IN ('isZenAvailable','isZenModeOn','setZen'))
+   OR (class_descriptor='Landroid/provider/MiuiSettings$SoundMode;' AND method_name='setZenModeOn')
+   OR (class_descriptor='Landroid/app/NotificationManager;' AND method_name IN ('getZenMode','setZenMode'))
+   OR (class_descriptor LIKE 'Lcom/android/server/notification/NotificationManagerService$%;'
+       AND method_name IN ('getZenMode','setZenMode'))
+   OR (class_descriptor='Lcom/android/server/notification/ZenModeHelper;'
+       AND method_name IN ('getZenMode','setManualZenMode','setConfigLocked','updateConfigAndZenModeLocked','evaluateZenMode'))
+ORDER BY method_descriptor;
+
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method_class='Lcom/android/systemui/qs/tiles/QuietModeTile;' AND method_name='handleClick'
+       AND callee_class='Lcom/android/systemui/statusbar/policy/ZenModeControllerImpl;')
+   OR (method_class='Landroid/provider/MiuiSettings$SoundMode;' AND method_name='setZenModeOn'
+       AND callee_class='Landroid/app/NotificationManager;')
+   OR (method_class='Landroid/media/AudioManager;' AND callee_name IN ('setRingerModeExternal','getRingerModeExternal'))
+   OR (method_class='Lcom/android/server/audio/AudioService;' AND method_name='setRingerMode'
+       AND callee_name IN ('setRingerModeExt','onSetRingerModeExternal'))
+   OR (method_class LIKE 'Lcom/android/server/notification/NotificationManagerService$%;'
+       AND method_name='setZenMode' AND callee_name IN ('enforceSystemOrSystemUI','setManualZenMode'))
 ORDER BY method, callee;
