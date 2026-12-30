@@ -50,9 +50,19 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
         if (!handler.post(reply)) reply.run()
     }
 
+    // A14 can deliver the connected SSID to system_server even with Location off.
+    // A redacted callback still yields WAIT, never a presumed mismatch.
     private fun identityAllowed() = ModuleHelper.guarded(false) { WifiNetworkAccess.canReadInBackground(context) }
 
-    fun wifiAccessChanged(): Boolean {
+    /** Retry a redacted callback only on a settings or location event, never from reconciliation. */
+    fun refreshWifiAccess(): Boolean {
+        if (wifiAccessChanged()) return true
+        if (callback?.waitingForWifiIdentity != true) return false
+        close()
+        return true
+    }
+
+    private fun wifiAccessChanged(): Boolean {
         val watch = callback ?: return true
         return watch.rules.needsIdentity && watch.onWifi && watch.readIdentity != identityAllowed()
     }
@@ -93,6 +103,7 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
         var awaitingIdentity = readIdentity
             private set
         private var decision = NetworkDecision.WAIT
+        val waitingForWifiIdentity get() = readIdentity && onWifi && decision == NetworkDecision.WAIT
 
         // Called from reconciliation. Recheck the last route without a second registration or signal.
         fun applyRules(updated: NetworkRules): NetworkDecision {

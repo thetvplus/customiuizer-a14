@@ -731,7 +731,7 @@
     <string name="search_input_description">Поиск модов</string>
     <string name="wifi_networks">Wi-Fi сети</string>
     <string name="wifi_location_title">Настройки местоположения</string>
-    <string name="wifi_location_summ">Для получения списка Wi-Fi сетей на Android Pie приложениям требуется доступ к местоположению</string>
+    <string name="wifi_location_summ">Текущую точку доступа можно выбрать и при выключенной геолокации. Для поиска сетей поблизости включите геолокацию.</string>
     <string name="wifi_category1">Доверенные сети</string>
     <string name="wifi_category2">Доступные сети</string>
     <string name="bt_fetch_devices_title">Загрузить устройства</string>
@@ -1261,7 +1261,7 @@
     <string name="system_vpnauto_wifi_summary">Имя Wi-Fi должно совпадать точно. Оставьте BSSID пустым для всех точек доступа с этим именем.</string>
     <string name="system_vpnauto_wifi_list">Выбранные сети Wi-Fi</string>
     <string name="system_vpnauto_excluded">В этой сети автоматическое подключение приостановлено</string>
-    <string name="system_vpnauto_waiting_network">Ожидание сети или сведений о Wi-Fi. Проверьте геолокацию и разрешения.</string>
+    <string name="system_vpnauto_waiting_network">Ожидание сети или имени Wi-Fi. Проверьте разрешения приложения.</string>
     <string name="appbehavior_title">Поведение приложений</string>
     <string name="appbehavior_summary">Поворот, запоминание громкости мультимедиа и яркость окна</string>
     <string name="appbehavior_note_title">Включение и область действия</string>
@@ -1289,7 +1289,7 @@
     <string name="wifiauto_rules">Правила сетей</string>
     <string name="wifiauto_permissions">Доступ и совместимость</string>
     <string name="wifiauto_dnd_access">Разрешите доступ к политике уведомлений. Меняется только фильтр прерываний. Включённые автоматические правила и временный режим «Не беспокоить» имеют приоритет; изменения по Wi-Fi в этих случаях пропускаются.</string>
-    <string name="wifiauto_location">Разрешите точное местоположение всегда и доступ к ближайшим Wi-Fi, включите геолокацию. При неизвестной сети действия приостанавливаются. Поиск соседних сетей не выполняется.</string>
+    <string name="wifiauto_location">Разрешите постоянный доступ к точному местоположению и доступ к устройствам поблизости. Имя подключённой сети Wi-Fi можно сверять и при выключенной геолокации. Поиск сетей поблизости не выполняется.</string>
     <string name="wifiauto_vpn">Используется цель автоматической VPN, только системная IKEv2. При включённой автоматизации по приложениям это действие пропускается. Исключите сети в настройках автоматической VPN. Постоянная VPN и режим блокировки не меняются.</string>
     <string name="wifiauto_priority">Приоритет</string>
     <string name="wifiauto_order">Выше число — выше приоритет, затем точный BSSID, затем порядок списка. До 32 правил. Ручное изменение блокирует параметр до выхода из всех подходящих сетей. Режим «Не беспокоить» важнее несовместимого режима звонка.</string>
@@ -1300,7 +1300,7 @@
     <string name="wifiauto_priority_only">Приоритетные прерывания</string>
     <string name="wifiauto_alarms">Только будильники</string>
     <string name="wifiauto_silence">Полная тишина</string>
-    <string name="wifiauto_unavailable">Подключитесь к Wi-Fi, разрешите точное местоположение и ближайшие Wi-Fi. Если имя сети недоступно, проверьте геолокацию.</string>
+    <string name="wifiauto_unavailable">Подключитесь к Wi-Fi и разрешите доступ к точному местоположению и устройствам поблизости. Если имя недоступно, введите его вручную.</string>
     <string name="wifiauto_edit">Изменить правило сети</string>
     <string name="wifiauto_delete">Удалить правило</string>
     <string name="wifiauto_invalid">Проверьте значение</string>

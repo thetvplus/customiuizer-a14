@@ -189,13 +189,14 @@ internal object WifiAutomationHooks {
             coordinator.network(null, false)
             val demandChanged = options.audio != updated.audio || options.rotation != updated.rotation || options.vpn != updated.vpn
             options = updated
-            if (closed || demandChanged) {
+            // A synchronous capabilities read can redact a name already delivered by the callback.
+            // Reacquire a missing identity on an explicit refresh without discarding a known one.
+            if (closed || demandChanged || (identityChanged && !tracker.state().known)) {
                 if (!closed) unregister()
                 closed = false
                 start()
                 return
             }
-            if (identityChanged) ModuleHelper.guarded { primeNetworks() }
             networkChanged()
         }
 

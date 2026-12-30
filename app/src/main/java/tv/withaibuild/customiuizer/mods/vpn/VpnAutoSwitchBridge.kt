@@ -10,13 +10,15 @@ import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings
+import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 
 /** Read-only extension of the existing signed settings transport, available while disabled. */
 internal object VpnAutoSwitchBridge {
     fun install(context: Context, loader: ClassLoader) {
         ModuleHelper.registerModuleReceiver(context, "vpnAutoOptions", object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action != VpnAutoSwitchSettings.OPTIONS || getSentFromUid() / 100000 != 0 ||
+                val wifi = intent.action == WifiNetworkAccess.CURRENT
+                if ((!wifi && intent.action != VpnAutoSwitchSettings.OPTIONS) || !isOrderedBroadcast || getSentFromUid() !in 0..<100000 ||
                     !ModuleHelper.isTrustedBroadcast(this, Helpers.modulePkg)) return
                 val handler = ModuleHelper.guarded<Handler?>(null) { VpnAutoSwitchHooks.backgroundHandler(loader) } ?: return
                 val pending = goAsync()
@@ -24,6 +26,13 @@ internal object VpnAutoSwitchBridge {
                     var deferred = false
                     try {
                         ModuleHelper.guarded {
+                            if (wifi) {
+                                WifiNetworkAccess.connectedForSettings(context)?.let {
+                                    pending.setResultExtras(it)
+                                    pending.setResultCode(-1)
+                                }
+                                return@guarded
+                            }
                             val profiles = ModuleHelper.guarded<List<Pair<String, String>>?>(null) {
                                 VpnAutoSwitchAccess(context, loader).profiles()
                             }
@@ -55,6 +64,7 @@ internal object VpnAutoSwitchBridge {
                 }
                 if (!queued) pending.finish()
             }
-        }, IntentFilter(VpnAutoSwitchSettings.OPTIONS), Context.RECEIVER_EXPORTED, "${Helpers.modulePkg}.permission.BROADCAST")
+        }, IntentFilter(VpnAutoSwitchSettings.OPTIONS).apply { addAction(WifiNetworkAccess.CURRENT) },
+            Context.RECEIVER_EXPORTED, "${Helpers.modulePkg}.permission.BROADCAST")
     }
 }

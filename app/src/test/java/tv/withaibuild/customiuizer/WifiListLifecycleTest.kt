@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
 import android.net.wifi.ScanResult
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiSsid
 import android.os.Bundle
@@ -85,6 +86,24 @@ class WifiListLifecycleTest {
         shadow.setScanResults(listOf(result("00:11:22:33:44:66")))
         broadcast()
         assertEquals("00:11:22:33:44:66", rows().single().id)
+        assertEquals(0, shadow.scans)
+    }
+
+    @Test fun locationOffShowsOnlyTheConnectedAccessPointAndNeverScans() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(false)
+        val id = "aa:bb:cc:dd:ee:ff"
+        shadow.setScanResults(listOf(result("00:11:22:33:44:55")))
+        shadow.setConnectionInfo(WifiInfo.Builder().setSsid("Home".toByteArray()).setBssid(id).build())
+        launch()
+        assertEquals(NetworkSelectionRow(id, "Home", current = true), rows().single())
+        refresh()
+        assertEquals(0, shadow.scans)
+        shadow.setConnectionInfo(WifiInfo.Builder().setSsid("Home".toByteArray()).setBssid("02:00:00:00:00:00").build())
+        controller.get().sendBroadcast(Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(rows().isEmpty())
         assertEquals(0, shadow.scans)
     }
     @Test fun savedAliasesProduceOneRowAndOneDeselectRemovesTheAddress() {

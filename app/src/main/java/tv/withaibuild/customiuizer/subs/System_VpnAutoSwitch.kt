@@ -46,6 +46,7 @@ class System_VpnAutoSwitch : SubFragment() {
     private var generation = 0
     private var timeout: Runnable? = null
     private var wifiDialog: AlertDialog? = null
+    private val currentWifi = CurrentWifiRequest()
     private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (isAdded && view != null && !parentFragmentManager.isStateSaved) addCurrentWifi()
     }
@@ -106,6 +107,7 @@ class System_VpnAutoSwitch : SubFragment() {
     }
 
     override fun onPause() {
+        currentWifi.cancel()
         generation++
         timeout?.let(handler::removeCallbacks)
         timeout = null
@@ -149,13 +151,15 @@ class System_VpnAutoSwitch : SubFragment() {
     }
 
     private fun addCurrentWifi() {
-        val current = WifiNetworkAccess.current(requireContext())?.let { Settings.NetworkRules.identity(it.ssid, it.bssid) }
-        if (current != null) editWifi(current = current)
-        else wifiDialog = AlertDialog.Builder(requireContext()).setMessage(R.string.wifiauto_unavailable)
-            .setPositiveButton(android.R.string.ok, null).show()
+        currentWifi.read(requireContext()) { current ->
+            if (current != null) editWifi(current = current)
+            else wifiDialog = AlertDialog.Builder(requireContext()).setMessage(R.string.wifiauto_unavailable)
+                .setPositiveButton(android.R.string.ok, null).show()
+        }
     }
 
     private fun editWifi(existing: Identity? = null, current: Identity? = null) {
+        currentWifi.cancel()
         val builder = AlertDialog.Builder(requireContext())
         val ctx = if ((activity as? MainActivity)?.vintage == true) builder.context else requireContext()
         val layout = LinearLayout(ctx).apply {
@@ -260,6 +264,7 @@ class System_VpnAutoSwitch : SubFragment() {
     }
 
     override fun onDestroyView() {
+        currentWifi.cancel()
         wifiDialog?.dismiss()
         wifiDialog = null
         generation++

@@ -38,6 +38,7 @@ class WiFiList : SubFragment() {
     private lateinit var wifiManager: WifiManager
     private var wifiList: List<ScanResult> = emptyList()
     private var bssids: MutableSet<String> = mutableSetOf()
+    private val currentWifi = CurrentWifiRequest()
 
     private val handler = Handler(Looper.getMainLooper())
     private var receiverRegistered = false
@@ -94,6 +95,11 @@ class WiFiList : SubFragment() {
     private fun requestScan(manual: Boolean = true) {
         if (!receiverRegistered || loading) return
         if (!canScan()) {
+            if (!manual) return
+            if (wifiManager.isWifiEnabled && !requireContext().getSystemService(LocationManager::class.java).isLocationEnabled) {
+                refreshRows()
+                return
+            }
             Toast.makeText(requireContext(), if (wifiManager.isWifiEnabled) R.string.request_location else R.string.request_wifi,
                 Toast.LENGTH_LONG).show()
             return
@@ -114,6 +120,7 @@ class WiFiList : SubFragment() {
     }
 
     override fun onPause() {
+        currentWifi.cancel()
         if (receiverRegistered) {
             receiverRegistered = false
             requireContext().unregisterReceiver(wifiReceiver)
@@ -145,13 +152,22 @@ class WiFiList : SubFragment() {
             refresh = { requestScan() })
     }
 
-    @SuppressLint("MissingPermission")
     private fun refreshRows() {
-        // One-shot identity read; a separate NetworkCallback would duplicate the broadcast owner.
-        @Suppress("DEPRECATION")
-        val current = try { wifiManager.connectionInfo?.bssid } catch (_: SecurityException) { null }
-        rows = networkSelectionRows(bssids, wifiList, { it.BSSID },
+        // Trust remains bound to the specific access point, including when scans are unavailable.
+        fun buildRows(current: String?) = networkSelectionRows(bssids, wifiList, { it.BSSID },
             { it.wifiSsid?.toString().orEmpty().removeSurrounding("\"") }, { it == current })
+        if (!wifiManager.isWifiEnabled) {
+            currentWifi.cancel()
+            rows = buildRows(null)
+            return
+        }
+        currentWifi.read(requireContext(), requireBssid = true) { connected ->
+            val address = connected?.bssid
+            val available = buildRows(address)
+            rows = if (address == null || available.any { it.current }) available
+            else available + NetworkSelectionRow(address, connected.ssid, current = true)
+        }
+        if (currentWifi.waiting) rows = buildRows(null)
     }
 
     private fun toggleNetwork(row: NetworkSelectionRow) {

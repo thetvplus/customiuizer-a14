@@ -21,6 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowNetworkCapabilities
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.NetworkDecision.*
+import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.NetworkRules
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
 import java.time.Duration
@@ -37,9 +38,16 @@ class VpnNetworkMonitorTest {
     private val monitor = VpnNetworkMonitor(app, Handler(Looper.getMainLooper())) { changes++ }
 
     @Before fun setup() {
-        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION,
-            Manifest.permission.ACCESS_WIFI_STATE, Manifest.permission.NEARBY_WIFI_DEVICES)
         shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(true)
+    }
+
+    // Robolectric grants every declared permission to its own package in PackageManager.checkPermission.
+    private fun revokeModulePermission(permission: String): () -> Unit {
+        val info = shadowOf(app.packageManager).getInternalMutablePackageInfo(Helpers.modulePkg)
+        val original = requireNotNull(info.requestedPermissions)
+        check(permission in original)
+        info.requestedPermissions = original.filterNot { it == permission }.toTypedArray()
+        return { info.requestedPermissions = original }
     }
 
     @After fun close() = monitor.close()
@@ -199,8 +207,55 @@ class VpnNetworkMonitorTest {
         assertTrue(callbacks.isEmpty())
     }
 
-    @Test fun revokingAndRestoringAccessOnTheSameWifiReplacesOnlyTheAffectedCallback() {
+    @Test fun locationOffUsesTheDeliveredNameAndNeverGuessesARedactedOne() {
         val location = shadowOf(app.getSystemService(LocationManager::class.java))
+        location.setLocationEnabled(false)
+        assertEquals(WAIT, monitor.decision(rules))
+        val callback = callbacks.single()
+        callback.onAvailable(home)
+        callback.onCapabilitiesChanged(home, wifi("Home", "02:00:00:00:00:00"))
+        assertEquals(EXCLUDE, monitor.decision(rules))
+        assertEquals(ALLOW, monitor.decision(rules.copy(onlySelected = true)))
+        callback.onCapabilitiesChanged(home, wifi("Cafe"))
+        assertEquals(ALLOW, monitor.decision(rules))
+        callback.onCapabilitiesChanged(home, wifi("<unknown ssid>"))
+        assertEquals(WAIT, monitor.decision(rules))
+        callback.onCapabilitiesChanged(home, wifi("Home"))
+        location.setLocationEnabled(true)
+        assertFalse(monitor.refreshWifiAccess())
+        location.setLocationEnabled(false)
+        assertFalse(monitor.refreshWifiAccess())
+        assertEquals(EXCLUDE, monitor.decision(rules))
+        assertSame(callback, callbacks.single())
+        callback.onAvailable(mobile)
+        callback.onCapabilitiesChanged(mobile, caps(NetworkCapabilities.TRANSPORT_CELLULAR))
+        assertEquals(ALLOW, monitor.decision(rules))
+        assertFalse(app.getSystemService(LocationManager::class.java).isLocationEnabled)
+    }
+
+    @Test fun redactionWaitsForAnExplicitRefreshAndRejectsLateCallbacks() {
+        val location = shadowOf(app.getSystemService(LocationManager::class.java))
+        location.setLocationEnabled(false)
+        monitor.decision(rules)
+        val redacted = callbacks.single()
+        redacted.onAvailable(home)
+        redacted.onCapabilitiesChanged(home, caps(NetworkCapabilities.TRANSPORT_WIFI))
+        assertEquals(WAIT, monitor.decision(rules))
+        assertSame(redacted, callbacks.single())
+        location.setLocationEnabled(true)
+        assertTrue(monitor.refreshWifiAccess())
+        assertEquals(WAIT, monitor.decision(rules))
+        val restored = callbacks.single()
+        assertNotSame(redacted, restored)
+        restored.onAvailable(home)
+        restored.onCapabilitiesChanged(home, wifi("Home"))
+        redacted.onCapabilitiesChanged(home, wifi("Other"))
+        assertEquals(EXCLUDE, monitor.decision(rules))
+        assertFalse(monitor.refreshWifiAccess())
+    }
+
+    @Test fun revokingAndRestoringAccessOnTheSameWifiReplacesOnlyTheAffectedCallback() {
+        shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(false)
         assertEquals(ALLOW, monitor.decision(NetworkRules()))
         assertTrue(callbacks.isEmpty())
         monitor.decision(rules)
@@ -208,17 +263,17 @@ class VpnNetworkMonitorTest {
         initial.onAvailable(home)
         initial.onCapabilitiesChanged(home, wifi("Home"))
         assertEquals(EXCLUDE, monitor.decision(rules))
-        assertFalse(monitor.wifiAccessChanged())
-        location.setLocationEnabled(false)
-        assertTrue(monitor.wifiAccessChanged())
+        assertFalse(monitor.refreshWifiAccess())
+        val restore = revokeModulePermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        assertTrue(monitor.refreshWifiAccess())
         assertEquals(WAIT, monitor.decision(rules))
         val denied = callbacks.single()
         assertNotSame(initial, denied)
         denied.onAvailable(home)
         denied.onCapabilitiesChanged(home, wifi("Home"))
         assertEquals(WAIT, monitor.decision(rules))
-        location.setLocationEnabled(true)
-        assertTrue(monitor.wifiAccessChanged())
+        restore()
+        assertTrue(monitor.refreshWifiAccess())
         assertEquals(WAIT, monitor.decision(rules))
         val restored = callbacks.single()
         restored.onAvailable(home)
@@ -282,8 +337,9 @@ class VpnNetworkMonitorTest {
         checkCaps(caps(NetworkCapabilities.TRANSPORT_WIFI), WAIT)
     }
 
-    @Test fun missingLocationOnlySuspendsSpecificWifiAndReplacedSubscriptionsCannotDriveDecisions() {
+    @Test fun missingPermissionOnlySuspendsSpecificWifiAndReplacedSubscriptionsCannotDriveDecisions() {
         shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(false)
+        val restore = revokeModulePermission(Manifest.permission.ACCESS_FINE_LOCATION)
         monitor.decision(rules)
         val first = callbacks.single()
         first.onAvailable(home)
@@ -309,7 +365,7 @@ class VpnNetworkMonitorTest {
         third.onAvailable(mobile)
         third.onCapabilitiesChanged(mobile, caps(NetworkCapabilities.TRANSPORT_CELLULAR))
         assertEquals(EXCLUDE, monitor.decision(cellular))
-        shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(true)
+        restore()
         assertEquals(WAIT, monitor.decision(rules))
         callbacks.single().onAvailable(home)
         callbacks.single().onCapabilitiesChanged(home, wifi("Home"))

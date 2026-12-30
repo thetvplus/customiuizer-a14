@@ -686,7 +686,7 @@
     <string name="search_input_description">搜索模組</string>
     <string name="wifi_networks">Wi-Fi網路</string>
     <string name="wifi_location_title">位置設置</string>
-    <string name="wifi_location_summ">在Android Pie以上，應用需要位置權限才能獲取Wi-Fi網路列表</string>
+    <string name="wifi_location_summ">關閉定位仍可選擇目前連線的存取點。掃描附近網路需要開啟定位。</string>
     <string name="wifi_category1">可信網路</string>
     <string name="wifi_category2">可用網路</string>
     <string name="bt_fetch_devices_title">獲取設備列表</string>
@@ -1276,7 +1276,7 @@
     <string name="system_vpnauto_wifi_summary">Wi-Fi 名稱須完全相符。留空 BSSID 即可涵蓋所有同名存取點。</string>
     <string name="system_vpnauto_wifi_list">已選 Wi-Fi</string>
     <string name="system_vpnauto_excluded">目前網路已排除，暫停自動連線</string>
-    <string name="system_vpnauto_waiting_network">等待連上網路或辨識 Wi-Fi，請檢查定位和權限。</string>
+    <string name="system_vpnauto_waiting_network">正在等待網路連線或 Wi-Fi 名稱，請檢查應用程式權限。</string>
 
     <string name="appbehavior_title">應用程式行為</string>
     <string name="appbehavior_summary">自動旋轉、媒體音量記憶與視窗亮度</string>
@@ -1305,7 +1305,7 @@
     <string name="wifiauto_rules">網路規則</string>
     <string name="wifiauto_permissions">權限與相容性</string>
     <string name="wifiauto_dnd_access">請在系統設定中授予通知政策存取權。僅調整勿擾模式；既有啟用的自動勿擾規則或定時勿擾優先，此時略過 Wi-Fi 勿擾動作。</string>
-    <string name="wifiauto_location">請允許一律存取精確位置及附近 Wi-Fi，並開啟定位。網路身分無法讀取時暫停動作，不掃描附近網路。</string>
+    <string name="wifiauto_location">請允許一律存取精確位置及存取附近裝置。關閉系統定位仍可比對目前的 Wi-Fi 名稱，不會掃描附近網路。</string>
     <string name="wifiauto_vpn">沿用自動 VPN 的目標，僅支援系統 IKEv2。啟用應用程式自動連線時會略過此動作，請在 VPN 自動切換中設定網路規則。一律啟用及鎖定的 VPN 保持不變。</string>
     <string name="wifiauto_priority">優先順序</string>
     <string name="wifiauto_order">數值越高越優先，其次為 BSSID 精確比對，最後為清單順序。最多 32 條規則；手動修改的屬性暫停干預，直到離開所有符合的網路。勿擾優先，衝突的鈴聲設定略過。</string>
@@ -1316,7 +1316,7 @@
     <string name="wifiauto_priority_only">優先打擾</string>
     <string name="wifiauto_alarms">僅鬧鐘</string>
     <string name="wifiauto_silence">完全靜音</string>
-    <string name="wifiauto_unavailable">請連線 Wi-Fi，允許精確位置及附近 Wi-Fi。網路名稱無法讀取時請檢查定位開關。</string>
+    <string name="wifiauto_unavailable">請連上 Wi-Fi 並允許存取精確位置及附近裝置。無法讀取名稱時可手動輸入。</string>
     <string name="wifiauto_edit">編輯網路規則</string>
     <string name="wifiauto_delete">刪除規則</string>
     <string name="wifiauto_invalid">請檢查此項</string>

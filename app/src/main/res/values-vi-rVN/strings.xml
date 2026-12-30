@@ -751,7 +751,7 @@
     <string name="search_input_description">Chế độ tìm kiếm</string>
     <string name="wifi_networks">Mạng Wi-Fi</string>
     <string name="wifi_location_title">Cài đặt vị trí</string>
-    <string name="wifi_location_summ">Từ Android 9 trở lên, ứng dụng cần có quyền truy cập vị trí để nhận danh sách mạng Wi-Fi</string>
+    <string name="wifi_location_summ">Khi tắt vị trí, bạn vẫn có thể chọn điểm truy cập đang kết nối. Bật vị trí để quét các mạng lân cận.</string>
     <string name="wifi_category1">Mạng đáng tin cậy</string>
     <string name="wifi_category2">Mạng khả dụng</string>
     <string name="bt_fetch_devices_title">Lấy danh sách thiết bị</string>
@@ -1262,7 +1262,7 @@
     <string name="system_vpnauto_wifi_summary">Tên Wi-Fi phải khớp chính xác. Để trống BSSID để áp dụng cho mọi điểm truy cập cùng tên.</string>
     <string name="system_vpnauto_wifi_list">Mạng Wi-Fi đã chọn</string>
     <string name="system_vpnauto_excluded">Đã tạm dừng kết nối tự động trên mạng bị loại trừ này</string>
-    <string name="system_vpnauto_waiting_network">Đang chờ mạng hoặc thông tin Wi-Fi. Hãy kiểm tra vị trí và quyền truy cập.</string>
+    <string name="system_vpnauto_waiting_network">Đang chờ kết nối mạng hoặc tên Wi-Fi. Hãy kiểm tra quyền của ứng dụng.</string>
     <string name="appbehavior_title">Hành vi ứng dụng</string>
     <string name="appbehavior_summary">Xoay màn hình, nhớ âm lượng đa phương tiện và độ sáng cửa sổ</string>
     <string name="appbehavior_note_title">Kích hoạt và phạm vi</string>
@@ -1290,7 +1290,7 @@
     <string name="wifiauto_rules">Quy tắc mạng</string>
     <string name="wifiauto_permissions">Quyền và tương thích</string>
     <string name="wifiauto_dnd_access">Cấp quyền truy cập chính sách thông báo. Chỉ đổi bộ lọc gián đoạn. Quy tắc tự động đang bật và Không làm phiền có thời hạn được ưu tiên; khi đó bỏ qua thay đổi theo Wi-Fi.</string>
-    <string name="wifiauto_location">Cho phép vị trí chính xác mọi lúc và Wi-Fi lân cận, rồi bật Vị trí. Tạm dừng hành động khi không nhận diện được mạng. Không quét mạng xung quanh.</string>
+    <string name="wifiauto_location">Cho phép truy cập vị trí chính xác mọi lúc và truy cập thiết bị ở gần. Quy tắc vẫn có thể so khớp tên Wi-Fi đang kết nối khi tắt vị trí. Không quét mạng lân cận.</string>
     <string name="wifiauto_vpn">Dùng đích VPN tự động chỉ với IKEv2 của hệ thống. Khi bật tự động hóa theo ứng dụng, thao tác này sẽ bị bỏ qua. Hãy loại trừ mạng trong cài đặt VPN tự động. Giữ nguyên VPN luôn bật và chế độ khóa.</string>
     <string name="wifiauto_priority">Ưu tiên</string>
     <string name="wifiauto_order">Số cao hơn ưu tiên hơn, rồi BSSID khớp chính xác, cuối cùng là thứ tự danh sách. Tối đa 32 quy tắc. Thay đổi thủ công sẽ ngừng quản lý thuộc tính đến khi rời mọi mạng phù hợp. Không làm phiền ưu tiên hơn chế độ chuông xung đột.</string>
@@ -1301,7 +1301,7 @@
     <string name="wifiauto_priority_only">Gián đoạn ưu tiên</string>
     <string name="wifiauto_alarms">Chỉ báo thức</string>
     <string name="wifiauto_silence">Im lặng hoàn toàn</string>
-    <string name="wifiauto_unavailable">Kết nối Wi-Fi và cho phép vị trí chính xác cùng Wi-Fi lân cận. Kiểm tra Vị trí nếu không đọc được tên mạng.</string>
+    <string name="wifiauto_unavailable">Hãy kết nối Wi-Fi và cho phép truy cập vị trí chính xác cùng thiết bị ở gần. Nếu không đọc được tên mạng, bạn có thể nhập thủ công.</string>
     <string name="wifiauto_edit">Sửa quy tắc mạng</string>
     <string name="wifiauto_delete">Xóa quy tắc</string>
     <string name="wifiauto_invalid">Kiểm tra giá trị này</string>

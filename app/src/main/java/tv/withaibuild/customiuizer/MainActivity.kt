@@ -1,6 +1,5 @@
 package tv.withaibuild.customiuizer
 
-import android.Manifest
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -8,14 +7,12 @@ import androidx.compose.runtime.setValue
 import tv.withaibuild.customiuizer.ui.vintageSelected
 import tv.withaibuild.customiuizer.ui.vintagePalette
 import tv.withaibuild.customiuizer.ui.Vintage
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Bundle
 import android.view.WindowManager
 import android.view.KeyEvent
 import android.view.MenuItem
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowInsetsControllerCompat
@@ -36,7 +33,6 @@ import androidx.fragment.app.PredictiveBackControl
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.BackupRestore
 import tv.withaibuild.customiuizer.utils.CurrentPreferenceContract
-import tv.withaibuild.customiuizer.utils.Helpers
 
 class MainActivity : AppCompatActivity() {
 
@@ -219,36 +215,5 @@ class MainActivity : AppCompatActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         return if (keyCode == KeyEvent.KEYCODE_MENU) true else super.onKeyDown(keyCode, event)
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        if (grantResults.isEmpty()) {
-            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-            return
-        }
-
-        when (requestCode) {
-            Helpers.REQUEST_PERMISSIONS_WIFI -> {
-                if (grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-                    if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))
-                        Toast.makeText(this, R.string.permission_scan, Toast.LENGTH_LONG).show()
-                    else
-                        Toast.makeText(this, R.string.permission_permanent, Toast.LENGTH_LONG).show()
-                }
-            }
-            Helpers.REQUEST_PERMISSIONS_BLUETOOTH -> {
-                if (grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-                    if (shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT))
-                        Toast.makeText(this, R.string.permission_scan, Toast.LENGTH_LONG).show()
-                    else
-                        Toast.makeText(this, R.string.permission_permanent, Toast.LENGTH_LONG).show()
-                }
-            }
-            else -> super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        }
     }
 }

@@ -1268,6 +1268,29 @@ class PreferenceNavigationUiTest {
         assertTrue(nfc.isEnabled && !nfc.isChecked)
     }
 
+    @Test fun wifiAutomationCanFillTheCurrentNameWithLocationOffWithoutSavingTheAddress() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
+        shadowOf(app.getSystemService(android.net.wifi.WifiManager::class.java)).setConnectionInfo(
+            android.net.wifi.WifiInfo.Builder().setSsid("Mesh".toByteArray()).setBssid("aa:bb:cc:dd:ee:ff").build())
+        val prefix = "pref_key_system_wifiauto_"
+        openSettingsPage("pref_key_various", prefix + "cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
+        requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val editor = ShadowDialog.getLatestDialog() as AlertDialog
+        val fields = editor.findViewById<View>(android.R.id.content)!!
+        assertEquals("Mesh", fields.findViewWithTag<android.widget.EditText>("ssid").text.toString())
+        assertEquals("", fields.findViewWithTag<android.widget.EditText>("bssid").text.toString())
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        val rule = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.decode(
+            AppHelper.appPrefs!!.getString(prefix + "rules", "").orEmpty()).single()
+        assertEquals("Mesh", rule.ssid)
+        assertEquals("", rule.bssid)
+        assertFalse(rule.manages)
+    }
+
     @Test fun wifiAutomaticSettingsEditsIndependentRulesWithoutActivatingDefaultActions() {
         val config = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
         val existing = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Rule("home", "Home", "home", dnd = 2)
@@ -1457,6 +1480,7 @@ class PreferenceNavigationUiTest {
         cancel.cancel()
         val key = "pref_key_system_vpnauto_exclude_networks"
         assertTrue(AppHelper.appPrefs!!.getStringSet(key, emptySet())!!.isEmpty())
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
         editor().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         assertEquals(setOf("|Mesh"), AppHelper.appPrefs!!.getStringSet(key, emptySet()))
         shadowOf(wifi).setConnectionInfo(android.net.wifi.WifiInfo.Builder().setSsid(ByteArray(32) { -1 })

@@ -840,7 +840,7 @@
     <string name="search_settings_no_results">No matching settings. Try another name or category.</string>
     <string name="wifi_networks">Wi-Fi networks</string>
     <string name="wifi_location_title">Location settings</string>
-    <string name="wifi_location_summ">Location access is required for apps to get a list of Wi-Fi networks on Android Pie</string>
+    <string name="wifi_location_summ">With Location off, you can still select the connected access point. Turn on Location to scan nearby networks.</string>
     <string name="wifi_category1">Trusted networks</string>
     <string name="wifi_category2">Available networks</string>
     <string name="bt_fetch_devices_title">Fetch device list</string>
@@ -1317,7 +1317,7 @@
     <string name="system_vpnauto_wifi_list">Selected Wi-Fi networks</string>
     <string name="system_vpnauto_hex_ssid" translatable="false">%1$s (HEX)</string>
     <string name="system_vpnauto_excluded">Automatic connection paused on this excluded network</string>
-    <string name="system_vpnauto_waiting_network">Waiting for a network or Wi-Fi details. Check location and permissions.</string>
+    <string name="system_vpnauto_waiting_network">Waiting for a network or Wi-Fi name. Check app permissions.</string>
 
     <string name="appbehavior_title">App behavior</string>
     <string name="appbehavior_summary">Rotation, media volume memory and window brightness</string>
@@ -1346,7 +1346,7 @@
     <string name="wifiauto_rules">Network rules</string>
     <string name="wifiauto_permissions">Access and compatibility</string>
     <string name="wifiauto_dnd_access">Grant notification policy access in system settings. Only the interruption filter changes. Existing enabled automatic rules or timed DND keep priority; in these cases Wi-Fi DND changes are skipped.</string>
-    <string name="wifiauto_location">Allow precise location all the time and nearby Wi-Fi access, and turn on Location. Unreadable network identities pause actions. No nearby network scans.</string>
+    <string name="wifiauto_location">Allow precise location all the time and access to nearby devices. Rules can match the connected Wi-Fi name with Location off. No nearby networks are scanned.</string>
     <string name="wifiauto_vpn">Uses the automatic VPN target for system IKEv2 only. App automation takes priority and skips this action. Set network rules in VPN Auto Switch. Always-on and lockdown VPNs stay unchanged.</string>
     <string name="wifiauto_priority">Priority</string>
     <string name="wifiauto_order">Higher priority wins, then exact BSSID, then list order. Up to 32 rules. Manual changes veto that property until leaving all matched networks. DND takes priority over conflicting ringer changes.</string>
@@ -1357,7 +1357,7 @@
     <string name="wifiauto_priority_only">Priority interruptions</string>
     <string name="wifiauto_alarms">Alarms only</string>
     <string name="wifiauto_silence">Total silence</string>
-    <string name="wifiauto_unavailable">Connect to Wi-Fi and allow precise location and nearby Wi-Fi access. Turn on Location if the network name is unavailable.</string>
+    <string name="wifiauto_unavailable">Connect to Wi-Fi and allow precise location and nearby devices. If the name is unavailable, enter it manually.</string>
     <string name="wifiauto_edit">Edit network rule</string>
     <string name="wifiauto_delete">Delete rule</string>
     <string name="wifiauto_invalid">Check this value</string>

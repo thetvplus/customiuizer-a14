@@ -774,7 +774,7 @@
     <string name="search_input_description">搜索模块</string>
     <string name="wifi_networks">Wi-Fi 网络</string>
     <string name="wifi_location_title">位置设置</string>
-    <string name="wifi_location_summ">应用需要位置权限才能获取 Wi-Fi 网络列表</string>
+    <string name="wifi_location_summ">关闭定位也可选择当前连接的接入点。扫描附近网络需要开启定位。</string>
     <string name="wifi_category1">可信网络</string>
     <string name="wifi_category2">可用网络</string>
     <string name="bt_fetch_devices_title">获取设备列表</string>
@@ -1286,7 +1286,7 @@
     <string name="system_vpnauto_wifi_summary">按 Wi-Fi 名称精确匹配。留空 BSSID 可覆盖所有同名接入点。</string>
     <string name="system_vpnauto_wifi_list">已选 Wi-Fi</string>
     <string name="system_vpnauto_excluded">当前网络已排除，暂停自动连接</string>
-    <string name="system_vpnauto_waiting_network">等待联网或识别 Wi-Fi，请检查定位和权限。</string>
+    <string name="system_vpnauto_waiting_network">等待联网或获取 Wi-Fi 名称，请检查应用权限。</string>
 
     <string name="appbehavior_title">应用行为</string>
     <string name="appbehavior_summary">自动旋转、媒体音量记忆与窗口亮度</string>
@@ -1315,7 +1315,7 @@
     <string name="wifiauto_rules">网络规则</string>
     <string name="wifiauto_permissions">权限与兼容</string>
     <string name="wifiauto_dnd_access">请在系统设置中授予通知策略访问。仅调整勿扰模式；已有启用的自动勿扰规则或定时勿扰优先，此时跳过 Wi-Fi 勿扰动作。</string>
-    <string name="wifiauto_location">请允许始终访问精确位置及附近 Wi-Fi，并开启定位。网络身份不可读时暂停动作，不扫描附近网络。</string>
+    <string name="wifiauto_location">请允许始终访问精确位置和访问附近设备。关闭系统定位也能按当前 Wi-Fi 名称匹配，不扫描附近网络。</string>
     <string name="wifiauto_vpn">沿用 VPN 自动开关的目标，仅支持系统 IKEv2。开启应用自动连接后，此处的 VPN 动作不生效，请在「VPN 自动开关」中设置网络规则。始终开启和锁定模式的 VPN 保持不变。</string>
     <string name="wifiauto_priority">优先级</string>
     <string name="wifiauto_order">优先级数值越高越优先，其次为 BSSID 精确匹配，最后为列表顺序。最多 32 条规则；手动修改的属性暂停干预，直至离开所有匹配网络。勿扰优先，冲突铃声设置跳过。</string>
@@ -1326,7 +1326,7 @@
     <string name="wifiauto_priority_only">优先打扰</string>
     <string name="wifiauto_alarms">仅闹钟</string>
     <string name="wifiauto_silence">完全静音</string>
-    <string name="wifiauto_unavailable">请连接 Wi-Fi，允许精确位置及附近 Wi-Fi。网络名称不可读时请检查定位开关。</string>
+    <string name="wifiauto_unavailable">请连接 Wi-Fi，并授予精确位置和附近设备权限。读不到名称时可手动输入。</string>
     <string name="wifiauto_edit">编辑网络规则</string>
     <string name="wifiauto_delete">删除规则</string>
     <string name="wifiauto_invalid">请检查此项</string>

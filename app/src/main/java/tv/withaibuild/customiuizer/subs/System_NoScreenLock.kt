@@ -3,14 +3,30 @@ package tv.withaibuild.customiuizer.subs
 import android.Manifest
 import android.os.Bundle
 import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.Preference
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.prefs.ListPreferenceEx
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.Helpers
+import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 
 class System_NoScreenLock : SubFragment() {
+    private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        afterPermission(Manifest.permission.ACCESS_FINE_LOCATION, ::openWifiNetworks)
+    }
+    private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        afterPermission(Manifest.permission.BLUETOOTH_CONNECT, ::openBtNetworks)
+    }
+
+    private fun afterPermission(permission: String, open: () -> Unit) {
+        if (!isAdded || view == null || parentFragmentManager.isStateSaved) return
+        if (requireContext().checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) open()
+        else Toast.makeText(requireContext(), if (shouldShowRequestPermissionRationale(permission))
+            R.string.permission_scan else R.string.permission_permanent, Toast.LENGTH_LONG).show()
+    }
 
     override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -26,8 +42,8 @@ class System_NoScreenLock : SubFragment() {
         }
 
         findPreference<Preference>("pref_key_system_noscreenlock_wifi")?.setOnPreferenceClickListener {
-            if (requireContext().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), Helpers.REQUEST_PERMISSIONS_WIFI)
+            if (!WifiNetworkAccess.canReadCurrent(requireContext())) {
+                wifiPermission.launch(WifiNetworkAccess.foregroundPermissions())
                 return@setOnPreferenceClickListener true
             }
             openWifiNetworks()
@@ -36,7 +52,7 @@ class System_NoScreenLock : SubFragment() {
 
         findPreference<Preference>("pref_key_system_noscreenlock_bt")?.setOnPreferenceClickListener {
             if (requireContext().checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), Helpers.REQUEST_PERMISSIONS_BLUETOOTH)
+                bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
                 return@setOnPreferenceClickListener true
             }
             openBtNetworks()
@@ -50,25 +66,12 @@ class System_NoScreenLock : SubFragment() {
         }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (!isAdded || parentFragmentManager.isStateSaved) return
-        val permission = when (requestCode) {
-            Helpers.REQUEST_PERMISSIONS_WIFI -> Manifest.permission.ACCESS_FINE_LOCATION
-            Helpers.REQUEST_PERMISSIONS_BLUETOOTH -> Manifest.permission.BLUETOOTH_CONNECT
-            else -> return
-        }
-        if (requireContext().checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
-            if (requestCode == Helpers.REQUEST_PERMISSIONS_WIFI) openWifiNetworks() else openBtNetworks()
-        } else android.widget.Toast.makeText(requireContext(), R.string.permission_scan, android.widget.Toast.LENGTH_LONG).show()
-    }
-
-    fun openWifiNetworks() {
+    private fun openWifiNetworks() {
         val args = Bundle().apply { putString("key", "pref_key_system_noscreenlock_wifi") }
         openSubFragment(WiFiList(), args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.wifi_networks, R.id.prefs_wifi_networks)
     }
 
-    fun openBtNetworks() {
+    private fun openBtNetworks() {
         val args = Bundle().apply { putString("key", "pref_key_system_noscreenlock_bt") }
         openSubFragment(BTList(), args, AppHelper.SettingsType.Edit, AppHelper.ActionBarType.HomeUp, R.string.bt_devices, R.id.prefs_bt_networks)
     }

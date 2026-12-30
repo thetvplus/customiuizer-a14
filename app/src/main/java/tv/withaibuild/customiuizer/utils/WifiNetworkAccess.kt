@@ -4,11 +4,14 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.LocationManager
+import android.net.wifi.SupplicantState
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
+import android.os.Bundle
 
 internal object WifiNetworkAccess {
+    const val CURRENT = "tv.withaibuild.customiuizer.r14.action.CURRENT_WIFI"
+
     fun foregroundPermissions() = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,
         Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.NEARBY_WIFI_DEVICES)
 
@@ -19,16 +22,30 @@ internal object WifiNetworkAccess {
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION") // One explicit settings action, without a scan or a second network subscription.
     fun current(context: Context): WifiInfo? {
-        if (!canReadCurrent(context) || !context.getSystemService(LocationManager::class.java).isLocationEnabled) return null
+        if (!canReadCurrent(context)) return null
         return try { context.getSystemService(WifiManager::class.java).connectionInfo } catch (_: SecurityException) { null }
     }
 
     /** system_server must check the module's grants, even when the caller itself is privileged. */
-    fun canReadInBackground(context: Context): Boolean {
+    fun canReadInBackground(context: Context) = moduleHasAccess(context, background = true)
+
+    private fun moduleHasAccess(context: Context, background: Boolean): Boolean {
         fun granted(permission: String) =
             context.packageManager.checkPermission(permission, Helpers.modulePkg) == PackageManager.PERMISSION_GRANTED
-        return granted(Manifest.permission.ACCESS_FINE_LOCATION) && granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION) &&
-            granted(Manifest.permission.NEARBY_WIFI_DEVICES) && granted(Manifest.permission.ACCESS_WIFI_STATE) &&
-            context.getSystemService(LocationManager::class.java).isLocationEnabled
+        return granted(Manifest.permission.ACCESS_FINE_LOCATION) && granted(Manifest.permission.NEARBY_WIFI_DEVICES) &&
+            granted(Manifest.permission.ACCESS_WIFI_STATE) && (!background || granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+    }
+
+    /** One foreground request from the signed settings UI. Never return the full WifiInfo or scan results. */
+    fun connectedForSettings(context: Context): Bundle? {
+        if (!moduleHasAccess(context, background = false)) return null
+        val info = current(context) ?: return null
+        if (info.supplicantState != SupplicantState.COMPLETED) return null
+        val name = info.ssid
+        if (name == null || name == WifiManager.UNKNOWN_SSID) return null
+        return Bundle().apply {
+            putString("ssid", name)
+            putString("bssid", WifiAutomaticSettings.normalizedBssid(info.bssid))
+        }
     }
 }

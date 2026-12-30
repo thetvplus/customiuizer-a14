@@ -174,7 +174,7 @@ internal object VpnAutoSwitchHooks {
         }
 
         fun refreshWifiAccess(reply: Runnable? = null): Boolean {
-            if (policy.options.networkRules.needsIdentity && networks?.wifiAccessChanged() == true) check()
+            if (policy.options.networkRules.needsIdentity && networks?.refreshWifiAccess() == true) check()
             // An owned VPN can still be disconnected by the first unredacted Wi-Fi callback.
             return reply != null && !closed && networks?.awaitInitialIdentity(reply) == true
         }

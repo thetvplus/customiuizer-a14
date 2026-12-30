@@ -746,7 +746,7 @@
     <string name="search_input_description">Vyhledávání modů</string>
     <string name="wifi_networks">Sítě Wi-Fi</string>
     <string name="wifi_location_title">Nastavení polohy</string>
-    <string name="wifi_location_summ">Přístup k poloze je vyžadován, aby aplikace získaly seznam sítí Wi-Fi v systému Android Pie</string>
+    <string name="wifi_location_summ">Připojený přístupový bod lze vybrat i při vypnuté poloze. Pro vyhledání okolních sítí zapněte polohu.</string>
     <string name="wifi_category1">Důvěryhodné sítě</string>
     <string name="wifi_category2">Dostupné sítě</string>
     <string name="bt_fetch_devices_title">Získat seznam zařízení</string>
@@ -1269,7 +1269,7 @@
     <string name="system_vpnauto_wifi_summary">Název Wi-Fi musí přesně odpovídat. Pro všechny přístupové body se stejným názvem nechte BSSID prázdné.</string>
     <string name="system_vpnauto_wifi_list">Vybrané sítě Wi-Fi</string>
     <string name="system_vpnauto_excluded">Automatické připojení je v této vyloučené síti pozastaveno</string>
-    <string name="system_vpnauto_waiting_network">Čekání na síť nebo údaje o Wi-Fi. Zkontrolujte polohu a oprávnění.</string>
+    <string name="system_vpnauto_waiting_network">Čeká se na síť nebo název Wi-Fi. Zkontrolujte oprávnění aplikace.</string>
     <string name="appbehavior_title">Chování aplikací</string>
     <string name="appbehavior_summary">Otáčení, paměť hlasitosti médií a jas okna</string>
     <string name="appbehavior_note_title">Aktivace a rozsah</string>
@@ -1297,7 +1297,7 @@
     <string name="wifiauto_rules">Pravidla sítí</string>
     <string name="wifiauto_permissions">Přístup a kompatibilita</string>
     <string name="wifiauto_dnd_access">Povolte přístup k zásadám oznámení. Mění se jen filtr vyrušení. Zapnutá automatická pravidla a časovaný režim Nerušit mají přednost; změny podle Wi-Fi se v těchto případech přeskočí.</string>
-    <string name="wifiauto_location">Povolte přesnou polohu vždy a přístup k okolním Wi-Fi, zapněte Polohu. Pokud síť nelze určit, akce se pozastaví. Okolní sítě se nevyhledávají.</string>
+    <string name="wifiauto_location">Povolte vždy přístup k přesné poloze a k zařízením v okolí. Název připojené Wi-Fi lze porovnat i při vypnuté poloze. Okolní sítě se nevyhledávají.</string>
     <string name="wifiauto_vpn">Používá cíl automatické VPN pouze pro systémové profily IKEv2. Automatizace podle aplikací tuto akci přeskočí. Sítě vylučte v nastavení automatické VPN. Trvalá VPN a uzamčení zůstanou zachovány.</string>
     <string name="wifiauto_priority">Priorita</string>
     <string name="wifiauto_order">Vyhrává vyšší číslo, pak přesné BSSID a nakonec pořadí v seznamu. Nejvýše 32 pravidel. Ruční změna zablokuje vlastnost do opuštění všech odpovídajících sítí. Nerušit má přednost před konfliktním vyzváněním.</string>
@@ -1308,7 +1308,7 @@
     <string name="wifiauto_priority_only">Prioritní vyrušení</string>
     <string name="wifiauto_alarms">Pouze budíky</string>
     <string name="wifiauto_silence">Úplné ticho</string>
-    <string name="wifiauto_unavailable">Připojte Wi-Fi a povolte přesnou polohu a okolní Wi-Fi. Pokud název sítě není dostupný, zkontrolujte Polohu.</string>
+    <string name="wifiauto_unavailable">Připojte se k Wi-Fi a povolte přesnou polohu a zařízení v okolí. Pokud název není dostupný, zadejte ho ručně.</string>
     <string name="wifiauto_edit">Upravit pravidlo sítě</string>
     <string name="wifiauto_delete">Smazat pravidlo</string>
     <string name="wifiauto_invalid">Zkontrolujte hodnotu</string>

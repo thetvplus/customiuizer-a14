@@ -16,6 +16,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
 import tv.withaibuild.customiuizer.subs.System_WifiAutomatic
+import tv.withaibuild.customiuizer.subs.System_NoScreenLock
+import tv.withaibuild.customiuizer.subs.WiFiList
+import tv.withaibuild.customiuizer.subs.BTList
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 
@@ -26,6 +29,7 @@ class PermissionContinuationTest {
         override fun onCreate(savedInstanceState: Bundle?) {
             setTheme(R.style.AppTheme)
             super.onCreate(savedInstanceState)
+            setContentView(android.widget.FrameLayout(this).apply { id = R.id.fragment_container })
         }
     }
     @Test fun currentNetworkPermissionContinuesOnceAfterActivityRecreation() {
@@ -36,11 +40,51 @@ class PermissionContinuationTest {
         checkRecreatedRequest(System_VpnAutoSwitch(), R.id.prefs_system_vpnauto, "vpnauto", "exclude_networks")
     }
 
+    @Test fun trustedWifiPermissionReturnsToTheWifiList() = checkTrustedList(true)
+    @Test fun trustedBluetoothPermissionReturnsToTheBluetoothList() = checkTrustedList(false)
+
+    private fun checkTrustedList(wifi: Boolean) {
+        val app = RuntimeEnvironment.getApplication()
+        val previous = AppHelper.appPrefs
+        val prefix = "pref_key_system_noscreenlock"
+        AppHelper.appPrefs = app.getSharedPreferences(AppHelper.prefsName, 0)
+        AppHelper.appPrefs!!.edit().putBoolean(prefix + "_act", true).putString(prefix, "3").commit()
+        val permissions = if (wifi) WifiNetworkAccess.foregroundPermissions() else arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
+        shadowOf(app).denyPermissions(*permissions)
+        val controller = Robolectric.buildActivity(HostActivity::class.java).setup()
+        try {
+            val page = System_NoScreenLock().apply {
+                arguments = Bundle().apply {
+                    putInt("contentResId", R.id.prefs_system_noscreenlock)
+                    putInt("settingsType", AppHelper.SettingsType.Preference.ordinal)
+                }
+            }
+            controller.get().supportFragmentManager.beginTransaction().add(R.id.fragment_container, page).commitNow()
+            val entry = requireNotNull(page.findPreference<Preference>(prefix + if (wifi) "_wifi" else "_bt"))
+            assertTrue(entry.isEnabled)
+            entry.performClick()
+            val request = requireNotNull(shadowOf(controller.get()).lastRequestedPermission)
+            assertArrayEquals(permissions, request.requestedPermissions)
+            controller.recreate()
+            val restored = controller.get()
+            shadowOf(app).grantPermissions(*permissions)
+            val result: Any = if (wifi) permissions.associateWith { true } else true
+            assertTrue(restored.activityResultRegistry.dispatchResult(request.requestCode, result))
+            restored.supportFragmentManager.executePendingTransactions()
+            val opened = restored.supportFragmentManager.findFragmentById(R.id.fragment_container)
+            assertTrue(if (wifi) opened is WiFiList else opened is BTList)
+            assertEquals(1, restored.supportFragmentManager.backStackEntryCount)
+        } finally {
+            controller.pause().stop().destroy()
+            AppHelper.appPrefs = previous
+        }
+    }
+
     private fun checkRecreatedRequest(page: SubFragment, content: Int, feature: String, entries: String) {
         val prefix = "pref_key_system_${feature}_"
         val app = RuntimeEnvironment.getApplication()
         val previous = AppHelper.appPrefs
-        AppHelper.appPrefs = app.getSharedPreferences("permission-continuation", 0)
+        AppHelper.appPrefs = app.getSharedPreferences(AppHelper.prefsName, 0)
         shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.NEARBY_WIFI_DEVICES)
         val controller = Robolectric.buildActivity(HostActivity::class.java)
         controller.setup()
@@ -50,6 +94,9 @@ class PermissionContinuationTest {
                 putInt("settingsType", AppHelper.SettingsType.Preference.ordinal)
             }
             controller.get().supportFragmentManager.beginTransaction().add(android.R.id.content, page).commitNow()
+            // The generated Wi-Fi text preference persists its empty default during inflation.
+            val before = AppHelper.appPrefs!!.all
+            assertEquals(if (entries == "rules") "" else null, before[prefix + entries])
             page.findPreference<Preference>(prefix + "current")!!.performClick()
             val request = requireNotNull(shadowOf(controller.get()).lastRequestedPermission)
             assertArrayEquals(WifiNetworkAccess.foregroundPermissions(), request.requestedPermissions)
@@ -69,7 +116,7 @@ class PermissionContinuationTest {
             restored.activityResultRegistry.dispatchResult(request.requestCode, emptyMap<String, Boolean>())
             assertFalse("The completed action cannot run again", feedback.isShowing)
             assertSame(feedback, ShadowDialog.getLatestDialog())
-            assertFalse(AppHelper.appPrefs!!.contains(prefix + entries))
+            assertEquals(before, AppHelper.appPrefs!!.all)
         } finally {
             controller.pause().stop().destroy()
             AppHelper.appPrefs = previous

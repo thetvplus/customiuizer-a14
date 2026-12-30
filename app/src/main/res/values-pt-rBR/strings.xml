@@ -751,7 +751,7 @@
     <string name="search_input_description">Pesquisar mods</string>
     <string name="wifi_networks">Redes Wi-Fi</string>
     <string name="wifi_location_title">Configurações de localização</string>
-    <string name="wifi_location_summ">O acesso à localização é necessário para que os apps obtenham uma lista de redes Wi-Fi no Android Pie</string>
+    <string name="wifi_location_summ">Com a localização desativada, você pode selecionar o ponto de acesso atual. Ative a localização para buscar redes próximas.</string>
     <string name="wifi_category1">Redes confiáveis</string>
     <string name="wifi_category2">Redes disponíveis</string>
     <string name="bt_fetch_devices_title">Buscar lista de dispositivos</string>
@@ -1262,7 +1262,7 @@
     <string name="system_vpnauto_wifi_summary">O nome da rede deve ser idêntico. Deixe o BSSID em branco para incluir todos os pontos de acesso com esse nome.</string>
     <string name="system_vpnauto_wifi_list">Redes Wi-Fi selecionadas</string>
     <string name="system_vpnauto_excluded">Conexão automática pausada nesta rede excluída</string>
-    <string name="system_vpnauto_waiting_network">Aguardando rede ou dados do Wi-Fi. Verifique a localização e as permissões.</string>
+    <string name="system_vpnauto_waiting_network">Aguardando uma rede ou o nome do Wi-Fi. Verifique as permissões do app.</string>
     <string name="appbehavior_title">Comportamento dos apps</string>
     <string name="appbehavior_summary">Rotação, memória do volume de mídia e brilho da janela</string>
     <string name="appbehavior_note_title">Ativação e alcance</string>
@@ -1290,7 +1290,7 @@
     <string name="wifiauto_rules">Regras de rede</string>
     <string name="wifiauto_permissions">Acesso e compatibilidade</string>
     <string name="wifiauto_dnd_access">Conceda acesso à política de notificações. Altera apenas o filtro de interrupções. Regras automáticas ativadas e Não perturbe temporizado têm prioridade; nesses casos as alterações por Wi-Fi são ignoradas.</string>
-    <string name="wifiauto_location">Permita localização precisa o tempo todo e Wi-Fi próximo, e ative a Localização. Se a rede não puder ser identificada, as ações serão pausadas. Não busca redes próximas.</string>
+    <string name="wifiauto_location">Permita o acesso o tempo todo à localização precisa e autorize o acesso a dispositivos próximos. O nome do Wi-Fi conectado pode ser identificado mesmo com a localização desativada. Não há busca por redes próximas.</string>
     <string name="wifiauto_vpn">Usa o destino da VPN automática apenas para IKEv2 do sistema. A automação por app ignora esta ação. Exclua redes nos ajustes da VPN automática. A VPN permanente e o modo de bloqueio são preservados.</string>
     <string name="wifiauto_priority">Prioridade</string>
     <string name="wifiauto_order">Vence o número maior, depois BSSID exato e a ordem da lista. Até 32 regras. Alterações manuais bloqueiam a propriedade até sair de todas as redes correspondentes. Não perturbe tem prioridade sobre toques incompatíveis.</string>
@@ -1301,7 +1301,7 @@
     <string name="wifiauto_priority_only">Interrupções prioritárias</string>
     <string name="wifiauto_alarms">Somente alarmes</string>
     <string name="wifiauto_silence">Silêncio total</string>
-    <string name="wifiauto_unavailable">Conecte o Wi-Fi e permita localização precisa e Wi-Fi próximo. Verifique a Localização se o nome da rede não estiver disponível.</string>
+    <string name="wifiauto_unavailable">Conecte-se ao Wi-Fi e permita o acesso à localização precisa e a dispositivos próximos. Se o nome não estiver disponível, digite-o manualmente.</string>
     <string name="wifiauto_edit">Editar regra de rede</string>
     <string name="wifiauto_delete">Excluir regra</string>
     <string name="wifiauto_invalid">Verifique este valor</string>

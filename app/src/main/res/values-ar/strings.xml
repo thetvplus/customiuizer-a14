@@ -795,7 +795,7 @@
     <string name="search_settings_no_results">لا توجد إعدادات مطابقة. جرّب اسمًا أو فئة أخرى.</string>
     <string name="wifi_networks">شبكات Wi-Fi</string>
     <string name="wifi_location_title">إعدادات الموقع الجغرافي</string>
-    <string name="wifi_location_summ">تحتاج التطبيقات إلى إذن الوصول إلى الموقع الجغرافي للحصول على قائمة شبكات Wi-Fi على Android Pie</string>
+    <string name="wifi_location_summ">يمكنك اختيار نقطة الوصول المتصل بها حتى عند إيقاف الموقع الجغرافي. فعّل الموقع للبحث عن شبكات قريبة.</string>
     <string name="wifi_category1">الشبكات الموثوق بها</string>
     <string name="wifi_category2">الشبكات المتاحة</string>
     <string name="bt_fetch_devices_title">جلب قائمة الأجهزة</string>
@@ -1258,7 +1258,7 @@
     <string name="system_vpnauto_wifi_summary">يجب أن يتطابق اسم الشبكة تمامًا. اترك BSSID فارغًا لتضمين جميع نقاط الوصول التي تحمل الاسم نفسه.</string>
     <string name="system_vpnauto_wifi_list">شبكات Wi-Fi المحددة</string>
     <string name="system_vpnauto_excluded">الاتصال التلقائي متوقف مؤقتًا على هذه الشبكة المستثناة</string>
-    <string name="system_vpnauto_waiting_network">في انتظار الشبكة أو معلومات Wi-Fi. تحقّق من الموقع الجغرافي والأذونات.</string>
+    <string name="system_vpnauto_waiting_network">في انتظار الاتصال بالشبكة أو معرفة اسم شبكة Wi-Fi. تحقّق من أذونات التطبيق.</string>
     <string name="appbehavior_title">سلوك التطبيق</string>
     <string name="appbehavior_summary">تدوير الشاشة وتذكّر مستوى صوت الوسائط وسطوع النافذة</string>
     <string name="appbehavior_note_title">النشاط والنطاق</string>
@@ -1286,7 +1286,7 @@
     <string name="wifiauto_rules">قواعد الشبكة</string>
     <string name="wifiauto_permissions">الوصول والتوافق</string>
     <string name="wifiauto_dnd_access">امنح الوصول إلى سياسة الإشعارات من إعدادات النظام. يتغير مرشّح المقاطعات فقط. إذا أبقت قاعدة تلقائية وضع عدم الإزعاج نشطًا، تُتخطّى تغييرات وضع عدم الإزعاج المرتبطة بشبكة Wi-Fi.</string>
-    <string name="wifiauto_location">اسمح بموقع دقيق طوال الوقت و قريب وصول Wi-Fi، و شغل الموقع. هويات الشبكة غير مقروءة توقف عن العمل. لا يوجد مسح شبكي قريب.</string>
+    <string name="wifiauto_location">اسمح بالوصول إلى الموقع الدقيق طوال الوقت وإلى الأجهزة القريبة. يمكن مطابقة اسم شبكة Wi-Fi المتصل بها حتى عند إيقاف الموقع، دون البحث عن شبكات قريبة.</string>
     <string name="wifiauto_vpn">يستخدم وجهة VPN التلقائية لملفات IKEv2 الخاصة بالنظام فقط. عند تفعيل الاتصال حسب التطبيق يتم تخطي هذا الإجراء. استثنِ الشبكات في إعدادات VPN التلقائية. لا يتغير وضع الاتصال الدائم أو التأمين.</string>
     <string name="wifiauto_priority">الأولوية</string>
     <string name="wifiauto_order">الأولوية الأعلى يفوز، ثم يضبط BSSID، ثم يدرج الترتيب. حتى 32 قاعدة. الدليل يغير حق النقض في الملكية إلى أن يترك جميع الشبكات المتطابقة. DND يأخذ الأولوية على التغييرات المتضاربة.</string>
@@ -1297,7 +1297,7 @@
     <string name="wifiauto_priority_only">حالات الانقطاع ذات الأولوية</string>
     <string name="wifiauto_alarms">المنبهات فقط</string>
     <string name="wifiauto_silence">الصمت التام</string>
-    <string name="wifiauto_unavailable">اتصل بالWi-Fi و اسمح بالموقع الدقيق والوصول الWi-Fi القريب. شغّل الموقع إذا كان اسم الشبكة غير متوفر.</string>
+    <string name="wifiauto_unavailable">اتصل بشبكة Wi-Fi واسمح بالوصول إلى الموقع الدقيق والأجهزة القريبة. إذا تعذّرت قراءة اسم الشبكة، يمكنك إدخاله يدويًا.</string>
     <string name="wifiauto_edit">حرر قاعدة الشبكة</string>
     <string name="wifiauto_delete">تحذف القاعدة</string>
     <string name="wifiauto_invalid">كِش قيمة</string>

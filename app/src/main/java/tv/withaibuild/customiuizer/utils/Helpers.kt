@@ -64,10 +64,6 @@ object Helpers {
     @JvmField
     val markColorVibrant = Color.rgb(255, 0, 0)
 
-    const val REQUEST_PERMISSIONS_WIFI = 3
-
-    const val REQUEST_PERMISSIONS_BLUETOOTH = 5
-
     @JvmField
     val newMods = HashSet<String>()
 

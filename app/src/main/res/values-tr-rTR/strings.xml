@@ -680,7 +680,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="search_input_description">Arama modları</string>
     <string name="wifi_networks">WiFi ağları</string>
     <string name="wifi_location_title">Konum ayarları</string>
-    <string name="wifi_location_summ">Uygulamaların Android Pie  de WiFi ağlarının bir listesini alması için konum erişimi gereklidir</string>
+    <string name="wifi_location_summ">Konum kapalıyken bağlı olduğunuz erişim noktasını seçebilirsiniz. Yakındaki ağları taramak için konumu açın.</string>
     <string name="wifi_category1">Güvenilir ağlar</string>
     <string name="wifi_category2">Kullanılabilir ağlar</string>
     <string name="bt_fetch_devices_title">Cihaz listesini getir</string>
@@ -1268,7 +1268,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_vpnauto_wifi_summary">Wi-Fi adı tam olarak eşleşmelidir. Aynı adlı tüm erişim noktalarını dahil etmek için BSSID alanını boş bırakın.</string>
     <string name="system_vpnauto_wifi_list">Seçilen Wi-Fi ağları</string>
     <string name="system_vpnauto_excluded">Bu ağ hariç tutulduğu için otomatik bağlantı duraklatıldı</string>
-    <string name="system_vpnauto_waiting_network">Ağ veya Wi-Fi bilgileri bekleniyor. Konumu ve izinleri kontrol edin.</string>
+    <string name="system_vpnauto_waiting_network">Ağ bağlantısı veya Wi-Fi adı bekleniyor. Uygulama izinlerini kontrol edin.</string>
     <string name="appbehavior_title">Uygulama davranışı</string>
     <string name="appbehavior_summary">Döndürme, medya sesi belleği ve pencere parlaklığı</string>
     <string name="appbehavior_note_title">Etkinleştirme ve kapsam</string>
@@ -1296,7 +1296,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="wifiauto_rules">Ağ kuralları</string>
     <string name="wifiauto_permissions">Erişim ve uyumluluk</string>
     <string name="wifiauto_dnd_access">Bildirim ilkesine erişim izni verin. Yalnızca kesinti filtresi değişir. Etkin otomatik kurallar ve zamanlı Rahatsız etmeyin önceliklidir; bu durumlarda Wi-Fi değişiklikleri atlanır.</string>
-    <string name="wifiauto_location">Kesin konuma her zaman ve yakındaki Wi-Fi erişimine izin verip Konumu açın. Ağ tanınamıyorsa eylemler duraklatılır. Yakın ağlar taranmaz.</string>
+    <string name="wifiauto_location">Kesin konuma her zaman erişime ve yakındaki cihazlara erişime izin verin. Konum kapalıyken de bağlı Wi-Fi ağının adı eşleştirilebilir. Yakındaki ağlar taranmaz.</string>
     <string name="wifiauto_vpn">Yalnızca sistem IKEv2 profilleri için otomatik VPN hedefini kullanır. Uygulama otomasyonu açıksa bu işlem atlanır. Ağları otomatik VPN ayarlarında hariç tutun. Her zaman açık VPN ve kilitleme modu korunur.</string>
     <string name="wifiauto_priority">Öncelik</string>
     <string name="wifiauto_order">Önce yüksek sayı, sonra tam BSSID, ardından liste sırası geçerlidir. En çok 32 kural. Elle değiştirilen özellik, eşleşen tüm ağlardan çıkana kadar yönetilmez. Rahatsız etmeyin, çakışan zil ayarlarından önceliklidir.</string>
@@ -1307,7 +1307,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="wifiauto_priority_only">Öncelikli kesintiler</string>
     <string name="wifiauto_alarms">Yalnızca alarmlar</string>
     <string name="wifiauto_silence">Tam sessizlik</string>
-    <string name="wifiauto_unavailable">Wi-Fi ağına bağlanıp kesin konum ve yakındaki Wi-Fi erişimine izin verin. Ağ adı okunamıyorsa Konumu denetleyin.</string>
+    <string name="wifiauto_unavailable">Wi-Fi ağına bağlanıp kesin konuma ve yakındaki cihazlara erişime izin verin. Ağ adı okunamazsa elle girin.</string>
     <string name="wifiauto_edit">Ağ kuralını düzenle</string>
     <string name="wifiauto_delete">Kuralı sil</string>
     <string name="wifiauto_invalid">Bu değeri denetleyin</string>
