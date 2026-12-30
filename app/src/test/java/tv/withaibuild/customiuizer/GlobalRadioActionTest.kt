@@ -33,11 +33,13 @@ import org.robolectric.shadows.ShadowNfcAdapter
 import org.robolectric.shadows.ShadowToast
 import org.robolectric.shadows.ShadowUIModeManager
 import org.robolectric.shadows.ShadowWifiManager
+import org.robolectric.shadows.ShadowWindowManagerGlobal
 import tv.withaibuild.customiuizer.mods.GlobalActionToggles
 import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
 import tv.withaibuild.customiuizer.mods.GlobalActions
 import tv.withaibuild.customiuizer.mods.LauncherGestureChain
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import java.lang.reflect.Proxy
 import java.util.concurrent.ConcurrentLinkedQueue
 
 @RunWith(RobolectricTestRunner::class)
@@ -110,6 +112,14 @@ class GlobalRadioActionTest {
         }
     }
 
+    @Implements(className = "com.android.internal.view.RotationPolicy", isInAndroidSdk = false)
+    class Rotation {
+        companion object {
+            @JvmStatic @Implementation
+            fun isRotationLocked(@Suppress("UNUSED_PARAMETER") context: Context): Boolean = record("Rotation")
+        }
+    }
+
     private class Location : LocationController {
         var active = false
         fun isLocationEnabled() = active
@@ -168,7 +178,9 @@ class GlobalRadioActionTest {
         calls.clear()
         onMain.clear()
         app.registerReceiver(receiver, IntentFilter().apply {
-            (radios + listOf("GPS", "Hotspot", "NightMode")).forEach { addAction(GlobalActions.ACTION_PREFIX + "Toggle" + it) }
+            (radios + listOf("GPS", "Hotspot", "NightMode", "AutoRotation")).forEach {
+                addAction(GlobalActions.ACTION_PREFIX + "Toggle" + it)
+            }
         }, Context.RECEIVER_EXPORTED)
     }
 
@@ -381,5 +393,52 @@ class GlobalRadioActionTest {
         send("AutoBrightness")
         assertTrue("The original controller must still own the action", good.stored)
         assertFalse(broken.stored)
+    }
+
+    @Config(shadows = [Rotation::class])
+    @Test fun rotationGestureTargetsTheActiveUserAndLocksAtTheSystemAngle() {
+        val resolver = app.contentResolver
+        val auto = Settings.System.ACCELEROMETER_ROTATION
+        val angle = Settings.System.USER_ROTATION
+        val oldMode = Settings.System.getString(resolver, auto)
+        val oldAngle = Settings.System.getString(resolver, angle)
+        val service = Class.forName("android.view.WindowManagerGlobal").getDeclaredField("sWindowManagerService")
+            .apply { isAccessible = true }
+        val original = ShadowWindowManagerGlobal.getWindowManagerService()
+        val writes = ConcurrentLinkedQueue<String>()
+        try {
+            // The SystemUI process user's settings deliberately differ from the foreground user's.
+            Settings.System.putInt(resolver, auto, 0)
+            Settings.System.putInt(resolver, angle, 3)
+            service.set(null, Proxy.newProxyInstance(service.type.classLoader, arrayOf(service.type)) { _, method, args ->
+                when (method.name) {
+                    "freezeRotation", "thawRotation" -> {
+                        val lock = method.name == "freezeRotation"
+                        writes.add(method.name + args.orEmpty().contentToString())
+                        if (record("WindowManager", lock)) enabled = lock
+                        null
+                    }
+                    else -> method.invoke(original, *args.orEmpty())
+                }
+            })
+            accepted = true
+            assertEquals(GlobalActions.ACTION_HANDLED, send("AutoRotation"))
+            assertEquals(listOf("freezeRotation[-1]"), writes.toList())
+            assertEquals(app.getString(R.string.toggle_autorotate_off), ShadowToast.getTextOfLatestToast())
+            assertEquals(GlobalActions.ACTION_HANDLED, send("AutoRotation"))
+            assertEquals(listOf("freezeRotation[-1]", "thawRotation[]"), writes.toList())
+            assertEquals(app.getString(R.string.toggle_autorotate_on), ShadowToast.getTextOfLatestToast())
+            accepted = false
+            assertEquals(GlobalActions.ACTION_FAILED, send("AutoRotation"))
+            assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
+            assertEquals(3, writes.size)
+            assertTrue(onMain.isEmpty())
+            assertEquals(0, Settings.System.getInt(resolver, auto))
+            assertEquals(3, Settings.System.getInt(resolver, angle))
+        } finally {
+            service.set(null, original)
+            Settings.System.putString(resolver, auto, oldMode)
+            Settings.System.putString(resolver, angle, oldAngle)
+        }
     }
 }

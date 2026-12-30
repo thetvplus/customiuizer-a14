@@ -83,3 +83,31 @@ WHERE (callee_class='Lcom/android/systemui/controlcenter/policy/AutoBrightnessCo
    OR (method_class='Lcom/android/systemui/controlcenter/policy/AutoBrightnessController$toggleAutoBrightness$1;'
        AND callee_name IN ('putIntForUser','setEnabled'))
 ORDER BY method, callee;
+
+-- SystemUI, framework.jar, services.jar. Match the tile's current-user policy and angle -1.
+-- Inspect the separate accessibility write before choosing the window service entry points.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor='Lcom/android/systemui/qs/tiles/MiuiRotationLockTile;'
+       AND method_name IN ('handleClick','handleUpdateState'))
+   OR (class_descriptor='Lcom/android/internal/view/RotationPolicy;'
+       AND method_name IN ('isRotationLocked','setRotationLockAtAngle','setRotationLock'))
+   OR (class_descriptor='Lcom/android/internal/view/RotationPolicy$1;' AND method_name='run')
+   OR (class_descriptor='Landroid/view/WindowManagerGlobal;' AND method_name='getWindowManagerService')
+   OR (class_descriptor='Lcom/android/server/wm/WindowManagerService;'
+       AND method_name IN ('freezeRotation','thawRotation','freezeDisplayRotation','thawDisplayRotation'))
+   OR (class_descriptor='Lcom/android/server/wm/DisplayRotation;'
+       AND method_name IN ('freezeRotation','thawRotation','setUserRotation','useDefaultSettingsProvider'))
+ORDER BY method_descriptor;
+
+-- Follow the default display to synchronous Settings writes for USER_CURRENT.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method_class='Lcom/android/systemui/qs/tiles/MiuiRotationLockTile;'
+       AND callee_class='Lcom/android/internal/view/RotationPolicy;')
+   OR (method_class IN ('Lcom/android/internal/view/RotationPolicy;','Lcom/android/internal/view/RotationPolicy$1;')
+       AND callee_name IN ('getIntForUser','putIntForUser','getWindowManagerService','freezeRotation','thawRotation'))
+   OR (method_class='Lcom/android/server/wm/WindowManagerService;'
+       AND method_name IN ('freezeDisplayRotation','thawDisplayRotation')
+       AND callee_class='Lcom/android/server/wm/DisplayRotation;')
+   OR (method_class='Lcom/android/server/wm/DisplayRotation;' AND method_name='setUserRotation'
+       AND callee='Landroid/provider/Settings$System;->putIntForUser(Landroid/content/ContentResolver;Ljava/lang/String;II)Z')
+ORDER BY method, callee;

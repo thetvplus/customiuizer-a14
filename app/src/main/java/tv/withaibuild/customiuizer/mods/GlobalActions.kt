@@ -29,7 +29,6 @@ import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.Toast
 import io.github.libxposed.api.XposedInterface
@@ -204,7 +203,7 @@ object GlobalActions {
 
     // The state reads and the requests wait for Binder. Use the process's serial worker
     // only after sender validation, and finish each delivery even when the queue rejects it.
-    private fun BroadcastReceiver.dispatchRadioChange(context: Context, action: String) {
+    private fun BroadcastReceiver.dispatchServiceToggle(context: Context, action: String) {
         val ordered = isOrderedBroadcast
         if (ordered) resultCode = ACTION_FAILED
         val handler = backgroundHandler(context.classLoader)
@@ -214,7 +213,7 @@ object GlobalActions {
             queued = handler.post {
                 ModuleHelper.guarded {
                     try {
-                        val label = ModuleHelper.guarded(0) { requestRadioChange(context, action) }
+                        val label = ModuleHelper.guarded(0) { requestServiceToggle(context, action) }
                         if (ordered && label != 0) pending.resultCode = ACTION_HANDLED
                         context.mainExecutor.execute { ModuleHelper.guarded { showToggleFeedback(context, label) } }
                     } finally {
@@ -237,10 +236,10 @@ object GlobalActions {
         showToggleFeedback(context, label)
     }
 
-    /** A true service reply acknowledges the request. The radio can still be transitioning. */
+    /** Radios acknowledge requests while transitioning. WindowManager writes rotation synchronously. */
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
-    private fun requestRadioChange(context: Context, action: String): Int {
+    private fun requestServiceToggle(context: Context, action: String): Int {
         return when (action) {
             ACTION_PREFIX + "ToggleWiFi" -> {
                 val wifi = context.getSystemService(WifiManager::class.java) ?: return 0
@@ -261,6 +260,19 @@ object GlobalActions {
                 val enable = !nfc.isEnabled
                 if (XposedHelpers.callMethod(nfc, if (enable) "enable" else "disable") != true) return 0
                 if (enable) R.string.toggle_nfc_on else R.string.toggle_nfc_off
+            }
+            ACTION_PREFIX + "ToggleAutoRotation" -> {
+                // Match the tile's foreground user. Let WindowManager choose the current
+                // angle without resetting the accessibility toggle in RotationPolicy.
+                val policy = XposedHelpers.findClass("com.android.internal.view.RotationPolicy", context.classLoader)
+                fun locked() = XposedHelpers.callStaticMethod(policy, "isRotationLocked", context) as Boolean
+                val wasLocked = locked()
+                val global = XposedHelpers.findClass("android.view.WindowManagerGlobal", context.classLoader)
+                val wm = XposedHelpers.callStaticMethod(global, "getWindowManagerService") ?: return 0
+                if (wasLocked) XposedHelpers.callMethod(wm, "thawRotation")
+                else XposedHelpers.callMethod(wm, "freezeRotation", -1)
+                if (locked() == wasLocked) return 0
+                if (wasLocked) R.string.toggle_autorotate_on else R.string.toggle_autorotate_off
             }
             else -> 0
         }
@@ -484,8 +496,9 @@ object GlobalActions {
                         if (!accepted) showToggleFeedback(context, 0)
                         return
                     }
-                    ACTION_PREFIX + "ToggleWiFi", ACTION_PREFIX + "ToggleBluetooth", ACTION_PREFIX + "ToggleNFC" -> {
-                        dispatchRadioChange(context, action)
+                    ACTION_PREFIX + "ToggleWiFi", ACTION_PREFIX + "ToggleBluetooth", ACTION_PREFIX + "ToggleNFC",
+                    ACTION_PREFIX + "ToggleAutoRotation" -> {
+                        dispatchServiceToggle(context, action)
                         return
                     }
                     ACTION_PREFIX + "ToggleSoundProfile" -> {
@@ -504,17 +517,6 @@ object GlobalActions {
                                 am.setRingerMode(AudioManager.RINGER_MODE_SILENT)
                                 Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_sound_silent), Toast.LENGTH_SHORT).show()
                             }
-                        }
-                    }
-                    ACTION_PREFIX + "ToggleAutoRotation" -> {
-                        if (Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 0) {
-                            Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_autorotate_on), Toast.LENGTH_SHORT).show()
-                        } else {
-                            val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
-                            Settings.System.putInt(context.contentResolver, Settings.System.USER_ROTATION, rotation)
-                            Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_autorotate_off), Toast.LENGTH_SHORT).show()
                         }
                     }
                     ACTION_PREFIX + "ToggleMobileData" -> {
