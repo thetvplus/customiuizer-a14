@@ -30,7 +30,7 @@
 | `screenshot_callers.sql` | MIUIScreenshot APK | 查找含相同子串的方法的直接调用者，再结合候选方法的完整描述符核对。 |
 | `guardprovider_candidates.sql` | GuardProvider APK | 同一 DEX、同一方法同时使用两个子串；零结果只约束输入样本。 |
 | `background_services_contract.sql` | SecurityCenter / PowerKeeper / GuardProvider / MiuiDaemon / AnalyticsCore | 任务入口与 Job / Alarm / WakeLock 调用；需完整读取 Manifest、decode 分支 / 周期 / 用户开关，调用存在不证明执行或耗电。 |
-| `notification_m03_contract.sql` | CN/TW SystemUI、Settings、framework / services 及 miui-framework / miui-services | 通知启动事务、Heads-up、频道 / NMS 与 Count/Fold 的定义、调用和 owner 字段；须完整 decode，交接目标和实机矩阵见 [M03 精校](../../docs/rom-intelligence/M03_NOTIFICATION_CONTRACT.md)。 |
+| `notification_m03_contract.sql` | A14 SystemUI、Settings、Launcher、framework / services 及 miui-framework / miui-services | 核对通知启动、展开、Heads-up、频道和折叠的声明与调用。提醒任务须结合反射方法名和参数解码，菜单宽度须回查同一 APK 的资源表。详见 [M03 精校](../../docs/rom-intelligence/M03_NOTIFICATION_CONTRACT.md)。 |
 | `island_input_audio_contract.sql` | SystemUI 与 boot framework.jar | 动态岛内部 Insets 监听、Token UID 与音轨会话接口声明；授予权限、AppOps、路由与隐藏 API 实际可用性仍须实机。 |
 | `ios_volume_style_contract.sql` | A14 SystemUI + plugin | iOS 音量方法 / 字段、原生按键回调与展开委托调用；双参数包装不重复挂钩。 |
 | `duo_statusbar_contract.sql` | A14 SystemUI | Duo 网络、订阅、电池与可选蓝牙合同；完整描述符及字段定义。 |

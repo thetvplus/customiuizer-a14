@@ -62,11 +62,13 @@ Lcom/android/systemui/statusbar/notification/policy/MiuiAlertManager$$ExternalSy
 Landroid/app/INotificationManager$Stub$Proxy;->buzzBeepBlinkForNotification(Ljava/lang/String;I)V
 ```
 
-展开任务由 Row 关联，弱持有 Row / entry / Sbn，每个 Row 至多一个 60ms 任务；移除、换绑、退出 Heads-up、detach 和运行结束清理。执行时重新检查身份、当前配置、锁屏、用户拖动、`mPrivateLayout.mRemoteInputVisible` 和原生展开状态。远程输入为空文本时也受保护，不能仅用草稿是否为空判断。
+通知栏自动展开从 `RowAppearanceCoordinator` 调用的 `setFeedbackIcon` 进入，检查 `mOnKeyguard` 后通过 `getEntry` 和 `mSbn` 取得应用，按配置调用 `setSystemExpanded`。浮动通知的 `MiuiExpandableNotificationRow.setHeadsUp` 调用父类实现，沿用父类上的单次 Hook。
+
+浮动通知的展开任务由 Row 关联，弱持有 Row / entry / Sbn，每个 Row 至多一个 60ms 任务。移除、换绑、退出 Heads-up、detach 和运行结束时清理。执行时重新检查身份、当前配置、锁屏、用户拖动、`mPrivateLayout.mRemoteInputVisible` 和原生展开状态。远程输入为空文本时也受保护，不能仅用草稿是否为空判断。
 
 自动收起只放宽“已展开且 pinned”导致的 stickiness，保留远程输入、全屏意图和 guts 条件。原生 `updateEntry(false)` / reset / 输入切换继续拥有唯一移除 Runnable。超时使用原生 postTime、最短展示时间、floatTime、无障碍建议和 extended 时间，不再强制展开后固定 4500/10000ms；这项时序需设备验收。
 
-`canAlertAwakeCommon` 同时参与 bubble 判断，旧静音 Hook 会影响它；现在仅拦 Heads-up 通道。原生提醒后台任务把振动 / 声音 / 灯光编码为位 1 / 2 / 4；旧整段跳过 `buzzBeepBlink` 也丢掉灯光。新实现限定在原生后台任务、同一 Binder proxy 和 notification key，亮屏只清位 1 / 2，保留其他位。SystemUI API proxy 与原生 Binder 权限检查保留。
+`canAlertAwakeCommon` 同时参与 bubble 判断，禁用浮动通知只拦 Heads-up 通道。六份 A14 样本中，`MiuiAlertManager.buzzBeepBlink` 将任务投递到 Handler。任务以 `mNm` 为接收者，通过反射调用 `buzzBeepBlinkForNotification(String, int)`。查询时在同一 DEX 方法内核对字符串、`getMethod` 和 `invoke`，再解码确认 `mKey` 和参数顺序。振动、声音和灯光分别占位 1、2 和 4。亮屏静音仅对本次任务的同一 Binder proxy 和通知键清除位 1 和 2，保留其他位及原生权限检查。
 
 待精校：CN/TW 的输入激活 / 结束、旧 alert entry 复用和 reset、无障碍超时、锁屏与旋转，及动态岛成功 / 拒绝接管时的原生 Heads-up 数量。静态相同签名不能证明没有重复展示。
 
