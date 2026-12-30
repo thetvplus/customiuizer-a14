@@ -353,9 +353,11 @@ dependencies {
 
     implementation(libs.libxposed.service)
     implementation(libs.commons.lang3)
+    implementation(libs.androidx.annotation)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.preference)
+    implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.palette)
     implementation(libs.androidx.appcompat)
     implementation(platform(libs.compose.bom))
