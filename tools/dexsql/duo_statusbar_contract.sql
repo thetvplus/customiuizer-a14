@@ -2,6 +2,8 @@
 -- independent fallback boundaries; methods with equal arity are not substitutes.
 -- The trust list also uses BluetoothControllerImpl. Compare the cached device
 -- snapshot with connected profiles before the controller publishes status.
+-- For BluetoothDevice use framework.jar or the btservices APEX framework-bluetooth.jar.
+-- Decode getAddress and getBondState to distinguish a field read from the bond cache query.
 SELECT file_id, source_path, entry_name FROM dex_files ORDER BY file_id;
 
 SELECT file_id, method_descriptor FROM class_methods
@@ -23,6 +25,7 @@ AND method_name IN ('onAttachedToWindow','onDetachedFromWindow','updateAll','onD
 OR (class_descriptor='Lcom/android/systemui/statusbar/policy/BluetoothControllerImpl;'
     AND method_name IN ('<init>','getDevices','updateConnected'))
 OR (class_descriptor='Lcom/android/settingslib/bluetooth/CachedBluetoothDevice;' AND method_name='isConnected')
+OR (class_descriptor='Landroid/bluetooth/BluetoothDevice;' AND method_name IN ('getAddress','getBondState'))
 ORDER BY method_descriptor;
 
 SELECT file_id, field_descriptor FROM class_fields
@@ -34,6 +37,7 @@ AND field_name IN ('mLevel','mCharging','mPowerSave','mCurrentState','mSubscript
 OR (class_descriptor='Lcom/android/systemui/statusbar/policy/BluetoothControllerImpl;'
     AND field_name IN ('mContext','mLocalBluetoothManager'))
 OR (class_descriptor='Lcom/android/settingslib/bluetooth/CachedBluetoothDevice;' AND field_name='mDevice')
+OR (class_descriptor='Landroid/bluetooth/BluetoothDevice;' AND field_name='mAddress')
 ORDER BY field_descriptor;
 
 SELECT DISTINCT file_id, method, callee FROM method_calls

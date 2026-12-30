@@ -326,18 +326,20 @@ object SystemLockScreenHooks {
     @SuppressLint("MissingPermission")
     private fun isTrustedBt(mContext: Context, classLoader: ClassLoader): Boolean {
         try {
+            val trustedDevices = MainModule.mPrefs.getStringSet("system_noscreenlock_bt")
+            if (trustedDevices.isEmpty()) return false
             val mBluetoothAdapter = mContext.getSystemService(BluetoothManager::class.java)?.adapter
             if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled) return false
-            val trustedDevices = MainModule.mPrefs.getStringSet("system_noscreenlock_bt")
             val mController = ModuleHelper.getDepInstance(classLoader, "com.android.systemui.statusbar.policy.BluetoothController")
             val cachedDevices = XposedHelpers.callMethod(mController, "getDevices") as Collection<*>?
             if (cachedDevices != null) {
                 for (device in cachedDevices) {
-                    val mDevice = XposedHelpers.getObjectField(device, "mDevice") as BluetoothDevice?
-                    if (mDevice == null) continue
+                    val mDevice = XposedHelpers.getObjectField(device, "mDevice") as BluetoothDevice? ?: continue
+                    // getAddress reads a field. Only selected devices need bond and profile queries.
+                    val address = mDevice.address
+                    if (address.isNullOrEmpty() || !PrefPair.containsFirst(trustedDevices, address)) continue
                     if (mDevice.bondState == BluetoothDevice.BOND_BONDED &&
-                        XposedHelpers.callMethod(device, "isConnected") as Boolean &&
-                        PrefPair.containsFirst(trustedDevices, mDevice.address ?: "")
+                        XposedHelpers.callMethod(device, "isConnected") as Boolean
                     ) return true
                 }
             }
