@@ -54,3 +54,14 @@ WHERE (method_class = 'Lcom/android/systemui/controlcenter/policy/ControlCenterC
        AND method_name IN ('getBrightness','setTemporaryBrightness','setBrightness')
        AND callee_name IN ('getBrightness','getScreenBrightnessSetting','setTemporaryBrightness','setBrightness'))
 ORDER BY file_id, method, callee;
+
+-- Decode the native slider's final write. An unchanged setting releases the override
+-- via setTemporaryBrightness(displayId, NaN); a changed setting uses setBrightness.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method_class LIKE 'Lcom/android/systemui/controlcenter/policy/MiuiBrightnessController$%'
+       AND callee_class = 'Landroid/hardware/display/DisplayManager;'
+       AND callee_name IN ('getBrightness','setTemporaryBrightness','setBrightness'))
+   OR (method_class = 'Lcom/android/server/display/DisplayPowerController;'
+       AND method_name = 'updatePowerStateInternal'
+       AND callee_name IN ('updateUserSetScreenBrightness','isValidBrightnessValue'))
+ORDER BY file_id, method, callee;

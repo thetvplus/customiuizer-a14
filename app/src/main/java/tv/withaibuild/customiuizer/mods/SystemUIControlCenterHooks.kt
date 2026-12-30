@@ -65,7 +65,6 @@ import tv.withaibuild.customiuizer.mods.utils.gesture.GestureEntry
 import tv.withaibuild.customiuizer.mods.utils.gesture.GestureEvent
 import tv.withaibuild.customiuizer.mods.utils.gesture.GestureMachine
 import tv.withaibuild.customiuizer.mods.utils.gesture.StatusBarGestureDependenciesResolver
-import tv.withaibuild.customiuizer.mods.utils.gesture.StatusBarGestureEffectExecutor
 
 /**
  * Control centre, volume dialog and brightness UI hooks.
@@ -1705,7 +1704,7 @@ object SystemUIControlCenterHooks {
             classLoaderIdentity = lpparam.packageName.orEmpty(),
             configResolver = { runtime.configPublisher.get() },
             depsResolver = StatusBarGestureDependenciesResolver(lpparam.classLoader),
-            effectExecutor = StatusBarGestureEffectExecutor(),
+            effectExecutor = runtime.effectExecutor,
             arbiter = runtime.arbiter(),
         )
         val statusBarHook = statusBarTouchHook { event, owner -> statusBarMachine.dispatch(event, owner) }

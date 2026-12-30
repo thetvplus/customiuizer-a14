@@ -109,6 +109,32 @@ class GestureOwnershipLifecycleTest {
     }
 
     @Test
+    fun failedPreviewResetStillReleasesAbandonedOwners() {
+        for (operation in listOf("detach", "teardown", "replace")) {
+            val arbiter = PhysicalGestureArbiter()
+            val failure = InternalError("reset failed")
+            val machine = machine("plugin", arbiter, GestureEffectExecutor { commands, _, _, _ ->
+                if (GestureCommand.Reset in commands) throw failure
+            })
+            val start = down(2, GestureEntry.CONTROL_CENTER_TOUCH)
+            machine.prepare(2, context)
+            machine.dispatch(start, context)
+            machine.dispatch(start.copy(actionMasked = GestureAction.MOVE, eventTime = 1100L, x = 400f), context)
+            assertEquals(1, arbiter.heldTokenCount())
+            assertSame(failure, assertThrows(InternalError::class.java) {
+                when (operation) {
+                    "detach" -> machine.clear(2)
+                    "teardown" -> machine.clear()
+                    "replace" -> machine.dispatch(start.copy(eventTime = 1200L, downTime = 1200L), context)
+                }
+            })
+            assertEquals(operation, 0, arbiter.heldTokenCount())
+            assertEquals(operation, GestureState.IDLE, machine.snapshot(2).state)
+            assertNull(machine.resolvedConfig(2))
+        }
+    }
+
+    @Test
     fun failedTerminalEffectStillReleasesOnlyItsOwnToken() {
         for (action in listOf(GestureAction.UP, GestureAction.CANCEL)) {
             for (failure in listOf(IllegalStateException("effect failed"), InternalError("fatal effect"))) {

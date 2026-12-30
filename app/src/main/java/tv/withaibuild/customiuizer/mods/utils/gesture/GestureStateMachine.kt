@@ -155,7 +155,9 @@ object GestureStateMachine {
         val session = snapshot.session
         val commands = mutableListOf<GestureCommand>()
 
-        if (snapshot.state == GestureState.SLIDING_BRIGHTNESS && session.currentBrightnessRatio >= 0f) {
+        if (snapshot.state == GestureState.SLIDING_BRIGHTNESS &&
+            session.currentBrightnessRatio >= 0f && session.currentBrightnessRatio != session.startBrightnessRatio
+        ) {
             commands.add(GestureCommand.CommitBrightness(session.currentBrightnessRatio))
         }
 

@@ -84,7 +84,8 @@ class GestureStateMachineTest {
         assertTrue(repeated.isEmpty())
         val (_, commands) = GestureStateMachine.process(same,
             event(GestureAction.UP, x = 300f, eventTime = 100L), config, geometry)
-        assertEquals(listOf(GestureCommand.CommitBrightness(0.5f), GestureCommand.Reset), commands)
+        assertEquals(0.5f, same.session.currentBrightnessRatio, 0f)
+        assertEquals(listOf(GestureCommand.Reset), commands)
     }
 
     @Test
