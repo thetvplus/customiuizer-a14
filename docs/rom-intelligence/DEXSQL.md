@@ -206,6 +206,18 @@ $hookQuery = Get-Content -LiteralPath tools/dexsql/screenshot_candidates.sql -Ra
 大量重复会话按实际成本评估官方 `prepare-cache` / `query-cache`，不默认增加缓存管理层。
 保留默认来源校验，不使用 `--trusted-input` 绕过缓存新鲜度检查。
 
+若 `class_methods` 已查到完整声明，`decode --method` 却返回 `method or class not found`，
+先用同一组输入、相同顺序和对应行的 `file_id` 限定 DEX。再用该行的 `method_idx` 交叉核对输出头中的完整描述符。
+DexSQL 0.2.0 在六份 A14 SystemUI 样本的 `NotificationShadeDepthController` 构造方法上出现过这种情况。
+复核此例时，将 `$sampleApk` 指向同一份 MiuiSystemUI.apk。
+从[锁屏专辑图查询](../../tools/dexsql/lockscreen_album_art_contract.sql)首条语句的目标行读取
+`$fileId`、`$methodDescriptor` 和 `$methodIdx`，两种解码方式应得到相同方法体。
+
+```powershell
+& $dexsqlExe decode --input $sampleApk --file-id $fileId --method $methodDescriptor
+& $dexsqlExe decode --input $sampleApk --file-id $fileId --method-idx $methodIdx
+```
+
 ## 结果的边界
 
 | 问题 | 可以得到的证据 | 仍需补充 |
