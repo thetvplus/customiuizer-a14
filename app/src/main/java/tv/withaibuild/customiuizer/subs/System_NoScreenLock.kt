@@ -1,8 +1,9 @@
 package tv.withaibuild.customiuizer.subs
 
 import android.Manifest
-import android.os.Bundle
 import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.Preference
@@ -17,18 +18,26 @@ class System_NoScreenLock : SubFragment() {
     private val wifiKey = "pref_key_system_noscreenlock_wifi"
     private val bluetoothKey = "pref_key_system_noscreenlock_bt"
     private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        afterPermission(Manifest.permission.ACCESS_FINE_LOCATION, wifiKey, ::openWifiNetworks)
+        afterPermission(wifiKey, ::openWifiNetworks)
     }
     private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        afterPermission(Manifest.permission.BLUETOOTH_CONNECT, bluetoothKey, ::openBtNetworks)
+        afterPermission(bluetoothKey, ::openBtNetworks)
     }
 
-    private fun afterPermission(permission: String, key: String, open: () -> Unit) {
+    private fun afterPermission(key: String, open: () -> Unit) {
         if (!isAdded || view == null || parentFragmentManager.isStateSaved) return
-        // The user can revoke existing trust without granting access to nearby devices.
-        if (requireContext().checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED ||
-            AppHelper.getStringSetOfAppPrefs(key, emptySet()).isNotEmpty()) open()
-        else Toast.makeText(requireContext(), if (shouldShowRequestPermissionRationale(permission))
+        val context = requireContext()
+        val missing = when {
+            key == wifiKey -> WifiNetworkAccess.missingCurrentPermission(context)
+            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED ->
+                Manifest.permission.BLUETOOTH_CONNECT
+            else -> null
+        }
+        // Saved trust stays removable. Precise location alone also permits scans with Location on.
+        if (missing == null || AppHelper.getStringSetOfAppPrefs(key, emptySet()).isNotEmpty() ||
+            (missing == Manifest.permission.NEARBY_WIFI_DEVICES && context.getSystemService(LocationManager::class.java).isLocationEnabled)
+        ) return open()
+        Toast.makeText(context, if (shouldShowRequestPermissionRationale(missing))
             R.string.permission_scan else R.string.permission_permanent, Toast.LENGTH_LONG).show()
     }
 

@@ -27,6 +27,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowToast
 import org.robolectric.shadows.ShadowWifiManager
 import tv.withaibuild.customiuizer.subs.WiFiList
 import tv.withaibuild.customiuizer.ui.NetworkSelectionRow
@@ -111,6 +112,30 @@ class WifiListLifecycleTest {
         assertTrue(rows().isEmpty())
         assertEquals(0, shadow.scans)
     }
+    @Test fun manualRefreshAfterLosingScanAccessClearsNearbyResultsAndExplainsMissingGrant() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).denyPermissions(Manifest.permission.NEARBY_WIFI_DEVICES)
+        val saved = "aa:bb:cc:dd:ee:ff"
+        AppHelper.appPrefs!!.edit().putStringSet("pref_key_test_networks", setOf("$saved|Office")).commit()
+        shadow.setScanResults(listOf(result("00:11:22:33:44:55")))
+        launch()
+        assertEquals(2, rows().size)
+        ShadowToast.reset()
+        shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(false)
+        // A manual refresh can arrive before the mode-change broadcast.
+        refresh()
+        assertEquals(0, shadow.scans)
+        assertEquals(listOf(NetworkSelectionRow(saved, "Office", selected = true)), rows())
+        assertEquals(app.getString(R.string.permission_permanent), ShadowToast.getTextOfLatestToast())
+        ShadowToast.reset()
+        shadowOf(app).grantPermissions(Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadow.setConnectionInfo(connectedWifiInfo("Office".toByteArray(), saved))
+        refresh()
+        assertTrue(rows().single().current)
+        assertEquals(0, shadow.scans)
+        assertNull(ShadowToast.getTextOfLatestToast())
+    }
+
     @Test fun mixedCaseSavedAddressAndConnectedAccessPointStayOnOneRowWithLocationOff() {
         val app = RuntimeEnvironment.getApplication()
         shadowOf(app).grantPermissions(Manifest.permission.NEARBY_WIFI_DEVICES)

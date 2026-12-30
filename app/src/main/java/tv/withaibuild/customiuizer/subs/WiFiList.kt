@@ -29,6 +29,7 @@ import android.widget.Toast
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.utils.AppHelper
+import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 
 class WiFiList : SubFragment() {
 
@@ -96,12 +97,17 @@ class WiFiList : SubFragment() {
         if (!receiverRegistered || loading) return
         if (!canScan()) {
             if (!manual) return
-            if (wifiManager.isWifiEnabled && !requireContext().getSystemService(LocationManager::class.java).isLocationEnabled) {
-                refreshRows()
-                return
+            // Manual refresh can beat the radio or location broadcast. Drop stale scan rows first.
+            wifiList = emptyList()
+            refreshRows()
+            val context = requireContext()
+            val message = when {
+                !wifiManager.isWifiEnabled -> R.string.request_wifi
+                context.getSystemService(LocationManager::class.java).isLocationEnabled -> R.string.request_location
+                !WifiNetworkAccess.canReadCurrent(context) -> R.string.permission_permanent
+                else -> return
             }
-            Toast.makeText(requireContext(), if (wifiManager.isWifiEnabled) R.string.request_location else R.string.request_wifi,
-                Toast.LENGTH_LONG).show()
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             return
         }
         val now = SystemClock.elapsedRealtime()

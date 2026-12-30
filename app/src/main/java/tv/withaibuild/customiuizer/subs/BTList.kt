@@ -82,8 +82,15 @@ class BTList : SubFragment() {
     }
 
     @SuppressLint("MissingPermission")
-    private fun fetchCachedDevices() {
-        if (!receiverRegistered || loading || !isBluetoothEnabled()) return
+    private fun fetchCachedDevices(manual: Boolean = false) {
+        if (!receiverRegistered || loading) return
+        if (!isBluetoothEnabled()) {
+            if (manual) {
+                val message = if (canReadDevices()) R.string.request_bt else R.string.permission_permanent
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         if (lastRequest?.let { now - it in 0 until 10_000L } == true) return
         lastRequest = now
@@ -127,7 +134,7 @@ class BTList : SubFragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = settingsView {
         SettingsNetworkList(getString(R.string.bt_fetch_devices_title),
-            getString(R.string.bt_fetch_devices_summ), { fetchCachedDevices() },
+            getString(R.string.bt_fetch_devices_summ), { fetchCachedDevices(manual = true) },
             getString(R.string.bt_category1), getString(R.string.bt_category2), rows, loading, ::toggleNetwork)
     }
 

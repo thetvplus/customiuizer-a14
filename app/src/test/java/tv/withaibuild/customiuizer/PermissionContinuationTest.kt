@@ -2,6 +2,7 @@ package tv.withaibuild.customiuizer
 
 import android.Manifest
 import android.app.Application
+import android.location.LocationManager
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.Preference
@@ -14,6 +15,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.shadows.ShadowToast
 import tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
 import tv.withaibuild.customiuizer.subs.System_WifiAutomatic
 import tv.withaibuild.customiuizer.subs.System_NoScreenLock
@@ -48,7 +50,17 @@ class PermissionContinuationTest {
     @Test fun deniedWifiWithoutSavedEntriesStaysOnTheSettingsPage() = checkTrustedList(true, grant = false, saved = false)
     @Test fun deniedBluetoothWithoutSavedEntriesStaysOnTheSettingsPage() = checkTrustedList(false, grant = false, saved = false)
 
-    private fun checkTrustedList(wifi: Boolean, grant: Boolean = true, saved: Boolean = !grant) {
+    @Test fun preciseOnlyWithLocationOffCannotPopulateAnEmptyTrustList() =
+        checkTrustedList(true, nearby = false, locationOn = false, expectOpen = false)
+    @Test fun preciseOnlyWithLocationOnCanStillScan() =
+        checkTrustedList(true, nearby = false, locationOn = true)
+    @Test fun preciseOnlyWithLocationOffCanStillRevokeTrust() =
+        checkTrustedList(true, saved = true, nearby = false, locationOn = false)
+    @Test fun nearbyAloneCannotReadTrustedWifiEvenWithLocationOn() =
+        checkTrustedList(true, grant = false, saved = false, nearby = true, locationOn = true)
+
+    private fun checkTrustedList(wifi: Boolean, grant: Boolean = true, saved: Boolean = !grant,
+        nearby: Boolean = grant, locationOn: Boolean = false, expectOpen: Boolean = grant || saved) {
         val app = RuntimeEnvironment.getApplication()
         val previous = AppHelper.appPrefs
         val prefix = "pref_key_system_noscreenlock"
@@ -75,14 +87,18 @@ class PermissionContinuationTest {
             assertArrayEquals(permissions, request.requestedPermissions)
             controller.recreate()
             val restored = controller.get()
-            if (grant) shadowOf(app).grantPermissions(*permissions)
-            val result: Any = if (wifi) permissions.associateWith { grant } else grant
+            val grants = permissions.associateWith { if (it == Manifest.permission.NEARBY_WIFI_DEVICES) nearby else grant }
+            if (wifi) shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(locationOn)
+            shadowOf(app).grantPermissions(*grants.filterValues { it }.keys.toTypedArray())
+            val result: Any = if (wifi) grants else grant
+            ShadowToast.reset()
             assertTrue(restored.activityResultRegistry.dispatchResult(request.requestCode, result))
             restored.supportFragmentManager.executePendingTransactions()
             val opened = restored.supportFragmentManager.findFragmentById(R.id.fragment_container)
-            if (!grant && !saved) {
+            if (!expectOpen) {
                 assertTrue(opened is System_NoScreenLock)
                 assertEquals(0, restored.supportFragmentManager.backStackEntryCount)
+                assertEquals(app.getString(R.string.permission_permanent), ShadowToast.getTextOfLatestToast())
                 return
             }
             assertTrue(if (wifi) opened is WiFiList else opened is BTList)

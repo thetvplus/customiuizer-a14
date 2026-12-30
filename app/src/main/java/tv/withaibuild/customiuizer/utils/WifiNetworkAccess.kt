@@ -15,9 +15,15 @@ internal object WifiNetworkAccess {
     fun foregroundPermissions() = arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,
         Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.NEARBY_WIFI_DEVICES)
 
-    fun canReadCurrent(context: Context) =
-        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED &&
-            context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED
+    fun missingCurrentPermission(context: Context): String? = when {
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED ->
+            Manifest.permission.ACCESS_FINE_LOCATION
+        context.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED ->
+            Manifest.permission.NEARBY_WIFI_DEVICES
+        else -> null
+    }
+
+    fun canReadCurrent(context: Context) = missingCurrentPermission(context) == null
 
     fun current(context: Context): WifiInfo? {
         if (!canReadCurrent(context)) return null
