@@ -90,6 +90,24 @@ class ShareMenuHookTest {
         assertEquals(2, native.size)
     }
 
+    @Test fun multiShareAndUntypedLinksKeepTheSelectorDiscoveryQueriesUnfiltered() {
+        prefs.replaceSnapshot(mapOf(
+            "system_cleanshare" to true, "system_cleanshare_apps" to setOf("selected|0"),
+            "system_cleanopenwith" to true, "system_cleanopenwith_apps" to setOf("selected|0"),
+            "system_cleanopenwith_apps_selected|0" to MimeType.LINK,
+        ))
+        for (intent in listOf(
+            Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*"),
+            Intent(Intent.ACTION_VIEW, Uri.parse("http://example.org")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:video")),
+        )) {
+            assertEquals(native.drop(1), runQuery(intent))
+            assertSame(native, runQuery(Intent(intent).putExtra("CustoMIUIzer", true)))
+        }
+        assertEquals(4, engine.lookups)
+    }
+
     @Test fun failuresPreserveTheOriginalAndNeverRepeatTheNativeQuery() {
         prefs.replaceSnapshot(mapOf("system_cleanshare" to true, "system_cleanshare_apps" to setOf("selected|0")))
         engine.failure = SecurityException("unknown clone state")

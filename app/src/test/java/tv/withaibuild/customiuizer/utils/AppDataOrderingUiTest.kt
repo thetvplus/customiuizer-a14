@@ -3,6 +3,11 @@ package tv.withaibuild.customiuizer.utils
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
 import android.os.Bundle
 import android.os.Looper
 import androidx.appcompat.app.AppCompatActivity
@@ -25,6 +30,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowApplicationPackageManager
 import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
@@ -122,6 +130,107 @@ class AppDataOrderingUiTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(setOf("app.0|999"), prefs.getStringSet(key, null))
         assertEquals(Helpers.MimeType.ALL, prefs.getInt(mime, -1))
+    }
+
+    @Test fun confirmingTypesKeepsOtherSelectionsChangedWhileTheDialogWasOpen() {
+        val key = "pref_key_system_cleanopenwith_apps"
+        val prefs = context.getSharedPreferences("openWith", 0)
+        AppHelper.appPrefs = prefs
+        val page = selector(apps(), true, key)
+        ReflectionHelpers.callInstanceMethod<Unit>(page, "handleMultiSelect",
+            ReflectionHelpers.ClassParameter.from(AppData::class.java, items(page).first()))
+        prefs.edit().putStringSet(key, setOf("app.2|0")).apply()
+        (ShadowDialog.getLatestDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(setOf("app.0|0", "app.2|0"), prefs.getStringSet(key, null))
+    }
+
+    @Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
+    class MenuPackages : ShadowApplicationPackageManager() {
+        var crossUser = true
+
+        @Implementation override fun checkPermission(permission: String, packageName: String): Int {
+            if (permission != "android.permission.INTERACT_ACROSS_USERS" || packageName != Helpers.modulePkg) {
+                return super.checkPermission(permission, packageName)
+            }
+            return if (crossUser) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
+        }
+
+        @Implementation override fun getPackageInfoAsUser(pkg: String, flags: Int, userId: Int): Any {
+            if (userId != 999) return super.getPackageInfoAsUser(pkg, flags, userId)
+            return when (pkg) {
+                "app.dual" -> PackageInfo().apply { packageName = pkg }
+                "app.unknown" -> throw SecurityException()
+                else -> throw PackageManager.NameNotFoundException()
+            }
+        }
+
+        @Implementation override fun queryIntentActivities(intent: Intent, flags: Int): List<ResolveInfo> {
+            if (!intent.getBooleanExtra("CustoMIUIzer", false)) return super.queryIntentActivities(intent, flags)
+            val untypedLink = intent.action == Intent.ACTION_VIEW && intent.scheme != "content"
+            assertEquals(if (untypedLink) null else "*/*", intent.type)
+            assertTrue(flags and PackageManager.MATCH_DISABLED_COMPONENTS != 0)
+            val matches = when (intent.action) {
+                Intent.ACTION_SEND -> listOf("app.single", "app.both", "app.unknown", "app.dual")
+                Intent.ACTION_SEND_MULTIPLE -> listOf("app.multi", "app.both")
+                Intent.ACTION_VIEW -> when (intent.scheme) {
+                    "content" -> listOf("app.file", "app.unknown")
+                    "https" -> listOf("app.secure", "app.both")
+                    "http" -> listOf("app.plain", "app.both")
+                    "vnd.youtube" -> listOf("app.video")
+                    else -> emptyList()
+                }
+                else -> emptyList()
+            }
+            return matches.map { pkg -> ResolveInfo().apply {
+                activityInfo = ActivityInfo().apply {
+                    applicationInfo = ApplicationInfo().apply { packageName = pkg; nonLocalizedLabel = pkg }
+                }
+            } }
+        }
+    }
+
+    @Test @Config(shadows = [MenuPackages::class])
+    fun shareIncludesMultiOnlyTargetsAndPrunesOnlyKnownMissingClones() {
+        val key = "pref_key_system_cleanshare_apps"
+        val prefs = context.getSharedPreferences("share", 0)
+        AppHelper.appPrefs = prefs
+        val retained = setOf("app.multi|0", "app.unknown|999", "app.dual|999")
+        prefs.edit().putStringSet(key, retained + "app.single|999" + "app.removed|999").apply()
+        Helpers.getShareApps(context)
+        val page = selector(requireNotNull(Helpers.shareAppsList), true, key)
+        val rows = items(page)
+        assertEquals(listOf("app.both", "app.dual", "app.multi", "app.single", "app.unknown"),
+            rows.filter { it.user == 0 }.map { it.pkgName }.sorted())
+        assertEquals(listOf("app.dual"), rows.filter { it.user == 999 }.map { it.pkgName })
+        assertEquals(retained, prefs.getStringSet(key, null))
+    }
+
+    @Test @Config(shadows = [MenuPackages::class])
+    fun missingCrossUserPermissionDoesNotEraseTheHiddenCloneSelection() {
+        val key = "pref_key_system_cleanshare_apps"
+        val prefs = context.getSharedPreferences("share", 0)
+        AppHelper.appPrefs = prefs
+        prefs.edit().putStringSet(key, setOf("app.dual|999", "app.removed|999")).apply()
+        org.robolectric.shadow.api.Shadow.extract<MenuPackages>(context.packageManager).crossUser = false
+        Helpers.getShareApps(context)
+        val page = selector(requireNotNull(Helpers.shareAppsList), true, key)
+        assertTrue(items(page).none { it.user == 999 })
+        assertEquals(setOf("app.dual|999"), prefs.getStringSet(key, null))
+    }
+
+    @Test @Config(shadows = [MenuPackages::class])
+    fun openWithListsEachSupportedSchemeAndKeepsItsSavedRules() {
+        val key = "pref_key_system_cleanopenwith_apps"
+        val prefs = context.getSharedPreferences("openWith", 0)
+        AppHelper.appPrefs = prefs
+        val retained = setOf("app.plain|0", "app.video|0", "app.unknown|999")
+        prefs.edit().putStringSet(key, retained).apply()
+        Helpers.getOpenWithApps(context)
+        val page = selector(requireNotNull(Helpers.openWithAppsList), true, key)
+        assertEquals(listOf("app.both", "app.file", "app.plain", "app.secure", "app.unknown", "app.video"),
+            items(page).map { it.pkgName }.sorted())
+        assertEquals(retained, prefs.getStringSet(key, null))
     }
 
     @Test fun positiveNegativeAndUserSelectionsKeepStableGroupsAcrossFiltering() {

@@ -30,3 +30,25 @@ WHERE value IN ('miui.intent.action.ACTION_XSPACE_RESOLVER_ACTIVITY_FROM_CORE',
                 'android.intent.extra.xspace_resolver_activity_aim_package',
                 'com.miui.xspace.ui.activity.XSpaceResolveActivity')
 ORDER BY file_id, method, value;
+
+-- The framework and SecurityCore use separate runners. Bind the item loader
+-- and click handler to the runner that reads the original Intent. Match each
+-- branch to its own app1/app2 resource IDs.
+WITH runners AS (
+    SELECT DISTINCT method_class AS owner FROM method_strings
+    WHERE value='android.intent.extra.xspace_resolver_activity_original_intent' AND method_name='run'
+)
+SELECT DISTINCT m.file_id, m.method_descriptor FROM class_methods m, runners r
+WHERE (m.class_descriptor=r.owner AND (m.method_name='run'
+       OR m.method_descriptor LIKE '%(ILandroid/graphics/drawable/Drawable;Ljava/lang/CharSequence;)V'))
+   OR (m.method_descriptor LIKE '%->onClick(Landroid/view/View;)V'
+       AND instr(m.class_descriptor,substr(r.owner,1,length(r.owner)-1)||'$')=1)
+ORDER BY m.file_id, m.method_descriptor;
+
+-- In framework.jar, verify the selector's profile lookup and the missing-package
+-- branch separately from errors accessing another user. Follow the flags overload.
+SELECT file_id, method_descriptor, access_flags FROM class_methods
+WHERE (class_descriptor='Landroid/content/pm/PackageManager;' AND method_name='getPackageInfoAsUser')
+   OR (class_descriptor='Landroid/app/ApplicationPackageManager;'
+       AND method_name IN ('getPackageInfoAsUser','queryIntentActivities','queryIntentActivitiesAsUser'))
+ORDER BY file_id, method_descriptor;

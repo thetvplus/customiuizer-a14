@@ -157,11 +157,15 @@ class AppSelector : SubFragmentWithSearch() {
         } ?: return
         if (multi && currentKey.isNotEmpty()) {
             val multiUser = openwith || share
+            val hasSavedClones = multiUser && AppHelper.appPrefs?.getStringSet(currentKey, null)
+                ?.any { it.endsWith("|999") } == true
             val availableIdentifiers = HashSet<String>(available.size * 4 / 3 + 1)
             for (app in available) {
                 availableIdentifiers.add(
                     if (multiUser) "${app.pkgName}|${app.user}" else app.pkgName,
                 )
+                // Preserve saved rules without displaying a clone we could not verify.
+                if (hasSavedClones && app.dualUserUnverified) availableIdentifiers.add("${app.pkgName}|999")
             }
             AppHelper.appPrefs?.let { prefs ->
                 AppSelectionSanitizer.sanitizeOpenSelector(
@@ -291,8 +295,9 @@ class AppSelector : SubFragmentWithSearch() {
                         var sum = 0
                         for (i in checkedTypes.indices) if (checkedTypes[i]) sum = sum or (1 shl i)
                         if (sum == 0 || !isAdded) return@setPositiveButton
-                        selectedApps.add(identifier)
-                        AppHelper.appPrefs?.edit()?.putInt(mimeKey, sum)?.putStringSet(key, selectedApps)?.apply()
+                        val current = AppHelper.getStringSetOfAppPrefs(key, emptySet())
+                        current.add(identifier)
+                        AppHelper.appPrefs?.edit()?.putInt(mimeKey, sum)?.putStringSet(key, current)?.apply()
                         refreshRows()
                     }
                     builder.show()
