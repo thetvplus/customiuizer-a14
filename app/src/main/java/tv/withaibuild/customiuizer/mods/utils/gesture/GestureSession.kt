@@ -13,6 +13,6 @@ data class GestureSession(
     val startPointerCount: Int = 0,
     val startBrightnessRatio: Float = 0.5f,
     val lastTouchX: Float = 0f,
-    val lastTouchTime: Long = 0L,
+    val lastTouchTime: Long = -1L, // A non-negative time is an unpaired tap, including uptime zero.
     val currentBrightnessRatio: Float = -1f,
 )

@@ -71,6 +71,49 @@ class GestureStateMachineTest {
     }
 
     @Test
+    fun brightnessSlideBackToOriginRestoresDownValueAndSkipsIdenticalMoves() {
+        val down = event(GestureAction.DOWN, x = 300f)
+        val (tracking, _) = GestureStateMachine.process(GestureSnapshot(), down, config, geometry)
+        val (sliding, _) = GestureStateMachine.process(tracking,
+            event(GestureAction.MOVE, x = 550f, eventTime = 50L), config, geometry)
+        val (returned, temporary) = GestureStateMachine.process(sliding,
+            event(GestureAction.MOVE, x = 300f, eventTime = 80L), config, geometry)
+        assertEquals(GestureCommand.ApplyTemporaryBrightness(0.5f), temporary.single())
+        val (same, repeated) = GestureStateMachine.process(returned,
+            event(GestureAction.MOVE, x = 300f, eventTime = 90L), config, geometry)
+        assertTrue(repeated.isEmpty())
+        val (_, commands) = GestureStateMachine.process(same,
+            event(GestureAction.UP, x = 300f, eventTime = 100L), config, geometry)
+        assertEquals(listOf(GestureCommand.CommitBrightness(0.5f), GestureCommand.Reset), commands)
+    }
+
+    @Test
+    fun repeatedMovesAtBrightnessLimitDoNotReapplyIt() {
+        val (tracking, _) = GestureStateMachine.process(GestureSnapshot(), event(GestureAction.DOWN), config, geometry)
+        val (sliding, first) = GestureStateMachine.process(tracking,
+            event(GestureAction.MOVE, x = 950f, eventTime = 10L), config, geometry)
+        assertEquals(GestureCommand.ApplyTemporaryBrightness(1f), first.single())
+        val (_, further) = GestureStateMachine.process(sliding,
+            event(GestureAction.MOVE, x = 1000f, eventTime = 20L), config, geometry)
+        assertTrue(further.isEmpty())
+    }
+
+    @Test
+    fun nonFiniteBrightnessCannotStartOrCommitASlide() {
+        for (initial in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            val (tracking, _) = GestureStateMachine.process(GestureSnapshot(), event(GestureAction.DOWN),
+                config, geometry.copy(currentBrightness = initial))
+            val (moved, temporary) = GestureStateMachine.process(tracking,
+                event(GestureAction.MOVE, x = 300f, eventTime = 10L), config, geometry)
+            assertEquals(GestureState.TRACKING, moved.state)
+            assertTrue(temporary.isEmpty())
+            val (_, commands) = GestureStateMachine.process(moved,
+                event(GestureAction.UP, x = 300f, eventTime = 20L), config, geometry)
+            assertEquals(listOf(GestureCommand.Reset), commands)
+        }
+    }
+
+    @Test
     fun downCancel_resetsToIdle() {
         val down = event(GestureAction.DOWN, x = 100f, y = 10f, eventTime = 0L)
         val (s1, _) = GestureStateMachine.process(GestureSnapshot(), down, config, geometry)
@@ -150,6 +193,70 @@ class GestureStateMachineTest {
         val up2 = event(GestureAction.UP, x = 300f, y = 10f, eventTime = 300L)
         val (_, c) = GestureStateMachine.process(s3, up2, config, geometry)
         assertTrue(c.any { it is GestureCommand.TriggerDoubleTap })
+    }
+
+    @Test
+    fun firstLeftEdgeTapHasNoPredecessorEvenNearBoot() {
+        val (s, _) = GestureStateMachine.process(GestureSnapshot(), event(GestureAction.DOWN, x = 20f), config, geometry)
+        val (_, commands) = GestureStateMachine.process(s,
+            event(GestureAction.UP, x = 20f, eventTime = 50L), config, geometry)
+        assertEquals(listOf(GestureCommand.Reset), commands)
+    }
+
+    @Test
+    fun tapTimingAcceptsUptimeZeroAndPreservesTheExclusiveTimeout() {
+        val (first, _) = GestureStateMachine.process(GestureSnapshot(),
+            event(GestureAction.DOWN, x = 10f), config, geometry)
+        val (idle, commands) = GestureStateMachine.process(first,
+            event(GestureAction.UP, x = 10f), config, geometry)
+        assertEquals(listOf(GestureCommand.Reset), commands)
+        val (second, _) = GestureStateMachine.process(idle,
+            event(GestureAction.DOWN, x = 10f, eventTime = 200L), config, geometry)
+        for (time in listOf(249L, 250L)) {
+            val (_, result) = GestureStateMachine.process(second,
+                event(GestureAction.UP, x = 10f, eventTime = time), config, geometry)
+            assertEquals(time == 249L, result.any { it is GestureCommand.TriggerDoubleTap })
+        }
+    }
+
+    @Test
+    fun fourQuickTapsConsumeTwoDisjointPairs() {
+        var snapshot = GestureSnapshot()
+        for (i in 1..4) {
+            val time = 1000L + i * 60L
+            val (tracking, _) = GestureStateMachine.process(snapshot,
+                event(GestureAction.DOWN, x = 300f, eventTime = time), config, geometry)
+            val (idle, commands) = GestureStateMachine.process(tracking,
+                event(GestureAction.UP, x = 300f, eventTime = time + 30L), config, geometry)
+            assertEquals("tap $i", i % 2 == 0, commands.any { it is GestureCommand.TriggerDoubleTap })
+            snapshot = idle
+        }
+    }
+
+    @Test
+    fun interruptedOrNonTapGesturesBreakTheTapSequence() {
+        fun touch(action: Int, time: Long, x: Float = 300f) = event(action, x = x, eventTime = time)
+        val (tracking, _) = GestureStateMachine.process(GestureSnapshot(), touch(GestureAction.DOWN, 1000L), config, geometry)
+        val (firstTap, _) = GestureStateMachine.process(tracking, touch(GestureAction.UP, 1020L), config, geometry)
+        fun checkInterruption(label: String, vararg events: GestureEvent) {
+            var snapshot = firstTap
+            for (e in events) {
+                val (next, commands) = GestureStateMachine.process(snapshot, e, config, geometry)
+                assertTrue(label, commands.none { it is GestureCommand.TriggerDoubleTap })
+                snapshot = next
+            }
+            val time = events.last().eventTime + 30L
+            val (down, _) = GestureStateMachine.process(snapshot, touch(GestureAction.DOWN, time), config, geometry)
+            val (_, commands) = GestureStateMachine.process(down, touch(GestureAction.UP, time + 20L), config, geometry)
+            assertEquals(label, listOf(GestureCommand.Reset), commands)
+        }
+        val down = touch(GestureAction.DOWN, 1050L)
+        checkInterruption("missing up", down)
+        checkInterruption("cancel", down, touch(GestureAction.CANCEL, 1070L))
+        checkInterruption("hold", down, touch(GestureAction.UP, 1800L))
+        checkInterruption("timeout", down, touch(GestureAction.UP, 5050L))
+        checkInterruption("drag", down.copy(x = 220f), touch(GestureAction.UP, 1070L))
+        checkInterruption("slide", down, touch(GestureAction.MOVE, 1060L, 500f), touch(GestureAction.UP, 1070L, 500f))
     }
 
     @Test

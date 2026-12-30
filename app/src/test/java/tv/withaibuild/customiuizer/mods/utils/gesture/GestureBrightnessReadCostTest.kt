@@ -14,7 +14,7 @@ class GestureBrightnessReadCostTest {
         }
     }
 
-    private class Fixture(val config: GestureConfig) {
+    private class Fixture(val config: GestureConfig, arbiter: PhysicalGestureArbiter? = null) {
         val display = Display()
         val effects = FakeGestureEffectExecutor()
         val machine = GestureMachine("cost", { config }, object : GestureDependenciesResolver {
@@ -22,7 +22,7 @@ class GestureBrightnessReadCostTest {
                 GestureDependenciesResult.Ready(GestureDependencies(ownerId, classLoaderIdentity,
                     display, 0, 0f, 1f, Any(), 80, 1000, 1f,
                     getBrightnessMethod = Display::class.java.getMethod("getBrightness", Int::class.java)))
-        }, effects)
+        }, effects, arbiter = arbiter)
         init { machine.prepare(1, this) }
         fun event(action: Int, x: Float = 0f, y: Float = 10f, time: Long = 0,
             pointers: Int = 1, entry: GestureEntry = GestureEntry.STATUS_BAR_TOUCH) =
@@ -66,8 +66,27 @@ class GestureBrightnessReadCostTest {
         assertEquals(f.effects.brightnessApplied, f.effects.brightnessCommitted)
     }
 
+    @Test fun sharedPhysicalDownOnlyReadsBrightnessForTheAcceptedOwner() {
+        val arbiter = PhysicalGestureArbiter()
+        val f = Fixture(GestureConfig(singleAction = 2), arbiter)
+        f.machine.prepare(2, f)
+        val down = f.event(GestureAction.DOWN)
+        val plugin = down.copy(entry = GestureEntry.CONTROL_CENTER_TOUCH, ownerId = 2)
+        f.machine.dispatch(plugin.copy(y = 81f), f)
+        assertEquals(0, arbiter.heldTokenCount())
+        f.machine.dispatch(down, f)
+        f.machine.dispatch(plugin, f)
+        assertEquals(1, f.display.reads)
+        assertEquals(GestureState.IDLE, f.machine.snapshot(2).state)
+        f.send(GestureAction.MOVE, x = 200f, time = 20L)
+        f.send(GestureAction.UP, x = 200f, time = 30L)
+        assertEquals(1, f.effects.brightnessCommitted.size)
+        assertEquals(0, arbiter.heldTokenCount())
+    }
+
     @Test fun brightnessReadFailureAndFatalPropagationRemainIntact() {
-        val f = Fixture(GestureConfig(singleAction = 2))
+        val arbiter = PhysicalGestureArbiter()
+        val f = Fixture(GestureConfig(singleAction = 2), arbiter)
         f.display.failure = IllegalStateException("display unavailable")
         f.send(GestureAction.DOWN)
         f.send(GestureAction.MOVE, x = 200f, time = 20)
@@ -76,5 +95,6 @@ class GestureBrightnessReadCostTest {
         f.display.failure = fatal
         try { f.send(GestureAction.DOWN); fail("Expected fatal") }
         catch (actual: OutOfMemoryError) { assertSame(fatal, actual) }
+        assertEquals(0, arbiter.heldTokenCount())
     }
 }

@@ -25,7 +25,7 @@ object GestureStateMachine {
         geometry: GestureGeometry,
     ): Pair<GestureSnapshot, List<GestureCommand>> {
         return when (event.actionMasked) {
-            GestureAction.DOWN -> handleDown(snapshot, event, config, geometry)
+            GestureAction.DOWN -> handleDown(snapshot, event, geometry)
             GestureAction.MOVE -> handleMove(snapshot, event, config, geometry)
             GestureAction.UP -> handleUp(snapshot, event, config, geometry)
             GestureAction.CANCEL -> handleCancel(snapshot)
@@ -35,15 +35,15 @@ object GestureStateMachine {
         }
     }
 
+    internal fun canStart(event: GestureEvent, statusBarHeight: Int): Boolean =
+        event.entry != GestureEntry.CONTROL_CENTER_TOUCH || event.y <= statusBarHeight
+
     private fun handleDown(
         snapshot: GestureSnapshot,
         event: GestureEvent,
-        config: GestureConfig,
         geometry: GestureGeometry,
     ): Pair<GestureSnapshot, List<GestureCommand>> {
-        val isControlCenter = event.entry == GestureEntry.CONTROL_CENTER_TOUCH
-        val isSlidingStart = !isControlCenter || event.y <= geometry.statusBarHeight
-        if (!isSlidingStart) {
+        if (!canStart(event, geometry.statusBarHeight)) {
             return GestureSnapshot(GestureState.IDLE) to CMD_PASS_THROUGH
         }
 
@@ -52,9 +52,9 @@ object GestureStateMachine {
             startY = event.y,
             startTime = event.eventTime,
             startPointerCount = event.activePointerCount,
-            startBrightnessRatio = geometry.currentBrightness,
+            startBrightnessRatio = if (geometry.currentBrightness.isFinite()) geometry.currentBrightness else -1f,
             lastTouchX = snapshot.session.lastTouchX,
-            lastTouchTime = snapshot.session.lastTouchTime,
+            lastTouchTime = if (snapshot.state == GestureState.IDLE) snapshot.session.lastTouchTime else -1L,
             currentBrightnessRatio = -1f,
         )
         return GestureSnapshot(GestureState.TRACKING, nextSession) to CMD_BEGIN_TRACKING
@@ -74,7 +74,8 @@ object GestureStateMachine {
         }
 
         val delta = event.x - session.startX
-        if (delta == 0f) return snapshot to emptyList()
+        // After sliding, returning to the original X must undo the previous temporary value.
+        if (delta == 0f && snapshot.state != GestureState.SLIDING_BRIGHTNESS) return snapshot to emptyList()
 
         val width = geometry.screenWidth.toFloat()
         val threshold = width / 10f
@@ -117,6 +118,7 @@ object GestureStateMachine {
         val ratio = delta / geometry.screenWidth * config.brightnessSensitivityFactor
         var next = session.startBrightnessRatio + ratio
         next = next.coerceIn(geometry.minBacklight, geometry.maxBacklight)
+        if (next == session.currentBrightnessRatio) return snapshot to emptyList()
         val nextSession = session.copy(currentBrightnessRatio = next)
         return GestureSnapshot(GestureState.SLIDING_BRIGHTNESS, nextSession) to
             listOf(GestureCommand.ApplyTemporaryBrightness(next))
@@ -157,10 +159,12 @@ object GestureStateMachine {
             commands.add(GestureCommand.CommitBrightness(session.currentBrightnessRatio))
         }
 
-        if (snapshot.state != GestureState.SLIDING_BRIGHTNESS && snapshot.state != GestureState.SLIDING_VOLUME) {
+        var pendingTap = false
+        if (snapshot.state == GestureState.TRACKING && abs(event.x - session.startX) < 80f) {
+            val duration = event.eventTime - session.startTime
             val touchDelta = event.eventTime - session.lastTouchTime
             val touchXDelta = abs(event.x - session.lastTouchX)
-            if (touchDelta in 1..249 && touchXDelta < 80f) {
+            if (session.lastTouchTime >= 0L && touchDelta in 1..249 && touchXDelta < 80f) {
                 val position = when {
                     event.x * 5f < geometry.screenWidth -> DoubleTapPosition.LEFT
                     event.x > geometry.screenWidth * 0.8f -> DoubleTapPosition.RIGHT
@@ -172,32 +176,25 @@ object GestureStateMachine {
                     DoubleTapPosition.RIGHT -> config.doubleTapRightAction
                 }
                 commands.add(GestureCommand.TriggerDoubleTap(position, actionId))
-            } else if (event.eventTime - session.startTime in 601..3999
-                && abs(event.x - session.startX) < 80f
-            ) {
+            } else if (duration in 601..3999) {
                 commands.add(GestureCommand.TriggerLongPress(config.longPressAction))
+            } else {
+                pendingTap = duration in 0..600
             }
         }
 
         commands.add(GestureCommand.Reset)
 
-        var nextSession = session.copy(
-            currentBrightnessRatio = -1f,
+        val nextSession = GestureSession(
             startPointerCount = event.activePointerCount,
+            lastTouchX = if (pendingTap) event.x else 0f,
+            lastTouchTime = if (pendingTap) event.eventTime else -1L,
         )
-        if (snapshot.state != GestureState.SLIDING_BRIGHTNESS && snapshot.state != GestureState.SLIDING_VOLUME) {
-            val isDoubleTap = commands.any { it is GestureCommand.TriggerDoubleTap }
-            if (!isDoubleTap) {
-                nextSession = nextSession.copy(lastTouchX = event.x, lastTouchTime = event.eventTime)
-            }
-        }
-
         return GestureSnapshot(GestureState.IDLE, nextSession) to commands
     }
 
     private fun handleCancel(snapshot: GestureSnapshot): Pair<GestureSnapshot, List<GestureCommand>> {
-        val nextSession = snapshot.session.copy(currentBrightnessRatio = -1f)
-        return GestureSnapshot(GestureState.IDLE, nextSession) to CMD_RESET
+        return snapshot.copy(state = GestureState.IDLE, session = GestureSession()) to CMD_RESET
     }
 
     private fun handlePointerDown(snapshot: GestureSnapshot, event: GestureEvent): Pair<GestureSnapshot, List<GestureCommand>> {

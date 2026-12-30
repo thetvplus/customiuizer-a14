@@ -92,19 +92,7 @@ class GestureMachine(
 
         if (event.actionMasked == GestureAction.DOWN) {
             arbiter?.releaseOwner(ownerId)
-            // Pointer count can change during tracking, so either action may need the
-            // DOWN value. Volume/tap-only configurations and rejected starts never do.
-            val canStart = event.entry != GestureEntry.CONTROL_CENTER_TOUCH || event.y <= deps.statusBarHeight
-            val needsBrightness = config.singleAction == 2 || config.dualAction == 2
-            val currentBrightness = if (canStart && needsBrightness) readBrightness(deps) else -1f
-            val (candidate, commands) = GestureStateMachine.process(
-                current,
-                event,
-                config,
-                deps.toGeometry(currentBrightness),
-            )
-            val validDown = candidate.state != GestureState.IDLE && GestureCommand.BeginTracking in commands
-            if (!validDown) {
+            if (!GestureStateMachine.canStart(event, deps.statusBarHeight)) {
                 snapshots[ownerId] = GestureSnapshot()
                 passThrough(event, config, context)
                 return
@@ -113,9 +101,24 @@ class GestureMachine(
                 snapshots[ownerId] = GestureSnapshot()
                 return
             }
-            snapshots[ownerId] = candidate
-            val allowed = gate.filter(event.entry, ownerId, event, commands)
-            effectExecutor.execute(allowed, deps, config, context)
+            try {
+                // Capture the DOWN value only for the winning owner. A second finger can join later.
+                val needsBrightness = config.singleAction == 2 || config.dualAction == 2
+                val currentBrightness = if (needsBrightness) readBrightness(deps) else -1f
+                val (candidate, commands) = GestureStateMachine.process(
+                    current,
+                    event,
+                    config,
+                    deps.toGeometry(currentBrightness),
+                )
+                snapshots[ownerId] = candidate
+                val allowed = gate.filter(event.entry, ownerId, event, commands)
+                effectExecutor.execute(allowed, deps, config, context)
+            } catch (err: Throwable) {
+                snapshots.remove(ownerId)
+                arbiter?.release(ownerId, event)
+                throw err
+            }
             return
         }
 
