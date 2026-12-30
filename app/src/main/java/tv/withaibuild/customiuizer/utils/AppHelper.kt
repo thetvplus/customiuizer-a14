@@ -173,7 +173,7 @@ object AppHelper {
 
     @JvmStatic
     fun removeStringPair(hayStack: MutableSet<String>?, needle: String) {
-        hayStack?.removeAll { it.substringBefore('|') == needle }
+        hayStack?.removeAll { PrefPair.firstEquals(it, needle) }
     }
 
     @JvmStatic

@@ -53,6 +53,20 @@ class BluetoothListLifecycleTest {
             assertEquals(before + 2, requests())
             controller.pause().resume()
             assertEquals(before + 2, requests())
+            controller.pause()
+            @Suppress("UNCHECKED_CAST")
+            val cache = BTList::class.java.getDeclaredField("btList").apply { isAccessible = true }
+                .get(null) as MutableList<android.util.Pair<String, String>>
+            cache.add(android.util.Pair("AA:BB:CC:DD:EE:FF", "Fixture"))
+            shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+            controller.resume()
+            assertEquals(before + 2, requests())
+            assertTrue(cache.isEmpty())
+            assertEquals(false, loading.invoke(page))
+            controller.pause()
+            shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+            controller.resume()
+            assertEquals(before + 3, requests())
         } finally {
             controller.pause().stop().destroy()
             AppHelper.appPrefs = oldPrefs

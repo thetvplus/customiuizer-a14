@@ -45,21 +45,18 @@ class BTList : SubFragment() {
     private val adapter: BluetoothAdapter?
         get() = requireContext().getSystemService(BluetoothManager::class.java)?.adapter
 
+    private fun canReadDevices() =
+        requireContext().checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
     @SuppressLint("MissingPermission")
-    private fun isBluetoothEnabled(): Boolean =
-        requireContext().checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
-            adapter?.isEnabled == true
+    private fun isBluetoothEnabled(): Boolean = canReadDevices() && adapter?.isEnabled == true
 
     private val devicesReceiver = object : BroadcastReceiver() {
         @SuppressLint("MissingPermission")
         override fun onReceive(context: Context, intent: Intent) {
             if (!receiverRegistered) return
             if (intent.action != GlobalActions.EVENT_PREFIX + "CACHEDDEVICESUPDATE") {
-                if (isBluetoothEnabled()) fetchCachedDevices() else {
-                    btList.clear()
-                    lastRequest = null
-                    stopWaiting()
-                }
+                fetchCachedDevices()
                 refreshRows()
                 return
             }
@@ -79,11 +76,9 @@ class BTList : SubFragment() {
         key = requireArguments().getString("key")
         addresses = AppHelper.getStringSetOfAppPrefs(key, emptySet())
 
-        if (!isBluetoothEnabled()) {
-            btList.clear()
+        if (!isBluetoothEnabled() && canReadDevices()) {
             Toast.makeText(requireActivity(), R.string.request_bt, Toast.LENGTH_SHORT).show()
         }
-        refreshRows()
     }
 
     @SuppressLint("MissingPermission")
@@ -138,7 +133,15 @@ class BTList : SubFragment() {
 
     @SuppressLint("MissingPermission")
     private fun refreshRows() {
-        val current = try { adapter?.bondedDevices?.mapTo(HashSet()) { it.address }.orEmpty() } catch (_: SecurityException) { emptySet() }
+        val current = if (isBluetoothEnabled()) {
+            try { adapter?.bondedDevices?.mapTo(HashSet()) { it.address.lowercase() }.orEmpty() }
+            catch (_: SecurityException) { emptySet() }
+        } else {
+            btList.clear()
+            lastRequest = null
+            stopWaiting()
+            emptySet()
+        }
         rows = networkSelectionRows(addresses, btList, { it.first }, { it.second.orEmpty() }, current::contains)
     }
 

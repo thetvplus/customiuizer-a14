@@ -111,6 +111,19 @@ class WifiListLifecycleTest {
         assertTrue(rows().isEmpty())
         assertEquals(0, shadow.scans)
     }
+    @Test fun mixedCaseSavedAddressAndConnectedAccessPointStayOnOneRowWithLocationOff() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(false)
+        val id = "aa:bb:cc:dd:ee:ff"
+        AppHelper.appPrefs!!.edit().putStringSet("pref_key_test_networks", setOf("${id.uppercase()}|Office")).commit()
+        shadow.setConnectionInfo(connectedWifiInfo("Office".toByteArray(), id))
+        launch()
+        val row = rows().single()
+        assertTrue(row.selected && row.current)
+        assertEquals(0, shadow.scans)
+    }
+
     @Test fun savedAliasesProduceOneRowAndOneDeselectRemovesTheAddress() {
         val id = "02:00:00:00:00:01"
         AppHelper.appPrefs!!.edit().putStringSet("pref_key_test_networks", setOf("$id|old", "$id|new")).commit()

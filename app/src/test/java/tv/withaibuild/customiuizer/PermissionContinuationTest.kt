@@ -19,6 +19,7 @@ import tv.withaibuild.customiuizer.subs.System_WifiAutomatic
 import tv.withaibuild.customiuizer.subs.System_NoScreenLock
 import tv.withaibuild.customiuizer.subs.WiFiList
 import tv.withaibuild.customiuizer.subs.BTList
+import tv.withaibuild.customiuizer.ui.NetworkSelectionRow
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 
@@ -42,13 +43,20 @@ class PermissionContinuationTest {
 
     @Test fun trustedWifiPermissionReturnsToTheWifiList() = checkTrustedList(true)
     @Test fun trustedBluetoothPermissionReturnsToTheBluetoothList() = checkTrustedList(false)
+    @Test fun deniedWifiStillAllowsRemovingAllSavedAddressAliases() = checkTrustedList(true, grant = false)
+    @Test fun deniedBluetoothStillAllowsRemovingAllSavedAddressAliases() = checkTrustedList(false, grant = false)
+    @Test fun deniedWifiWithoutSavedEntriesStaysOnTheSettingsPage() = checkTrustedList(true, grant = false, saved = false)
+    @Test fun deniedBluetoothWithoutSavedEntriesStaysOnTheSettingsPage() = checkTrustedList(false, grant = false, saved = false)
 
-    private fun checkTrustedList(wifi: Boolean) {
+    private fun checkTrustedList(wifi: Boolean, grant: Boolean = true, saved: Boolean = !grant) {
         val app = RuntimeEnvironment.getApplication()
         val previous = AppHelper.appPrefs
         val prefix = "pref_key_system_noscreenlock"
         AppHelper.appPrefs = app.getSharedPreferences(AppHelper.prefsName, 0)
         AppHelper.appPrefs!!.edit().putBoolean(prefix + "_act", true).putString(prefix, "3").commit()
+        val key = prefix + if (wifi) "_wifi" else "_bt"
+        val id = "aa:bb:cc:dd:ee:ff"
+        if (saved) AppHelper.appPrefs!!.edit().putStringSet(key, setOf("$id|A", "${id.uppercase()}|B")).commit()
         val permissions = if (wifi) WifiNetworkAccess.foregroundPermissions() else arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
         shadowOf(app).denyPermissions(*permissions)
         val controller = Robolectric.buildActivity(HostActivity::class.java).setup()
@@ -60,20 +68,40 @@ class PermissionContinuationTest {
                 }
             }
             controller.get().supportFragmentManager.beginTransaction().add(R.id.fragment_container, page).commitNow()
-            val entry = requireNotNull(page.findPreference<Preference>(prefix + if (wifi) "_wifi" else "_bt"))
+            val entry = requireNotNull(page.findPreference<Preference>(key))
             assertTrue(entry.isEnabled)
             entry.performClick()
             val request = requireNotNull(shadowOf(controller.get()).lastRequestedPermission)
             assertArrayEquals(permissions, request.requestedPermissions)
             controller.recreate()
             val restored = controller.get()
-            shadowOf(app).grantPermissions(*permissions)
-            val result: Any = if (wifi) permissions.associateWith { true } else true
+            if (grant) shadowOf(app).grantPermissions(*permissions)
+            val result: Any = if (wifi) permissions.associateWith { grant } else grant
             assertTrue(restored.activityResultRegistry.dispatchResult(request.requestCode, result))
             restored.supportFragmentManager.executePendingTransactions()
             val opened = restored.supportFragmentManager.findFragmentById(R.id.fragment_container)
+            if (!grant && !saved) {
+                assertTrue(opened is System_NoScreenLock)
+                assertEquals(0, restored.supportFragmentManager.backStackEntryCount)
+                return
+            }
             assertTrue(if (wifi) opened is WiFiList else opened is BTList)
             assertEquals(1, restored.supportFragmentManager.backStackEntryCount)
+            if (saved) {
+                val list = requireNotNull(opened)
+                shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+                assertTrue(list.isResumed)
+                assertEquals(key, list.requireArguments().getString("key"))
+                val rows = list.javaClass.getDeclaredMethod("getRows").apply { isAccessible = true }
+                val row = (rows.invoke(list) as List<*>).single() as NetworkSelectionRow
+                assertTrue(row.selected)
+                assertFalse(row.current)
+                assertTrue(row.id.equals(id, ignoreCase = true))
+                list.javaClass.getDeclaredMethod("toggleNetwork", NetworkSelectionRow::class.java)
+                    .apply { isAccessible = true }.invoke(list, row)
+                assertFalse(AppHelper.appPrefs!!.contains(key))
+                assertTrue((rows.invoke(list) as List<*>).isEmpty())
+            }
         } finally {
             controller.pause().stop().destroy()
             AppHelper.appPrefs = previous
