@@ -1,9 +1,11 @@
 -- A14 SystemUI artifacts. Missing optional audio/Control Center members are
 -- independent fallback boundaries; methods with equal arity are not substitutes.
+-- The trust list also uses BluetoothControllerImpl. Compare the cached device
+-- snapshot with connected profiles before the controller publishes status.
 SELECT file_id, source_path, entry_name FROM dex_files ORDER BY file_id;
 
 SELECT file_id, method_descriptor FROM class_methods
-WHERE class_descriptor IN (
+WHERE (class_descriptor IN (
  'Lcom/android/systemui/statusbar/views/MiuiBatteryMeterView;',
  'Lcom/android/systemui/statusbar/policy/BatteryControllerImpl;',
  'Lcom/android/systemui/statusbar/policy/MiuiBatteryControllerImpl;',
@@ -17,12 +19,27 @@ WHERE class_descriptor IN (
 AND method_name IN ('onAttachedToWindow','onDetachedFromWindow','updateAll','onDarkChanged',
  'fireBatteryLevelChanged','firePowerSaveChanged','notifyListeners','setIsAirplaneMode','setSubs',
  'applyWifiState','applyMobileState','updateState','setVisibleState','onActiveDataSubscriptionIdChanged',
- 'onConnectionStatusFetched','onActiveDeviceChanged','onBluetoothStateChanged','setBluetoothBattery')
+ 'onConnectionStatusFetched','onActiveDeviceChanged','onBluetoothStateChanged','setBluetoothBattery'))
+OR (class_descriptor='Lcom/android/systemui/statusbar/policy/BluetoothControllerImpl;'
+    AND method_name IN ('<init>','getDevices','updateConnected'))
+OR (class_descriptor='Lcom/android/settingslib/bluetooth/CachedBluetoothDevice;' AND method_name='isConnected')
 ORDER BY method_descriptor;
 
 SELECT file_id, field_descriptor FROM class_fields
-WHERE class_descriptor GLOB 'Lcom/android/systemui/statusbar/*'
+WHERE (class_descriptor GLOB 'Lcom/android/systemui/statusbar/*'
 AND field_name IN ('mLevel','mCharging','mPowerSave','mCurrentState','mSubscriptionInfo',
  'mWifiSignalController','mMobileSignalControllers','mAirplaneMode','mState','mBatteryPercentView',
  'mIntentReceiver','mHeadsetMap','mEnabled','mConnectionState','mAudioProfileOnly','mIsActive',
- 'mBluetoothBattery','mConnectedDevices') ORDER BY field_descriptor;
+ 'mBluetoothBattery','mConnectedDevices'))
+OR (class_descriptor='Lcom/android/systemui/statusbar/policy/BluetoothControllerImpl;'
+    AND field_name IN ('mContext','mLocalBluetoothManager'))
+OR (class_descriptor='Lcom/android/settingslib/bluetooth/CachedBluetoothDevice;' AND field_name='mDevice')
+ORDER BY field_descriptor;
+
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method_class='Lcom/android/systemui/statusbar/policy/BluetoothControllerImpl;'
+       AND method_name IN ('getDevices','updateConnected')
+       AND callee_name IN ('getCachedDevicesCopy','getDevices','isConnected','onConnectionStatusFetched'))
+   OR (method_class='Lcom/android/settingslib/bluetooth/CachedBluetoothDevice;'
+       AND method_name='isConnected' AND callee_name='getProfileConnectionState')
+ORDER BY file_id, method, callee;

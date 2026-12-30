@@ -38,7 +38,7 @@
 | `notification_m03_contract.sql` | A14 SystemUI、Settings、Launcher、framework / services 及 miui-framework / miui-services | 核对通知启动、展开、Heads-up、频道和折叠的声明与调用。提醒任务须结合反射方法名和参数解码，菜单宽度须回查同一 APK 的资源表。详见 [M03 精校](../../docs/rom-intelligence/M03_NOTIFICATION_CONTRACT.md)。 |
 | `island_input_audio_contract.sql` | SystemUI 与 boot framework.jar | 动态岛内部 Insets 监听、Token UID 与音轨会话接口声明；授予权限、AppOps、路由与隐藏 API 实际可用性仍须实机。 |
 | `ios_volume_style_contract.sql` | A14 SystemUI + plugin | iOS 音量方法 / 字段、原生按键回调与展开委托调用；双参数包装不重复挂钩。 |
-| `duo_statusbar_contract.sql` | A14 SystemUI | Duo 网络、订阅、电池与可选蓝牙合同；完整描述符及字段定义。 |
+| `duo_statusbar_contract.sql` | A14 SystemUI | Duo 网络、订阅、电池与可选蓝牙接口。蓝牙控制器也供锁屏信任列表使用，沿 `getDevices`、`isConnected` 和 `updateConnected` 区分缓存设备、已连接设备及状态发布。 |
 | `volume_contract.sql` | SystemUI 宿主 + plugin APK | 查询按钮、计时器、超时 / 无障碍、窗口模糊及百分比 owner 声明；宿主亮度与插件音量分别确认来源。宽度资源 ID、默认材质和关闭时序须结合 Smali。 |
 | `control_center_collapse_contract.sql` | A14 SystemUI | 自动收起与磁贴开关提示。核对点击序号、状态位、刷新和提示出口，解码 Handler 区分策略说明页与实际开关操作。 |
 | `custom_tiles_contract.sql` | SystemUI / miui-framework.jar / TeleService.apk 或 MtkTeleService.apk | 自定义磁贴的工厂重载、NFC 代理方法、状态字段、监听释放与 5G 入口。另核对电话服务清单的导出状态。 |
