@@ -36,6 +36,7 @@ class PreferenceObserverKeyContractTest {
 
     @Test
     fun swipeSuppressionSpecificKeyRefreshes() {
+        MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_left_off", false)
         SystemUILockScreenHooks.installSwipeSuppressionSnapshot()
@@ -48,6 +49,7 @@ class PreferenceObserverKeyContractTest {
 
     @Test
     fun swipeSuppressionUnrelatedKeyDoesNotRefresh() {
+        MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", true)
         SystemUILockScreenHooks.installSwipeSuppressionSnapshot()
 
@@ -59,6 +61,7 @@ class PreferenceObserverKeyContractTest {
 
     @Test
     fun swipeSuppressionNullKeyRefreshes() {
+        MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_left_off", true)
         SystemUILockScreenHooks.installSwipeSuppressionSnapshot()

@@ -30,6 +30,7 @@ class LockScreenSwipeLiveStateTest {
     fun setUp() {
         savedPrefs = MainModule.mPrefs.getAll()
         MainModule.mPrefs.clear()
+        MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         SystemUILockScreenHooks.swipeRightOff = false
         SystemUILockScreenHooks.swipeLeftOff = false
     }

@@ -67,7 +67,8 @@ class PassiveUiOwnerTest {
     }
     class TorchOwner { var updates = 0; fun updateLeftIcon() { updates++ } }
     @Test fun torchObserverActsOnlyOnRealChangesWhileItsOwnOptionIsEnabled() {
-        val owner = TorchOwner(); val observer = SystemUILockScreenHooks.torchStateObserver(owner, Handler(Looper.getMainLooper()))
+        val owner = TorchOwner()
+        val observer = SystemUILockScreenHooks.torchStateObserver(java.lang.ref.WeakReference(owner), Handler(Looper.getMainLooper()))
         SystemUILockScreenHooks.lockScreenConfig = SystemUILockScreenHooks.lockScreenConfig.copy(leftTapAction = true)
         observer.onChange(true); assertEquals(0, owner.updates)
         observer.onChange(false); assertEquals(1, owner.updates)

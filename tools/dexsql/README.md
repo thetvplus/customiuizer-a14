@@ -13,6 +13,7 @@
 | `display_power_contract.sql` | services.jar / framework.jar / MiuiSystemUI.apk | 屏幕旋转、动画、自动亮度、变暗时长、充电与状态栏读数。解码确认方向参数与系统默认值的读取、亮度限制顺序、熄屏复位消息、唤醒原因、动画清理入口及电池温度和电压的广播条件。 |
 | `key_power_contract.sql` | services.jar / miui-services.jar / framework.jar / MiuiSystemUI.apk | 电源键、音量键与手电筒。核对双击来源、相机键共用调用、显式开关灯和抬起唤醒的参数传递。 |
 | `keyguard_swipe_contract.sql` | MiuiSystemUI.apk | 锁屏快捷手势。核对滑动方向、松手和取消入口、回弹参数、速度跟踪器回收及动画结束时的状态复位。 |
+| `keyguard_shortcuts_contract.sql` | MiuiSystemUI.apk / framework.jar | 锁屏底部按钮。区分原生点击绑定和图标刷新，核对长按监听器与手电筒状态来源。 |
 | `lockscreen_album_art_contract.sql` | MiuiSystemUI.apk | 锁屏专辑图。定位面板和深度控制器的构造方法，核对背景视图、模糊监听器、默认主题判断与亮灭屏联动。 |
 | `app_clear_data_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 应用详情和存储占用的管理空间分支。核对应用信息刷新、菜单和选择回调、系统应用与设备管理检查及原生确认框。 |
 | `fixture_install_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 核对 ADB 安装确认页对 `content://guard` 的调用及异常处理。结合 GuardProvider 清单和当前用户安装状态判断设备验证前提。 |

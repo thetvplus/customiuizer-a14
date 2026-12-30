@@ -12,7 +12,6 @@ import android.media.MediaMetadata
 import android.os.Bundle
 import android.os.Handler
 import android.os.UserHandle
-import android.provider.Settings
 import android.view.View
 import android.widget.ImageView
 import androidx.core.content.res.ResourcesCompat
@@ -37,6 +36,7 @@ import java.util.ArrayList
  */
 object SystemUILockScreenHooks {
 
+    private const val PREF_SHORTCUTS = "system_lockscreenshortcuts"
     private const val PREF_SWIPE_RIGHT_OFF = "system_lockscreenshortcuts_right_off"
     private const val PREF_SWIPE_LEFT_OFF = "system_lockscreenshortcuts_left_off"
 
@@ -73,16 +73,20 @@ object SystemUILockScreenHooks {
     @Volatile
     internal var lockScreenConfig = LockScreenConfigSnapshot()
 
+    @Volatile
+    private var shortcutButtons: LockScreenShortcutButtons? = null
+
     private var lockScreenConfigObserverRegistered = false
 
     private val LOCK_SCREEN_CONFIG_KEYS = setOf(
         "system_albumartonlock_blur",
         "system_albumartonlock_scale",
         "system_albumartonlock_gray",
+        PREF_SHORTCUTS,
         "system_lockscreenshortcuts_left_tapaction",
-        "system_lockscreenshortcuts_left_off",
+        PREF_SWIPE_LEFT_OFF,
         "system_lockscreenshortcuts_right_action",
-        "system_lockscreenshortcuts_right_off",
+        PREF_SWIPE_RIGHT_OFF,
         "system_calendar_app_user",
         "system_calendar_app",
         "system_clock_app_user",
@@ -91,19 +95,26 @@ object SystemUILockScreenHooks {
 
     internal fun refreshLockScreenConfig() {
         val prefs = MainModule.mPrefs
-        lockScreenConfig = LockScreenConfigSnapshot(
+        val previous = lockScreenConfig
+        val shortcuts = prefs.getBoolean(PREF_SHORTCUTS)
+        val next = LockScreenConfigSnapshot(
             albumArtBlur = prefs.getInt("system_albumartonlock_blur", 0),
             albumArtScale = prefs.getStringAsInt("system_albumartonlock_scale", 1),
             albumArtGray = prefs.getBoolean("system_albumartonlock_gray"),
-            leftTapAction = prefs.getBoolean("system_lockscreenshortcuts_left_tapaction"),
-            leftOff = prefs.getBoolean("system_lockscreenshortcuts_left_off"),
-            rightAction = prefs.getInt("system_lockscreenshortcuts_right_action", 1),
-            rightOff = prefs.getBoolean("system_lockscreenshortcuts_right_off"),
+            leftTapAction = shortcuts && prefs.getBoolean("system_lockscreenshortcuts_left_tapaction"),
+            leftOff = shortcuts && prefs.getBoolean(PREF_SWIPE_LEFT_OFF),
+            rightAction = if (shortcuts) prefs.getInt("system_lockscreenshortcuts_right_action", 1) else 1,
+            rightOff = shortcuts && prefs.getBoolean(PREF_SWIPE_RIGHT_OFF),
             calendarAppUser = prefs.getInt("system_calendar_app_user", 0),
             calendarApp = prefs.getString("system_calendar_app", ""),
             clockAppUser = prefs.getInt("system_clock_app_user", 0),
             clockApp = prefs.getString("system_clock_app", ""),
         )
+        lockScreenConfig = next
+        if (previous.leftTapAction != next.leftTapAction || previous.leftOff != next.leftOff ||
+            (previous.rightAction > 1) != (next.rightAction > 1) || previous.rightOff != next.rightOff) {
+            shortcutButtons?.requestRefresh()
+        }
     }
 
     @JvmStatic
@@ -119,12 +130,13 @@ object SystemUILockScreenHooks {
     }
 
     internal fun refreshSwipeSuppression() {
-        swipeRightOff = MainModule.mPrefs.getBoolean(PREF_SWIPE_RIGHT_OFF)
-        swipeLeftOff = MainModule.mPrefs.getBoolean(PREF_SWIPE_LEFT_OFF)
+        val enabled = MainModule.mPrefs.getBoolean(PREF_SHORTCUTS)
+        swipeRightOff = enabled && MainModule.mPrefs.getBoolean(PREF_SWIPE_RIGHT_OFF)
+        swipeLeftOff = enabled && MainModule.mPrefs.getBoolean(PREF_SWIPE_LEFT_OFF)
     }
 
     internal fun onSwipeSuppressionPreferenceChanged(key: String?) {
-        if (key == null || key == PREF_SWIPE_RIGHT_OFF || key == PREF_SWIPE_LEFT_OFF) {
+        if (key == null || key == PREF_SHORTCUTS || key == PREF_SWIPE_RIGHT_OFF || key == PREF_SWIPE_LEFT_OFF) {
             refreshSwipeSuppression()
         }
     }
@@ -313,8 +325,7 @@ object SystemUILockScreenHooks {
         }
     }
 
-    internal fun torchStateObserver(owner: Any, handler: Handler): ContentObserver {
-        val reference = WeakReference(owner)
+    internal fun torchStateObserver(reference: WeakReference<Any>, handler: Handler): ContentObserver {
         return object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) = ModuleHelper.guarded {
                 if (selfChange || !lockScreenConfig.leftTapAction) return@guarded
@@ -342,29 +353,12 @@ object SystemUILockScreenHooks {
                     XposedHelpers.callMethod(mLeftButton, "setImageDrawable", iconDrawable, false)
                     val mFlashlightController = ModuleHelper.getDepInstance(lpparam.classLoader, "com.android.systemui.statusbar.policy.FlashlightController")
                     val isOn = XposedHelpers.callMethod(mFlashlightController, "isEnabled") as Boolean
-                    XposedHelpers.callMethod(mLeftButton, "setCircleRadiusWithoutAnimation", if (isOn) 66f else 0f)
+                    XposedHelpers.callMethod(mLeftButton, "setCircleRadiusWithoutAnimation", if (isOn) LockScreenShortcutButtons.TORCH_RADIUS else 0f)
                 } else if (config.leftOff) {
                     mLeftButton.visibility = View.GONE
                 }
             }
         })
-        if (lockScreenConfig.leftTapAction) {
-            ModuleHelper.hookAllConstructors("com.android.keyguard.injector.KeyguardBottomAreaInjector", lpparam.classLoader, object : MethodHook() {
-                override fun after(callback: AfterHookCallback) {
-                    if (callback.getThrowable() != null) return
-                    val owner = callback.getThisObject() ?: return
-                    val mContext = XposedHelpers.getObjectField(owner, "mContext") as Context
-                    val resolver = mContext.contentResolver
-                    // Handler() without a Looper binds to whichever thread ran the constructor
-                    // hook and throws outright when that thread has no Looper.
-                    val torchObserver = torchStateObserver(owner, Handler(mContext.mainLooper))
-                    resolver.registerContentObserver(Settings.Global.getUriFor("torch_state"), false, torchObserver)
-                    ModuleHelper.replaceModuleRegistration("keyguardTorchObserver") {
-                        resolver.unregisterContentObserver(torchObserver)
-                    }
-                }
-            })
-        }
 
         val updateRightButtonHook = object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
@@ -387,41 +381,14 @@ object SystemUILockScreenHooks {
         ModuleHelper.findAndHookMethod("com.android.keyguard.injector.KeyguardBottomAreaInjector", lpparam.classLoader, "updateRightIcon", updateRightButtonHook)
         ModuleHelper.findAndHookMethod("com.android.keyguard.injector.KeyguardBottomAreaInjector", lpparam.classLoader, "updateRightAffordanceViewLayoutVisibility", updateRightButtonHook)
 
-        val leftAction = lockScreenConfig.leftTapAction
-        val rightAction = lockScreenConfig.rightAction > 1
-
-        if (leftAction || rightAction) {
-            ModuleHelper.findAndHookMethod("com.android.keyguard.injector.KeyguardBottomAreaInjector", lpparam.classLoader, "updateIcons", object : MethodHook() {
-                override fun after(callback: AfterHookCallback) {
-                    if (callback.getThrowable() != null) return
-                    val mLeftButton = XposedHelpers.getObjectField(callback.getThisObject(), "mLeftButton") as View?
-                    if (mLeftButton == null) {
-                        return
-                    }
-                    if (leftAction) {
-                        mLeftButton.setOnLongClickListener { _: View ->
-                            ModuleHelper.guarded {
-                                val mFlashlightController = ModuleHelper.getDepInstance(lpparam.classLoader, "com.android.systemui.statusbar.policy.FlashlightController")
-                                val z = !(XposedHelpers.callMethod(mFlashlightController, "isEnabled") as Boolean)
-                                XposedHelpers.callMethod(mFlashlightController, "setFlashlight", z)
-                            }
-                            true
-                        }
-                        mLeftButton.setOnClickListener(null)
-                    }
-                    if (rightAction) {
-                        val mRightButton = XposedHelpers.getObjectField(callback.getThisObject(), "mRightButton") as View
-                        mRightButton.setOnLongClickListener { v: View ->
-                            ModuleHelper.guarded {
-                                GlobalActions.handleAction(v.context, "system_lockscreenshortcuts_right", true)
-                            }
-                            true
-                        }
-                        mRightButton.setOnClickListener(null)
-                    }
-                }
-            })
-        }
+        val buttons = LockScreenShortcutButtons(lpparam.classLoader)
+        ModuleHelper.findAndHookMethod("com.android.keyguard.injector.KeyguardBottomAreaInjector", lpparam.classLoader, "updateIcons", object : MethodHook() {
+            override fun after(callback: AfterHookCallback) {
+                if (callback.getThrowable() != null) return
+                buttons.bind(callback.getThisObject() ?: return, lockScreenConfig)
+            }
+        })
+        shortcutButtons = buttons
 
         installSwipeSuppressionSnapshot()
 
