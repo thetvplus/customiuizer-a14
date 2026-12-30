@@ -13,6 +13,7 @@
 | `display_power_contract.sql` | services.jar / framework.jar / MiuiSystemUI.apk | 屏幕旋转、动画、自动亮度、变暗时长、充电与状态栏读数。解码确认方向参数与系统默认值的读取、亮度限制顺序、熄屏复位消息、唤醒原因、动画清理入口及电池温度和电压的广播条件。 |
 | `key_power_contract.sql` | services.jar / miui-services.jar / framework.jar / MiuiSystemUI.apk | 电源键、音量键与手电筒。核对双击来源、相机键共用调用、显式开关灯和抬起唤醒的参数传递。 |
 | `app_clear_data_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 应用详情和存储占用的管理空间分支。核对应用信息刷新、菜单和选择回调、系统应用与设备管理检查及原生确认框。 |
+| `fixture_install_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 核对 ADB 安装确认页对 `content://guard` 的调用及异常处理。结合 GuardProvider 清单和当前用户安装状态判断设备验证前提。 |
 | `app_restriction_contract.sql` | SecurityCenter / PowerKeeper | 核对「全限制」的页面初始化、应用信息副本、防火墙服务进程和 Wi-Fi 规则加载顺序，以及省电策略分组与图标查询。核对电池优化白名单的 UID 批处理、休眠进出与恢复。 |
 | `audio_visualizer_contract.sql` | MiuiSystemUI.apk | 核对音频可视化的亮灭屏、Doze、锁屏、面板和媒体回调，以及 SystemUI 重建时的初始状态。 |
 | `wallpaper_dark_mode_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / Settings.apk | 壁纸插值和强制深色列表。核对设置进程身份、客户端时间戳、用户参数、应用实际开关值与服务端缓存。 |
@@ -40,7 +41,7 @@
 | `launcher_dock_contract.sql` | Launcher、必要时加入 SystemUI / framework | Dock 显示、编辑 / 拖拽、几何与材质；原图标 / FloatingIconView2 的隐藏、取消 / merge / 换目标清理、实例字段读写与坐标消费者，以及原生焦点通知 IPC。结合完整 decode 确认 owner，不由异步 lambda 或 skip 标志名称推断竞态，不推进动画或强制显示图标。 |
 | `launcher_compatibility_contract.sql` | MiuiHome / POCO | 兼容与修复。核对应用详情参数与返回值、弹簧刚度、统计任务入口和 OneTrack 常量的初始化及读取点。 |
 | `launcher_unlock_contract.sql` | Launcher | HotSeats 解锁参与者、V12 原生准备 / 弹簧 / 重置与属性更新；背景交由同一原生控制器，不能把编辑 AnimationSet 当作解锁链。 |
-| `launcher_recents_deck_contract.sql` | A14 Launcher | Deck 类继承、完整方法 / 字段描述符、内容 alpha 与触摸 / 回弹直接调用者及字段读写；用关键 Smali 确认调用顺序，按样本哈希比较，不跨 Dataset 连接局部索引。 |
+| `launcher_recents_deck_contract.sql` | A14 Launcher | Deck 类继承、内容 alpha、触摸与回弹调用链。按 `setAnimParam` 重载区分属性、枚举和字符串三类弹簧参数，核对四轴名称及还原方法。用 Smali 确认调用顺序，按样本哈希比较，不跨 Dataset 连接局部索引。 |
 | `navigation_gestures_contract.sql` | Launcher | 返回区域初始化 / setSize、侧滑停顿、快速切换和输入声明；核对无参初始化、字段重置及配置变化调用者。 |
 | `home_indicator_contract.sql` | A14 SystemUI、MiuiHome / POCO | 普通 NavigationHandle、Quick Switch 独立窗口及横屏最近任务 FakeNavigationBarView 的绘制与可见性入口；结合 Smali 和实机明确每个 owner。 |
 | `statusbar_layout_refresh.sql` | SystemUI | Insets / 开孔、布局重建、网络订阅与电池回调声明，以及双卡图标状态与原生绘制调用。 |

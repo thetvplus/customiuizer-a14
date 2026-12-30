@@ -47,6 +47,43 @@ class DeviceVerifyTest(unittest.TestCase):
             self.assertEqual("NOT_APPLICABLE", gate.exercise(args, Path(tmp))["status"])
             device.assert_not_called()
 
+    def test_missing_guard_authority_stops_before_any_fixture_install(self):
+        def adb(_binary, _serial, *parts):
+            if parts[:2] == ("shell", "getprop"):
+                return {"ro.build.version.sdk": "34", "ro.build.version.release": "14",
+                        "ro.mi.os.version.name": "OS1.0", "ro.product.cpu.abilist": "arm64-v8a"}.get(parts[2], "fixture")
+            if parts == ("shell", "dumpsys", "package", "com.miui.guardprovider"):
+                return "  [guard]:\n    User 0: installed=false stopped=true\n    User 10: installed=true"
+            if parts == ("shell", "am", "get-current-user"):
+                return "0\n"
+            if parts == ("shell", "dumpsys", "package", "com.miui.securitycenter"):
+                return "com.miui.securitycenter/com.miui.permcenter.install.AdbInstallActivity filter"
+            self.fail(f"Unexpected action before installer preflight: {parts}")
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(gate, "device", return_value="fixture"), \
+                patch.object(gate, "adb_command", side_effect=adb), patch.object(gate, "sleep_and_lock"), \
+                patch.object(gate.subprocess, "run") as cli:
+            for run in (False, True):
+                args = argparse.Namespace(scenario="fixture-smoke", adb="adb", serial=None, run=run, apk=None)
+                report = gate.exercise(args, Path(tmp))
+                self.assertEqual("PENDING", report["status"])
+                self.assertIn("content://guard", report["error"])
+                self.assertEqual("UNVERIFIED", report["hook_effect"])
+            cli.assert_not_called()
+
+    def test_installer_check_requires_both_provider_and_current_user_evidence(self):
+        for provider, user, installer in (
+                ("User 0: installed=false", "0", True),
+                ("[guard]:\nUser 0: installed=true\nUser 10: installed=false", "0", True),
+                ("[guard]:\nUser 0: installed=false", "0", False)):
+            with self.subTest(provider=provider, user=user, installer=installer):
+                def call(*parts):
+                    if parts[-1] == "com.miui.guardprovider": return provider
+                    if parts[-1] == "get-current-user": return user
+                    if parts[-1] == "com.miui.securitycenter" and not installer: return "No matching activity"
+                    self.fail(f"Unexpected installer probe: {parts}")
+                gate.check_fixture_installer(call)
+
     def test_truncated_partial_proof_cannot_interrupt_cleanup_reporting(self):
         args = argparse.Namespace(scenario="island-takeover", adb="adb", serial=None, run=True, apk=None)
         with tempfile.TemporaryDirectory() as tmp:

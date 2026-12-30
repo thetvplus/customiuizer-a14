@@ -76,6 +76,9 @@ WHERE descriptor IN ('Lcom/miui/home/recents/views/TaskStackView;',
  'Lcom/miui/home/recents/views/TaskViewTransform;',
  'Lcom/miui/home/recents/NavStubView;',
  'Lcom/miui/home/recents/anim/WindowElement;',
+ 'Lcom/miui/home/recents/anim/HyperSpringAnimation;',
+ 'Lcom/miui/home/recents/anim/MultiSpringDynamicAnimation;',
+ 'Lcom/miui/home/recents/anim/SpringBundle;',
  'Lcom/miui/home/recents/util/RectFSpringAnim;',
  'Lcom/miui/home/recents/util/ClipAnimationHelper;') ORDER BY descriptor;
 
@@ -129,19 +132,27 @@ WHERE (field_name='mCornerRadius' AND field_class LIKE 'Lcom/miui/home/recents/%
  AND field_name IN ('mVerticalSwipe','mCurrView'))
 ORDER BY method,field,using_type;
 
--- Legacy enum / property setters share native response conversion. These are
--- optional motion interfaces, not a version-number admission list.
+-- Determine the setter overload first. Some enum hosts also declare bundles,
+-- but only the String setter uses the live SpringBundle getters for restoration.
 SELECT file_id, method_descriptor, access_flags FROM class_methods
-WHERE class_descriptor='Lcom/miui/home/recents/util/RectFSpringAnim;'
+WHERE (class_descriptor='Lcom/miui/home/recents/util/RectFSpringAnim;'
  AND method_name IN ('setAnimParam','setAnimParamByType','initAllAnimations',
- 'getModifyResponse','calculateStiffFromResponse')
+ 'getModifyResponse','calculateStiffFromResponse'))
+ OR method_descriptor IN (
+ 'Lcom/miui/home/recents/anim/MultiSpringDynamicAnimation;->getBundle(Ljava/lang/String;)Lcom/miui/home/recents/anim/SpringBundle;',
+ 'Lcom/miui/home/recents/anim/SpringBundle;->getDamping()F',
+ 'Lcom/miui/home/recents/anim/SpringBundle;->getStiffness()F',
+ 'Lcom/miui/home/recents/anim/SpringBundle;->setDampingAndStiffness(FF)V')
 ORDER BY method_descriptor;
 
 SELECT file_id, field_descriptor, access_flags FROM class_fields
-WHERE class_descriptor='Lcom/miui/home/recents/util/RectFSpringAnim;'
+WHERE (class_descriptor='Lcom/miui/home/recents/util/RectFSpringAnim;'
  AND field_name IN ('RECT_CENTERX','RECT_CENTERY','RECT_WIDTH','RECT_RATIO',
  'mCenterXDamping','mCenterXStiffness','mCenterYDamping','mCenterYStiffness',
- 'mWidthDamping','mWidthStiffness','mRatioDamping','mRatioStiffness')
+ 'mWidthDamping','mWidthStiffness','mRatioDamping','mRatioStiffness',
+ 'mCenterXBundle','mCenterYBundle','mWidthBundle','mRatioBundle'))
+ OR (class_descriptor='Lcom/miui/home/recents/util/RectFSpringAnim$RectAnimType;'
+ AND field_name IN ('RECT_CENTER_X','RECT_CENTER_Y','RECT_WIDTH','RECT_RATIO'))
 ORDER BY field_descriptor;
 
 -- DOWN is classified before mWindowMode is assigned and the native state
@@ -152,3 +163,9 @@ WHERE class_descriptor='Lcom/miui/home/recents/NavStubView;'
  AND method_name IN ('getCurrentWindowMode','isQuickSwitchMode','enterAppHoldState','enterHomeHoldState',
  'performAppToApp','performHalfAppToHalfApp','performAppToRecents','performHomeToRecents')
 ORDER BY method_descriptor;
+
+-- Decode the caller to check which case-sensitive names reach the String setter.
+SELECT DISTINCT file_id, method, value FROM method_strings
+WHERE method_class='Lcom/miui/home/recents/util/RectFSpringAnim;'
+ AND method_name='setAnimParamByType' AND value IN ('centerX','centerY','Width','Ratio')
+ORDER BY file_id, method, value;
