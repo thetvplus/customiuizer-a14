@@ -232,6 +232,11 @@ object GlobalActions {
         Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(id), Toast.LENGTH_SHORT).show()
     }
 
+    internal fun reportControllerToggle(receiver: BroadcastReceiver, context: Context, label: Int) {
+        if (receiver.isOrderedBroadcast) receiver.resultCode = if (label != 0) ACTION_HANDLED else ACTION_FAILED
+        showToggleFeedback(context, label)
+    }
+
     /** A true service reply acknowledges the request. The radio can still be transitioning. */
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
@@ -458,8 +463,7 @@ object GlobalActions {
                             if (action == ACTION_PREFIX + "ToggleGPS") requestLocationChange(context)
                             else requestHotspotChange(context)
                         }
-                        if (isOrderedBroadcast) resultCode = if (label != 0) ACTION_HANDLED else ACTION_FAILED
-                        showToggleFeedback(context, label)
+                        reportControllerToggle(this, context, label)
                         return
                     }
                     ACTION_PREFIX + "ToggleZenMode" -> {

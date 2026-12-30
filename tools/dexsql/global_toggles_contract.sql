@@ -55,3 +55,31 @@ SELECT DISTINCT file_id, method, value FROM method_strings
 WHERE value='dark_mode_enable_by_setting'
    OR (value='no_share_location' AND method='Lcom/android/systemui/statusbar/policy/LocationControllerImpl;->setLocationEnabled(Z)Z')
 ORDER BY method, value;
+
+-- SystemUI. Check which controller callback starts and stops observing screen_brightness_mode.
+-- Follow the constructor's third argument from the provider, then the inline branch of runOrPost.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor='Lcom/android/systemui/controlcenter/policy/AutoBrightnessController;'
+       AND method_name IN ('<init>','addCallback','removeCallback','setListening','setEnabled',
+                           'updateAutoBrightness','toggleAutoBrightness'))
+   OR (class_descriptor='Lcom/android/systemui/controlcenter/policy/AutoBrightnessController$toggleAutoBrightness$1;'
+       AND method_name='invoke')
+   OR (class_descriptor='Lcom/android/systemui/qs/tiles/AutoBrightnessTile;'
+       AND method_name IN ('handleClick','handleUpdateState','isAvailable'))
+   OR (class_descriptor='Lcom/miui/utils/CommonExtensionsKt;' AND method_name='runOrPost')
+ORDER BY method_descriptor;
+
+SELECT file_id, field_descriptor FROM class_fields
+WHERE class_descriptor='Lcom/android/systemui/controlcenter/policy/AutoBrightnessController;'
+  AND field_name IN ('context','uiHandler','userTracker','enabled','autoBrightnessAvailable')
+ORDER BY field_descriptor;
+
+-- The setter can update its cached state without checking the Settings write's return value.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (callee_class='Lcom/android/systemui/controlcenter/policy/AutoBrightnessController;'
+       AND callee_name IN ('<init>','setListening','updateAutoBrightness','toggleAutoBrightness'))
+   OR (method_class='Lcom/android/systemui/controlcenter/policy/AutoBrightnessController;'
+       AND callee_name IN ('runOrPost','getIntForUser','setEnabled','registerContentObserver','unregisterContentObserver'))
+   OR (method_class='Lcom/android/systemui/controlcenter/policy/AutoBrightnessController$toggleAutoBrightness$1;'
+       AND callee_name IN ('putIntForUser','setEnabled'))
+ORDER BY method, callee;

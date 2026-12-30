@@ -34,7 +34,10 @@ import org.robolectric.shadows.ShadowToast
 import org.robolectric.shadows.ShadowUIModeManager
 import org.robolectric.shadows.ShadowWifiManager
 import tv.withaibuild.customiuizer.mods.GlobalActionToggles
+import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
 import tv.withaibuild.customiuizer.mods.GlobalActions
+import tv.withaibuild.customiuizer.mods.LauncherGestureChain
+import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import java.util.concurrent.ConcurrentLinkedQueue
 
 @RunWith(RobolectricTestRunner::class)
@@ -129,6 +132,26 @@ class GlobalRadioActionTest {
         }
     }
 
+    private class Brightness(@JvmField val context: Context) {
+        @JvmField var autoBrightnessAvailable = true
+        @JvmField var enabled = false
+        var stored = false
+        var allowWrite = true
+        var reads = 0
+        var offMain = false
+        fun updateAutoBrightness() {
+            reads++
+            offMain = offMain || Looper.myLooper() != Looper.getMainLooper()
+            enabled = autoBrightnessAvailable && stored
+        }
+        fun toggleAutoBrightness() {
+            enabled = !enabled
+            requests.add(enabled)
+            // The native method updates its cache even if the setting write failed.
+            if (allowWrite) stored = enabled
+        }
+    }
+
     @Before fun register() {
         sender = "com.android.systemui"
         enabled = false
@@ -151,6 +174,7 @@ class GlobalRadioActionTest {
 
     @After fun unregister() {
         app.unregisterReceiver(receiver)
+        ModuleHelper.unregisterModuleReceiver("autoBrightnessReceiver")
         Dependency.location = null
         Dependency.hotspot = null
     }
@@ -309,5 +333,53 @@ class GlobalRadioActionTest {
         } finally {
             Settings.System.putString(resolver, MANUAL_NIGHT, before)
         }
+    }
+
+    @Test fun brightnessGestureUsesLiveModeWhenTheControlCenterTileIsNotListening() {
+        val brightness = Brightness(app).apply { stored = true }
+        GlobalActionSystemServerHooks.autoBrightnessReceiverHook().intercept(LauncherGestureChain(brightness))
+        sender = "synthetic.untrusted"
+        assertEquals(GlobalActions.ACTION_FAILED, send("AutoBrightness"))
+        assertEquals(0, brightness.reads)
+        assertTrue(requests.isEmpty())
+        sender = "com.miui.home"
+        val result = send("AutoBrightness")
+        assertEquals(listOf(false), requests)
+        assertFalse(brightness.stored)
+        assertEquals(GlobalActions.ACTION_HANDLED, result)
+        assertEquals(app.getString(R.string.toggle_autobright_off), ShadowToast.getTextOfLatestToast())
+        brightness.enabled = true
+        assertEquals(GlobalActions.ACTION_HANDLED, send("AutoBrightness"))
+        assertEquals(listOf(false, true), requests)
+        assertTrue(brightness.stored)
+        assertEquals(app.getString(R.string.toggle_autobright_on), ShadowToast.getTextOfLatestToast())
+        assertFalse(brightness.offMain)
+    }
+
+    @Test fun brightnessRejectionRestoresTheControllerCacheAndDoesNotReportSuccess() {
+        val brightness = Brightness(app).apply { allowWrite = false }
+        GlobalActionSystemServerHooks.autoBrightnessReceiverHook().intercept(LauncherGestureChain(brightness))
+        val result = send("AutoBrightness")
+        assertEquals(listOf(true), requests)
+        assertFalse(brightness.enabled)
+        assertEquals(GlobalActions.ACTION_FAILED, result)
+        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
+        brightness.autoBrightnessAvailable = false
+        assertEquals(GlobalActions.ACTION_FAILED, send("AutoBrightness"))
+        assertEquals("Unavailable controller must not write", 1, requests.size)
+    }
+
+    @Test fun failedBrightnessConstructionCannotReplaceTheWorkingReceiver() {
+        val hook = GlobalActionSystemServerHooks.autoBrightnessReceiverHook()
+        val good = Brightness(app)
+        hook.intercept(LauncherGestureChain(good))
+        val broken = Brightness(app)
+        val error = IllegalStateException("unfinished initialization")
+        val chain = LauncherGestureChain(broken) { throw error }
+        assertSame(error, assertThrows(IllegalStateException::class.java) { hook.intercept(chain) })
+        assertEquals(1, chain.calls)
+        send("AutoBrightness")
+        assertTrue("The original controller must still own the action", good.stored)
+        assertFalse(broken.stored)
     }
 }

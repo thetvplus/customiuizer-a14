@@ -16,7 +16,6 @@ import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.Display
-import android.widget.Toast
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
@@ -104,6 +103,7 @@ object GlobalActionSystemServerHooks {
             "initInternal",
             object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
+                    if (callback.getThrowable() != null) return
                     val windowManager = callback.getThisObject() ?: return
                     val context = XposedHelpers.getObjectField(windowManager, "mContext") as? Context
                         ?: return
@@ -200,6 +200,7 @@ object GlobalActionSystemServerHooks {
             "initInternal",
             object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
+                    if (callback.getThrowable() != null) return
                     val owner = callback.getThisObject() ?: return
                     val context = XposedHelpers.getObjectField(owner, "mContext") as? Context ?: return
                     ModuleHelper.registerModuleReceiver(
@@ -584,7 +585,8 @@ object GlobalActionSystemServerHooks {
         ModuleHelper.hookAllMethods("com.android.server.policy.BaseMiuiPhoneWindowManager", lpparam.classLoader, "initInternal", object : MethodHook() {
             @SuppressLint("UnspecifiedRegisterReceiverFlag")
             override fun after(callback: AfterHookCallback) {
-                val thisObject = callback.getThisObject()!!
+                if (callback.getThrowable() != null) return
+                val thisObject = callback.getThisObject() ?: return
                 val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
                 ModuleHelper.guarded { tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchBridge.install(mContext, lpparam.classLoader) }
                 MainModule.sPreferenceBootstrap?.let { bootstrap ->
@@ -781,7 +783,8 @@ object GlobalActionSystemServerHooks {
         ModuleHelper.findAndHookMethod(statusBarClass, "start", object : MethodHook() {
             @SuppressLint("UnspecifiedRegisterReceiverFlag")
             override fun after(callback: AfterHookCallback) {
-                val thisObject = callback.getThisObject()
+                if (callback.getThrowable() != null) return
+                val thisObject = callback.getThisObject() ?: return
                 val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
                 val intentfilter = IntentFilter()
 
@@ -832,7 +835,8 @@ object GlobalActionSystemServerHooks {
         if (hasConfiguredActionCode(28)) {
             ModuleHelper.findAndHookMethod("com.android.wm.shell.miuifreeform.MiuiFreeformModeController", lpparam.classLoader, "onInit", object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
-                    val thisObject = callback.getThisObject()
+                    if (callback.getThrowable() != null) return
+                    val thisObject = callback.getThisObject() ?: return
                     val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
                     val intentfilter = IntentFilter()
                     intentfilter.addAction(GlobalActions.ACTION_PREFIX + "PinningWindow")
@@ -886,7 +890,8 @@ object GlobalActionSystemServerHooks {
         if (hasConfiguredActionCode(29)) {
             ModuleHelper.findAndHookMethod("com.android.wm.shell.sosc.SoScSplitScreenController", lpparam.classLoader, "onInit", object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
-                    val thisObject = callback.getThisObject()
+                    if (callback.getThrowable() != null) return
+                    val thisObject = callback.getThisObject() ?: return
                     val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
                     val intentfilter = IntentFilter()
                     intentfilter.addAction(GlobalActions.ACTION_PREFIX + "SplitScreen")
@@ -926,33 +931,42 @@ object GlobalActionSystemServerHooks {
             })
         }
         if (hasConfiguredToggle(6)) {
-            ModuleHelper.hookAllConstructors("com.android.systemui.controlcenter.policy.AutoBrightnessController", lpparam.classLoader, object : MethodHook() {
-                override fun after(callback: AfterHookCallback) {
-                    val thisObject = callback.getThisObject()!!
-                    val mContext = XposedHelpers.getObjectField(thisObject, "context") as Context
-                    val intentfilter = IntentFilter()
-                    intentfilter.addAction(GlobalActions.ACTION_PREFIX + "ToggleAutoBrightness")
-                    val mFreeFormReceiver = object : BroadcastReceiver() {
-                        override fun onReceive(context: Context, intent: Intent) = ModuleHelper.guarded {
-                            if (intent.action == null) return@guarded
-                            val action = intent.action
-                            if (action == GlobalActions.ACTION_PREFIX + "ToggleAutoBrightness") {
-                                if (!ModuleHelper.isTrustedBroadcast(this, Helpers.modulePkg, "android", "com.android.systemui", "com.miui.home",
-                                        rejectionResultCode = GlobalActions.ACTION_FAILED)) return@guarded
-                                val modRes = ModuleHelper.getModuleRes(mContext)
-                                val enabled = XposedHelpers.getBooleanField(thisObject, "enabled")
-                                XposedHelpers.callMethod(thisObject, "toggleAutoBrightness")
-                                if (enabled) {
-                                    Toast.makeText(context, modRes.getString(R.string.toggle_autobright_off), Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, modRes.getString(R.string.toggle_autobright_on), Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    }
-                    ModuleHelper.registerModuleReceiver(mContext, "autoBrightnessReceiver", mFreeFormReceiver, intentfilter, Context.RECEIVER_EXPORTED)
-                }
-            })
+            ModuleHelper.hookAllConstructors("com.android.systemui.controlcenter.policy.AutoBrightnessController",
+                lpparam.classLoader, autoBrightnessReceiverHook())
         }
+    }
+
+    internal fun autoBrightnessReceiverHook() = object : MethodHook() {
+        override fun after(callback: AfterHookCallback) {
+            if (callback.getThrowable() != null) return
+            val controller = callback.getThisObject() ?: return
+            val host = XposedHelpers.getObjectField(controller, "context") as? Context ?: return
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = ModuleHelper.guarded {
+                    val action = intent.action
+                    if (action == GlobalActions.ACTION_PREFIX + "ToggleAutoBrightness") {
+                        if (!ModuleHelper.isTrustedBroadcast(this, Helpers.modulePkg, "android", "com.android.systemui", "com.miui.home",
+                                rejectionResultCode = GlobalActions.ACTION_FAILED)) return@guarded
+                        val label = ModuleHelper.guarded(0) { requestAutoBrightnessChange(controller) }
+                        GlobalActions.reportControllerToggle(this, context, label)
+                    }
+                }
+            }
+            ModuleHelper.registerModuleReceiver(host, "autoBrightnessReceiver", receiver,
+                IntentFilter(GlobalActions.ACTION_PREFIX + "ToggleAutoBrightness"), Context.RECEIVER_EXPORTED)
+        }
+    }
+
+    private fun requestAutoBrightnessChange(controller: Any): Int {
+        if (!XposedHelpers.getBooleanField(controller, "autoBrightnessAvailable")) return 0
+        // The tile stops observing the user's mode when its last callback detaches.
+        XposedHelpers.callMethod(controller, "updateAutoBrightness")
+        val before = XposedHelpers.getBooleanField(controller, "enabled")
+        XposedHelpers.callMethod(controller, "toggleAutoBrightness")
+        // On the receiver's main thread the native toggle runs inline, but its cache is
+        // optimistic even if Settings rejected the write. Refresh from the same user.
+        XposedHelpers.callMethod(controller, "updateAutoBrightness")
+        if (XposedHelpers.getBooleanField(controller, "enabled") == before) return 0
+        return if (before) R.string.toggle_autobright_off else R.string.toggle_autobright_on
     }
 }
