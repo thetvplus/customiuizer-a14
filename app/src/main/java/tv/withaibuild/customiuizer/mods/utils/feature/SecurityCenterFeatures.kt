@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods.utils.feature
 
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
+import tv.withaibuild.customiuizer.mods.AdbInstallFailureHooks
 import tv.withaibuild.customiuizer.mods.AppClearDataHooks
 import tv.withaibuild.customiuizer.mods.AppRestrictionHooks
 import tv.withaibuild.customiuizer.mods.SystemLockScreenHooks
@@ -25,6 +26,15 @@ object SecurityCenterFeatures {
             phase = InstallPhase.PACKAGE_READY,
             enabled = { prefs -> SecurityCenterAppInfoFeature.evaluateEnabled(prefs) },
             factory = { SecurityCenterAppInfoFeature(lpparam, mPrefs) },
+        ),
+        LazyFeatureSpec(
+            id = SecurityCenterAdbInstallGuardFeatureId,
+            name = "Security Center ADB Install Guard",
+            preferenceKey = "various_adb_install_guard",
+            target = FeatureTarget.SYSTEM_PACKAGE,
+            phase = InstallPhase.PACKAGE_READY,
+            enabled = { prefs -> prefs.getBoolean(AdbInstallFailureHooks.KEY) },
+            factory = { SecurityCenterAdbInstallGuardFeature(lpparam, mPrefs) },
         ),
         LazyFeatureSpec(
             id = SecurityCenterNativeClearDataFeatureId,
@@ -191,6 +201,21 @@ internal class SecurityCenterAppInfoFeature(
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
     override fun installHook() = Various.AppInfoHook(lpparam)
+}
+
+internal class SecurityCenterAdbInstallGuardFeature(
+    lpparam: PackageReadyParam,
+    mPrefs: PrefMap
+) : BasePackageReadyFeature(
+    lpparam,
+    mPrefs,
+    SecurityCenterAdbInstallGuardFeatureId,
+    "Security Center ADB Install Guard",
+    AdbInstallFailureHooks.KEY,
+    FeatureTarget.SYSTEM_PACKAGE,
+) {
+    override fun isEnabledCondition(prefs: PrefMap) = prefs.getBoolean(AdbInstallFailureHooks.KEY)
+    override fun install() = AdbInstallFailureHooks.install(lpparam.classLoader, mPrefs)
 }
 
 internal class SecurityCenterNativeClearDataFeature(

@@ -117,6 +117,15 @@
                 {
                   "type": "toggle",
                   "attributes": {
+                    "android:key": "pref_key_various_adb_install_guard",
+                    "android:title": "@string/various_adb_install_guard_title",
+                    "android:summary": "@string/various_adb_install_guard_summ",
+                    "android:defaultValue": "false"
+                  }
+                },
+                {
+                  "type": "toggle",
+                  "attributes": {
                     "android:key": "pref_key_various_replace_defaultopen_with_openbydefault",
                     "android:title": "@string/various_open_by_default_title",
                     "android:defaultValue": "false"

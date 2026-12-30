@@ -537,6 +537,8 @@
     <string name="various_disableapp_title">Контроль состояния приложений</string>
     <string name="various_disableapp_summ">Позволяет отключить почти любое приложение с его страницы \"О приложении\"</string>
     <string name="various_securitycenter_unlock_title">Безопасность</string>
+    <string name="various_adb_install_guard_title">Защита от сбоя приложения «Безопасность» при установке через ADB</string>
+    <string name="various_adb_install_guard_summ">Если компонент guard отсутствует, установка отменяется. Обычное подтверждение сохраняется. После включения перезапустите приложение «Безопасность».</string>
     <string name="various_package_installer_cat_title">Установщик приложений</string>
     <string name="various_apps_title">Доп. сведения о приложении</string>
     <string name="various_apps_summ">Добавляет новые элементы на страницу с данными о приложении:\n- код версии\n- имя и путь до apk\n- путь до данных\n- ID пользователя\n- версию SDK\n- ссылку на страницу приложения в маркете\n- запуск приложения</string>

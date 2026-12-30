@@ -581,6 +581,8 @@
     <string name="various_disable_update_services_bridge_unavailable">系统服务桥未运行，请确认模块已启用并完整重启设备。</string>
     <string name="various_disable_update_services_failed">未能确认更新服务已按要求更改。</string>
     <string name="various_securitycenter_unlock_title">手机管家</string>
+    <string name="various_adb_install_guard_title">防止 ADB 安装时手机管家闪退</string>
+    <string name="various_adb_install_guard_summ">缺少 guard 组件时取消本次安装，正常安装沿用系统确认流程。开启后需重启手机管家。</string>
     <string name="various_package_installer_cat_title">应用安装器</string>
     <string name="various_apps_title">显示附加应用详情</string>
     <string name="various_apps_summ">添加新字段到应用信息页面:\n- 版本代码\n- apk完整路径\n- 数据路径\n- 用户标识符\n- 目标SDK版本\n- 连结到Play商店页面\n- 启动应用</string>

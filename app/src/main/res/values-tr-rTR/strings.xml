@@ -488,6 +488,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="various_disableapp_title">Uygulama durumu kontrolü</string>
     <string name="various_disableapp_summ">Hemen hemen her uygulamayı bilgi sayfasından devre dışı bırakmanıza izin verir</string>
     <string name="various_securitycenter_unlock_title">Güvenlik uygulaması</string>
+    <string name="various_adb_install_guard_title">ADB ile yükleme sırasında Güvenlik uygulamasının çökmesini önle</string>
+    <string name="various_adb_install_guard_summ">guard bileşeni eksikse yükleme iptal edilir. Normal onay adımı korunur. Etkinleştirdikten sonra Güvenlik uygulamasını yeniden başlatın.</string>
     <string name="various_apps_title">Ek uygulama ayrıntılarını göster</string>
     <string name="various_apps_summ">Uygulama bilgi sayfasına yeni alanlar ekleyin:
 - sürüm kodu

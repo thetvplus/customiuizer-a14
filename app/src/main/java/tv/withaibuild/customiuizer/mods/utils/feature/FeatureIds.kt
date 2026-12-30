@@ -841,6 +841,10 @@ data object SettingsViewWifiPasswordFeatureId : FeatureId {
 }
 
 // Security center features
+data object SecurityCenterAdbInstallGuardFeatureId : FeatureId {
+    override val id = 280
+    override val name = "security_center_adb_install_guard"
+}
 data object SecurityCenterAppInfoFeatureId : FeatureId {
     override val id = 210
     override val name = "security_center_app_info"

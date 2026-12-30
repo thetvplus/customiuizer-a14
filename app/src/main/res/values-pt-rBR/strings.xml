@@ -552,6 +552,8 @@
     <string name="various_disableapp_title">Controle de estado do app</string>
     <string name="various_disableapp_summ">Permite desativar quase qualquer app a partir de sua página de informações</string>
     <string name="various_securitycenter_unlock_title">Segurança</string>
+    <string name="various_adb_install_guard_title">Evitar falhas do app Segurança ao instalar via ADB</string>
+    <string name="various_adb_install_guard_summ">Cancela a instalação se o componente guard estiver ausente. Mantém a confirmação normal. Reinicie o app Segurança após ativar.</string>
     <string name="various_package_installer_cat_title">Instalador de apps</string>
     <string name="various_apps_title">Exibir detalhes adicionais do app</string>
     <string name="various_apps_summ">Adicione novos campos à página de informações do app:\n- Código da versão do APK\n- Nome do arquivo APK\n- Caminho dos dados\n- ID do usuário\n- Versão do SDK de destino\n- Abrir na Play Store\n- Iniciar</string>

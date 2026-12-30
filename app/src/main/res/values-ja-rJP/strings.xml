@@ -552,6 +552,8 @@
     <string name="various_disableapp_title">アプリの状態制御</string>
     <string name="various_disableapp_summ">アプリ情報から殆どのアプリの無効化を可能にします</string>
     <string name="various_securitycenter_unlock_title">セキュリティアプリ</string>
+    <string name="various_adb_install_guard_title">ADB インストール時のセキュリティアプリの強制終了を防ぐ</string>
+    <string name="various_adb_install_guard_summ">guard プロバイダがない場合はインストールを中止します。通常の確認画面は維持されます。有効にした後、セキュリティアプリを再起動してください。</string>
     <string name="various_package_installer_cat_title">アプリのインストール</string>
     <string name="various_apps_title">アプリの詳細を表示する</string>
     <string name="various_apps_summ">アプリ情報に以下の項目を追加します:\n- バージョンコード\n- APKのフルパス\n- データのパス\n- ユーザーID\n- ターゲットSDKのバージョン\n- Google Play ストアを開く\n- アプリを起動</string>

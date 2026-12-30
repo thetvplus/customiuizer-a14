@@ -1727,6 +1727,23 @@ class PreferenceNavigationUiTest {
         assertPreferencePageVisible(currentPage())
     }
 
+    @Test fun adbInstallGuardStartsOffAndChangesOnlyItsOwnSetting() {
+        val key = "pref_key_various_adb_install_guard"
+        openSettingsPage("pref_key_various", "pref_key_various_cat_security_center")
+        val toggle = requireNotNull((currentPage() as SubFragment).findPreference<CheckBoxPreferenceEx>(key))
+        assertFalse(toggle.isChecked)
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        val before = prefs.all
+        compose.onNodeWithTag(key).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertTrue(toggle.isChecked)
+        assertEquals(before + (key to true), prefs.all)
+        compose.onNodeWithTag(key).performClick()
+        compose.waitForIdle()
+        assertFalse(toggle.isChecked)
+        assertEquals(before + (key to false), prefs.all)
+    }
+
     private fun openSettingsPage(categoryKey: String, pageKey: String) {
         val home = currentPage() as MainFragment
         assertTrue(home.onPreferenceTreeClick(requireNotNull(home.findPreference<Preference>(categoryKey))))

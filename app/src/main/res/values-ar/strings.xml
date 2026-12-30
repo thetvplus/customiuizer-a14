@@ -583,6 +583,8 @@
     <string name="various_disable_update_services_bridge_unavailable">جسر خدمة النظام غير متاح. تأكّد من تفعيل الوحدة، ثم أعد تشغيل الجهاز بالكامل.</string>
     <string name="various_disable_update_services_failed">تعذر التحقق من تغيير خدمات التحديث.</string>
     <string name="various_securitycenter_unlock_title">تطبيق أمني</string>
+    <string name="various_adb_install_guard_title">منع تعطل تطبيق الأمان عند التثبيت عبر ADB</string>
+    <string name="various_adb_install_guard_summ">يُلغى التثبيت إذا كان مكوّن guard مفقودًا. تظل خطوة التأكيد المعتادة كما هي. أعد تشغيل تطبيق الأمان بعد التفعيل.</string>
     <string name="various_package_installer_cat_title">مثبّت الحزم</string>
     <string name="various_apps_title">أظهر تفاصيل التطبيق الإضافية</string>
     <string name="various_apps_summ">أضف حقولًا جديدة إلى صفحة معلومات التطبيق:\n- رمز الإصدار\n- المسار الكامل لملف APK\n- مسار البيانات\n- معرّف المستخدم\n- إصدار SDK المستهدف\n- رابط صفحة التطبيق في متجر Play\n- تشغيل التطبيق</string>

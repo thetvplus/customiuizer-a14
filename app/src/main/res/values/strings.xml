@@ -614,6 +614,8 @@
     <string name="various_disable_update_services_bridge_unavailable">The system service bridge is unavailable. Confirm that the module is enabled, then fully reboot the device.</string>
     <string name="various_disable_update_services_failed">Could not verify the updater service change.</string>
     <string name="various_securitycenter_unlock_title">Security app</string>
+    <string name="various_adb_install_guard_title">Prevent Security from crashing during ADB installs</string>
+    <string name="various_adb_install_guard_summ">If the guard provider is missing, cancel the install. Normal confirmation stays in place. Restart Security after enabling.</string>
     <string name="various_package_installer_cat_title">Package installer</string>
     <string name="various_apps_title">Show additional app details</string>
     <string name="various_apps_summ">Add new fields to app info page:\n- version code\n- full path to apk\n- data path\n- user ID\n- target SDK version\n- link to Play Store page\n- launch an app</string>

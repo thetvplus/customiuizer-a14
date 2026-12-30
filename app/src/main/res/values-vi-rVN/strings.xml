@@ -552,6 +552,8 @@
     <string name="various_disableapp_title">Kiểm soát trạng thái ứng dụng</string>
     <string name="various_disableapp_summ">Cho phép tắt bất kỳ ứng dụng nào từ trang tin nhắn ứng dụng</string>
     <string name="various_securitycenter_unlock_title">Bảo mật</string>
+    <string name="various_adb_install_guard_title">Ngăn ứng dụng Bảo mật gặp sự cố khi cài đặt qua ADB</string>
+    <string name="various_adb_install_guard_summ">Hủy cài đặt khi thiếu thành phần guard. Vẫn giữ bước xác nhận thông thường. Hãy khởi động lại ứng dụng Bảo mật sau khi bật.</string>
     <string name="various_package_installer_cat_title">Trình cài đặt ứng dụng</string>
     <string name="various_apps_title">Hiển thị chi tiết ứng dụng bổ sung</string>
     <string name="various_apps_summ">Đã thêm thông tin chi tiết vào trang thông tin ứng dụng:\n- mã phiên bản\n- đường dẫn đầy đủ của apk\n- đường dẫn dữ liệu\n- ID người dùng\n- phiên bản SDK mục tiêu\n- mở trang Cửa hàng Play của ứng dụng\n- khởi chạy ứng dụng</string>

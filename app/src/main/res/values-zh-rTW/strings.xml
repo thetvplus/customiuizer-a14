@@ -949,6 +949,8 @@
     <string name="various_persist_batteryoptimization_settings_summ">防止省電服務自動變更電池最佳化白名單。變更此開關後請重新啟動裝置。</string>
     <string name="various_privacyapps_column_nums4_title">隱藏應用列表設為 4 欄</string>
     <string name="various_securitycenter_unlock_title">安全中心</string>
+    <string name="various_adb_install_guard_title">防止透過 ADB 安裝時安全中心閃退</string>
+    <string name="various_adb_install_guard_summ">缺少 guard 元件時取消本次安裝，正常安裝沿用系統確認流程。啟用後請重新啟動安全中心。</string>
     <string name="white_lists">啟用白名單</string>
 
     <string name="unlock_host_missing">未找到呼叫應用程式。此外掛程式僅能從 Tasker 或 Locale 等主機應用程式中進行設定。</string>

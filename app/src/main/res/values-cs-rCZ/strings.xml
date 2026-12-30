@@ -542,6 +542,8 @@
     <string name="various_disableapp_title">Kontrola stavu aplikace</string>
     <string name="various_disableapp_summ">Umožnit zakázat téměř jakoukoli aplikaci na její informační stránce</string>
     <string name="various_securitycenter_unlock_title">Zabezpečení</string>
+    <string name="various_adb_install_guard_title">Zabránit pádu aplikace Zabezpečení při instalaci přes ADB</string>
+    <string name="various_adb_install_guard_summ">Pokud chybí součást guard, instalace se zruší. Běžné potvrzení zůstane zachováno. Po zapnutí restartujte aplikaci Zabezpečení.</string>
     <string name="various_package_installer_cat_title">Instalátor aplikací</string>
     <string name="various_apps_title">Zobrazit další podrobnosti aplikace</string>
     <string name="various_apps_summ">Přidání nových polí na stránku s informacemi o aplikaci:
