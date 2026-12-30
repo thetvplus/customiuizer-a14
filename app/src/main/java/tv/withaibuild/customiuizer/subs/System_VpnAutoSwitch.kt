@@ -122,8 +122,6 @@ class System_VpnAutoSwitch : SubFragment() {
     private val savedNetworks get() = requireNotNull(
         findPreference<MultiSelectListPreference>("pref_key_system_vpnauto_exclude_networks"))
 
-    private fun Identity.displayName() = if (binary) getString(R.string.system_vpnauto_hex_ssid, ssid) else ssid
-
     private fun showNetworks() {
         val networks = Settings.NetworkRules.decode(savedNetworks.values)
         val list = requireNotNull(findPreference<PreferenceCategory>("pref_key_system_vpnauto_wifi_list"))
@@ -132,7 +130,7 @@ class System_VpnAutoSwitch : SubFragment() {
         for (network in networks.sortedWith(compareBy({ it.ssid }, { it.bssid }))) {
             list.addPreference(PreferenceEx(requireContext(), null).apply {
                 isPersistent = false
-                title = network.displayName()
+                title = requireContext().displaySsid(network.ssid, network.binary)
                 summary = network.bssid
                 setOnPreferenceClickListener { editWifi(existing = network); true }
             })
@@ -179,7 +177,7 @@ class System_VpnAutoSwitch : SubFragment() {
         }
         val network = existing ?: current
         val binary = network?.binary == true
-        val ssid = field(R.string.wifiauto_ssid, network?.displayName(), "ssid").apply { isEnabled = !binary }
+        val ssid = field(R.string.wifiauto_ssid, network?.let { ctx.displaySsid(it.ssid, it.binary) }, "ssid").apply { isEnabled = !binary }
         val bssid = field(R.string.wifiauto_bssid, existing?.bssid, "bssid")
         current?.bssid?.let { address ->
             layout.addView(Button(ctx).apply { text = address; setOnClickListener { bssid.setText(address) } })

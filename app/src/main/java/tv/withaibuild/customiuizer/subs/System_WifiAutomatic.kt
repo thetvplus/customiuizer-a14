@@ -89,7 +89,7 @@ class System_WifiAutomatic : SubFragment() {
         category.removeAll()
         for (rule in values) category.addPreference(PreferenceEx(requireContext(), null).apply {
             title = rule.name
-            summary = listOf(rule.ssid, rule.bssid.takeIf { it.isNotEmpty() },
+            summary = listOf(requireContext().displaySsid(rule.ssid, rule.binary), rule.bssid.takeIf { it.isNotEmpty() },
                 getString(R.string.wifiauto_priority) + ": " + rule.priority,
                 getString(if (rule.enabled) R.string.system_island_state_enabled else R.string.array_disable)).filterNotNull().joinToString(" · ")
             isPersistent = false
@@ -111,8 +111,8 @@ class System_WifiAutomatic : SubFragment() {
     private fun addCurrent() {
         pendingCurrentAdd = false
         current(::addCurrent) {
-            if (it == null || !Config.validSsid(it.ssid)) message()
-            else edit(Config.Rule(UUID.randomUUID().toString(), it.ssid, it.ssid))
+            if (it == null) message()
+            else edit(Config.Rule(UUID.randomUUID().toString(), it.ssid, it.ssid, binary = it.binary))
         }
         pendingCurrentAdd = permissionContinuation != null
     }
@@ -137,17 +137,28 @@ class System_WifiAutomatic : SubFragment() {
             layout.addView(this)
         }
         val name = text(R.string.wifiauto_name, original.name, "name")
-        val ssid = text(R.string.wifiauto_ssid, original.ssid, "ssid", 64)
+        var rawHex = original.ssid.takeIf { original.binary }
+        val ssid = text(R.string.wifiauto_ssid, ctx.displaySsid(original.ssid, original.binary), "ssid").apply {
+            isEnabled = rawHex == null
+        }
         val bssid = text(R.string.wifiauto_bssid, original.bssid, "bssid", 17)
         layout.addView(Button(ctx).apply {
             setText(R.string.wifi_networks)
             fun choose() {
                 current(::choose) { identity ->
                     if (!ssid.isAttachedToWindow) return@current
-                    val networks = (rules().map { it.ssid } + listOfNotNull(identity?.ssid?.takeIf(Config::validSsid))).distinct()
+                    val networks = (rules().map { Config.Identity(it.ssid, null, it.binary) } +
+                        listOfNotNull(identity?.copy(bssid = null))).distinct()
                     if (networks.isEmpty()) message()
-                    else AlertDialog.Builder(ctx).setTitle(R.string.wifi_networks)
-                        .setItems(networks.toTypedArray()) { _, which -> ssid.setText(networks[which]) }.show()
+                    else {
+                        val names = networks.map { ctx.displaySsid(it.ssid, it.binary) }.toTypedArray()
+                        AlertDialog.Builder(ctx).setTitle(R.string.wifi_networks).setItems(names) { _, which ->
+                            val choice = networks[which]
+                            rawHex = choice.ssid.takeIf { choice.binary }
+                            ssid.isEnabled = rawHex == null
+                            ssid.setText(names[which])
+                        }.show()
+                    }
                 }
             }
             setOnClickListener { choose() }
@@ -178,14 +189,14 @@ class System_WifiAutomatic : SubFragment() {
         dialog = builder.create().also { value ->
             value.setOnShowListener {
                 value.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                    val rule = original.copy(name = name.text.toString().trim(), ssid = ssid.text.toString(),
+                    val rule = original.copy(name = name.text.toString().trim(), ssid = rawHex ?: ssid.text.toString(), binary = rawHex != null,
                         bssid = bssid.text.toString().trim().lowercase(Locale.ROOT), priority = priority.text.toString().toIntOrNull() ?: -1,
                         enabled = enabled.isChecked, dnd = dnd.second[dnd.first.selectedItemPosition], ringer = ringer.second[ringer.first.selectedItemPosition],
                         rotation = rotation.second[rotation.first.selectedItemPosition], vpn = vpn.second[vpn.first.selectedItemPosition])
                     val error = getString(R.string.wifiauto_invalid)
                     when {
                         rule.name.isBlank() -> name.error = error
-                        !Config.validSsid(rule.ssid) -> ssid.error = error
+                        !Config.validSsid(rule.ssid, rule.binary) -> ssid.error = error
                         rule.bssid.isNotEmpty() && !Config.validBssid(rule.bssid) -> bssid.error = error
                         rule.priority !in 0..999 -> priority.error = error
                         else -> {

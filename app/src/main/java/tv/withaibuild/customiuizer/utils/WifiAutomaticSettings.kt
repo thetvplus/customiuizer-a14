@@ -15,9 +15,9 @@ internal object WifiAutomaticSettings {
     data class Identity(val ssid: String, val bssid: String?, val binary: Boolean = false)
     data class Rule(val id: String, val name: String, val ssid: String, val bssid: String = "",
         val enabled: Boolean = true, val priority: Int = 0, val dnd: Int = KEEP, val ringer: Int = KEEP,
-        val rotation: Int = KEEP, val vpn: Int = KEEP) {
+        val rotation: Int = KEEP, val vpn: Int = KEEP, val binary: Boolean = false) {
         val valid: Boolean get() = id.isNotBlank() && id.length <= 64 && name.isNotBlank() && name.length <= 80 &&
-            validSsid(ssid) && (bssid.isEmpty() || validBssid(bssid)) && priority in 0..999 &&
+            validSsid(ssid, binary) && (bssid.isEmpty() || validBssid(bssid)) && priority in 0..999 &&
             dnd in -1..4 && dnd != 0 && ringer in -1..2 && rotation in -1..1 && vpn in -1..1
         val manages: Boolean get() = dnd != KEEP || ringer != KEEP || rotation != KEEP || vpn != KEEP
     }
@@ -32,11 +32,13 @@ internal object WifiAutomaticSettings {
         val vpn = ordered.any { it.vpn != KEEP }
         fun current(prefs: PrefMap) = source == publishedRules(prefs)
 
-        // A higher-priority name rule wins on every AP. Otherwise keep the exact-AP choice pending.
-        fun needsBssid(ssid: String) = !ordered.firstOrNull { it.ssid == ssid }?.bssid.isNullOrEmpty()
+        private fun Rule.sameName(identity: Identity) = binary == identity.binary && ssid == identity.ssid
+
+        // A higher-priority name rule wins on every AP. Otherwise keep an unreadable address pending.
+        fun needsBssid(identity: Identity) = !ordered.firstOrNull { it.sameName(identity) }?.bssid.isNullOrEmpty()
 
         fun match(identity: Identity): Rule? {
-            for (rule in ordered) if (rule.ssid == identity.ssid && (rule.bssid.isEmpty() || rule.bssid == identity.bssid)) return rule
+            for (rule in ordered) if (rule.sameName(identity) && (rule.bssid.isEmpty() || rule.bssid == identity.bssid)) return rule
             return null
         }
     }
@@ -52,11 +54,19 @@ internal object WifiAutomaticSettings {
         return if (current != null && current.source == source) current else Options(source)
     }
 
-    fun validSsid(value: String): Boolean = value.isNotEmpty() && value != "<unknown ssid>" && value.toByteArray(Charsets.UTF_8).size <= 32
+    fun validSsid(value: String, binary: Boolean = false): Boolean = if (binary) {
+        value.length in 2..64 && value.length % 2 == 0 && value.all { it in '0'..'9' || it in 'a'..'f' }
+    } else {
+        value.isNotEmpty() && value != "<unknown ssid>" && value.toByteArray(Charsets.UTF_8).size <= 32
+    }
     fun validBssid(value: String): Boolean = mac.matches(value) && value != "02:00:00:00:00:00" && value != "00:00:00:00:00:00"
     fun normalizedBssid(raw: String?) = raw?.lowercase(Locale.ROOT)?.takeIf(::validBssid)
     fun identity(rawSsid: String?, rawBssid: String?): Identity? {
-        val ssid = rawSsid?.let { if (it.length >= 2 && it.first() == '"' && it.last() == '"') it.substring(1, it.length - 1) else it } ?: return null
+        if (rawSsid == null) return null
+        // A14 WifiSsid.toString quotes UTF-8 and renders undecodable bytes as bare lowercase hex.
+        // Classify before removing quotes so a literal "fffe" stays distinct from bytes ff fe.
+        if (validSsid(rawSsid, binary = true)) return Identity(rawSsid, normalizedBssid(rawBssid), binary = true)
+        val ssid = rawSsid.removeSurrounding("\"")
         if (!validSsid(ssid)) return null
         return Identity(ssid, normalizedBssid(rawBssid))
     }
@@ -72,7 +82,8 @@ internal object WifiAutomaticSettings {
                 val value = array.getJSONObject(index)
                 val rule = Rule(value.getString("id"), value.getString("name"), value.getString("ssid"),
                     value.optString("bssid").lowercase(Locale.ROOT), value.optBoolean("enabled", true), value.optInt("priority", 0),
-                    value.optInt("dnd", KEEP), value.optInt("ringer", KEEP), value.optInt("rotation", KEEP), value.optInt("vpn", KEEP))
+                    value.optInt("dnd", KEEP), value.optInt("ringer", KEEP), value.optInt("rotation", KEEP), value.optInt("vpn", KEEP),
+                    value.optBoolean("binary", false))
                 if (!rule.valid || !ids.add(rule.id)) return emptyList()
                 rules.add(rule)
             }
@@ -84,6 +95,7 @@ internal object WifiAutomaticSettings {
         require(rules.size <= MAX_RULES && rules.all { it.valid } && rules.map { it.id }.toSet().size == rules.size)
         return JSONArray().apply { rules.forEach { rule -> put(JSONObject().apply {
             put("id", rule.id); put("name", rule.name); put("ssid", rule.ssid); put("bssid", rule.bssid)
+            if (rule.binary) put("binary", true)
             put("enabled", rule.enabled); put("priority", rule.priority); put("dnd", rule.dnd)
             put("ringer", rule.ringer); put("rotation", rule.rotation); put("vpn", rule.vpn)
         }) } }.toString()

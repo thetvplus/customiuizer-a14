@@ -1291,6 +1291,81 @@ class PreferenceNavigationUiTest {
         assertFalse(rule.manages)
     }
 
+    @Test fun wifiAutomationPreservesTheCurrentRawSsidWithoutPinningAnAddress() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
+        shadowOf(app.getSystemService(android.net.wifi.WifiManager::class.java)).setConnectionInfo(
+            connectedWifiInfo(ByteArray(32) { -1 }, "aa:bb:cc:dd:ee:ff"))
+        val prefix = "pref_key_system_wifiauto_"
+        openSettingsPage("pref_key_various", prefix + "cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
+        requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val editor = ShadowDialog.getLatestDialog() as AlertDialog
+        val fields = editor.findViewById<View>(android.R.id.content)!!
+        val ssid = requireNotNull(fields.findViewWithTag<android.widget.EditText>("ssid"))
+        val raw = "ff".repeat(32)
+        assertFalse(ssid.isEnabled)
+        assertEquals("$raw (HEX)", ssid.text.toString())
+        assertEquals("", fields.findViewWithTag<android.widget.EditText>("bssid").text.toString())
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        val config = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
+        val saved = config.decode(AppHelper.appPrefs!!.getString(prefix + "rules", "").orEmpty()).single()
+        assertEquals(raw, saved.ssid)
+        assertTrue(saved.binary)
+        assertEquals("", saved.bssid)
+        assertFalse(saved.manages)
+        val list = requireNotNull(page.findPreference<androidx.preference.PreferenceCategory>(prefix + "list"))
+        list.getPreference(0).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val edit = ShadowDialog.getLatestDialog() as AlertDialog
+        assertEquals("$raw (HEX)", edit.findViewById<View>(android.R.id.content)!!
+            .findViewWithTag<android.widget.EditText>("ssid").text.toString())
+        edit.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(saved, config.decode(AppHelper.appPrefs!!.getString(prefix + "rules", "").orEmpty()).single())
+    }
+
+    @Test fun wifiAutomationChooserDistinguishesTheSameSpellingAndResumesTextEditing() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
+        shadowOf(app.getSystemService(android.net.wifi.WifiManager::class.java)).setConnectionInfo(
+            connectedWifiInfo(byteArrayOf(-1, -2), "aa:bb:cc:dd:ee:ff"))
+        val prefix = "pref_key_system_wifiauto_"
+        val config = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
+        val literal = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Rule("text", "Literal", "fffe", rotation = 1)
+        AppHelper.appPrefs!!.edit().putString(prefix + "rules", config.encode(listOf(literal))).apply()
+        openSettingsPage("pref_key_various", prefix + "cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
+        requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val editor = ShadowDialog.getLatestDialog() as AlertDialog
+        val ssid = editor.findViewById<View>(android.R.id.content)!!.findViewWithTag<android.widget.EditText>("ssid")
+        val layout = ssid.parent as android.widget.LinearLayout
+        val button = (0 until layout.childCount).map { layout.getChildAt(it) }
+            .filterIsInstance<android.widget.Button>().single { it.text == app.getString(R.string.wifi_networks) }
+        fun choose(index: Int) {
+            button.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            val list = (ShadowDialog.getLatestDialog() as AlertDialog).listView
+            assertEquals(listOf("fffe", "fffe (HEX)"), (0 until list.count).map { list.getItemAtPosition(it).toString() })
+            list.performItemClick(list.adapter.getView(index, null, list), index, list.getItemIdAtPosition(index))
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        choose(0)
+        assertTrue(ssid.isEnabled)
+        assertEquals("fffe", ssid.text.toString())
+        choose(1)
+        assertFalse(ssid.isEnabled)
+        assertEquals("fffe (HEX)", ssid.text.toString())
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        val rules = config.decode(AppHelper.appPrefs!!.getString(prefix + "rules", "").orEmpty())
+        assertEquals(literal, rules.first())
+        assertTrue(rules.last().binary)
+        assertEquals("", rules.last().bssid)
+    }
+
     @Test fun wifiAutomaticSettingsEditsIndependentRulesWithoutActivatingDefaultActions() {
         val config = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
         val existing = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Rule("home", "Home", "home", dnd = 2)

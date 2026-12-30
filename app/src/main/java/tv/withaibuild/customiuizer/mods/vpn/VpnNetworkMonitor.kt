@@ -12,6 +12,7 @@ import tv.withaibuild.customiuizer.mods.utils.ReceiverRegistry
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.NetworkDecision
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.NetworkRules
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
 import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 
@@ -167,7 +168,7 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
                 if (mobile && transport !is WifiInfo) return Route.WIFI_OR_MOBILE
                 transport as? WifiInfo
             }
-            if (readIdentity && info != null) identity = NetworkRules.identity(info.ssid, info.bssid)
+            if (readIdentity && info != null) identity = WifiAutomaticSettings.identity(info.ssid, info.bssid)
             return Route.WIFI
         }
 

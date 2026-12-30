@@ -36,17 +36,6 @@ internal object VpnAutoSwitchSettings {
         val needsIdentity get() = !allWifi && wifi.isNotEmpty()
 
         companion object {
-            // WifiInfo.getSSID on A14 returns quoted UTF-8 or unquoted hex for the raw bytes.
-            // Keep that distinction even for short names which are also valid text, e.g. "fffe".
-            private fun validHex(value: String) = value.length in 2..64 && value.length % 2 == 0 &&
-                value.all { it in '0'..'9' || it in 'a'..'f' }
-
-            fun identity(ssid: String?, bssid: String?): Identity? {
-                if (ssid == null) return null
-                if (validHex(ssid)) return Identity(ssid, WifiAutomaticSettings.normalizedBssid(bssid), binary = true)
-                return WifiAutomaticSettings.identity(ssid, bssid)
-            }
-
             // Store BSSID first so an SSID can contain spaces, quotes or the separator itself.
             // A leading '#' is outside the BSSID alphabet. Existing text entries are unchanged.
             fun encode(identity: Identity) = (if (identity.binary) "#" else "") +
@@ -61,8 +50,7 @@ internal object VpnAutoSwitchSettings {
                         val binary = entry.startsWith('#')
                         val bssid = PrefPair.first(entry).removePrefix("#").lowercase(Locale.ROOT).ifEmpty { null }
                         if (bssid != null && !WifiAutomaticSettings.validBssid(bssid)) continue
-                        val valid = if (binary) validHex(ssid) else WifiAutomaticSettings.validSsid(ssid)
-                        if (valid) add(Identity(ssid, bssid, binary))
+                        if (WifiAutomaticSettings.validSsid(ssid, binary)) add(Identity(ssid, bssid, binary))
                     }
                 }
             }

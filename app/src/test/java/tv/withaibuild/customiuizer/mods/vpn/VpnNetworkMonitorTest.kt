@@ -23,6 +23,7 @@ import org.robolectric.shadows.ShadowNetworkCapabilities
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.NetworkDecision.*
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.NetworkRules
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
 import java.time.Duration
 
@@ -123,9 +124,9 @@ class VpnNetworkMonitorTest {
     }
 
     @Test fun nonUtf8SsidsAreDistinctFromTextAndRoundTripUpTo32Bytes() {
-        val short = NetworkRules.identity("fffe", null)!!
-        val literal = NetworkRules.identity("\"fffe\"", null)!!
-        val long = NetworkRules.identity("ff".repeat(32), "aa:bb:cc:dd:ee:ff")!!
+        val short = WifiAutomaticSettings.identity("fffe", null)!!
+        val literal = WifiAutomaticSettings.identity("\"fffe\"", null)!!
+        val long = WifiAutomaticSettings.identity("ff".repeat(32), "aa:bb:cc:dd:ee:ff")!!
         assertNotEquals(literal, short)
         assertTrue(short.binary && long.binary)
         assertFalse(literal.binary)

@@ -49,10 +49,13 @@ internal class WifiNetworkTracker {
             }
             identity = candidate
         }
-        // Roaming callbacks can overlap. Keep both entries intact for rule edits and onLost.
-        if (multipleAddresses && identity != null) {
-            if (options.needsBssid(identity.ssid)) return State(false)
-            if (identity.bssid != null) identity = identity.copy(bssid = null)
+        // Roaming callbacks can overlap. A missing address may conceal a more specific rule,
+        // but two known APs that both miss every pinned rule still share the name rule.
+        if (identity != null && (multipleAddresses || identity.bssid == null)) {
+            if (options.needsBssid(identity) && wifi.values.any { it?.bssid == null || !options.match(it)?.bssid.isNullOrEmpty() }) {
+                return State(false)
+            }
+            if (multipleAddresses && identity.bssid != null) identity = identity.copy(bssid = null)
         }
         return State(true, identity)
     }

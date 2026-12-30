@@ -5,10 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
-import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.NetworkRules
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
 import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
+
+internal fun Context.displaySsid(name: String, binary: Boolean) =
+    if (binary) getString(R.string.system_vpnauto_hex_ssid, name) else name
 
 /** One request per visible page. The app may receive a connected but redacted WifiInfo. */
 internal class CurrentWifiRequest {
@@ -34,7 +38,7 @@ internal class CurrentWifiRequest {
         cancel()
         val app = context.applicationContext
         val info = WifiNetworkAccess.current(app) ?: return deliver(null)
-        val local = NetworkRules.identity(info.ssid, info.bssid)
+        val local = WifiAutomaticSettings.identity(info.ssid, info.bssid)
         if (local != null && (!requireBssid || local.bssid != null)) {
             deliver(local)
             return
@@ -43,7 +47,7 @@ internal class CurrentWifiRequest {
             override fun onReceive(context: Context, intent: Intent) {
                 if (pending !== this) return
                 val data = if (resultCode == -1 && WifiNetworkAccess.canReadCurrent(context)) getResultExtras(false) else null
-                finish(data?.let { NetworkRules.identity(it.getString("ssid"), it.getString("bssid")) })
+                finish(data?.let { WifiAutomaticSettings.identity(it.getString("ssid"), it.getString("bssid")) })
             }
         }
         pending = result

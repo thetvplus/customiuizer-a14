@@ -1,6 +1,7 @@
 -- Query services.jar, miui-services.jar, framework.jar, MITSMClient, NQNfcNci, SettingsProvider and the active
 -- framework-{connectivity,wifi}.jar and service-{connectivity,wifi}.jar separately. Keep each file_id for decode.
 -- Follow the connecting branch before COMPLETED. Compare the state and identity in the redacted WifiInfo copy.
+-- Decode WifiSsid.toString as well as WifiInfo.getSSID: quoted UTF-8 and unquoted bytes may look identical.
 -- Contrast the location flag in synchronous capabilities reads and callback delivery.
 -- Verify setState's no-op branch, settings row IDs and callback order in the method bodies.
 -- Compare IKEv2 failure with normal exit. FAILED can precede runner removal.
@@ -37,6 +38,8 @@ OR (class_descriptor='Lcom/android/providers/settings/SettingsProvider;' AND met
 OR (class_descriptor='Landroid/net/ConnectivityManager$NetworkCallback;' AND method_name IN ('onAvailable','onCapabilitiesChanged','onLost'))
 OR (class_descriptor='Landroid/net/ConnectivityManager$CallbackHandler;' AND method_name='handleMessage')
 OR (class_descriptor='Landroid/net/wifi/WifiManager;' AND method_name='getConnectionInfo')
+OR (class_descriptor='Landroid/net/wifi/WifiSsid;' AND method_name IN ('toString','decodeSsid'))
+OR (class_descriptor='Landroid/net/wifi/util/HexEncoding;' AND method_name IN ('encodeToString','encode'))
 OR (class_descriptor='Landroid/net/wifi/WifiInfo;' AND (method_name IN ('getSSID','getSupplicantState','shouldRedactLocationSensitiveFields')
     OR method_descriptor='Landroid/net/wifi/WifiInfo;-><init>(Landroid/net/wifi/WifiInfo;J)V'))
 OR (class_descriptor='Lcom/android/server/wifi/ClientModeImpl;' AND method_name='handleSupplicantStateChange')
@@ -80,6 +83,10 @@ WHERE (method_class='Lcom/android/server/VpnManagerService;' AND callee LIKE 'Lc
        AND callee LIKE 'Landroid/net/ConnectivityManager$NetworkCallback;->on%')
    OR (method_class='Lcom/android/server/wifi/ClientModeImpl;' AND method_name='handleSupplicantStateChange'
        AND callee_name IN ('setSupplicantState','isConnecting','setSSID','setBSSID'))
+   OR (method_class='Landroid/net/wifi/WifiInfo;' AND method_name='getSSID'
+       AND callee='Landroid/net/wifi/WifiSsid;->toString()Ljava/lang/String;')
+   OR (method_class='Landroid/net/wifi/WifiSsid;' AND method_name='toString'
+       AND callee_name IN ('decodeSsid','encodeToString'))
    OR (method_class='Lcom/android/server/wifi/WifiServiceImpl;' AND method_name='getConnectionInfo'
        AND callee_name IN ('enforceCanAccessScanResults','makeCopy'))
    OR (method_class='Landroid/net/connectivity/com/android/server/ConnectivityService;'
