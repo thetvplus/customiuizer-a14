@@ -720,8 +720,8 @@
     <string name="force_closed">Se forzó el cierre %s</string>
     <string name="credentials_unlock">Credenciales de desbloqueo</string>
     <string name="credentials_success">¡Credenciales desbloqueadas!</string>
-    <string name="permission_scan">¿Desea obtener una lista de las redes/dispositivo o no?</string>
-    <string name="permission_permanent">Deberá de habilitar manualmente el permiso para esta opción. ¡Bien hecho!</string>
+    <string name="permission_scan">Para ver la lista, vuelve a intentarlo y concede los permisos solicitados.</string>
+    <string name="permission_permanent">Para ver la lista, concede los permisos necesarios a esta aplicación en los ajustes del sistema.</string>
     <string name="format_d_ms">%d ms</string>
     <string name="format_d_s">%d s</string>
     <string name="format_d_m">%d m</string>

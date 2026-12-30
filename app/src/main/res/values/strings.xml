@@ -862,8 +862,8 @@
     <string name="lsposed_not_connected">Not connected to the LSPosed service yet.\nIf the module is not activated, open LSPosed, activate it and reboot.</string>
     <string name="lsposed_changes_not_delivered">Settings changed since then have not reached the module, so they are not in effect yet. They are saved and will be sent as soon as the connection is back.</string>
     <string name="needs_systemui_restart">Restart System UI to apply.</string>
-    <string name="permission_scan">Do you want to get a list of networks/devices or not?</string>
-    <string name="permission_permanent">You\'ll have to manually enable permission for this option now. Good job!</string>
+    <string name="permission_scan">To see the list, try again and grant the requested permissions.</string>
+    <string name="permission_permanent">To see the list, grant the requested permissions in the system settings for this app.</string>
 
     <string name="format_d_ms">%d ms</string>
     <string name="format_d_s">%d s</string>

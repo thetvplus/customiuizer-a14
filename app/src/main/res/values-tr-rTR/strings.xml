@@ -696,8 +696,8 @@ ss - iki basamaklı saniye(09)</string>
     <string name="force_closed">Zorla kapa %s</string>
     <string name="credentials_unlock">Kimlik bilgilerinin kilidini aç</string>
     <string name="credentials_success">Kimlik bilgilerinin kilidi açıldı!</string>
-    <string name="permission_scan">Ağların/cihazların bir listesini almak istiyor musunuz, istemiyor musunuz?</string>
-    <string name="permission_permanent">Bu seçenek için izni şimdi manuel olarak etkinleştirmeniz gerekecek. Aferin Aşkım!</string>
+    <string name="permission_scan">Listeyi görmek için tekrar deneyip gerekli izinleri verin.</string>
+    <string name="permission_permanent">Listeyi görmek için sistem ayarlarından bu uygulamaya gerekli izinleri verin.</string>
     <string name="format_d_ms">%d ms</string>
     <string name="format_d_s">%d s</string>
     <string name="format_d_m">%d m</string>

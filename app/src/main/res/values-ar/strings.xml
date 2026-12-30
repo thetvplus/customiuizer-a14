@@ -816,13 +816,13 @@
     <string name="lsposed_not_connected">لم يتم الاتصال بخدمة LSPosed بعد.\nإذا لم تكن الوحدة مفعّلة، افتح LSPosed وفعّلها ثم أعد تشغيل الجهاز.</string>
     <string name="lsposed_changes_not_delivered">لم تصل التغييرات الأخيرة إلى الوحدة بعد، لذا لم تُطبّق. حُفظت الإعدادات وستُرسل عند عودة الاتصال.</string>
     <string name="needs_systemui_restart">أعد تشغيل واجهة النظام لتطبيق التغييرات.</string>
-    <string name="permission_scan">هل تريد الحصول على قائمة بالشبكات والأجهزة؟</string>
-    <string name="permission_permanent">فعّل إذن هذا الخيار يدويًا من إعدادات النظام.</string>
+    <string name="permission_scan">لعرض القائمة، حاول مرة أخرى وامنح الأذونات المطلوبة.</string>
+    <string name="permission_permanent">لعرض القائمة، امنح هذا التطبيق الأذونات المطلوبة من إعدادات النظام.</string>
     <string name="format_d_ms">%d مللي ثانية</string>
     <string name="format_d_s">%d ث</string>
     <string name="format_d_m">%d د</string>
     <string name="format_KBs">%d كيلوبايت/ث</string>
-    <string name="oneKBs">1 KB/s</string>
+    <string name="oneKBs">1 كيلوبايت/ث</string>
     <string name="Bs">B/s</string>
     <string name="speedunits">KMG</string>
     <string name="white_color">أبيض</string>

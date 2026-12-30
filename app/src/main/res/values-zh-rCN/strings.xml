@@ -793,8 +793,8 @@
     <string name="lsposed_not_connected">暂未连接到 LSPosed 服务。\n若模块尚未激活，请打开 LSPosed 应用，激活模块并重启。</string>
     <string name="lsposed_changes_not_delivered">此后更改的设置尚未下发到模块，因此还未生效。设置已保存，连接恢复后会自动下发。</string>
     <string name="needs_systemui_restart">重启系统界面后生效。</string>
-    <string name="permission_scan">您是否要获取网络/设备列表?</string>
-    <string name="permission_permanent">现在您必须手动启用此选项的权限。很好！</string>
+    <string name="permission_scan">请重试并授予所需权限，即可查看列表。</string>
+    <string name="permission_permanent">请在系统设置中为此应用授予所需权限，即可查看列表。</string>
     <string name="format_d_ms">%d ms</string>
     <string name="format_d_s">%d s</string>
     <string name="format_d_m">%d m</string>

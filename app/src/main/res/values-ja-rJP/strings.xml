@@ -770,9 +770,9 @@
     <string name="lsposed_not_connected">LSPosed サービスにまだ接続できていません。\nモジュールが有効化されていない場合は、LSPosed アプリを開き、有効化してから再起動してください。</string>
     <string name="lsposed_changes_not_delivered">それ以降に変更した設定はモジュールに届いていないため、まだ反映されていません。設定は保存済みで、接続が回復し次第そのまま送信されます。</string>
     <string name="needs_systemui_restart">システム UI の再起動後に反映されます。</string>
-    <string name="permission_scan">ネットワークまたはデバイスのリストを取得しますか?</string>
-    <string name="permission_permanent">このオプションは手動で許可する必要があります。グッジョブ!!</string>
-    <string name="format_d_ms">%d 秒</string>
+    <string name="permission_scan">一覧を表示するには、もう一度操作して必要な権限を許可してください。</string>
+    <string name="permission_permanent">一覧を表示するには、システム設定でこのアプリに必要な権限を許可してください。</string>
+    <string name="format_d_ms">%d ミリ秒</string>
     <string name="format_d_s">%d 秒</string>
     <string name="format_d_m">%d 分</string>
     <string name="format_KBs">%d KB/s</string>

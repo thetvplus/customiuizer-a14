@@ -765,8 +765,8 @@
     <string name="lsposed_not_connected">Zatím není připojeno ke službě LSPosed.\nPokud modul není aktivní, otevřete LSPosed, aktivujte jej a restartujte.</string>
     <string name="lsposed_changes_not_delivered">Nastavení změněná od té doby se k modulu nedostala, takže zatím neplatí. Jsou uložena a odešlou se, jakmile se spojení obnoví.</string>
     <string name="needs_systemui_restart">Projeví se po restartu systémového rozhraní.</string>
-    <string name="permission_scan">Chcete získat seznam sítí/zařízení, nebo ne\?</string>
-    <string name="permission_permanent">Tuto možnost nyní musíte povolit ručně. Dobrá práce!</string>
+    <string name="permission_scan">Chcete-li zobrazit seznam, zkuste to znovu a udělte potřebná oprávnění.</string>
+    <string name="permission_permanent">Chcete-li zobrazit seznam, udělte aplikaci potřebná oprávnění v nastavení systému.</string>
     <string name="format_d_ms">%d ms</string>
     <string name="format_d_s">%d s</string>
     <string name="format_d_m">%d m</string>

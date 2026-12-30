@@ -770,8 +770,8 @@
     <string name="lsposed_not_connected">Chưa kết nối được tới dịch vụ LSPosed.\nNếu mô-đun chưa được kích hoạt, hãy mở LSPosed, kích hoạt và khởi động lại.</string>
     <string name="lsposed_changes_not_delivered">Các cài đặt thay đổi từ lúc đó chưa tới được mô-đun nên chưa có hiệu lực. Chúng đã được lưu và sẽ được gửi ngay khi kết nối trở lại.</string>
     <string name="needs_systemui_restart">Khởi động lại giao diện hệ thống để áp dụng.</string>
-    <string name="permission_scan">Bạn có muốn nhận danh sách mạng/thiết bị không?</string>
-    <string name="permission_permanent">Bây giờ bạn phải bật quyền cho tùy chọn này theo cách thủ công. Tốt lắm!</string>
+    <string name="permission_scan">Để xem danh sách, hãy thử lại và cấp các quyền cần thiết.</string>
+    <string name="permission_permanent">Để xem danh sách, hãy cấp các quyền cần thiết cho ứng dụng trong phần cài đặt hệ thống.</string>
     <string name="format_d_ms">%d ms</string>
     <string name="format_d_s">%d s</string>
     <string name="format_d_m">%d m</string>

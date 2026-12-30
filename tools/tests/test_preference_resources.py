@@ -34,9 +34,9 @@ ATTR_TITLE = f"{{{ANDROID_NS}}}title"
 
 CATEGORY_CLASS = "tv.withaibuild.customiuizer.prefs.PreferenceCategoryEx"
 
-def _load_strings(folder: str) -> set[str]:
+def _load_strings(folder: str) -> dict[str, str]:
     tree = ET.parse(RES_ROOT / folder / "strings.xml")
-    return {el.attrib["name"] for el in tree.getroot() if el.tag == "string"}
+    return {el.attrib["name"]: "".join(el.itertext()).strip() for el in tree.getroot() if el.tag == "string"}
 
 def _collect_elements(root: ET.Element) -> list[ET.Element]:
     """Return all non-root elements in document order (preflattened)."""
@@ -59,7 +59,18 @@ def _pref_class(tag: str) -> str:
 class PreferenceResourceContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.base_strings = {locale: _load_strings(locale) for locale in LOCALES}
+        cls.translations = {locale: _load_strings(locale) for locale in LOCALES}
+        cls.base_strings = {locale: strings.keys() for locale, strings in cls.translations.items()}
+
+    def test_slider_time_units_are_distinct_and_speed_threshold_keeps_its_unit(self):
+        for locale, strings in self.translations.items():
+            with self.subTest(locale=locale):
+                durations = [strings.get(key, "") for key in ("format_d_ms", "format_d_s", "format_d_m")]
+                speed = strings.get("format_KBs", "")
+                for fmt in (*durations, speed):
+                    self.assertEqual(1, fmt.count("%d"), fmt)
+                self.assertEqual(3, len(set(durations)), durations)
+                self.assertEqual(speed.replace("%d", "1"), strings.get("oneKBs"))
 
     def test_dock_page_preserves_geometry_keys_and_gates_only_background_options(self):
         root = read_element(XML_DIR / "prefs_launcher.xml")

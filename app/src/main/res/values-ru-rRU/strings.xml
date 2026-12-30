@@ -750,8 +750,8 @@
     <string name="lsposed_not_connected">Пока нет подключения к службе LSPosed.\nЕсли модуль не активирован, откройте LSPosed, активируйте его и перезагрузите.</string>
     <string name="lsposed_changes_not_delivered">Изменённые с тех пор настройки не дошли до модуля и пока не действуют. Они сохранены и будут отправлены, как только связь восстановится.</string>
     <string name="needs_systemui_restart">Применяется после перезапуска системного интерфейса.</string>
-    <string name="permission_scan">Вы хотите получить список сетей/устройств или нет?</string>
-    <string name="permission_permanent">Теперь Вам придётся искать где вручную дать разрешение для данной функции. Так держать!</string>
+    <string name="permission_scan">Чтобы увидеть список, повторите попытку и предоставьте необходимые разрешения.</string>
+    <string name="permission_permanent">Чтобы увидеть список, предоставьте приложению необходимые разрешения в настройках системы.</string>
     <string name="format_d_ms">%d мс</string>
     <string name="format_d_s">%d сек</string>
     <string name="format_d_m">%d мин</string>
