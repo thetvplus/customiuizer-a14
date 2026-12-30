@@ -12,6 +12,7 @@
 | `share_menu_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / SecurityCoreAdd.apk | 分享和打开方式的查询重载、分身启动目标与选择框。结合 Manifest、对话框类型和资源表核对进程、控件及用户映射。 |
 | `display_power_contract.sql` | services.jar / framework.jar / MiuiSystemUI.apk | 屏幕旋转、动画、自动亮度、变暗时长、充电与状态栏读数。解码确认方向参数与系统默认值的读取、亮度限制顺序、熄屏复位消息、唤醒原因、动画清理入口及电池温度和电压的广播条件。 |
 | `key_power_contract.sql` | services.jar / miui-services.jar / framework.jar / MiuiSystemUI.apk | 电源键、音量键与手电筒。核对双击来源、相机键共用调用、显式开关灯和抬起唤醒的参数传递。 |
+| `dock_suggestion_contract.sql` | 手机管家与 miui-framework.jar 分开查询 | 侧边栏推荐。通过内部类注解、字段和构造方法识别编辑页的加载任务，再核对反射调用方及系统列表返回类型。 |
 | `keyguard_swipe_contract.sql` | MiuiSystemUI.apk | 锁屏快捷手势。核对滑动方向、松手和取消入口、回弹参数、速度跟踪器回收及动画结束时的状态复位。 |
 | `keyguard_shortcuts_contract.sql` | MiuiSystemUI.apk / framework.jar | 锁屏底部按钮。区分原生点击绑定和图标刷新，核对长按监听器与手电筒状态来源。 |
 | `lockscreen_album_art_contract.sql` | MiuiSystemUI.apk | 锁屏专辑图。定位面板和深度控制器的构造方法，核对背景视图、模糊监听器、默认主题判断与亮灭屏联动。 |
