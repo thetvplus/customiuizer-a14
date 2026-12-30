@@ -67,7 +67,10 @@ object LockScreenAlbumArtController {
     private var miuiThemeUtilsClass: Class<*>? = null
     private var lastContextRef: WeakReference<Context>? = null
     private var lastViewRef: WeakReference<View>? = null
-    private var isAod = false
+    // The shared broadcast may lag behind the panel and has no receiver of its own
+    // for album art. Use it only until the first native sleep or wake callback.
+    private var nativeScreenOff: Boolean? = null
+    private val isAod: Boolean get() = nativeScreenOff ?: !ScreenStateController.isScreenOn()
 
     private var pendingSource: Bitmap? = null
     private var pendingSourceGenerationId = 0
@@ -103,9 +106,9 @@ object LockScreenAlbumArtController {
 
     @JvmStatic
     fun setAod(aod: Boolean) {
-        if (isAod == aod) return
-        isAod = aod
-        if (isAod) invalidateGeneration() else processPending()
+        if (nativeScreenOff == aod) return
+        nativeScreenOff = aod
+        if (aod) invalidateGeneration() else processPending()
     }
 
     /**
@@ -168,7 +171,7 @@ object LockScreenAlbumArtController {
             return
         }
 
-        if (isAod || !ScreenStateController.isScreenOn()) {
+        if (isAod) {
             // keep the raw source; process once the lock screen is visible
             return
         }
@@ -292,8 +295,6 @@ object LockScreenAlbumArtController {
     }
 
     private fun generate(context: Context, art: Bitmap, blur: Int, rescale: Int, grayscale: Boolean, targetWidth: Int, targetHeight: Int) {
-        // Native wake is authoritative even if the shared screen broadcast arrives later.
-        // Media updates retain their existing shared-screen deferral at the entry point.
         if (isAod) return
         val key = cacheKey(art, blur, rescale, grayscale, targetWidth, targetHeight)
         if (generationJob?.isActive == true && generationKey == key) return

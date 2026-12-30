@@ -24,9 +24,11 @@ import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallba
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import tv.withaibuild.customiuizer.mods.utils.LockScreenAlbumArtController
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.PrefPair
 import java.lang.ref.WeakReference
+import java.lang.reflect.Modifier
 import java.util.ArrayList
 
 /**
@@ -207,8 +209,9 @@ object SystemUILockScreenHooks {
     @JvmStatic
     fun LockScreenAlbumArtHook(lpparam: PackageReadyParam) {
         installLockScreenConfigSnapshot()
-        val MiuiThemeUtilsClass = XposedHelpers.findClassIfExists("com.android.keyguard.utils.MiuiKeyguardUtils", lpparam.classLoader)
-        LockScreenAlbumArtController.setMiuiThemeUtilsClass(MiuiThemeUtilsClass)
+        val themeClass = XposedHelpers.findClassIfExists("com.android.keyguard.utils.MiuiKeyguardUtils", lpparam.classLoader) ?: return
+        val isDefaultTheme = albumArtThemeCheck(themeClass)
+        LockScreenAlbumArtController.setMiuiThemeUtilsClass(themeClass)
 
         val panelClassNames = arrayOf(
             "com.android.systemui.statusbar.phone.MiuiNotificationPanelViewController",
@@ -217,21 +220,22 @@ object SystemUILockScreenHooks {
 
         for (panelClassName in panelClassNames) {
             val panelClass = XposedHelpers.findClassIfExists(panelClassName, lpparam.classLoader) ?: continue
-            val screenStates = booleanArrayOf(false) // isAod
 
             ModuleHelper.hookAllConstructors(panelClass, object : MethodHook() {
                 override fun after(callback: AfterHookCallback) {
+                    if (callback.getThrowable() != null) return
                     try {
-                        if (!isDefaultLockScreenTheme(MiuiThemeUtilsClass)) return
-                        val mBlurRatioChangedListener = XposedHelpers.getObjectField(callback.getThisObject(), "mBlurRatioChangedListener")
-                        val notificationShadeDepthController = XposedHelpers.getObjectField(callback.getThisObject(), "mDepthController")
+                        if (!isDefaultTheme()) return
+                        val panel = callback.getThisObject() ?: return
+                        val view = XposedHelpers.getObjectField(panel, "mThemeBackgroundView") as? View ?: return
+                        val mBlurRatioChangedListener = XposedHelpers.getObjectField(panel, "mBlurRatioChangedListener")
+                        val notificationShadeDepthController = XposedHelpers.getObjectField(panel, "mDepthController")
                         val listeners = XposedHelpers.getObjectField(notificationShadeDepthController, "listeners") as ArrayList<*>
                         listeners.remove(mBlurRatioChangedListener)
-                        val view = XposedHelpers.getObjectField(callback.getThisObject(), "mThemeBackgroundView") as View
                         view.alpha = 1.0f
-                        registerLockScreenAlbumArtReceiver(view.context, callback.getThisObject() ?: return)
+                        registerLockScreenAlbumArtReceiver(view.context, panel)
                     } catch (t: Throwable) {
-                        FatalErrors.rethrowIfFatal(t)
+                        FatalErrors.unwrapAndRethrowIfFatal(t)
                         XposedHelpers.log(t)
                     }
                 }
@@ -240,10 +244,11 @@ object SystemUILockScreenHooks {
             val updateLockscreenHook = object : MethodHook() {
                 override fun before(callback: BeforeHookCallback) {
                     try {
-                        if (!isDefaultLockScreenTheme(MiuiThemeUtilsClass)) return
-                        val view = XposedHelpers.getObjectField(callback.getThisObject(), "mThemeBackgroundView") as View
-                        val isOnShade = XposedHelpers.callMethod(callback.getThisObject(), "isOnShade") as Boolean
-                        if (isOnShade || screenStates[0]) {
+                        if (!isDefaultTheme()) return
+                        val panel = callback.getThisObject() ?: return
+                        val view = XposedHelpers.getObjectField(panel, "mThemeBackgroundView") as? View ?: return
+                        val isOnShade = XposedHelpers.callMethod(panel, "isOnShade") as Boolean
+                        if (isOnShade) {
                             view.visibility = View.GONE
                         } else {
                             val applied = LockScreenAlbumArtController.applyTo(view)
@@ -251,7 +256,7 @@ object SystemUILockScreenHooks {
                         }
                         callback.returnAndSkip(null)
                     } catch (t: Throwable) {
-                        FatalErrors.rethrowIfFatal(t)
+                        FatalErrors.unwrapAndRethrowIfFatal(t)
                         XposedHelpers.log(t)
                     }
                 }
@@ -259,34 +264,18 @@ object SystemUILockScreenHooks {
             ModuleHelper.findAndHookMethodSilently(panelClass, "updateThemeBackground", updateLockscreenHook)
             ModuleHelper.findAndHookMethodSilently(panelClass, "updateThemeBackgroundVisibility", updateLockscreenHook)
 
-            ModuleHelper.findAndHookMethodSilently(panelClass, "linkageViewAnim", Boolean::class.javaPrimitiveType!!, object : MethodHook() {
-                override fun after(callback: AfterHookCallback) {
-                    try {
-                        val screenOn = callback.getArg(0) as Boolean
-                        screenStates[0] = !screenOn
-                        LockScreenAlbumArtController.setAod(!screenOn)
-                        XposedHelpers.callMethod(callback.getThisObject(), "updateThemeBackgroundVisibility")
-                    } catch (t: Throwable) {
-                        FatalErrors.rethrowIfFatal(t)
-                        XposedHelpers.log(t)
-                    }
-                }
-            })
+            installAlbumArtScreenHooks(panelClass)
         }
 
         ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.NotificationMediaManager", lpparam.classLoader, "updateMediaMetaData", Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
+                if (callback.getThrowable() != null) return
                 try {
-                    val mContext = XposedHelpers.getObjectField(callback.getThisObject(), "mContext") as Context
-                    if (!isDefaultLockScreenTheme(MiuiThemeUtilsClass)) {
-                        XposedHelpers.setAdditionalStaticField(MiuiThemeUtilsClass, "mAlbumArtSource", null)
-                        XposedHelpers.setAdditionalStaticField(MiuiThemeUtilsClass, "mAlbumArt", null)
-                        // The two fields above are only half of what is held: the controller
-                        // still has the source and a cache of full-screen frames it can no
-                        // longer draw on this theme.
+                    if (!isDefaultTheme()) {
                         LockScreenAlbumArtController.clear()
                         return
                     }
+                    val mContext = XposedHelpers.getObjectField(callback.getThisObject(), "mContext") as Context
                     val mMediaMetadata = XposedHelpers.getObjectField(callback.getThisObject(), "mMediaMetadata") as MediaMetadata?
                     var art: Bitmap? = null
                     if (mMediaMetadata != null) {
@@ -303,25 +292,58 @@ object SystemUILockScreenHooks {
                         config.albumArtGray,
                     )
                 } catch (t: Throwable) {
-                    FatalErrors.rethrowIfFatal(t)
+                    FatalErrors.unwrapAndRethrowIfFatal(t)
                     XposedHelpers.log(t)
                 }
             }
         })
     }
 
-    private fun isDefaultLockScreenTheme(cls: Class<*>?): Boolean {
-        if (cls == null) return false
-        return try {
-            XposedHelpers.callStaticMethod(cls, "isDefaultLockScreenTheme") as Boolean
-        } catch (ignored: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(ignored)
+    internal fun installAlbumArtScreenHooks(panelClass: Class<*>) {
+        fun transition(asleep: Boolean?) = object : MethodHook() {
+            override fun after(callback: AfterHookCallback) {
+                if (callback.getThrowable() != null) return
+                val panel = callback.getThisObject() ?: return
+                LockScreenAlbumArtController.setAod(asleep ?: !(callback.getArg(0) as Boolean))
+                XposedHelpers.callMethod(panel, "updateThemeBackgroundVisibility")
+            }
+        }
+
+        // Both callbacks set mInteractive before the optional linkage animation.
+        // Fast unlock can skip the animation on wake even if it ran on sleep.
+        fun event(name: String) = XposedHelpers.findMethodExactIfExists(panelClass, name)?.takeIf {
+            it.returnType == Void.TYPE && !Modifier.isStatic(it.modifiers)
+        }
+        val sleep = event("onStartedGoingToSleep")
+        val wake = event("onStartedWakingUp")
+        if (sleep != null && wake != null) {
+            val pair = listOf(sleep to transition(true), wake to transition(false))
+            if (PreparedHookBatch().install(pair).isActive) return
+        }
+        ModuleHelper.findAndHookMethodSilently(panelClass, "linkageViewAnim", Boolean::class.javaPrimitiveType!!, transition(null))
+    }
+
+    internal fun albumArtThemeCheck(cls: Class<*>): () -> Boolean {
+        // Resolve once. A14 panels usually expose only the second name, while the
+        // actual theme may still change between consecutive background updates.
+        val names = arrayOf("isDefaultLockScreenTheme", "isDefaultKeyguardNotTheme").filter { name ->
             try {
-                XposedHelpers.callStaticMethod(cls, "isDefaultKeyguardNotTheme") as Boolean
-            } catch (ignored2: Throwable) {
-                FatalErrors.unwrapAndRethrowIfFatal(ignored2)
+                XposedHelpers.findMethodBestMatch(cls, name)
+                true
+            } catch (t: Throwable) {
+                FatalErrors.unwrapAndRethrowIfFatal(t)
                 false
             }
+        }.toTypedArray()
+        return check@{
+            for (name in names) {
+                try {
+                    return@check XposedHelpers.callStaticMethod(cls, name) as Boolean
+                } catch (t: Throwable) {
+                    FatalErrors.unwrapAndRethrowIfFatal(t)
+                }
+            }
+            false
         }
     }
 

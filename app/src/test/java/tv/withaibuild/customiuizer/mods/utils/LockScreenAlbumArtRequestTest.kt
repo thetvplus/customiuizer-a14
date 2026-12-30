@@ -27,6 +27,9 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.util.ReflectionHelpers
+import tv.withaibuild.customiuizer.mods.LauncherGestureChain
+import tv.withaibuild.customiuizer.mods.SystemUILockScreenHooks
+import tv.withaibuild.customiuizer.mods.withPackageHooks
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -259,11 +262,101 @@ class LockScreenAlbumArtRequestTest {
         controller.updateMediaMetaData(context, source(Color.BLUE), 0, 1, false)
         ReflectionHelpers.setStaticField(ScreenStateController::class.java, "screenOn", false)
         try {
-            // The existing native linkageViewAnim(true) is an authoritative wake event.
             controller.setAod(false)
             await(job())
             assertEquals(Color.BLUE, result()!!.getPixel(16, 16))
         } finally { ReflectionHelpers.setStaticField(ScreenStateController::class.java, "screenOn", true) }
+    }
+
+    @Test fun sharedStateDefersInitialMetadataAndBindingUntilTheFirstNativeWake() {
+        ReflectionHelpers.setField(controller, "nativeScreenOff", null as Boolean?)
+        ReflectionHelpers.setStaticField(ScreenStateController::class.java, "screenOn", false)
+        try {
+            controller.updateMediaMetaData(context, source(Color.BLUE), 0, 1, false)
+            assertFalse(controller.applyTo(view))
+            assertNull(job())
+            controller.setAod(false)
+            await(job())
+            assertEquals(Color.BLUE, result()!!.getPixel(16, 16))
+        } finally { ReflectionHelpers.setStaticField(ScreenStateController::class.java, "screenOn", true) }
+    }
+
+    @Test fun metadataAfterNativeWakeDoesNotWaitForTheSharedScreenBroadcast() {
+        controller.setAod(true)
+        ReflectionHelpers.setStaticField(ScreenStateController::class.java, "screenOn", false)
+        try {
+            controller.setAod(false)
+            update(source(Color.BLUE))
+            assertNotNull("A subsequent identical metadata callback will be deduplicated", result())
+            assertEquals(Color.BLUE, result()!!.getPixel(16, 16))
+        } finally { ReflectionHelpers.setStaticField(ScreenStateController::class.java, "screenOn", true) }
+    }
+
+    @Test fun screenCallbacksWorkWithoutAnAnimationAndIgnoreAnInterruptedWake() {
+        val panel = Panel()
+        withPackageHooks(javaClass.classLoader!!, {
+            SystemUILockScreenHooks.installAlbumArtScreenHooks(panel.javaClass)
+        }) { hooks ->
+            assertEquals(setOf("onStartedGoingToSleep", "onStartedWakingUp"), hooks.keys.map { it.name }.toSet())
+            val sleep = hooks.getValue(panel.javaClass.getDeclaredMethod("onStartedGoingToSleep"))
+            val wake = hooks.getValue(panel.javaClass.getDeclaredMethod("onStartedWakingUp"))
+            val sleeping = LauncherGestureChain(panel)
+            sleep.intercept(sleeping)
+            assertEquals(1, sleeping.calls)
+            controller.updateMediaMetaData(context, source(Color.RED), 0, 1, false)
+            controller.updateMediaMetaData(context, source(Color.BLUE), 0, 1, false)
+            assertNull(job())
+
+            val failure = IllegalStateException("native wake failed")
+            val interrupted = LauncherGestureChain(panel) { throw failure }
+            assertSame(failure, assertThrows(IllegalStateException::class.java) { wake.intercept(interrupted) })
+            assertEquals(1, interrupted.calls)
+            assertEquals(1, panel.refreshes)
+            assertNull(job())
+
+            val waking = LauncherGestureChain(panel)
+            wake.intercept(waking)
+            assertEquals(1, waking.calls)
+            await(job())
+            assertEquals(2, panel.refreshes)
+            assertEquals(Color.BLUE, result()!!.getPixel(16, 16))
+        }
+    }
+
+    @Test fun incompleteScreenPairKeepsTheAnimationFallbackAlone() {
+        val panel = LegacyPanel()
+        withPackageHooks(javaClass.classLoader!!, {
+            SystemUILockScreenHooks.installAlbumArtScreenHooks(panel.javaClass)
+        }) { hooks ->
+            assertEquals("linkageViewAnim", hooks.keys.single().name)
+            val hook = hooks.values.single()
+            hook.intercept(LauncherGestureChain(panel, listOf(false)))
+            controller.updateMediaMetaData(context, source(Color.BLUE), 0, 1, false)
+            assertNull(job())
+            hook.intercept(LauncherGestureChain(panel, listOf(true)))
+            await(job())
+            assertEquals(2, panel.refreshes)
+            assertEquals(Color.BLUE, result()!!.getPixel(16, 16))
+        }
+    }
+
+    @Test fun resolvedThemeCheckReadsCurrentValuesAndFallsBackOnlyOnFailure() {
+        val a14 = SystemUILockScreenHooks.albumArtThemeCheck(TestTheme::class.java)
+        val both = SystemUILockScreenHooks.albumArtThemeCheck(BothThemeNames::class.java)
+        try {
+            assertTrue(a14())
+            TestTheme.defaultTheme = false
+            assertFalse(a14())
+            assertFalse(both())
+            BothThemeNames.failure = IllegalStateException()
+            assertTrue(both())
+            val fatal = OutOfMemoryError()
+            BothThemeNames.failure = fatal
+            assertSame(fatal, assertThrows(OutOfMemoryError::class.java) { assertFalse(both()) })
+        } finally {
+            TestTheme.defaultTheme = true
+            BothThemeNames.failure = null
+        }
     }
 
     @Test fun controllerClearDropsStaticSourceAndProcessedArt() {
@@ -510,7 +603,34 @@ class LockScreenAlbumArtRequestTest {
         if (requireSuccess) assertFalse("Generation did not fail or get cancelled", job?.isCancelled == true)
     }
 
-    class TestTheme
+    class Panel {
+        var refreshes = 0
+        fun onStartedGoingToSleep() = Unit
+        fun onStartedWakingUp() = Unit
+        fun linkageViewAnim(screenOn: Boolean) = Unit
+        fun updateThemeBackgroundVisibility() { refreshes++ }
+    }
+
+    class LegacyPanel {
+        var refreshes = 0
+        fun onStartedGoingToSleep() = Unit
+        fun linkageViewAnim(screenOn: Boolean) = Unit
+        fun updateThemeBackgroundVisibility() { refreshes++ }
+    }
+
+    object TestTheme {
+        var defaultTheme = true
+        @JvmStatic fun isDefaultKeyguardNotTheme() = defaultTheme
+    }
+
+    object BothThemeNames {
+        var failure: Throwable? = null
+        @JvmStatic fun isDefaultLockScreenTheme(): Boolean {
+            failure?.let { throw it }
+            return false
+        }
+        @JvmStatic fun isDefaultKeyguardNotTheme() = true
+    }
 }
 
 @Implements(WallpaperColors::class)

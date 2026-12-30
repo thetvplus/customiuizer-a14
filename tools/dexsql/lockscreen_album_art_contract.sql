@@ -5,6 +5,7 @@ FROM class_methods m JOIN dex_files d ON d.file_id=m.file_id
 WHERE (m.class_descriptor IN ('Lcom/android/systemui/shade/MiuiNotificationPanelViewController;',
                               'Lcom/android/systemui/statusbar/phone/MiuiNotificationPanelViewController;')
        AND m.method_name IN ('<init>','onFinishInflate','isOnShade','linkageViewAnim',
+                             'onStartedGoingToSleep','onFinishedGoingToSleep','onStartedWakingUp',
                              'updateThemeBackground','updateThemeBackgroundVisibility'))
    OR (m.class_descriptor IN ('Lcom/android/systemui/shade/NotificationPanelViewController;',
                               'Lcom/android/systemui/statusbar/NotificationShadeDepthController;')
@@ -19,7 +20,7 @@ SELECT file_id, field_descriptor FROM class_fields
 WHERE (class_descriptor IN ('Lcom/android/systemui/shade/MiuiNotificationPanelViewController;',
                             'Lcom/android/systemui/statusbar/phone/MiuiNotificationPanelViewController;',
                             'Lcom/android/systemui/shade/NotificationPanelViewController;')
-       AND field_name IN ('mThemeBackgroundView','mBlurRatioChangedListener','mDepthController'))
+       AND field_name IN ('mThemeBackgroundView','mBlurRatioChangedListener','mDepthController','mInteractive'))
    OR (class_descriptor='Lcom/android/systemui/statusbar/NotificationShadeDepthController;' AND field_name='listeners')
    OR (class_descriptor='Lcom/android/systemui/statusbar/NotificationMediaManager;'
        AND field_name IN ('mContext','mMediaMetadata'))
@@ -34,3 +35,11 @@ WHERE callee_class IN ('Lcom/android/systemui/shade/MiuiNotificationPanelViewCon
   AND callee_name IN ('onFinishInflate','linkageViewAnim','updateThemeBackgroundDrawable',
                       'updateThemeBackgroundVisibility')
 ORDER BY method, callee;
+
+-- Follow the unconditional interactive writes before any optional animation.
+SELECT DISTINCT file_id, method, field, using_type FROM method_field_accesses
+WHERE method_class IN ('Lcom/android/systemui/shade/MiuiNotificationPanelViewController;',
+                       'Lcom/android/systemui/statusbar/phone/MiuiNotificationPanelViewController;')
+  AND method_name IN ('onStartedGoingToSleep','onFinishedGoingToSleep','onStartedWakingUp')
+  AND field_name IN ('mInteractive','mFastUnlock','mFastUnlockInScreenOff','isLinkageState','mScreenOffNeedLinkageAnim')
+ORDER BY method, field, using_type;
