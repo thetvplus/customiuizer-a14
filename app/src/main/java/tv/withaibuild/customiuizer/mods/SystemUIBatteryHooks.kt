@@ -16,6 +16,7 @@ import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.BatteryIndicator
 import java.lang.System
 import java.lang.reflect.Field
+import java.util.concurrent.atomic.AtomicReference
 
 @Suppress("MemberVisibilityCanBePrivate")
 object SystemUIBatteryHooks {
@@ -67,11 +68,8 @@ object SystemUIBatteryHooks {
             leftMarginDp != 0f || rightMarginDp != 0f || verticalOffset != 8 || markVerticalOffset != 17
     }
 
-    @Volatile
-    internal var batteryStyle: BatteryStyle? = null
-
-    @Volatile
-    private var batteryStyleObserverRegistered = false
+    private val currentStyle = AtomicReference<BatteryStyle?>()
+    internal val batteryStyle: BatteryStyle? get() = currentStyle.get()
 
     internal fun readBatteryStyle(): BatteryStyle {
         val prefs = MainModule.mPrefs
@@ -88,18 +86,21 @@ object SystemUIBatteryHooks {
         )
     }
 
+    private object BatteryStyleObserver : ModuleHelper.PreferenceObserver {
+        override fun onChange(key: String?) = ModuleHelper.guarded {
+            if (key == null || key in BATTERY_STYLE_KEYS) refresh()
+        }
+
+        fun refresh() {
+            // A notification can publish a newer style while the initial read is in progress.
+            currentStyle.updateAndGet { readBatteryStyle() }
+        }
+    }
+
     @JvmStatic
     internal fun installBatteryStyleSnapshot() {
-        batteryStyle = readBatteryStyle()
-        if (batteryStyleObserverRegistered) return
-        batteryStyleObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null || key in BATTERY_STYLE_KEYS) {
-                    batteryStyle = readBatteryStyle()
-                }
-            }
-        })
+        ModuleHelper.observePreferenceChange(BatteryStyleObserver)
+        BatteryStyleObserver.refresh()
     }
 
     /**

@@ -9,6 +9,7 @@ import org.junit.Before
 import org.junit.Test
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
+import tv.withaibuild.customiuizer.testsupport.changePreferenceDuringRead
 import tv.withaibuild.customiuizer.utils.PrefMap
 
 /**
@@ -24,7 +25,6 @@ class PreferenceObserverKeyContractTest {
         setObserverRegisteredFlag(SystemUILockScreenHooks, "swipeSuppressionObserverRegistered", false)
         setObserverRegisteredFlag(LauncherFolderHooks, "folderPreferenceObserverRegistered", false)
         setObserverRegisteredFlag(Launcher, "recentsBlurObserverRegistered", false)
-        setObserverRegisteredFlag(SystemUIBatteryHooks, "batteryStyleObserverRegistered", false)
     }
 
     @After
@@ -210,6 +210,32 @@ class PreferenceObserverKeyContractTest {
 
         assertFalse(getSuppressLauncherWallpaperZoom())
         assertFalse(getDisableRecentsDimLayer())
+    }
+
+    @Test
+    fun initialBatteryReadKeepsThePreferenceChangeDeliveredDuringInstallation() {
+        MainModule.mPrefs.changePreferenceDuringRead("system_statusbar_batterystyle_fontsize", 20, 30,
+            PreferenceObserverRegistry::handlePreferenceChanged)
+        SystemUIBatteryHooks.installBatteryStyleSnapshot()
+        assertEquals(15f, SystemUIBatteryHooks.batteryStyle!!.fontSizeDp, 0f)
+        SystemUIBatteryHooks.installBatteryStyleSnapshot()
+        assertEquals(1, PreferenceObserverRegistry.observers.size)
+    }
+
+    @Test
+    fun initialWifiReadKeepsNewModeAndSubsequentReset() {
+        val key = "system_statusbaricons_wifistandard"
+        MainModule.mPrefs.changePreferenceDuringRead(key, "2", "3",
+            PreferenceObserverRegistry::handlePreferenceChanged)
+        SystemStatusBarIconHooks.installStatusBarIconSnapshot()
+        assertEquals(3, SystemStatusBarIconHooks.wifiStandard)
+        SystemStatusBarIconHooks.installStatusBarIconSnapshot()
+        assertEquals(1, PreferenceObserverRegistry.observers.size)
+        MainModule.mPrefs.remove(key)
+        PreferenceObserverRegistry.handlePreferenceChanged("system_unrelated")
+        assertEquals(3, SystemStatusBarIconHooks.wifiStandard)
+        PreferenceObserverRegistry.handlePreferenceChanged(null)
+        assertEquals(1, SystemStatusBarIconHooks.wifiStandard)
     }
 
     @Test

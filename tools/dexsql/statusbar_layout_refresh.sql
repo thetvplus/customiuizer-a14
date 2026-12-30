@@ -15,13 +15,14 @@ WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/phone/StatusBarConten
  OR (class_descriptor = 'Lcom/android/systemui/statusbar/StatusBarMobileView;'
  AND method_name IN ('applyMobileState','updateState','setDripEnd','onDarkChanged','applyDarknessInternal'))
  OR (class_descriptor = 'Lcom/android/systemui/statusbar/views/MiuiBatteryMeterView;'
- AND method_name IN ('onAttachedToWindow','onDetachedFromWindow','onBatteryLevelChanged','onBatteryStyleChanged','updateChargeAndText'))
+ AND method_name IN ('onAttachedToWindow','onDetachedFromWindow','onBatteryLevelChanged','onBatteryStyleChanged','updateChargeAndText','updateAll'))
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/StatusBarWifiView;' AND method_name = 'applyWifiState')
  OR (class_descriptor = 'Lcom/android/systemui/statusbar/policy/MiuiBatteryControllerImpl;' AND method_name = 'addCallback')
  OR (class_descriptor IN ('Lcom/android/systemui/controlcenter/phone/widget/ControlCenterStatusBarIcon;',
  'Lcom/android/systemui/controlcenter/phone/widget/ControlCenterFakeStatusIcons;') AND method_name = 'onFinishInflate')
 ORDER BY file_id, method_descriptor;
 
--- Mobile state and its native image and tint owners.
+-- Mobile and Wi-Fi state, their native images and the battery percentage views.
 SELECT file_id, field_descriptor FROM class_fields
 WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/StatusBarMobileView;'
  AND field_name IN ('mState','mMobile','mSmallHd','mSmallRoaming','mMobileRoaming','mLight','mUseTint'))
@@ -31,6 +32,12 @@ WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/StatusBarMobileView;'
  AND field_name IN ('airplane','dataConnected','showName','strengthId','subId'))
  OR (class_descriptor = 'Lcom/android/systemui/statusbar/phone/StatusBarSignalPolicy$SignalIconState;'
  AND field_name IN ('activityIn','activityOut','visible'))
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/StatusBarWifiView;' AND field_name = 'mWifiActivityView')
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/phone/StatusBarSignalPolicy$WifiIconState;'
+ AND field_name IN ('wifiStandard','showWifiStandard'))
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/views/MiuiBatteryMeterView;'
+ AND field_name IN ('mBatteryTextDigitView','mBatteryPercentView','mBatteryPercentMarkView',
+                    'mBatteryChargingView','mBatteryChargingInView'))
 ORDER BY file_id,field_descriptor;
 
 -- Decode onDarkChanged to confirm this draw call follows its native tint and image writes.
