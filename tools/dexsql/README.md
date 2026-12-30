@@ -14,7 +14,7 @@
 | `key_power_contract.sql` | services.jar / miui-services.jar / framework.jar / MiuiSystemUI.apk | 电源键、音量键与手电筒。核对双击来源、相机键共用调用、显式开关灯和抬起唤醒的参数传递。 |
 | `app_clear_data_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 应用详情和存储占用的管理空间分支。核对应用信息刷新、菜单和选择回调、系统应用与设备管理检查及原生确认框。 |
 | `fixture_install_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 核对 ADB 安装确认页对 `content://guard` 的调用及异常处理。结合 GuardProvider 清单和当前用户安装状态判断设备验证前提。 |
-| `app_restriction_contract.sql` | SecurityCenter / PowerKeeper | 核对「全限制」的页面初始化、应用信息副本、防火墙服务进程和 Wi-Fi 规则加载顺序，以及省电策略分组与图标查询。核对电池优化白名单的 UID 批处理、休眠进出与恢复。 |
+| `app_restriction_contract.sql` | SecurityCenter / PowerKeeper | 核对「全限制」的页面初始化、应用信息副本、防火墙服务进程和 Wi-Fi 规则加载顺序。检查省电分组和图标方法的声明、静态标志与直接调用方，以及电池优化白名单的 UID 批处理、休眠进出与恢复。 |
 | `audio_visualizer_contract.sql` | MiuiSystemUI.apk | 核对音频可视化的亮灭屏、Doze、锁屏、面板和媒体回调，以及 SystemUI 重建时的初始状态。 |
 | `wallpaper_dark_mode_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / Settings.apk | 壁纸插值和强制深色列表。核对设置进程身份、客户端时间戳、用户参数、应用实际开关值与服务端缓存。 |
 | `drawer_blur_contract.sql` | MiuiSystemUI.apk / MIUISystemUIPlugin.apk | 通知栏和控制中心背景模糊。核对互切、复位和通知弹窗各自传给 `applyBlur` 的对象与窗口，以及插件 `asView` 的返回值。 |
@@ -26,8 +26,8 @@
 | `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 「我的设备」触发更新的条件、版本提示与安装就绪状态、启动时的任务调度与服务校验、组件默认值恢复、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对服务声明与默认状态。 |
 | `apk_hook_api_definitions.sql` | 最终 R8 模块 APK | 应为零行：检查 compileOnly Hook API 未被打包，Service SDK 不在禁止范围。 |
 | `apk_settings_api_refs.sql` | 最终 R8 模块 APK | 检查 Manifest 入口的直接 Hook API 指令引用；结合 mapping、类加载回归及设备启动复核间接路径。 |
-| `screenshot_candidates.sql` | MIUIScreenshot APK | 当前 DexKit 子串、排除包和第 5 个参数约束；生产入口要求唯一候选。 |
-| `screenshot_callers.sql` | MIUIScreenshot APK | 字符串目标的直接调用者；仍需用 candidates 查询筛选、用 decode 复核。 |
+| `screenshot_candidates.sql` | MIUIScreenshot APK | 按 DexKit 区分大小写的子串、排除包、参数数量和第 2、5 个参数筛选唯一保存入口。另列直接压缩调用次数，用 decode 确认位图来源。 |
+| `screenshot_callers.sql` | MIUIScreenshot APK | 查找含相同子串的方法的直接调用者，再结合候选方法的完整描述符核对。 |
 | `guardprovider_candidates.sql` | GuardProvider APK | 同一 DEX、同一方法同时使用两个子串；零结果只约束输入样本。 |
 | `background_services_contract.sql` | SecurityCenter / PowerKeeper / GuardProvider / MiuiDaemon / AnalyticsCore | 任务入口与 Job / Alarm / WakeLock 调用；需完整读取 Manifest、decode 分支 / 周期 / 用户开关，调用存在不证明执行或耗电。 |
 | `notification_m03_contract.sql` | CN/TW SystemUI、Settings、framework / services 及 miui-framework / miui-services | 通知启动事务、Heads-up、频道 / NMS 与 Count/Fold 的定义、调用和 owner 字段；须完整 decode，交接目标和实机矩阵见 [M03 精校](../../docs/rom-intelligence/M03_NOTIFICATION_CONTRACT.md)。 |

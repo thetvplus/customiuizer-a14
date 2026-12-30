@@ -1,10 +1,14 @@
 -- SecurityCenter. Check the manifest for the FirewallService process separately.
 -- Decode initView to confirm the system flag is consumed before the menu's clear-data policy.
+-- PowerKeeper. The three reflected methods must be declared static and return boolean.
 SELECT file_id, method_descriptor, access_flags FROM class_methods
 WHERE (class_descriptor='Lcom/miui/appmanager/ApplicationsDetailsActivity;' AND method_name IN ('onCreate','initView'))
    OR (class_descriptor='Lcom/miui/networkassistant/ui/fragment/ShowAppDetailFragment;' AND method_name IN ('initData','initFirewallData'))
    OR (class_descriptor='Lcom/miui/networkassistant/model/AppInfo;' AND method_descriptor LIKE '%-><init>(Lcom/miui/networkassistant/model/AppInfo;)V')
    OR (class_descriptor='Lcom/miui/networkassistant/service/FirewallService;' AND method_name IN ('loadWifiAndRoamingFirewall','setSystemAppWifiRuleAllow'))
+   OR (class_descriptor='Lcom/miui/powerkeeper/provider/PreSetGroup;' AND method_name='isGroupUid')
+   OR (class_descriptor='Lcom/miui/powerkeeper/provider/PreSetApp;' AND method_name='isPreSetApp')
+   OR (class_descriptor='Lcom/miui/powerkeeper/utils/Utils;' AND method_name='pkgHasIcon')
 ORDER BY method_descriptor;
 
 SELECT file_id, field_descriptor, access_flags FROM class_fields

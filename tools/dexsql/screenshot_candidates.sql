@@ -1,10 +1,15 @@
 -- Mirror ScreenshotConfigHook's substring search and parameter guard.
 -- Inspect all returned definitions: production requires exactly one candidate.
-SELECT DISTINCT m.file_id, m.method_idx, m.descriptor
+-- Count direct compress calls separately. A missing call must not hide a matching saver.
+SELECT DISTINCT m.file_id, m.method_idx, m.descriptor,
+       (SELECT COUNT(*) FROM method_calls c
+         WHERE c.file_id=m.file_id AND c.method_idx=m.method_idx
+           AND c.callee='Landroid/graphics/Bitmap;->compress(Landroid/graphics/Bitmap$CompressFormat;ILjava/io/OutputStream;)Z'
+       ) AS compress_calls
 FROM method_strings s
 JOIN methods m ON m.file_id = s.file_id AND m.method_idx = s.method_idx
 JOIN proto_params p ON p.file_id = m.file_id AND p.proto_idx = m.proto_idx
-WHERE s.value LIKE '%saveBitmapToUri: external storage%'
+WHERE instr(s.value, 'saveBitmapToUri: external storage') > 0
   AND m.param_count >= 7
   AND EXISTS (SELECT 1 FROM proto_params b
               WHERE b.file_id = m.file_id AND b.proto_idx = m.proto_idx
