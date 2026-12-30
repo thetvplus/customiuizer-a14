@@ -1,6 +1,5 @@
 package tv.withaibuild.customiuizer.mods
 
-import android.view.VelocityTracker
 import io.github.libxposed.api.XposedInterface
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -59,12 +58,7 @@ class LockScreenSwipeLiveStateTest {
 
     @Test
     fun initialFalseEndMotionPassesThrough() {
-        val callback = newCallback(target = FakeKeyguardMoveHelper(mCurrentScreen = 1, mTranslation = 0.0f))
-
-        SystemUILockScreenHooks.onKeyguardMoveHelperEndMotionBefore(callback)
-
-        assertFalse(callback.skipped)
-        assertNull(callback.result)
+        assertRelease(0f, snapBack = false)
     }
 
     @Test
@@ -90,19 +84,16 @@ class LockScreenSwipeLiveStateTest {
             target = FakeKeyguardMoveHelper(mCurrentScreen = 1),
             args = listOf(-10.0f, false, false, false, false)
         )
-        val endMotion = newCallback(target = FakeKeyguardMoveHelper(mCurrentScreen = 1, mTranslation = 0.0f))
         val down = newCallback()
         val move = newCallback()
 
         SystemUILockScreenHooks.onKeyguardMoveHelperSetTranslationBefore(setTranslation)
-        SystemUILockScreenHooks.onKeyguardMoveHelperEndMotionBefore(endMotion)
+        assertRelease(0f, snapBack = true)
         SystemUILockScreenHooks.onKeyguardMoveRightControllerOnTouchDownBefore(down)
         SystemUILockScreenHooks.onKeyguardMoveRightControllerOnTouchMoveBefore(move)
 
-        assertEquals("setTranslation must zero out rightward swipe", 0.0f, setTranslation.getArgs()[0])
+        assertEquals("setTranslation must zero out swipes toward the right shortcut", 0.0f, setTranslation.getArgs()[0])
         assertFalse("setTranslation must not skip; it rewrites the arg", setTranslation.skipped)
-        assertTrue(endMotion.skipped)
-        assertNull(endMotion.result)
         assertTrue(down.skipped)
         assertNull(down.result)
         assertTrue(move.skipped)
@@ -121,18 +112,16 @@ class LockScreenSwipeLiveStateTest {
             target = FakeKeyguardMoveHelper(mCurrentScreen = 1),
             args = listOf(-10.0f, false, false, false, false)
         )
-        val endMotion = newCallback(target = FakeKeyguardMoveHelper(mCurrentScreen = 1, mTranslation = 0.0f))
         val down = newCallback()
         val move = newCallback()
 
         SystemUILockScreenHooks.onKeyguardMoveHelperSetTranslationBefore(setTranslation)
-        SystemUILockScreenHooks.onKeyguardMoveHelperEndMotionBefore(endMotion)
+        assertRelease(0f, snapBack = false)
         SystemUILockScreenHooks.onKeyguardMoveRightControllerOnTouchDownBefore(down)
         SystemUILockScreenHooks.onKeyguardMoveRightControllerOnTouchMoveBefore(move)
 
         assertFalse(setTranslation.skipped)
         assertEquals(-10.0f, setTranslation.getArgs()[0])
-        assertFalse(endMotion.skipped)
         assertFalse(down.skipped)
         assertFalse(move.skipped)
     }
@@ -217,16 +206,13 @@ class LockScreenSwipeLiveStateTest {
         SystemUILockScreenHooks.swipeRightOff = true
         SystemUILockScreenHooks.swipeLeftOff = false
 
-        val endMotion = newCallback(target = FakeKeyguardMoveHelper(mCurrentScreen = 1, mTranslation = 0.0f))
         val down = newCallback()
         val move = newCallback()
 
-        SystemUILockScreenHooks.onKeyguardMoveHelperEndMotionBefore(endMotion)
+        assertRelease(0f, snapBack = true)
         SystemUILockScreenHooks.onKeyguardMoveRightControllerOnTouchDownBefore(down)
         SystemUILockScreenHooks.onKeyguardMoveRightControllerOnTouchMoveBefore(move)
 
-        assertTrue(endMotion.skipped)
-        assertNull(endMotion.result)
         assertTrue(down.skipped)
         assertNull(down.result)
         assertTrue(move.skipped)
@@ -234,16 +220,42 @@ class LockScreenSwipeLiveStateTest {
     }
 
     @Test
-    fun endMotionSkipsWhenVelocityTranslationProductIsZero() {
+    fun disablingRightShortcutPreservesNativeReleaseOnTheOtherSideEvenAtRest() {
         SystemUILockScreenHooks.swipeRightOff = true
-        SystemUILockScreenHooks.swipeLeftOff = false
+        assertRelease(12f, snapBack = false)
+        assertRelease(-12f, snapBack = true)
+        assertRelease(0f, snapBack = true)
+    }
 
-        val belowThreshold = newCallback(target = FakeKeyguardMoveHelper(mCurrentScreen = 1, mTranslation = 0.0f))
+    @Test
+    fun disablingLeftShortcutCancelsClampedAndAlreadyStartedMotion() {
+        SystemUILockScreenHooks.swipeLeftOff = true
+        assertRelease(0f, snapBack = true)
+        assertRelease(12f, snapBack = true)
+        assertRelease(-12f, snapBack = false)
+    }
 
-        SystemUILockScreenHooks.onKeyguardMoveHelperEndMotionBefore(belowThreshold)
+    @Test
+    fun disablingBothShortcutsOnlyChangesReleasesFromTheCenter() {
+        SystemUILockScreenHooks.swipeLeftOff = true
+        SystemUILockScreenHooks.swipeRightOff = true
+        assertRelease(12f, snapBack = true)
+        assertRelease(-12f, snapBack = true)
+        assertRelease(0f, snapBack = true)
+        assertRelease(12f, snapBack = false, screen = 0)
+        assertRelease(-12f, snapBack = false, screen = 2)
+        assertRelease(0f, snapBack = true, cancelled = true)
+    }
 
-        assertTrue(belowThreshold.skipped)
-        assertNull(belowThreshold.result)
+    private fun assertRelease(translation: Float, snapBack: Boolean, screen: Int = 1, cancelled: Boolean = false) {
+        val chain = FakeChain(FakeKeyguardMoveHelper(screen, translation), listOf(87f, cancelled))
+        val callback = HookerClassHelper.BeforeHookCallback(chain)
+        SystemUILockScreenHooks.onKeyguardMoveHelperEndMotionBefore(callback)
+        callback.proceedUnlessSkipped()
+        assertEquals("endMotion owns gesture cleanup", 1, chain.proceedCount)
+        assertNull(callback.resultOrThrow())
+        if (snapBack == cancelled) assertNull("unchanged arguments should pass through", chain.rewritten)
+        assertEquals(listOf(87f, snapBack), chain.rewritten ?: chain.getArgs())
     }
 
     @Test
@@ -318,7 +330,6 @@ class LockScreenSwipeLiveStateTest {
     private class FakeKeyguardMoveHelper(
         val mCurrentScreen: Int = 1,
         val mTranslation: Float = 0.0f,
-        val mVelocityTracker: VelocityTracker? = null,
     )
 
     private class FakeChain(
@@ -329,6 +340,8 @@ class LockScreenSwipeLiveStateTest {
     ) : XposedInterface.Chain {
 
         var proceedCount = 0
+            private set
+        var rewritten: List<Any?>? = null
             private set
 
         override fun getExecutable(): Executable = error("not used in test")
@@ -351,6 +364,7 @@ class LockScreenSwipeLiveStateTest {
 
         override fun proceed(p0: Array<Any>): Any? {
             proceedCount++
+            rewritten = p0.toList()
             return null
         }
 

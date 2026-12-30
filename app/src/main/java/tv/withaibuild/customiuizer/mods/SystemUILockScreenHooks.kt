@@ -13,7 +13,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.UserHandle
 import android.provider.Settings
-import android.view.VelocityTracker
 import android.view.View
 import android.widget.ImageView
 import androidx.core.content.res.ResourcesCompat
@@ -473,19 +472,16 @@ object SystemUILockScreenHooks {
     }
 
     internal fun onKeyguardMoveHelperEndMotionBefore(param: BeforeHookCallback) {
-        if (!swipeRightOff) return
-        val mCurrentScreen = XposedHelpers.getIntField(param.getThisObject(), "mCurrentScreen")
-        if (mCurrentScreen != 1) return
-        val mTranslation = XposedHelpers.getFloatField(param.getThisObject(), "mTranslation")
-        val velocityTracker = XposedHelpers.getObjectField(param.getThisObject(), "mVelocityTracker") as VelocityTracker?
-        val xVelocity: Float = if (velocityTracker == null) {
-            0.0f
-        } else {
-            velocityTracker.computeCurrentVelocity(1000)
-            velocityTracker.xVelocity
-        }
-        if (xVelocity * mTranslation < 0.01f) {
-            param.returnAndSkip(null)
+        val rightOff = swipeRightOff
+        val leftOff = swipeLeftOff
+        if ((!rightOff && !leftOff) || param.getArg(1) == true) return
+        val helper = param.getThisObject()
+        if (XposedHelpers.getIntField(helper, "mCurrentScreen") != 1) return
+        val translation = XposedHelpers.getFloatField(helper, "mTranslation")
+        // A blocked swipe is clamped to zero. Ask endMotion to snap back so it still
+        // recycles its velocity tracker and finishes the native swipe animation.
+        if ((rightOff && translation <= 0f) || (leftOff && translation >= 0f)) {
+            param.getArgs()[1] = true
         }
     }
 
