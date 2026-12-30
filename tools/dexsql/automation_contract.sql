@@ -4,6 +4,8 @@
 -- Decode WifiSsid.toString as well as WifiInfo.getSSID: quoted UTF-8 and unquoted bytes may look identical.
 -- Keep connected identity separate from scans. Decode startScan and getScanResults through
 -- enforceCanAccessScanResults, including the location switch and the caller's target SDK.
+-- Follow the four synchronous IWifiManager replies through WifiThreadRunner.call.
+-- Decode the timeout argument and the same-thread shortcut before postAndWait.
 -- Contrast the location flag in synchronous capabilities reads and callback delivery.
 -- Verify setState's no-op branch and callback order in the method bodies.
 -- Trace location_mode from SystemSettingsHelper to Secure. Compare the no-op and new-ID branches
@@ -47,13 +49,17 @@ OR (class_descriptor='Lcom/android/providers/settings/SettingsProvider;'
     AND method_name IN ('query','packageSettingForQuery','appendSettingToCursor'))
 OR (class_descriptor='Landroid/net/ConnectivityManager$NetworkCallback;' AND method_name IN ('onAvailable','onCapabilitiesChanged','onLost'))
 OR (class_descriptor='Landroid/net/ConnectivityManager$CallbackHandler;' AND method_name='handleMessage')
-OR (class_descriptor='Landroid/net/wifi/WifiManager;' AND method_name IN ('getConnectionInfo','getScanResults','startScan'))
+OR (class_descriptor='Landroid/net/wifi/WifiManager;'
+    AND method_name IN ('isWifiEnabled','getWifiState','getConnectionInfo','getScanResults','startScan'))
+OR (class_descriptor IN ('Landroid/net/wifi/IWifiManager$Stub$Proxy;','Lcom/android/server/wifi/WifiServiceImpl;')
+    AND method_name IN ('getWifiEnabledState','getConnectionInfo','getScanResults','startScan'))
+OR (class_descriptor='Lcom/android/server/wifi/WifiThreadRunner;' AND method_name IN ('call','runWithScissors'))
+OR (class_descriptor='Lcom/android/server/wifi/WifiThreadRunner$BlockingRunnable;' AND method_name='postAndWait')
 OR (class_descriptor='Landroid/net/wifi/WifiSsid;' AND method_name IN ('toString','decodeSsid'))
 OR (class_descriptor='Landroid/net/wifi/util/HexEncoding;' AND method_name IN ('encodeToString','encode'))
 OR (class_descriptor='Landroid/net/wifi/WifiInfo;' AND (method_name IN ('getSSID','getSupplicantState','shouldRedactLocationSensitiveFields')
     OR method_descriptor='Landroid/net/wifi/WifiInfo;-><init>(Landroid/net/wifi/WifiInfo;J)V'))
 OR (class_descriptor='Lcom/android/server/wifi/ClientModeImpl;' AND method_name='handleSupplicantStateChange')
-OR (class_descriptor='Lcom/android/server/wifi/WifiServiceImpl;' AND method_name IN ('getConnectionInfo','getScanResults','startScan'))
 OR (class_descriptor='Lcom/android/server/wifi/util/WifiPermissionsUtil;'
     AND method_name IN ('enforceCanAccessScanResults','isLocationModeEnabled','checkCallersLocationPermission'))
 OR (class_descriptor='Landroid/net/connectivity/com/android/server/ConnectivityService;'
@@ -111,8 +117,19 @@ WHERE (method_class='Lcom/android/server/VpnManagerService;' AND callee LIKE 'Lc
        AND callee='Landroid/net/wifi/WifiSsid;->toString()Ljava/lang/String;')
    OR (method_class='Landroid/net/wifi/WifiSsid;' AND method_name='toString'
        AND callee_name IN ('decodeSsid','encodeToString'))
-   OR (method_class='Lcom/android/server/wifi/WifiServiceImpl;' AND method_name IN ('getConnectionInfo','getScanResults','startScan')
-       AND callee_name IN ('enforceCanAccessScanResults','makeCopy'))
+   OR (method_class='Landroid/net/wifi/WifiManager;'
+       AND method_name IN ('isWifiEnabled','getWifiState','getConnectionInfo','getScanResults','startScan')
+       AND callee_name IN ('getWifiState','getWifiEnabledState','getConnectionInfo','getScanResults','startScan'))
+   OR (method_class='Landroid/net/wifi/IWifiManager$Stub$Proxy;'
+       AND method_name IN ('getWifiEnabledState','getConnectionInfo','getScanResults','startScan')
+       AND callee_name IN ('transact','readException'))
+   OR (method_class='Lcom/android/server/wifi/WifiServiceImpl;'
+       AND method_name IN ('getWifiEnabledState','getConnectionInfo','getScanResults','startScan')
+       AND callee_name IN ('enforceCanAccessScanResults','makeCopy','call'))
+   OR (method_class='Lcom/android/server/wifi/WifiThreadRunner;' AND method_name IN ('call','runWithScissors')
+       AND callee_name IN ('runWithScissors','currentThread','postAndWait'))
+   OR (method_class='Lcom/android/server/wifi/WifiThreadRunner$BlockingRunnable;' AND method_name='postAndWait'
+       AND callee_name IN ('post','wait'))
    OR (method_class='Lcom/android/server/wifi/util/WifiPermissionsUtil;'
        AND method_name IN ('enforceCanAccessScanResults','isLocationModeEnabled','checkCallersLocationPermission')
        AND callee_name IN ('isLocationModeEnabled','isLocationEnabledForUser','checkCallersLocationPermission',
