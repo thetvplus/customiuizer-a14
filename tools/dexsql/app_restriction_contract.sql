@@ -40,11 +40,28 @@ WHERE (class_descriptor='Lcom/miui/powerkeeper/DeviceIdlePolicyHelper;' AND meth
    OR (class_descriptor='Lcom/miui/powerkeeper/statemachine/ForceDozeController;' AND method_name IN ('removeWhiteListAppsIfEnterForceIdle','restoreWhiteListAppsIfQuitForceIdle'))
 ORDER BY method_descriptor;
 
--- Inspect both sleep transitions and mBlackAppApplied. The exit path also
--- clears the pending flag and must still be able to restore a previous removal.
+-- Follow the direct and posted sleep updates to the actual idle controller.
+-- Adding packages uses a list. Removal may use the single-package call directly.
+-- Verify the background service's process in the manifest before matching its manager.
 SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE (callee_class='Lcom/miui/powerkeeper/DeviceIdlePolicyHelper;' AND (callee LIKE '%([Ljava/lang/Integer;)V'
     OR callee LIKE '%([Ljava/lang/String;)V' OR callee LIKE '%(Ljava/lang/String;)V' OR callee LIKE '%(I)V'))
    OR (callee_class='Lcom/miui/powerkeeper/utils/CommonAdapter;' AND callee_name IN ('addPowerSaveWhitelistApps','removePowerSaveWhitelistApps'))
+   OR (method_class='Lcom/miui/powerkeeper/PowerKeeperBackgroundService;' AND method_name='onCreate'
+       AND callee_class='Lcom/miui/powerkeeper/PowerKeeperManager;' AND callee_name='getInstance')
+   OR (method_class='Lcom/miui/powerkeeper/PowerKeeperManager;' AND callee_name='<init>'
+       AND callee_class IN ('Lcom/miui/powerkeeper/PowerKeeperManager;','Lcom/miui/powerkeeper/controller/DeviceIdleController;'))
+   OR (callee_class='Lcom/miui/powerkeeper/millet/MilletPolicy;'
+       AND (callee_name='dealSleepModeWhiteList'
+         OR callee LIKE '%(Lcom/miui/powerkeeper/millet/MilletPolicy;Ljava/util/List;Z)V'))
+   OR (callee_class='Landroid/os/IDeviceIdleController;' AND callee_name IN ('addPowerSaveWhitelistApps','removePowerSaveWhitelistApp'))
    OR (callee_class='Lcom/miui/powerkeeper/statemachine/ForceDozeController;' AND callee_name IN ('removeWhiteListAppsIfEnterForceIdle','restoreWhiteListAppsIfQuitForceIdle'))
 ORDER BY method, callee;
+
+-- Compare queue cleanup after the helper returns with the separate force-idle
+-- flag. Decode the early returns before inferring that restoration completed.
+SELECT DISTINCT file_id, method, field_name, using_type FROM method_field_accesses
+WHERE (field_class='Lcom/miui/powerkeeper/controller/DeviceIdleController;'
+       AND field_name IN ('mTempNonWhitelistAppIds','mTempWhitelistAppIds'))
+   OR (field_class='Lcom/miui/powerkeeper/statemachine/ForceDozeController;' AND field_name='mBlackAppApplied')
+ORDER BY file_id, method, field_name, using_type;

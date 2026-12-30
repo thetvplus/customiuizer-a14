@@ -19,7 +19,7 @@
 | `app_clear_data_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 应用详情和存储占用的管理空间分支。核对应用信息刷新、菜单和选择回调、系统应用与设备管理检查及原生确认框。 |
 | `app_open_by_default_contract.sql` | 手机管家 / Settings / framework.jar | 从应用详情追踪到链接设置和应用启动入口。核对应用信息、域名验证服务和启动组件查询使用的用户。另查详情标题控件及设置页的 Intent 过滤器。 |
 | `fixture_install_contract.sql` | MIUISecurityCenter.apk / MIUISecurityCenterGlobal.apk | 核对 ADB 安装确认页对 `content://guard` 的调用及异常处理。结合 GuardProvider 清单和当前用户安装状态判断设备验证前提。 |
-| `app_restriction_contract.sql` | SecurityCenter / PowerKeeper | 核对「全限制」的页面初始化、应用信息副本、防火墙服务进程和 Wi-Fi 规则加载顺序。检查省电分组和图标方法的声明、静态标志与直接调用方，以及电池优化白名单的 UID 批处理、休眠进出与恢复。 |
+| `app_restriction_contract.sql` | SecurityCenter / PowerKeeper | 核对「全限制」的页面初始化、应用信息副本、防火墙服务进程和 Wi-Fi 规则加载顺序。检查省电分组和图标方法的声明、静态标志与直接调用方。沿后台服务追踪电池优化白名单的增删、队列清理及强制休眠退出时的恢复条件。 |
 | `audio_visualizer_contract.sql` | MiuiSystemUI.apk | 核对音频可视化的亮灭屏、Doze、锁屏、面板和媒体回调，以及 SystemUI 重建时的初始状态。 |
 | `wallpaper_dark_mode_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / Settings.apk | 壁纸插值和强制深色列表。核对设置进程身份、客户端时间戳、用户参数、应用实际开关值与服务端缓存。 |
 | `drawer_blur_contract.sql` | MiuiSystemUI.apk / MIUISystemUIPlugin.apk | 通知栏和控制中心背景模糊。核对互切、复位和通知弹窗各自传给 `applyBlur` 的对象与窗口，以及插件 `asView` 的返回值。 |
