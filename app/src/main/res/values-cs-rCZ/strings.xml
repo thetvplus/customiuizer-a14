@@ -256,9 +256,9 @@
     <string name="system_noscreenlock_scr_title">Přeskočit zamykací obrazovku</string>
     <string name="system_noscreenlock_scr_summ">Vůbec nezobrazovat zamykací obrazovku, když je vypnut zámek obrazovky</string>
     <string name="system_noscreenlock_wifi_title">Důvěryhodné Wi-Fi sítě</string>
-    <string name="system_noscreenlock_wifi_summ">Dočasné vypnutí zámku obrazovky při připojení k těmto sítím</string>
+    <string name="system_noscreenlock_wifi_summ">Při připojení k důvěryhodnému přístupovému bodu se zámek obrazovky dočasně vypne. Body se stejným názvem se rozlišují podle BSSID.</string>
     <string name="system_noscreenlock_bt_title">Důvěryhodná zařízení Bluetooth</string>
-    <string name="system_noscreenlock_bt_summ">Dočasné vypnutí zámku obrazovky, když jsou tato zařízení připojena</string>
+    <string name="system_noscreenlock_bt_summ">Při připojení ke spárovanému důvěryhodnému zařízení Bluetooth se zámek obrazovky dočasně vypne.</string>
     <string name="system_noscreenlock_force_locked">Vynucený zámek</string>
     <string name="system_noscreenlock_force_unlocked">Vynucené odemčení</string>
     <string name="system_noscreenlock_force_off">Nevynucovat</string>
@@ -752,7 +752,7 @@
     <string name="wifi_category1">Důvěryhodné sítě</string>
     <string name="wifi_category2">Dostupné sítě</string>
     <string name="bt_fetch_devices_title">Získat seznam zařízení</string>
-    <string name="bt_fetch_devices_summ">Získat seznam zařízení Bluetooth z mezipaměti systému</string>
+    <string name="bt_fetch_devices_summ">V seznamu dostupných zařízení označuje ● spárovaná zařízení. Ostatní pocházejí z mezipaměti systému.</string>
     <string name="bt_category1">Důvěryhodná zařízení</string>
     <string name="bt_category2">Dostupná zařízení</string>
     <string name="bt_devices">Zařízení Bluetooth</string>

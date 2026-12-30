@@ -250,9 +250,9 @@
     <string name="system_noscreenlock_scr_title">跳過螢幕鎖</string>
     <string name="system_noscreenlock_scr_summ">螢幕鎖禁用時不再顯示鎖屏</string>
     <string name="system_noscreenlock_wifi_title">可信Wi-Fi網路</string>
-    <string name="system_noscreenlock_wifi_summ">連接到這些網路時暫時禁用螢幕鎖</string>
+    <string name="system_noscreenlock_wifi_summ">連上信任的存取點時暫時停用螢幕鎖定。同名 Wi-Fi 會依 BSSID 分別比對。</string>
     <string name="system_noscreenlock_bt_title">可信藍牙設備</string>
-    <string name="system_noscreenlock_bt_summ">連接到這些設備時暫時禁用螢幕鎖</string>
+    <string name="system_noscreenlock_bt_summ">連上已配對且受信任的藍牙裝置時暫時停用螢幕鎖定。</string>
     <string name="system_noscreenlock_force_locked">強制鎖定</string>
     <string name="system_noscreenlock_force_unlocked">強制解鎖</string>
     <string name="system_noscreenlock_force_off">不強制</string>
@@ -690,7 +690,7 @@
     <string name="wifi_category1">可信網路</string>
     <string name="wifi_category2">可用網路</string>
     <string name="bt_fetch_devices_title">獲取設備列表</string>
-    <string name="bt_fetch_devices_summ">從系統中檢索緩衝的藍牙設備列表</string>
+    <string name="bt_fetch_devices_summ">可用裝置中，● 表示已配對，其他裝置來自系統快取。</string>
     <string name="bt_category1">可信設備</string>
     <string name="bt_category2">可用設備</string>
     <string name="bt_devices">藍牙設備</string>

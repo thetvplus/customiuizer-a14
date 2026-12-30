@@ -231,9 +231,9 @@ ss - iki basamaklı saniye(09)</string>
     <string name="system_noscreenlock_scr_title">Kilit ekranını atla</string>
     <string name="system_noscreenlock_scr_summ">Ekran kilidi devre dışı bırakıldığında kilit ekranını hiç gösterme</string>
     <string name="system_noscreenlock_wifi_title">Güvenilir WiFi ağları</string>
-    <string name="system_noscreenlock_wifi_summ">Bu ağlara bağlıyken ekran kilidini geçici olarak devre dışı bırakın</string>
+    <string name="system_noscreenlock_wifi_summ">Güvenilir bir erişim noktasına bağlandığınızda ekran kilidi geçici olarak devre dışı kalır. Aynı adlı erişim noktaları BSSID ile ayırt edilir.</string>
     <string name="system_noscreenlock_bt_title">Güvenilir Bluetooth cihazları</string>
-    <string name="system_noscreenlock_bt_summ">Bu cihazlar bağlıyken ekran kilidini geçici olarak devre dışı bırakın</string>
+    <string name="system_noscreenlock_bt_summ">Eşleştirilmiş güvenilir bir Bluetooth cihazına bağlandığınızda ekran kilidi geçici olarak devre dışı kalır.</string>
     <string name="system_noscreenlock_force_locked">Zorla kilitle</string>
     <string name="system_noscreenlock_force_unlocked">Kilidi açmaya zorla</string>
     <string name="system_noscreenlock_force_off">Zorlama</string>
@@ -686,7 +686,7 @@ ss - iki basamaklı saniye(09)</string>
     <string name="wifi_category1">Güvenilir ağlar</string>
     <string name="wifi_category2">Kullanılabilir ağlar</string>
     <string name="bt_fetch_devices_title">Cihaz listesini getir</string>
-    <string name="bt_fetch_devices_summ">Sistemden önbelleğe alınmış Bluetooth cihazları listesini alın</string>
+    <string name="bt_fetch_devices_summ">Kullanılabilir cihazlar listesinde ● eşleştirilmiş cihazları gösterir. Diğer cihazlar sistem önbelleğinden alınır.</string>
     <string name="bt_category1">Güvenilir cihazlar</string>
     <string name="bt_category2">Kullanılabilir cihazlar</string>
     <string name="bt_devices">Bluetooth cihazları</string>

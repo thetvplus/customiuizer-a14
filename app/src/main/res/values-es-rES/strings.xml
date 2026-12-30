@@ -247,9 +247,9 @@
     <string name="system_noscreenlock_scr_title">Omitir pantalla de bloqueo</string>
     <string name="system_noscreenlock_scr_summ">No mostrar pantalla de bloqueo cuando el bloqueo de pantalla esté desactivado</string>
     <string name="system_noscreenlock_wifi_title">Redes Wi-Fi de confianza</string>
-    <string name="system_noscreenlock_wifi_summ">Desactivar temporalmente el bloqueo de pantalla cuando se esté conectado a estas redes</string>
+    <string name="system_noscreenlock_wifi_summ">El bloqueo de pantalla se desactiva temporalmente al conectarte a un punto de acceso de confianza. Los que tienen el mismo nombre se distinguen por el BSSID.</string>
     <string name="system_noscreenlock_bt_title">Dispositivos Bluetooth de confianza</string>
-    <string name="system_noscreenlock_bt_summ">Deshabilitar temporalmente el bloqueo de pantalla cuando estos dispositivos estén conectados</string>
+    <string name="system_noscreenlock_bt_summ">El bloqueo de pantalla se desactiva temporalmente al conectarte a un dispositivo Bluetooth de confianza ya vinculado.</string>
     <string name="system_noscreenlock_force_locked">Forzar bloqueo</string>
     <string name="system_noscreenlock_force_unlocked">Forzar desbloqueo</string>
     <string name="system_noscreenlock_force_off">No forzar</string>
@@ -710,7 +710,7 @@
     <string name="wifi_category1">Redes de confianza</string>
     <string name="wifi_category2">Redes disponibles</string>
     <string name="bt_fetch_devices_title">Obtener la lista de dispositivos</string>
-    <string name="bt_fetch_devices_summ">Obtener lista de dispositivos Bluetooth almacenados en caché del sistema</string>
+    <string name="bt_fetch_devices_summ">En la lista de dispositivos disponibles, ● indica los vinculados. Los demás proceden de la caché del sistema.</string>
     <string name="bt_category1">Dispositivos de confianza</string>
     <string name="bt_category2">Dispositivos disponibles</string>
     <string name="bt_devices">Dispositivos Bluetooth</string>

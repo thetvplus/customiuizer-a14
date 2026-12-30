@@ -260,9 +260,9 @@
     <string name="system_noscreenlock_scr_title">Ignorar a tela de bloqueio</string>
     <string name="system_noscreenlock_scr_summ">Não mostrar a tela de bloqueio quando o bloqueio de tela estiver desativado</string>
     <string name="system_noscreenlock_wifi_title">Redes Wi-Fi confiáveis</string>
-    <string name="system_noscreenlock_wifi_summ">Desative temporariamente o bloqueio de tela enquanto estiver conectado a essas redes</string>
+    <string name="system_noscreenlock_wifi_summ">O bloqueio de tela é desativado temporariamente ao se conectar a um ponto de acesso confiável. Pontos com o mesmo nome são diferenciados pelo BSSID.</string>
     <string name="system_noscreenlock_bt_title">Dispositivos Bluetooth confiáveis</string>
-    <string name="system_noscreenlock_bt_summ">Desative temporariamente o bloqueio de tela enquanto esses dispositivos estiverem conectados</string>
+    <string name="system_noscreenlock_bt_summ">O bloqueio de tela é desativado temporariamente ao se conectar a um dispositivo Bluetooth confiável já pareado.</string>
     <string name="system_noscreenlock_force_locked">Bloqueado à força</string>
     <string name="system_noscreenlock_force_unlocked">Desbloqueado à força</string>
     <string name="system_noscreenlock_force_off">Não force</string>
@@ -757,7 +757,7 @@
     <string name="wifi_category1">Redes confiáveis</string>
     <string name="wifi_category2">Redes disponíveis</string>
     <string name="bt_fetch_devices_title">Buscar lista de dispositivos</string>
-    <string name="bt_fetch_devices_summ">Recupere a lista de dispositivos Bluetooth em cache do sistema</string>
+    <string name="bt_fetch_devices_summ">Na lista de dispositivos disponíveis, ● indica os pareados. Os demais vêm do cache do sistema.</string>
     <string name="bt_category1">Dispositivos confiáveis</string>
     <string name="bt_category2">Dispositivos disponíveis</string>
     <string name="bt_devices">Dispositivos Bluetooth</string>

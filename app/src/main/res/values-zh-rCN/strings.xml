@@ -282,9 +282,9 @@
     <string name="system_noscreenlock_scr_title">跳过屏幕锁</string>
     <string name="system_noscreenlock_scr_summ">屏幕锁禁用时不再显示锁屏</string>
     <string name="system_noscreenlock_wifi_title">可信 Wi-Fi 网络</string>
-    <string name="system_noscreenlock_wifi_summ">连接到这些网络时暂时禁用屏幕锁</string>
+    <string name="system_noscreenlock_wifi_summ">连接到可信接入点时暂时禁用屏幕锁。同名 Wi-Fi 按 BSSID 分别匹配。</string>
     <string name="system_noscreenlock_bt_title">可信蓝牙设备</string>
-    <string name="system_noscreenlock_bt_summ">连接到这些设备时暂时禁用屏幕锁</string>
+    <string name="system_noscreenlock_bt_summ">连接到已配对的可信蓝牙设备时暂时禁用屏幕锁。</string>
     <string name="system_noscreenlock_force_locked">强制锁定</string>
     <string name="system_noscreenlock_force_unlocked">强制解锁</string>
     <string name="system_noscreenlock_force_off">不强制</string>
@@ -780,7 +780,7 @@
     <string name="wifi_category1">可信网络</string>
     <string name="wifi_category2">可用网络</string>
     <string name="bt_fetch_devices_title">获取设备列表</string>
-    <string name="bt_fetch_devices_summ">从系统中检索缓存的蓝牙设备列表</string>
+    <string name="bt_fetch_devices_summ">可用设备中，● 表示已配对，其他设备来自系统缓存。</string>
     <string name="bt_category1">可信设备</string>
     <string name="bt_category2">可用设备</string>
     <string name="bt_devices">蓝牙设备</string>

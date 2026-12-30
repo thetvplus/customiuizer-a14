@@ -62,6 +62,12 @@ class PreferenceResourceContractTest(unittest.TestCase):
         cls.translations = {locale: _load_strings(locale) for locale in LOCALES}
         cls.base_strings = {locale: strings.keys() for locale, strings in cls.translations.items()}
 
+    def test_lock_trust_explains_the_ap_identifier_and_bluetooth_pair_marker(self):
+        for locale, strings in self.translations.items():
+            with self.subTest(locale=locale):
+                self.assertIn("BSSID", strings["system_noscreenlock_wifi_summ"])
+                self.assertIn("●", strings["bt_fetch_devices_summ"])
+
     def test_slider_time_units_are_distinct_and_speed_threshold_keeps_its_unit(self):
         for locale, strings in self.translations.items():
             with self.subTest(locale=locale):

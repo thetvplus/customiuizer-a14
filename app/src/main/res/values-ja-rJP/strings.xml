@@ -260,9 +260,9 @@
     <string name="system_noscreenlock_scr_title">ロック画面をスキップする</string>
     <string name="system_noscreenlock_scr_summ">スクリーンロックが無効の場合はロック画面を表示しないようにします</string>
     <string name="system_noscreenlock_wifi_title">信頼できるWi-Fiネットワーク</string>
-    <string name="system_noscreenlock_wifi_summ">信頼できるWi-Fiネットワークへの接続時、スクリーンロックを一時的に無効化します</string>
+    <string name="system_noscreenlock_wifi_summ">信頼するアクセスポイントに接続中は画面ロックを一時的に無効にします。同名の Wi-Fi は BSSID で区別します。</string>
     <string name="system_noscreenlock_bt_title">信頼できるBluetoothデバイス</string>
-    <string name="system_noscreenlock_bt_summ">信頼できるBluetoothデバイスへの接続時、スクリーンロックを一時的に無効化します</string>
+    <string name="system_noscreenlock_bt_summ">信頼するペア設定済みの Bluetooth デバイスに接続中は画面ロックを一時的に無効にします。</string>
     <string name="system_noscreenlock_force_locked">強制ロック</string>
     <string name="system_noscreenlock_force_unlocked">強制ロックを解除</string>
     <string name="system_noscreenlock_force_off">強制しない</string>
@@ -757,7 +757,7 @@
     <string name="wifi_category1">信頼されたネットワーク</string>
     <string name="wifi_category2">利用可能なネットワーク</string>
     <string name="bt_fetch_devices_title">デバイスの一覧の取得</string>
-    <string name="bt_fetch_devices_summ">システムからキャッシュをされたBluetoothデバイスのリストを取得します</string>
+    <string name="bt_fetch_devices_summ">使用可能なデバイスのうち、● はペア設定済みのデバイスです。その他はシステムのキャッシュにあるデバイスです。</string>
     <string name="bt_category1">信頼されたデバイス</string>
     <string name="bt_category2">使用可能なデバイス</string>
     <string name="bt_devices">Bluetoothデバイス</string>

@@ -260,9 +260,9 @@
     <string name="system_noscreenlock_scr_title">Bỏ qua màn hình khóa</string>
     <string name="system_noscreenlock_scr_summ">Không hiển thị ở màn hình khóa khi khóa màn hình bị tắt</string>
     <string name="system_noscreenlock_wifi_title">Mạng Wi-Fi đáng tin cậy</string>
-    <string name="system_noscreenlock_wifi_summ">Tạm thời tắt khóa màn hình khi được kết nối với các mạng này</string>
+    <string name="system_noscreenlock_wifi_summ">Tạm tắt khóa màn hình khi kết nối với điểm truy cập đáng tin cậy. Các điểm truy cập trùng tên được phân biệt theo BSSID.</string>
     <string name="system_noscreenlock_bt_title">Thiết bị Bluetooth đáng tin cậy</string>
-    <string name="system_noscreenlock_bt_summ">Tạm thời tắt khóa màn hình khi kết nối với các thiết bị này</string>
+    <string name="system_noscreenlock_bt_summ">Tạm tắt khóa màn hình khi kết nối với thiết bị Bluetooth đáng tin cậy đã ghép đôi.</string>
     <string name="system_noscreenlock_force_locked">Bắt buộc khóa</string>
     <string name="system_noscreenlock_force_unlocked">Bắt buộc mở khóa</string>
     <string name="system_noscreenlock_force_off">Không bắt buộc</string>
@@ -757,7 +757,7 @@
     <string name="wifi_category1">Mạng đáng tin cậy</string>
     <string name="wifi_category2">Mạng khả dụng</string>
     <string name="bt_fetch_devices_title">Lấy danh sách thiết bị</string>
-    <string name="bt_fetch_devices_summ">Truy xuất danh sách đệm của các thiết bị Bluetooth từ hệ thống</string>
+    <string name="bt_fetch_devices_summ">Trong danh sách thiết bị khả dụng, ● đánh dấu thiết bị đã ghép đôi. Các thiết bị khác được lấy từ bộ nhớ đệm của hệ thống.</string>
     <string name="bt_category1">Các thiết bị đáng tin cậy</string>
     <string name="bt_category2">Thiết bị khả dụng</string>
     <string name="bt_devices">Thiết bị Bluetooth</string>

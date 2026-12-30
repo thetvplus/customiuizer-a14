@@ -265,9 +265,9 @@
     <string name="system_noscreenlock_scr_title">تجاوز شاشة القفل</string>
     <string name="system_noscreenlock_scr_summ">لا تظهر قفل الشاشة عند تعطيل قفل الشاشة</string>
     <string name="system_noscreenlock_wifi_title">شبكات Wi-Fi الموثوق بها</string>
-    <string name="system_noscreenlock_wifi_summ">تعطيل مؤقت قفل الشاشة أثناء اتصاله بهذه الشبكات</string>
+    <string name="system_noscreenlock_wifi_summ">يُعطّل قفل الشاشة مؤقتًا عند الاتصال بنقطة وصول موثوق بها. تُميَّز نقاط الوصول ذات الاسم نفسه حسب معرّف BSSID.</string>
     <string name="system_noscreenlock_bt_title">أجهزة Bluetooth موثوق بها</string>
-    <string name="system_noscreenlock_bt_summ">عطّل مؤقتا قفل الشاشة بينما هذه الأجهزة متصلة</string>
+    <string name="system_noscreenlock_bt_summ">يُعطّل قفل الشاشة مؤقتًا عند الاتصال بجهاز Bluetooth موثوق به سبق إقرانه.</string>
     <string name="system_noscreenlock_force_locked">تم إغلاق القوة</string>
     <string name="system_noscreenlock_force_unlocked">تم فتح القوة</string>
     <string name="system_noscreenlock_force_off">لا تجبر</string>
@@ -801,7 +801,7 @@
     <string name="wifi_category1">الشبكات الموثوق بها</string>
     <string name="wifi_category2">الشبكات المتاحة</string>
     <string name="bt_fetch_devices_title">جلب قائمة الأجهزة</string>
-    <string name="bt_fetch_devices_summ">استرجاع قائمة أجهزة Bluetooth المحفوظة في النظام</string>
+    <string name="bt_fetch_devices_summ">في قائمة الأجهزة المتاحة، تشير ● إلى الأجهزة المقترنة. تأتي بقية الأجهزة من ذاكرة التخزين المؤقت للنظام.</string>
     <string name="bt_category1">الأجهزة الموثوق بها</string>
     <string name="bt_category2">الأجهزة المتاحة</string>
     <string name="bt_devices">أجهزة Bluetooth</string>

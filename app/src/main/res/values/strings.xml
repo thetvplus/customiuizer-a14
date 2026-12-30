@@ -293,9 +293,9 @@
     <string name="system_noscreenlock_scr_title">Skip lock screen</string>
     <string name="system_noscreenlock_scr_summ">Do not show lock screen at all when screen lock is disabled</string>
     <string name="system_noscreenlock_wifi_title">Trusted Wi-Fi networks</string>
-    <string name="system_noscreenlock_wifi_summ">Temporarily disable screen lock while connected to these networks</string>
+    <string name="system_noscreenlock_wifi_summ">Temporarily disable screen lock when connected to a trusted access point. Each access point is matched by BSSID.</string>
     <string name="system_noscreenlock_bt_title">Trusted Bluetooth devices</string>
-    <string name="system_noscreenlock_bt_summ">Temporarily disable screen lock while these devices are connected</string>
+    <string name="system_noscreenlock_bt_summ">Temporarily disable screen lock when a trusted Bluetooth device is paired and connected.</string>
     <string name="system_noscreenlock_force_locked">Force locked</string>
     <string name="system_noscreenlock_force_unlocked">Force unlocked</string>
     <string name="system_noscreenlock_force_off">Do not force</string>
@@ -846,7 +846,7 @@
     <string name="wifi_category1">Trusted networks</string>
     <string name="wifi_category2">Available networks</string>
     <string name="bt_fetch_devices_title">Fetch device list</string>
-    <string name="bt_fetch_devices_summ">Retrieve cached Bluetooth devices list from the system</string>
+    <string name="bt_fetch_devices_summ">In the available devices list, ● marks paired devices. Other entries come from the system cache.</string>
     <string name="bt_category1">Trusted devices</string>
     <string name="bt_category2">Available devices</string>
     <string name="bt_devices">Bluetooth devices</string>
