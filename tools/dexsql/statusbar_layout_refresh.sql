@@ -141,3 +141,24 @@ WHERE (method_class = 'Lcom/android/systemui/statusbar/views/MiuiBatteryMeterVie
        AND callee_class = 'Lcom/android/systemui/statusbar/phone/StatusBarSignalPolicy$WifiIconState;'
        AND callee_name IN ('equals','copy'))
 ORDER BY file_id, method, callee;
+
+-- Digital signal: trace the receiver looper from Dagger to the telephony callback.
+-- Inspect each setMobileIcons caller for copyStates before the controller reverses the list.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor='Lcom/android/systemui/statusbar/connectivity/NetworkControllerImpl;'
+       AND method_name IN ('<init>','setCurrentSubscriptionsLocked'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/connectivity/MobileSignalController;'
+       AND method_name IN ('<init>','registerListener'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/mobile/MobileStatusTracker;' AND method_name='<init>')
+   OR (class_descriptor='Lcom/android/systemui/statusbar/mobile/MobileStatusTracker$MobileTelephonyCallback;'
+       AND method_name='onSignalStrengthsChanged')
+   OR (class_descriptor='Lcom/android/systemui/statusbar/phone/StatusBarIconControllerImpl;' AND method_name='setMobileIcons')
+ORDER BY file_id, method_descriptor;
+
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method_class LIKE '%DaggerReference%' AND callee_class='Lcom/android/systemui/statusbar/connectivity/NetworkControllerImpl;'
+       AND callee_name='<init>')
+   OR (method_class='Lcom/android/systemui/statusbar/mobile/MobileStatusTracker$MobileTelephonyCallback;'
+       AND method_name='onSignalStrengthsChanged' AND callee_name='onMobileStatusChanged')
+   OR callee='Lcom/android/systemui/statusbar/phone/StatusBarIconControllerImpl;->setMobileIcons(Ljava/lang/String;Ljava/util/List;)V'
+ORDER BY method, callee;

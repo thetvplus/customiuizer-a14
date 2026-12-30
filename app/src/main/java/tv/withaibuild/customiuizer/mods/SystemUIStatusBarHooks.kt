@@ -14,6 +14,7 @@ import android.os.Message
 import android.telephony.CellInfo
 import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
+import android.text.TextUtils
 import android.util.Pair
 import android.util.SparseIntArray
 import android.util.TypedValue
@@ -1061,7 +1062,13 @@ object SystemUIStatusBarHooks {
         installStatusBarViewLifecycleHook(lpparam)
     }
 
-    private fun initDigitalSignalView(mContext: Context, digitalTextView: TextView) {
+    private fun setDigitalSignalLines(view: TextView, lines: Int) {
+        view.maxLines = lines
+        val spacing = if (lines == 2) resolveDigitalSignalLineSpacing(view.textSize / view.resources.displayMetrics.density) else 1f
+        view.setLineSpacing(0f, spacing)
+    }
+
+    private fun initDigitalSignalView(mContext: Context, digitalTextView: TextView, lineCount: Int) {
         val res = mContext.resources
         val styleId = res.getIdentifier("TextAppearance.StatusBar.Clock", "style", "com.android.systemui")
         if (styleId != 0) digitalTextView.setTextAppearance(styleId)
@@ -1072,7 +1079,6 @@ object SystemUIStatusBarHooks {
         if (customTextSizeDp != null) {
             digitalTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, customTextSizeDp)
         }
-        val dualRows = MainModule.mPrefs.getBoolean("system_statusbar_${subKey}_in2rows")
         digitalTextView.ellipsize = null
         digitalTextView.gravity = Gravity.CENTER_VERTICAL
         digitalTextView.layoutParams = FrameLayout.LayoutParams(
@@ -1080,14 +1086,7 @@ object SystemUIStatusBarHooks {
             ViewGroup.LayoutParams.MATCH_PARENT,
             Gravity.CENTER_VERTICAL
         )
-        val lineCount = if (dualRows) 2 else 1
-        if (dualRows) {
-            digitalTextView.maxLines = 2
-            val textSizeDp = digitalTextView.textSize / res.displayMetrics.density
-            digitalTextView.setLineSpacing(0f, resolveDigitalSignalLineSpacing(textSizeDp))
-        } else {
-            digitalTextView.maxLines = 1
-        }
+        setDigitalSignalLines(digitalTextView, lineCount)
         StatusBarTextFit.applyBoldPreservingFamily(
             digitalTextView,
             MainModule.mPrefs.getBoolean("system_statusbar_${subKey}_bold")
@@ -1122,7 +1121,11 @@ object SystemUIStatusBarHooks {
     @JvmStatic
     fun StatusBarDigitalSignalHook(lpparam: PackageReadyParam) {
         ensureStatusBarLayoutRuntimeState()
-        val signalLevelMap = SparseIntArray()
+        // Telephony callbacks run on the receiver handler. Only the view thread owns the pair.
+        val signalLevelMap = SparseIntArray(2)
+        fun level(id: Int) = synchronized(signalLevelMap) { signalLevelMap.get(id, CellInfo.UNAVAILABLE) }
+        var primaryId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+        var secondaryId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
         val MobileStatusTrackerClass = XposedHelpers.findClass("com.android.systemui.statusbar.mobile.MobileStatusTracker", lpparam.classLoader)
         val mCallback = XposedHelpers.findField(MobileStatusTrackerClass, "mCallback")
         ModuleHelper.findAndHookMethod(mCallback.type, "onMobileStatusChanged", Boolean::class.javaPrimitiveType!!, "com.android.systemui.statusbar.mobile.MobileStatusTracker\$MobileStatus", object : MethodHook() {
@@ -1132,16 +1135,17 @@ object SystemUIStatusBarHooks {
                 val subscriptionInfo = XposedHelpers.getObjectField(mobileSignalController, "mSubscriptionInfo") as SubscriptionInfo
                 val sid = subscriptionInfo.subscriptionId
                 val signalStrength = XposedHelpers.getObjectField(mobileStatus, "signalStrength")
-                if (signalStrength != null) {
-                    val dbm = XposedHelpers.callMethod(signalStrength, "getDbm") as Int
-                    signalLevelMap.put(sid, dbm)
-                } else {
-                    signalLevelMap.delete(sid)
+                val dbm = if (signalStrength != null) XposedHelpers.callMethod(signalStrength, "getDbm") as Int
+                    else CellInfo.UNAVAILABLE
+                synchronized(signalLevelMap) {
+                    if (dbm == CellInfo.UNAVAILABLE) signalLevelMap.delete(sid)
+                    else signalLevelMap.put(sid, dbm)
                 }
             }
         })
         val stateUpdateHook = object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
+                if (callback.getThrowable() != null) return
                 val mMobile = XposedHelpers.getObjectField(callback.getThisObject(), "mMobile") as View
                 val signalImageContainer = mMobile.parent as FrameLayout
                 var digitalView = signalImageContainer.findViewWithTag<TextView>("digitalSignalView")
@@ -1158,28 +1162,28 @@ object SystemUIStatusBarHooks {
                     digitalView?.visibility = View.GONE
                     return
                 }
+                val subId = XposedHelpers.getIntField(mobileIconState, "subId")
+                val lines = if (subId == primaryId && secondaryId >= 0) 2 else 1
                 if (digitalView == null) {
                     digitalView = TextView(signalImageContainer.context)
-                    initDigitalSignalView(signalImageContainer.context, digitalView)
+                    initDigitalSignalView(signalImageContainer.context, digitalView, lines)
                     val nativeText = XposedHelpers.getObjectField(callback.getThisObject(), "mMobileTypeSingle") as TextView
                     digitalView.setTextColor(nativeText.currentTextColor)
                     digitalView.setTag("digitalSignalView")
                     signalImageContainer.addView(digitalView)
+                } else if (digitalView.maxLines != lines) {
+                    setDigitalSignalLines(digitalView, lines)
+                    StatusBarTextFit.updateShrinkLines(digitalView, lines, digitalView.lineSpacingMultiplier)
                 }
                 mMobile.visibility = View.GONE
                 digitalView.visibility = View.VISIBLE
                 val layout = currentOrBuildStatusBarLayoutSnapshot()
-                val subId = XposedHelpers.getObjectField(mobileIconState, "subId") as Int
                 val hideUnit = layout.digitalSignalHideUnit
-                val mainLabel = formatDigitalSignalLabel(signalLevelMap.get(subId, CellInfo.UNAVAILABLE), hideUnit)
-                val secondSubId = if (layout.digitalSignalDualRows && SubscriptionManager.getSlotIndex(subId) == 0) {
-                    SubscriptionManager.getSubscriptionId(1)
-                } else {
-                    SubscriptionManager.INVALID_SUBSCRIPTION_ID
-                }
-                digitalView.text = if (SubscriptionManager.isValidSubscriptionId(secondSubId)) {
-                    mainLabel + "\n" + formatDigitalSignalLabel(signalLevelMap.get(secondSubId, CellInfo.UNAVAILABLE), hideUnit)
+                val mainLabel = formatDigitalSignalLabel(level(subId), hideUnit)
+                val text = if (lines == 2) {
+                    mainLabel + "\n" + formatDigitalSignalLabel(level(secondaryId), hideUnit)
                 } else mainLabel
+                if (!TextUtils.equals(digitalView.text, text)) digitalView.text = text
             }
         }
         ModuleHelper.findAndHookMethod(MOBILE_VIEW_CLASS, lpparam.classLoader, "applyMobileState", MOBILE_ICON_STATE_CLASS, stateUpdateHook)
@@ -1195,36 +1199,36 @@ object SystemUIStatusBarHooks {
                 }
             }
         })
-        val dualRows = currentOrBuildStatusBarLayoutSnapshot().digitalSignalDualRows
-        if (dualRows) {
-            ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.StatusBarIconControllerImpl", lpparam.classLoader, "setMobileIcons", String::class.java, List::class.java, object : MethodHook() {
-                override fun before(callback: BeforeHookCallback) {
-                    val iconStates = callback.getArg(1) as List<*>
-                    if (iconStates.size == 2) {
-                        val iconState0 = iconStates[0]
-                        val iconState1 = iconStates[1]
-                        val mainIconState: Any
-                        val subIconState: Any
-                        val subId = XposedHelpers.getObjectField(iconState0, "subId") as Int
-                        val slotId = SubscriptionManager.getSlotIndex(subId)
-                        if (slotId == 0) {
-                            mainIconState = iconState0!!
-                            subIconState = iconState1!!
-                        } else {
-                            mainIconState = iconState1!!
-                            subIconState = iconState0!!
-                        }
-                        XposedHelpers.setObjectField(subIconState, "visible", false)
-                        val subDataConnected = XposedHelpers.getObjectField(subIconState, "dataConnected") as Boolean
-                        if (subDataConnected) {
-                            for (field in MOBILE_STATE_SYNC_FIELDS) {
-                                XposedHelpers.setObjectField(mainIconState, field, XposedHelpers.getObjectField(subIconState, field))
-                            }
-                        }
+        // The policy passes fresh copies and the controller reverses them. Only hide a
+        // secondary icon when the matching primary will render both current subscriptions.
+        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.StatusBarIconControllerImpl", lpparam.classLoader,
+            "setMobileIcons", String::class.java, List::class.java, object : MethodHook() {
+            override fun before(callback: BeforeHookCallback) {
+                primaryId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                secondaryId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                val states = callback.getArg(1) as List<*>
+                if (states.size != 2 || !currentOrBuildStatusBarLayoutSnapshot().digitalSignalDualRows) return
+                val first = states[0] ?: return
+                val second = states[1] ?: return
+                if (!XposedHelpers.getBooleanField(first, "visible") || !XposedHelpers.getBooleanField(second, "visible") ||
+                    XposedHelpers.getBooleanField(first, "airplane") || XposedHelpers.getBooleanField(second, "airplane")) return
+                val a = XposedHelpers.getIntField(first, "subId")
+                val b = XposedHelpers.getIntField(second, "subId")
+                if (a == b || !SubscriptionManager.isUsableSubscriptionId(a) || !SubscriptionManager.isUsableSubscriptionId(b)) return
+                val slot = SubscriptionManager.getSlotIndex(a)
+                if (slot !in 0..1 || SubscriptionManager.getSlotIndex(b) != 1 - slot) return
+                val mainIcon = if (slot == 0) first else second
+                val otherIcon = if (slot == 0) second else first
+                if (XposedHelpers.getBooleanField(otherIcon, "dataConnected")) {
+                    for (field in MOBILE_STATE_SYNC_FIELDS) {
+                        XposedHelpers.setObjectField(mainIcon, field, XposedHelpers.getObjectField(otherIcon, field))
                     }
                 }
-            })
-        }
+                primaryId = if (slot == 0) a else b
+                secondaryId = if (slot == 0) b else a
+                XposedHelpers.setBooleanField(otherIcon, "visible", false)
+            }
+        })
     }
 
     private fun getSignalLevel(res: Resources, resId: Int, cache: SparseIntArray): Int {

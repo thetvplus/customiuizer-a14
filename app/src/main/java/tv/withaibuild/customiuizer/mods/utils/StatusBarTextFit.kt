@@ -48,10 +48,15 @@ internal object StatusBarTextFit {
         val requestedPx = textView.textSize
         if (requestedPx <= 0f) return
         XposedHelpers.setAdditionalInstanceField(textView, SHRINK_REQUESTED, requestedPx)
+        updateShrinkLines(textView, lineCount, lineSpacingMultiplier)
+        ensureShrinkListeners(textView)
+    }
+
+    /** Refit an existing label without saving its shrunken size as the new requested size. */
+    fun updateShrinkLines(textView: TextView, lineCount: Int, lineSpacingMultiplier: Float) {
         XposedHelpers.setAdditionalInstanceField(textView, SHRINK_LINES, lineCount)
         XposedHelpers.setAdditionalInstanceField(textView, SHRINK_SPACING, lineSpacingMultiplier)
         applyShrinkNow(textView)
-        ensureShrinkListeners(textView)
     }
 
     private fun ensureShrinkListeners(textView: TextView) {
