@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import com.android.systemui.Dependency
 import com.android.systemui.statusbar.policy.BluetoothControllerImpl
+import io.github.libxposed.api.XposedInterface
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -22,6 +23,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowBluetoothDevice
 import tv.withaibuild.customiuizer.MainModule
+import java.lang.reflect.Executable
 import java.lang.reflect.InvocationTargetException
 
 @RunWith(RobolectricTestRunner::class)
@@ -54,6 +56,53 @@ class BluetoothTrustLookupTest {
     }
 
     private fun trusted(context: Context) = check.invoke(SystemLockScreenHooks, context, javaClass.classLoader) as Boolean
+
+    private class Controller(@JvmField val mContext: Context)
+
+    private class Callback(val owner: Any, val failure: Throwable? = null) : XposedInterface.Chain {
+        val result = Any()
+        var calls = 0
+        var reads = 0
+        override fun getExecutable(): Executable = error("unexpected reflection")
+        override fun getThisObject(): Any { reads++; return owner }
+        override fun getArgs(): List<Any?> = error("unexpected argument copy")
+        override fun getArg(index: Int): Any? { reads++; return null }
+        override fun proceed(): Any { calls++; failure?.let { throw it }; return result }
+        override fun proceed(args: Array<Any?>): Any? = error("unexpected rewrite")
+        override fun proceedWith(receiver: Any): Any? = error("unexpected receiver")
+        override fun proceedWith(receiver: Any, args: Array<Any>): Any? = error("unexpected rewrite")
+    }
+
+    @Test fun failedConstructionMustNotRegisterAnIncompleteController() {
+        val failure = IllegalStateException("construction failed")
+        val chain = Callback(Controller(app), failure)
+        val hook = SystemLockScreenHooks.bluetoothDeviceReceiverHook()
+        assertSame(failure, assertThrows(IllegalStateException::class.java) { hook.intercept(chain) })
+        assertEquals(1, chain.calls)
+        assertEquals(0, chain.reads)
+    }
+
+    @Test fun failedRefreshMustNotPublishStaleState() {
+        val hook = SystemLockScreenHooks.bluetoothConnectionChangedHook()
+        val before = shadowOf(app).broadcastIntents.size
+        for (failure in listOf(IllegalStateException("refresh failed"), OutOfMemoryError("fixture"))) {
+            val chain = Callback(Controller(app), failure)
+            assertSame(failure, assertThrows(failure.javaClass) { hook.intercept(chain) })
+            assertEquals(1, chain.calls)
+            assertEquals(before, shadowOf(app).broadcastIntents.size)
+            assertEquals(0, chain.reads)
+        }
+    }
+
+    @Test fun successfulRefreshOnlyNotifiesSystemUiOnce() {
+        val chain = Callback(Controller(app))
+        val before = shadowOf(app).broadcastIntents.size
+        assertSame(chain.result, SystemLockScreenHooks.bluetoothConnectionChangedHook().intercept(chain))
+        assertEquals(1, chain.calls)
+        val event = shadowOf(app).broadcastIntents.drop(before).single()
+        assertTrue(event.action!!.endsWith(".BTConnectionChanged"))
+        assertEquals("com.android.systemui", event.`package`)
+    }
 
     @Test fun emptyOrRemovedTrustDoesNotTouchBluetooth() {
         var reads = 0

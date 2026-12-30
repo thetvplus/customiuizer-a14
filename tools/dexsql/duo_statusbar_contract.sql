@@ -44,6 +44,8 @@ SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE (method_class='Lcom/android/systemui/statusbar/policy/BluetoothControllerImpl;'
        AND method_name IN ('getDevices','updateConnected')
        AND callee_name IN ('getCachedDevicesCopy','getDevices','isConnected','onConnectionStatusFetched'))
+   OR (method_class='Lcom/android/systemui/statusbar/policy/BluetoothControllerImpl;'
+       AND callee_class=method_class AND callee_name='updateConnected')
    OR (method_class='Lcom/android/settingslib/bluetooth/CachedBluetoothDevice;'
        AND method_name='isConnected' AND callee_name='getProfileConnectionState')
 ORDER BY file_id, method, callee;
