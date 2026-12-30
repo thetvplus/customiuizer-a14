@@ -3,7 +3,9 @@
 -- Follow the connecting branch before COMPLETED. Compare the state and identity in the redacted WifiInfo copy.
 -- Decode WifiSsid.toString as well as WifiInfo.getSSID: quoted UTF-8 and unquoted bytes may look identical.
 -- Contrast the location flag in synchronous capabilities reads and callback delivery.
--- Verify setState's no-op branch, settings row IDs and callback order in the method bodies.
+-- Verify setState's no-op branch and callback order in the method bodies.
+-- Trace location_mode from SystemSettingsHelper to Secure. Compare the no-op and new-ID branches
+-- in Setting.update, then check how query returns the requested _id and value columns.
 -- Compare IKEv2 failure with normal exit. FAILED can precede runner removal.
 -- Follow startLegacyVpn(VpnProfile, Network, LinkProperties) to the synchronous mVpnRunner assignment.
 SELECT file_id, method_descriptor FROM class_methods
@@ -33,8 +35,10 @@ OR (class_descriptor='Landroid/app/AppOpsManager;' AND method_name IN ('checkOpN
     AND method_descriptor LIKE '%(Ljava/lang/String;ILjava/lang/String;)I')
 OR (class_descriptor='Landroid/location/LocationManager;' AND method_name IN ('isLocationEnabled','isLocationEnabledForUser','setLocationEnabledForUser'))
 OR (class_descriptor='Lcom/android/server/location/LocationManagerService;' AND method_name IN ('isLocationEnabledForUser','setLocationEnabledForUser'))
-OR (class_descriptor='Lcom/android/providers/settings/SettingsState$Setting;' AND method_name IN ('getId','update'))
-OR (class_descriptor='Lcom/android/providers/settings/SettingsProvider;' AND method_name='query')
+OR (class_descriptor='Lcom/android/server/location/injector/SystemSettingsHelper;' AND method_name='setLocationEnabled')
+OR (class_descriptor='Lcom/android/providers/settings/SettingsState$Setting;' AND method_name IN ('getId','update','init'))
+OR (class_descriptor='Lcom/android/providers/settings/SettingsProvider;'
+    AND method_name IN ('query','packageSettingForQuery','appendSettingToCursor'))
 OR (class_descriptor='Landroid/net/ConnectivityManager$NetworkCallback;' AND method_name IN ('onAvailable','onCapabilitiesChanged','onLost'))
 OR (class_descriptor='Landroid/net/ConnectivityManager$CallbackHandler;' AND method_name='handleMessage')
 OR (class_descriptor='Landroid/net/wifi/WifiManager;' AND method_name='getConnectionInfo')
@@ -77,6 +81,11 @@ WHERE (method_class='Lcom/android/server/VpnManagerService;' AND callee LIKE 'Lc
    OR (method_class='Lcom/android/nfc/NfcService$EnableDisableTask;' AND callee_name IN ('updateState','initialize','saveNfcOnSetting'))
    OR (method_class='Lcom/android/server/am/UserController;' AND callee_name IN ('moveUserToForeground','sendUserSwitchBroadcasts'))
    OR callee='Lcom/android/server/wm/Task;->removedFromRecents()V'
+   OR (method_class='Lcom/android/server/location/injector/SystemSettingsHelper;' AND method_name='setLocationEnabled'
+       AND callee_name='putIntForUser')
+   OR (method_class='Lcom/android/providers/settings/SettingsProvider;'
+       AND method_name IN ('query','packageSettingForQuery','appendSettingToCursor')
+       AND callee_name IN ('getSecureSetting','packageSettingForQuery','appendSettingToCursor','getId','getValue'))
    OR (method_class IN ('Lcom/android/server/connectivity/Vpn;', 'Lcom/android/server/connectivity/Vpn$IkeV2VpnRunner;')
        AND callee LIKE 'Lcom/android/server/connectivity/Vpn;->updateState(%')
    OR (method_class IN ('Landroid/net/ConnectivityManager$NetworkCallback;','Landroid/net/ConnectivityManager$CallbackHandler;')
