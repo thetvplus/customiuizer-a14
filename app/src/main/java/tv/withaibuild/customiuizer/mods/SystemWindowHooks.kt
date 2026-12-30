@@ -23,6 +23,7 @@ import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.lang.invoke.MethodHandles
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import java.util.ArrayList
 
 /**
@@ -42,8 +43,6 @@ object SystemWindowHooks {
     @Volatile
     internal var windowConfig = WindowSnapshot()
 
-    private var windowObserverRegistered = false
-
     internal fun refreshWindowSnapshot(prefs: PrefMap) {
         val allowFloat = prefs.getBoolean("system_betterpopups_allowfloat")
         windowConfig = WindowSnapshot(
@@ -58,22 +57,19 @@ object SystemWindowHooks {
         )
     }
 
-    private fun installWindowSnapshot() {
-        refreshWindowSnapshot(MainModule.mPrefs)
-        if (windowObserverRegistered) return
-        windowObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null ||
-                    key == "system_orientationlock" ||
-                    key == "qs_autorotate_state" ||
-                    key == "system_allrotations2" ||
-                    key == "system_betterpopups_allowfloat" ||
-                    key == "system_betterpopups_allowfloat_apps" ||
-                    key == "system_betterpopups_allowfloat_apps_black"
-                ) refreshWindowSnapshot(MainModule.mPrefs)
+    private object WindowObserver : ModuleHelper.PreferenceObserver {
+        override fun onChange(key: String?) = ModuleHelper.guarded {
+            when (key) {
+                null, "system_orientationlock", "qs_autorotate_state", "system_allrotations2",
+                "system_betterpopups_allowfloat", "system_betterpopups_allowfloat_apps",
+                "system_betterpopups_allowfloat_apps_black" -> refreshWindowSnapshot(MainModule.mPrefs)
             }
-        })
+        }
+    }
+
+    private fun installWindowSnapshot() {
+        ModuleHelper.observePreferenceChange(WindowObserver)
+        refreshWindowSnapshot(MainModule.mPrefs)
     }
 
     @JvmStatic
@@ -99,17 +95,36 @@ object SystemWindowHooks {
 
     @JvmStatic
     fun AllRotationsHook(lpparam: SystemServerStartingParam) {
+        val getter = XposedHelpers.findMethodExact(
+            "com.android.server.wm.DisplayRotation", lpparam.classLoader, "getAllowAllRotations"
+        )
+        require(!Modifier.isStatic(getter.modifiers) && getter.returnType == Integer.TYPE)
         installWindowSnapshot()
-        ModuleHelper.hookAllConstructors("com.android.server.wm.DisplayRotation", lpparam.classLoader, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                val result = chain.proceed()
-                val allowed = windowConfig.allowAllRotations
-                if (allowed >= 0) ModuleHelper.guarded {
-                    XposedHelpers.setIntField(chain.thisObject, "mAllowAllRotations", allowed)
-                }
-                return result
+        checkNotNull(ModuleHelper.hookMethod(getter, AllRotations))
+    }
+
+    internal fun installRotationPolicy(lpparam: PackageReadyParam) {
+        val getter = XposedHelpers.findMethodExact(
+            "com.android.internal.view.RotationPolicy", lpparam.classLoader, "areAllRotationsAllowed", Context::class.java
+        )
+        require(Modifier.isStatic(getter.modifiers) && getter.returnType == java.lang.Boolean.TYPE)
+        installWindowSnapshot()
+        checkNotNull(ModuleHelper.hookMethod(getter, AllRotations))
+    }
+
+    // DisplayWindowSettings invalidates the per-display cache after construction.
+    // Keep both that cache and the framework's width-dependent resource native.
+    internal object AllRotations : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            val allowed = windowConfig.allowAllRotations
+            if (allowed < 0) return result
+            return when (result) {
+                is Int -> allowed
+                is Boolean -> allowed == 1
+                else -> result
             }
-        })
+        }
     }
 
     @JvmStatic

@@ -12,9 +12,11 @@ internal object CommittedSystemPreferences {
     private const val VPN = "pref_key_" + VpnAutoSwitchSettings.PREFIX
     private const val LOCATION = "pref_key_" + LocationAutomationOptions.PREFIX
     private const val CHARGE_WAKE = "pref_key_system_nolightuponcharges"
+    private const val ALL_ROTATIONS = "pref_key_system_allrotations2"
     private const val MEDIA_UP = "pref_key_controls_volumemedia_up"
     private const val MEDIA_DOWN = "pref_key_controls_volumemedia_down"
-    private fun numericChoice(key: String) = key == CHARGE_WAKE || key == MEDIA_UP || key == MEDIA_DOWN
+    private fun numericChoice(key: String) =
+        key == CHARGE_WAKE || key == ALL_ROTATIONS || key == MEDIA_UP || key == MEDIA_DOWN
 
     private val defaults: Map<String, Any> = buildMap {
         put("pref_key_controls_powerflash", false)
@@ -52,6 +54,7 @@ internal object CommittedSystemPreferences {
         put("pref_key_system_external_links_apps", emptySet<String>())
         put("pref_key_system_card_nfc", false)
         put("pref_key_system_orientationlock", false)
+        put(ALL_ROTATIONS, "1")
         put("pref_key_qs_autorotate_state", 0)
         put("pref_key_system_screenanim_duration", 0)
         put("pref_key_system_other_wallpaper_scale", 6)

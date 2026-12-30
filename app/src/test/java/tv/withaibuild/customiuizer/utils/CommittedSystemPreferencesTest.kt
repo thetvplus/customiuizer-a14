@@ -39,7 +39,7 @@ class CommittedSystemPreferencesTest {
         }
         val snapshot = read(committed)
         assertEquals(1, committed.getAllCount)
-        assertEquals(51, snapshot.size)
+        assertEquals(52, snapshot.size)
         assertEquals("exclude", snapshot["pref_key_system_vpnauto_network_mode"])
         assertEquals(false, snapshot["pref_key_system_external_links"])
         assertEquals(emptySet<String>(), snapshot["pref_key_system_external_links_apps"])
@@ -105,6 +105,19 @@ class CommittedSystemPreferencesTest {
         assertEquals(true, bulk[enabled])
     }
 
+    @Test fun allRotationsFollowsCommittedChoicesAndRestoresTheNativeDefault() {
+        val key = "pref_key_system_allrotations2"
+        val committed = FakeSharedPreferences().apply { put(key, 2) }
+        assertEquals(mapOf(key to "2"), read(committed, key))
+        assertEquals(0, committed.getAllCount)
+        assertEquals("2", read(committed)[key])
+        committed.put(key, "3")
+        assertEquals(mapOf(key to "3"), read(committed, key))
+        committed.edit().remove(key).commit()
+        assertEquals(mapOf(key to "1"), read(committed, key))
+        assertEquals("1", read(committed)[key])
+    }
+
     @Test fun keyControlsPublishTheirDisabledValuesAndAcceptBothMediaChoiceEncodings() {
         val up = "pref_key_controls_volumemedia_up"
         val down = "pref_key_controls_volumemedia_down"
@@ -142,6 +155,7 @@ class CommittedSystemPreferencesTest {
     @Test fun clearingDisplayOverridesReleasesStaleSettingsBeforeDispatch() {
         val defaults = mapOf(
             "pref_key_system_orientationlock" to false, "pref_key_qs_autorotate_state" to 0,
+            "pref_key_system_allrotations2" to "1",
             "pref_key_system_screenanim_duration" to 0, "pref_key_system_dimtime" to 0,
             "pref_key_system_other_wallpaper_scale" to 6, "pref_key_system_force_darken_allapps" to false,
             "pref_key_system_nolightuponcharges" to "1", "pref_key_system_autobrightness" to false,

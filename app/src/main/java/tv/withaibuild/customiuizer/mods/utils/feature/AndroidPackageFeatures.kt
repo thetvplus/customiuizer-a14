@@ -1,9 +1,8 @@
 package tv.withaibuild.customiuizer.mods.utils.feature
 
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
-import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.SystemShareMenuHooks
-import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
+import tv.withaibuild.customiuizer.mods.SystemWindowHooks
 import tv.withaibuild.customiuizer.mods.utils.FeatureTarget
 import tv.withaibuild.customiuizer.mods.utils.InstallPhase
 import tv.withaibuild.customiuizer.mods.utils.FeatureSpec
@@ -98,13 +97,9 @@ internal class AndroidAllRotationsFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_allrotations2", 1) > 1
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_allrotations2", 1) in 2..3
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)
-    override fun install(): FeatureInstallResult {
-        val allRotations = mPrefs.getStringAsInt("system_allrotations2", 1)
-        MainModule.getResourceHooks().setThemeValueReplacement("android", "bool", "config_allowAllRotations", allRotations == 2)
-        return FeatureInstallResult.INSTALLED
-    }
+    override fun installHook() = SystemWindowHooks.installRotationPolicy(lpparam)
 }

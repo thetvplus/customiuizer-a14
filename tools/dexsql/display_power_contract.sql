@@ -4,7 +4,9 @@ SELECT file_id, method_descriptor, access_flags FROM class_methods
 WHERE (class_descriptor='Lcom/android/server/display/DisplayPowerController;'
        AND method_name IN ('initialize','setScreenState','readyToUpdateDisplayState','animateScreenStateChange','updatePowerStateInternal'))
    OR (class_descriptor='Lcom/android/server/wm/DisplayRotation;'
-       AND method_name IN ('<init>','rotationForOrientation','getAllowAllRotations','resetAllowAllRotations'))
+       AND method_name IN ('<init>','rotationForOrientation','isValidRotationChoice','getAllowAllRotations','resetAllowAllRotations'))
+   OR (class_descriptor='Lcom/android/internal/view/RotationPolicy;'
+       AND method_name IN ('areAllRotationsAllowed','getRotationLockOrientation','setRotationLock'))
    OR (class_descriptor='Lcom/android/server/display/AutomaticBrightnessController;'
        AND method_name IN ('getAutomaticScreenBrightness','nextAmbientLightBrighteningTransition','nextAmbientLightDarkeningTransition'))
    OR (class_descriptor='Lcom/android/server/display/ScreenOffBrightnessSensorController;' AND method_name='getAutomaticScreenBrightness')
@@ -68,3 +70,22 @@ WHERE (method_class='Lcom/android/server/power/PowerManagerService;' AND value L
    OR (method_class='Lcom/android/server/BatteryService;' AND method_name='sendBatteryChangedIntentLocked'
        AND value IN ('android.intent.action.BATTERY_CHANGED','temperature','voltage'))
 ORDER BY file_id, method, value;
+
+-- DisplayWindowSettings resets the cached choice when applying display settings.
+-- Check both the policy for a proposed rotation and the framework rotation lock.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (callee_class='Lcom/android/server/wm/DisplayRotation;'
+       AND callee_name IN ('getAllowAllRotations','resetAllowAllRotations'))
+   OR (callee_class='Lcom/android/internal/view/RotationPolicy;' AND callee_name='areAllRotationsAllowed')
+   OR (callee_class='Lcom/android/server/wm/DisplayWindowSettings;' AND callee_name='applyRotationSettingsToDisplayLocked')
+ORDER BY file_id, method, callee;
+
+SELECT DISTINCT file_id, method, using_type FROM method_field_accesses
+WHERE field='Lcom/android/server/wm/DisplayRotation;->mAllowAllRotations:I'
+ORDER BY file_id, method, using_type;
+
+-- Check 0x01110015 against framework-res.apk with
+-- archive --operation query_resources --name bool/config_allowAllRotations.
+SELECT DISTINCT file_id, method, long_value FROM method_using_numbers
+WHERE long_value=17891349
+ORDER BY file_id, method;
