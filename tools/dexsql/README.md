@@ -9,7 +9,7 @@
 | 文件 | 输入 | 用途 |
 | --- | --- | --- |
 | `definition_sources.sql` | 宿主、插件 / split、必要 boot framework | 统一记录 DEX 定义来源；跨目标比较使用完整描述符和样本哈希，不比较局部索引。 |
-| `share_menu_contract.sql` | framework.jar / services.jar / miui-services.jar / miui-framework.jar / SecurityCoreAdd.apk | 核对分享和打开方式的查询重载、分身包查询与选择框。沿原始 Intent 定位两套点击处理，分别对照 framework-ext-res.apk 和安全组件的资源表、进程与用户映射。 |
+| `share_menu_contract.sql` | framework.jar / services.jar / miui-services.jar / miui-framework.jar / SecurityCoreAdd.apk | 核对分享和打开方式的查询重载、分身包查询与选择框。沿原始 Intent 定位两套点击处理，分别对照 framework-ext-res.apk 和安全组件的资源表、进程与用户映射。文件分类结合 `MediaFile` 和框架的 `res/*.mime.types` 核查。 |
 | `display_power_contract.sql` | services.jar / framework.jar / MiuiSystemUI.apk，另查 framework-res.apk | 屏幕旋转的两处资源读取、缓存复位与方向参数。用 `archive --operation query_resources --name bool/config_allowAllRotations` 核对不同屏宽的默认值。解码确认亮度限制顺序、熄屏复位消息、唤醒原因、动画清理入口及电池温度和电压的广播条件。 |
 | `key_power_contract.sql` | services.jar / miui-services.jar / framework.jar / miui-framework.jar / MiuiSystemUI.apk | 电源键、音量键与手电筒。核对双击来源、相机键共用调用、显式开关灯和抬起唤醒。按 DEX 文件和方法索引解码重复按键的构造、输入法事件分派与语音键提前返回。 |
 | `dock_suggestion_contract.sql` | 手机管家与 miui-framework.jar 分开查询 | 侧边栏推荐。通过内部类注解、字段和构造方法识别编辑页的加载任务，再核对反射调用方及系统列表返回类型。 |

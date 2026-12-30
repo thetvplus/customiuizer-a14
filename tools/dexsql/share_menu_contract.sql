@@ -52,3 +52,11 @@ WHERE (class_descriptor='Landroid/content/pm/PackageManager;' AND method_name='g
    OR (class_descriptor='Landroid/app/ApplicationPackageManager;'
        AND method_name IN ('getPackageInfoAsUser','queryIntentActivities','queryIntentActivitiesAsUser'))
 ORDER BY file_id, method_descriptor;
+
+-- Compare document and playlist cases with the archive extensions in
+-- framework.jar res/{android,debian,vendor}.mime.types. The selector has
+-- independent document, archive and other categories.
+SELECT DISTINCT file_id, method_name, value FROM method_strings
+WHERE method_class='Landroid/media/MediaFile;'
+  AND method_name IN ('isDocumentMimeType','isPlayListMimeType')
+ORDER BY file_id, method_name, value;

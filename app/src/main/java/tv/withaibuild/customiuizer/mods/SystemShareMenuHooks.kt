@@ -248,25 +248,27 @@ internal object SystemShareMenuHooks {
         if (mimeType.startsWith("image/")) return MimeType.IMAGE
         if (mimeType.startsWith("audio/")) return MimeType.AUDIO
         if (mimeType.startsWith("video/")) return MimeType.VIDEO
-        if (mimeType.startsWith("text/") ||
-            mimeType.startsWith("application/pdf") ||
-            mimeType.startsWith("application/msword") ||
-            mimeType.startsWith("application/vnd.ms-") ||
-            mimeType.startsWith("application/vnd.openxmlformats-")) return MimeType.DOCUMENT
-        if (mimeType.startsWith("application/vnd.android.package-archive") ||
-            mimeType.startsWith("application/zip") ||
-            mimeType.startsWith("application/x-zip") ||
-            mimeType.startsWith("application/octet-stream") ||
-            mimeType.startsWith("application/rar") ||
-            mimeType.startsWith("application/x-rar") ||
-            mimeType.startsWith("application/x-tar") ||
-            mimeType.startsWith("application/x-bzip") ||
-            mimeType.startsWith("application/gzip") ||
-            mimeType.startsWith("application/x-lz") ||
-            mimeType.startsWith("application/x-compress") ||
-            mimeType.startsWith("application/x-7z") ||
-            mimeType.startsWith("application/java-archive")) return MimeType.ARCHIVE
+        if (mimeType.startsWith("text/")) return MimeType.DOCUMENT
         if (mimeType.startsWith("link/")) return MimeType.LINK
+        if (!mimeType.startsWith("application/")) return MimeType.OTHERS
+
+        fun subtypeStartsWith(prefix: String) = mimeType.startsWith(prefix, "application/".length)
+        if (subtypeStartsWith("vnd.ms-")) {
+            // The same vendor prefix also covers fonts, certificate metadata and playlists.
+            if (subtypeStartsWith("vnd.ms-fontobject") || subtypeStartsWith("vnd.ms-pki.") ||
+                subtypeStartsWith("vnd.ms-wpl")) return MimeType.OTHERS
+            return MimeType.DOCUMENT
+        }
+        if (subtypeStartsWith("pdf") || subtypeStartsWith("msword") || subtypeStartsWith("rtf") ||
+            subtypeStartsWith("epub+zip") || subtypeStartsWith("x-mspublisher") ||
+            subtypeStartsWith("vnd.openxmlformats-") || subtypeStartsWith("vnd.oasis.opendocument.") ||
+            subtypeStartsWith("vnd.sun.xml.") || subtypeStartsWith("vnd.stardivision.")) return MimeType.DOCUMENT
+        if (subtypeStartsWith("vnd.android.package-archive") || subtypeStartsWith("octet-stream") ||
+            subtypeStartsWith("zip") || subtypeStartsWith("x-zip") || subtypeStartsWith("rar") ||
+            subtypeStartsWith("x-rar") || subtypeStartsWith("x-tar") || subtypeStartsWith("x-gtar") ||
+            subtypeStartsWith("x-xz") || subtypeStartsWith("x-cab") || subtypeStartsWith("x-bzip") ||
+            subtypeStartsWith("gzip") || subtypeStartsWith("x-lz") || subtypeStartsWith("x-compress") ||
+            subtypeStartsWith("x-7z") || subtypeStartsWith("java-archive")) return MimeType.ARCHIVE
         return MimeType.OTHERS
     }
 }
