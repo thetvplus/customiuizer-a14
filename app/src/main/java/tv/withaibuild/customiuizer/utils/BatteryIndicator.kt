@@ -84,7 +84,8 @@ class BatteryIndicator @JvmOverloads constructor(
     private val mCornerRadii = FloatArray(8)
     private val mRectShape = RectShape()
     private var mRoundRectShape: RoundRectShape? = null
-    private var mRainbowShaderFactory: ShapeDrawable.ShaderFactory? = null
+    private var mRainbowSpan = 0
+    private var mRainbowStart = 0f
     private var mShapeHeight = -1
     private var mShapeRounded = false
 
@@ -202,9 +203,6 @@ class BatteryIndicator @JvmOverloads constructor(
     fun updateScreenShotState(screenshot: Boolean) {
         if (mScreenshot == screenshot) return
         mScreenshot = screenshot
-        if (!mScreenshot && !mLimited) {
-            this.visibility = mVisibility
-        }
         update()
     }
 
@@ -275,12 +273,13 @@ class BatteryIndicator @JvmOverloads constructor(
         }
     }
 
+    private fun updateVisibility() {
+        val next = if (mScreenshot || (mLimited && !mExpanded && !mOnKeyguard)) View.GONE else mVisibility
+        if (visibility != next) visibility = next
+    }
+
     fun update() {
-        if (mScreenshot) {
-            this.visibility = View.GONE
-        } else {
-            if (mLimited) this.visibility = if (mExpanded || mOnKeyguard) mVisibility else View.GONE
-        }
+        updateVisibility()
         clearAnimation()
         updateDrawable()
     }
@@ -295,7 +294,8 @@ class BatteryIndicator @JvmOverloads constructor(
     }
 
     protected fun updateParameters() {
-        mColorMode = ColorMode.values()[MainModule.mPrefs.getStringAsInt("system_batteryindicator_color", 1)]
+        mColorMode = ColorMode.entries.getOrNull(MainModule.mPrefs.getStringAsInt("system_batteryindicator_color", 1))
+            ?: ColorMode.DISCRETE
         mFullColor = MainModule.mPrefs.getInt("system_batteryindicator_colorval1", Color.GREEN)
         mLowColor = MainModule.mPrefs.getInt("system_batteryindicator_colorval2", Color.RED)
         mPowerSaveColor = MainModule.mPrefs.getInt("system_batteryindicator_colorval3", Color.rgb(245, 166, 35))
@@ -324,7 +324,7 @@ class BatteryIndicator @JvmOverloads constructor(
         } catch (t: Throwable) {
             FatalErrors.unwrapAndRethrowIfFatal(t)
         }
-        this.visibility = mVisibility
+        updateVisibility()
         this.scaleType = if (mCentered) ImageView.ScaleType.CENTER else ImageView.ScaleType.MATRIX
         imageMatrix = null
         if (mColorMode == ColorMode.RAINBOW) {
@@ -333,6 +333,7 @@ class BatteryIndicator @JvmOverloads constructor(
     }
 
     private fun updateRainbowColors() {
+        mRainbowSpan = 0
         val steps = mRainbowColors.size
         val jump = 300f / steps
         for (i in 0 until steps) {
@@ -358,9 +359,7 @@ class BatteryIndicator @JvmOverloads constructor(
                 color = mLowColor
 
             val shape = drawable as ShapeDrawable
-            shape.shaderFactory = null
             val paint = shape.paint
-            paint.shader = null
 
             if (color == Color.TRANSPARENT && mStatusBar != null) {
                 try {
@@ -385,41 +384,29 @@ class BatteryIndicator @JvmOverloads constructor(
             }
 
             val mDisplayPadding = (mPadding / 100f * mDisplayWidth).roundToInt()
+            val span = mDisplayWidth - mDisplayPadding * 2
+            val mWidth = (span * level / 100f).roundToInt()
 
-            if (mColorMode == ColorMode.GRADUAL) {
-                if (level > mLowLevel && !mTesting && !mIsBeingCharged && !mIsPowerSave && !mIsExtremePowerSave) {
+            if (mColorMode == ColorMode.RAINBOW && span > 0) {
+                // Anchor the spectrum to the padded window. A centered drawable shrinks at both ends.
+                val start = if (mCentered) (mWidth - span) / 2f else 0f
+                if (span != mRainbowSpan || start != mRainbowStart) {
+                    paint.shader = LinearGradient(start, 0f, start + span, 0f,
+                        mRainbowColors, mRainbowPositions, Shader.TileMode.CLAMP)
+                    mRainbowSpan = span
+                    mRainbowStart = start
+                }
+            } else {
+                if (paint.shader != null) {
+                    paint.shader = null
+                    mRainbowSpan = 0
+                }
+                if (mColorMode == ColorMode.GRADUAL && level > mLowLevel && !mTesting &&
+                    !mIsBeingCharged && !mIsPowerSave && !mIsExtremePowerSave
+                ) {
                     val fraction = 1f - (level - mLowLevel) / (100f - mLowLevel)
                     color = mArgbEvaluator.evaluate(fraction, color, mLowColor) as Int
                 }
-            } else if (mColorMode == ColorMode.RAINBOW) {
-                if (mRainbowShaderFactory == null) {
-                    mRainbowShaderFactory = object : ShapeDrawable.ShaderFactory() {
-                        override fun resize(width: Int, height: Int): Shader {
-                            return if (mCentered) {
-                                LinearGradient(
-                                    width / 2f - (mDisplayWidth - mDisplayPadding * 2) / 2f,
-                                    height / 2f,
-                                    (mDisplayWidth - mDisplayPadding * 2).toFloat(),
-                                    height / 2f,
-                                    mRainbowColors,
-                                    mRainbowPositions,
-                                    Shader.TileMode.CLAMP
-                                )
-                            } else {
-                                LinearGradient(
-                                    0f,
-                                    height / 2f,
-                                    (mDisplayWidth - mDisplayPadding * 2).toFloat(),
-                                    height / 2f,
-                                    mRainbowColors,
-                                    mRainbowPositions,
-                                    Shader.TileMode.CLAMP
-                                )
-                            }
-                        }
-                    }
-                }
-                shape.shaderFactory = mRainbowShaderFactory
             }
 
             paint.color = color
@@ -436,7 +423,6 @@ class BatteryIndicator @JvmOverloads constructor(
                 mShapeRounded = false
             }
 
-            val mWidth = ((mDisplayWidth - mDisplayPadding * 2) * level / 100f).roundToInt()
             val density = mDensity
             val sbHeight = mStatusBarHeight
             if (mGlow == 0) {
@@ -488,8 +474,14 @@ class BatteryIndicator @JvmOverloads constructor(
     }
 
     private fun handlePreferenceChanged(key: String?) = ModuleHelper.guarded {
-        if (!mTesting && key?.startsWith("system_batteryindicator") == true) {
-            viewScope.launch { updateParameters(); update() }
+        if (key == null || key.startsWith("system_batteryindicator")) {
+            viewScope.launch {
+                // Preview restores the latest snapshot when it finishes.
+                if (!mTesting) {
+                    updateParameters()
+                    update()
+                }
+            }
         }
     }
 

@@ -23,7 +23,7 @@
 | `app_restriction_contract.sql` | SecurityCenter / PowerKeeper | 核对「全限制」的页面初始化、应用信息副本、防火墙服务进程和 Wi-Fi 规则加载顺序。检查省电分组和图标方法的声明、静态标志与直接调用方。沿后台服务追踪电池优化白名单的增删、队列清理及强制休眠退出时的恢复条件。 |
 | `audio_visualizer_contract.sql` | MiuiSystemUI.apk | 核对音频可视化的亮灭屏、Doze、锁屏、面板和媒体回调，以及 SystemUI 重建时的初始状态。 |
 | `wallpaper_dark_mode_contract.sql` | services.jar / miui-services.jar / miui-framework.jar / Settings.apk | 壁纸插值和强制深色列表。核对设置进程身份、客户端时间戳、用户参数、应用实际开关值与服务端缓存。 |
-| `drawer_blur_contract.sql` | MiuiSystemUI.apk / MIUISystemUIPlugin.apk | 通知栏和控制中心背景模糊。核对互切、复位和通知弹窗各自传给 `applyBlur` 的对象与窗口，以及插件 `asView` 的返回值。 |
+| `drawer_blur_contract.sql` | MiuiSystemUI.apk / MIUISystemUIPlugin.apk | 通知栏和控制中心背景模糊。核对互切、复位和通知弹窗的目标窗口、插件 `asView` 返回值，并区分主题透明度、模糊半径与背景混色。 |
 | `window_blur_contract.sql` | services.jar / miui-services.jar | 系统窗口级模糊。核对控制器创建和偏好补读顺序、开发者选项写入、各 ROM 的限制条件及锁内通知。 |
 | `wallpaper_dimming_contract.sql` | WallpaperT.apk | 静态壁纸压暗。核对桌面和锁屏传给 `updateMaskLayerStatus` 的参数顺序、渲染器重绘与销毁入口，以及着色器的 `uDarkMode` 和 `uDarken`。 |
 | `wallpaper_zoom_contract.sql` | MiuiHome / MiLauncherGlobal / framework.jar / WallpaperT.apk | 壁纸缩放。核对桌面反射入口、窗口令牌和缩放量、POCO 动画、系统能力标记与壁纸进程的解锁判断。 |
@@ -50,7 +50,7 @@
 | `launcher_recents_deck_contract.sql` | A14 Launcher | Deck 类继承、内容 alpha、触摸与回弹调用链。按 `setAnimParam` 重载区分属性、枚举和字符串三类弹簧参数，核对四轴名称及还原方法。用 Smali 确认调用顺序，按样本哈希比较，不跨 Dataset 连接局部索引。 |
 | `navigation_gestures_contract.sql` | Launcher | 返回区域初始化 / setSize、侧滑停顿、快速切换和输入声明；核对无参初始化、字段重置及配置变化调用者。 |
 | `home_indicator_contract.sql` | A14 SystemUI、MiuiHome / POCO | 普通 NavigationHandle、Quick Switch 独立窗口及横屏最近任务 FakeNavigationBarView 的绘制与可见性入口；结合 Smali 和实机明确每个 owner。 |
-| `statusbar_layout_refresh.sql` | SystemUI | Insets / 开孔、布局重建、网络订阅、电池和双卡图标。另查网速前后台 Handler、隐藏清空、采样周期及文字刷新调用。 |
+| `statusbar_layout_refresh.sql` | SystemUI | Insets / 开孔、布局重建、网络订阅和双卡图标。核对控制中心电量样式、指示条初始状态与电量回调，以及网速前后台 Handler、隐藏清空、采样周期和文字刷新。 |
 | `statusbar_gestures_contract.sql` | SystemUI + 控制中心 plugin + framework / services | 状态栏触摸分发、插件挂载与销毁、external 标志、亮度控制器字段及读取、临时调整和提交的调用链。 |
 | `toast_presentation_contract.sql` | SystemUI 与 boot framework.jar | 普通 Toast 的窗口插入 / 回收、旋转重排、安全区与原生 StrongToast 文本模型；decode 核对 text_bitmap 分支、展示门禁、队列和 finishToken，不能只凭方法存在判定兼容。 |
 | `island_activity_contract.sql` | 双区域 SystemUI 与 boot framework.jar | 原生主播放器、媒体 / 状态栏 / Keyguard 回调及通知接管字段；decode 复核独立锁屏门禁、bind 提交、Heads-up 内容释放与列表可见性的边界。 |

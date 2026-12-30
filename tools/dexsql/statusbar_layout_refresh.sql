@@ -86,3 +86,45 @@ WHERE ((method_class LIKE 'Lcom/android/systemui/statusbar/policy/NetworkSpeedCo
                      'setNetworkSpeedIcon','getTotalRxBytes','getTotalTxBytes','getTxBytes','getRxBytes',
                      'setTextAppearance','updateNetworkSpeed','setText')
 ORDER BY file_id, method, callee;
+
+-- Battery overlay: read the host state at startup. The two fire* methods
+-- below notify all native listeners, including those unrelated to the overlay.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/phone/CentralSurfacesImpl;'
+       AND method_name IN ('start','isKeyguardShowing','updateIsKeyguard','onShadeExpansionFullyChanged'))
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/phone/NotificationIconAreaController;'
+       AND method_name = 'onDarkChanged')
+ OR (class_descriptor = 'Lcom/android/systemui/shade/MiuiNotificationPanelViewController;'
+       AND method_name = 'updatePanelExpanded')
+ OR (class_descriptor = 'Lcom/android/systemui/shade/NotificationPanelViewController;'
+       AND method_name = 'isKeyguardShowing')
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/policy/MiuiBatteryControllerImpl;'
+       AND method_name = 'fireBatteryLevelChanged')
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/policy/BatteryControllerImpl;'
+       AND method_name = 'firePowerSaveChanged')
+ORDER BY file_id, method_descriptor;
+
+SELECT file_id, field_descriptor FROM class_fields
+WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/phone/CentralSurfacesImpl;'
+       AND field_name IN ('mContext','mStatusBarWindowController','mNotificationIconAreaController',
+                          'mBatteryController','mPanelExpanded','mKeyguardIndicationController'))
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/window/StatusBarWindowController;'
+       AND field_name = 'mStatusBarWindowView')
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/KeyguardIndicationController;' AND field_name = 'mDarkStyle')
+ OR (class_descriptor = 'Lcom/android/systemui/shade/NotificationPanelViewController;'
+       AND field_name IN ('mPanelExpanded','mCentralSurfaces'))
+ OR (class_descriptor = 'Lcom/android/systemui/statusbar/policy/BatteryControllerImpl;'
+       AND field_name IN ('mLevel','mCharging','mCharged','mPowerSave'))
+ORDER BY file_id, field_descriptor;
+
+-- Compare attach-time style delivery to the live level/power dispatch.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method_class = 'Lcom/android/systemui/statusbar/views/MiuiBatteryMeterView;'
+       AND method_name IN ('onAttachedToWindow','onDetachedFromWindow','onBatteryStyleChanged')
+       AND callee_name IN ('addCallback','removeCallback','updateChargeAndText','onBatteryStyleChanged'))
+ OR (method_class = 'Lcom/android/systemui/statusbar/policy/MiuiBatteryControllerImpl;'
+       AND method_name IN ('addCallback','fireBatteryLevelChanged')
+       AND callee_name IN ('onBatteryStyleChanged','onBatteryLevelChanged'))
+ OR (method_class = 'Lcom/android/systemui/statusbar/policy/BatteryControllerImpl;'
+       AND method_name = 'firePowerSaveChanged' AND callee_name = 'onPowerSaveChanged')
+ORDER BY file_id, method, callee;
