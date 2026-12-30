@@ -1365,13 +1365,15 @@ object SystemUIStatusBarHooks {
             val upper = Row(primary)
             val lower = Row(secondary)
             var level = -1
-            private var lowerVisibility = -1
-            private var hdVisibility = -1
+            private var rowsShown = false
+            private var lowerVisibility = View.VISIBLE
+            private var hdVisibility = View.GONE
 
             fun showRows(nativeUpdate: Boolean) {
-                if (lowerVisibility >= 0 && !nativeUpdate) return
+                if (rowsShown && !nativeUpdate) return
                 lowerVisibility = lower.image.visibility
-                hdVisibility = hd?.visibility ?: -1
+                hdVisibility = hd?.visibility ?: View.GONE
+                rowsShown = true
                 lower.image.visibility = View.VISIBLE
                 hd?.visibility = View.GONE
             }
@@ -1379,8 +1381,9 @@ object SystemUIStatusBarHooks {
             fun restore() {
                 upper.restore()
                 lower.restore()
-                if (lowerVisibility >= 0 && lower.image.visibility == View.VISIBLE) lower.image.visibility = lowerVisibility
-                if (hdVisibility >= 0 && hd?.visibility == View.GONE) hd.visibility = hdVisibility
+                if (!rowsShown) return
+                if (lower.image.visibility == View.VISIBLE) lower.image.visibility = lowerVisibility
+                if (hd?.visibility == View.GONE) hd.visibility = hdVisibility
             }
         }
 
