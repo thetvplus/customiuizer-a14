@@ -101,6 +101,7 @@ class AudioVisualizer(
     private var mColor = Color.TRANSPARENT
 
     private var mProcessedArt: Bitmap? = null
+    private var mProcessedArtGeneration = 0
 
     private val mRainbow = IntArray(mBandsNum)
     private val mRainbowVertical = IntArray(mBandsNum)
@@ -433,13 +434,21 @@ class AudioVisualizer(
         try {
             if (detached || !mDisplaying || colorMode != ColorMode.MATCH) return
             val art = ModuleHelper.guarded<Bitmap?>(null) { currentArt() }?.takeUnless { it.isRecycled }
-            if (art != null && mProcessedArt === art) return
+            // A media controller can reuse a mutable cover buffer across tracks.
+            val generation = art?.generationId ?: 0
+            if (art != null && mProcessedArt === art && mProcessedArtGeneration == generation &&
+                paletteGenerationJob?.isCancelled == false) return
             cancelPaletteGeneration()
             if (art != null) {
                 mProcessedArt = art
+                mProcessedArtGeneration = generation
                 paletteGenerationJob = viewScope.launch {
-                    val palette = withContext(Dispatchers.Default) { Palette.from(art).generate() }
-                    if (!isActive || detached || !mDisplaying || colorMode != ColorMode.MATCH || mProcessedArt !== art) return@launch
+                    val palette = withContext(Dispatchers.Default) {
+                        if (art.isRecycled || art.generationId != generation) return@withContext null
+                        Palette.from(art).generate()
+                    } ?: return@launch
+                    if (!isActive || detached || !mDisplaying || colorMode != ColorMode.MATCH ||
+                        mProcessedArt !== art || art.isRecycled || art.generationId != generation) return@launch
                     onPaletteGenerated(palette)
                 }
             } else {
@@ -455,6 +464,7 @@ class AudioVisualizer(
         paletteGenerationJob = null
         // A hidden or superseded request is not a successfully processed source.
         mProcessedArt = null
+        mProcessedArtGeneration = 0
     }
 
     fun setColor(color: Int) {

@@ -29,6 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 
@@ -156,6 +157,55 @@ class AudioVisualizerAsyncLifecycleTest {
         publishArt(art)
         assertTrue(job("paletteGenerationJob")?.isActive == true)
         assertEquals(1, artReads)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun reusingAnArtworkBufferOnlyReplacesThePaletteWhenPixelsChange() = runTest(StandardTestDispatcher(scheduler)) {
+        create(AudioVisualizer.ColorMode.MATCH)
+        val art = bitmap().apply { eraseColor(Color.RED) }
+        publishArt(art)
+        val first = job("paletteGenerationJob")!!
+        publishArt(art)
+        assertSame(first, job("paletteGenerationJob"))
+        art.eraseColor(Color.BLUE)
+        publishArt(art)
+        val next = job("paletteGenerationJob")!!
+        assertNotSame("A new cover can reuse the same Bitmap", first, next)
+        assertTrue(first.isCancelled)
+        next.join()
+        val blue = get("mOpaqueColor") as Int
+        assertTrue(Color.blue(blue) > Color.red(blue))
+        publishArt(art)
+        assertSame("The completed palette is still reusable", next, job("paletteGenerationJob"))
+
+        art.eraseColor(Color.GREEN)
+        publishArt(art)
+        val last = job("paletteGenerationJob")!!
+        assertNotSame(next, last)
+        last.join()
+        val green = get("mOpaqueColor") as Int
+        assertTrue(Color.green(green) > Color.blue(green))
+        assertEquals(Color.GREEN, art.getPixel(0, 0))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun queuedPaletteCannotPublishPixelsFromAnUnannouncedGeneration() = runTest(StandardTestDispatcher(scheduler)) {
+        create(AudioVisualizer.ColorMode.MATCH)
+        val art = bitmap().apply { eraseColor(Color.RED) }
+        publishArt(art)
+        val queued = job("paletteGenerationJob")!!
+        val before = get("mOpaqueColor")
+        art.eraseColor(Color.BLUE)
+        queued.join()
+        assertEquals(before, get("mOpaqueColor"))
+        publishArt(art)
+        val current = job("paletteGenerationJob")!!
+        assertNotSame(queued, current)
+        current.join()
+        val color = get("mOpaqueColor") as Int
+        assertTrue(Color.blue(color) > Color.red(color))
     }
 
     @Test
