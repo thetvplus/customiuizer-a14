@@ -20,11 +20,12 @@ WHERE descriptor LIKE 'Lcom/miui/appmanager/ApplicationsDetailsActivity$%'
   AND superclass_descriptor='Landroid/os/Handler;';
 
 -- Verify message 1 reloads ApplicationInfo before the separate storage update reads it.
+-- Compare the fragment's pause flag with the refresh condition on resume.
 -- For a null manage-space activity, verify the native system flag and admin checks.
 SELECT file_id, method_descriptor, access_flags FROM class_methods
 WHERE (class_descriptor IN ('Lcom/miui/appmanager/ApplicationsDetailsActivity;',
                             'Lcom/miui/appmanager/fragment/AMStorageDetailsFragment;')
-       AND method_name IN ('onCreateOptionsMenu','onResume'))
+       AND method_name IN ('onCreateOptionsMenu','onResume','onPause'))
    OR (class_descriptor LIKE 'Lcom/miui/appmanager/ApplicationsDetailsActivity$%' AND method_name='handleMessage')
    OR (class_descriptor='Lcom/miui/appmanager/AppManageUtils;'
        AND (method_descriptor LIKE '%(Landroid/content/pm/ApplicationInfo;Landroid/app/admin/DevicePolicyManager;Ljava/lang/String;)Z'

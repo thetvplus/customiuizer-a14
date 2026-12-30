@@ -103,13 +103,19 @@ internal object AppInformationHooks {
                     }
                 }
                 "launch_app" -> {
-                    val intent = act.packageManager.getLaunchIntentForPackage(info.packageName)
+                    val uid = binding.target.uid
+                    val user = Various.resolveAppInfoLaunchUserId(uid) { it / 100000 } ?: return true
+                    // The framework context keeps our caller identity without requiring SecurityCenter
+                    // to be installed in the target profile. Resolve only when the launch row is clicked.
+                    val lookup = if (user == ModuleHelper.getUserId()) act else ModuleHelper.guarded(null) {
+                        XposedHelpers.callMethod(act, "createPackageContextAsUser", "android", 0,
+                            UserHandle.getUserHandleForUid(uid)) as? Context
+                    }
+                    val intent = lookup?.packageManager?.getLaunchIntentForPackage(binding.target.packageName)
                     if (intent == null) Toast.makeText(act, ModuleHelper.getModuleRes(act).getString(R.string.appdetails_nolaunch), Toast.LENGTH_SHORT).show()
                     else {
-                        val user = Various.resolveAppInfoLaunchUserId(binding.target.uid) { it / 100000 } ?: return true
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                        if (user == 0) act.startActivity(intent)
-                        else XposedHelpers.callMethod(act, "startActivityAsUser", intent, XposedHelpers.newInstance(UserHandle::class.java, user))
+                        ModuleHelper.startAppActivityForUser(act, intent, user)
                     }
                 }
                 else -> return false
