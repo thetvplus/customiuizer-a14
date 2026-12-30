@@ -21,10 +21,14 @@ internal object QsToggleToast : ModuleHelper.PreferenceObserver {
     const val PREF_KEY = "system_cc_tile_toggle_toast"
     private const val MAX_DELAY_MS = 3500L
     private class Tap(val wasOn: Boolean, val expires: Long)
-    @Volatile private var enabled = false
+    // The same map owns taps and posted feedback until the preference is turned off.
+    @Volatile private var activeTaps: WeakHashMap<Any, Tap>? = null
 
+    @Synchronized
     override fun onChange(key: String?) {
-        if (key == null || key == PREF_KEY) enabled = MainModule.mPrefs.getBoolean(PREF_KEY)
+        if (key != null && key != PREF_KEY) return
+        if (!MainModule.mPrefs.getBoolean(PREF_KEY)) activeTaps = null
+        else if (activeTaps == null) activeTaps = WeakHashMap()
     }
 
     fun install(param: PackageReadyParam): FeatureInstallResult {
@@ -36,20 +40,24 @@ internal object QsToggleToast : ModuleHelper.PreferenceObserver {
         val context = XposedHelpers.findField(tile, "mContext")
         val value = XposedHelpers.findField(booleanState, "value")
         val transient = XposedHelpers.findFieldIfExists(booleanState, "isTransient")
+        val disabledByPolicy = XposedHelpers.findFieldIfExists(booleanState, "disabledByPolicy")
         val main = Handler(Looper.getMainLooper())
-        val pending = WeakHashMap<Any, Tap>()
         var toast: Toast? = null
         val installed = PreparedHookBatch().install(listOf(
             tile.getDeclaredMethod("click", View::class.java) to object : MethodHook() {
                 override fun intercept(chain: Chain): Any? {
+                    val pending = activeTaps ?: return chain.proceed()
                     val instance = chain.thisObject ?: return chain.proceed()
-                    if (!enabled) return chain.proceed()
                     val tap = ModuleHelper.guarded<Tap?>(null) {
                         val before = getState.invoke(instance)
-                        if (!booleanState.isInstance(before)) null
+                        // A policy-managed click opens the native admin details instead of toggling.
+                        if (!booleanState.isInstance(before) || disabledByPolicy?.getBoolean(before) == true) null
                         else Tap(value.getBoolean(before), SystemClock.uptimeMillis() + MAX_DELAY_MS)
-                    } ?: return chain.proceed()
-                    synchronized(pending) { pending[instance] = tap }
+                    }
+                    synchronized(pending) {
+                        if (tap == null) pending.remove(instance) else pending[instance] = tap
+                    }
+                    if (tap == null) return chain.proceed()
                     try {
                         return chain.proceed()
                     } catch (error: Throwable) {
@@ -60,6 +68,7 @@ internal object QsToggleToast : ModuleHelper.PreferenceObserver {
             },
             tile.getDeclaredMethod("handleRefreshState", Any::class.java) to object : MethodHook() {
                 override fun intercept(chain: Chain): Any? {
+                    val pending = activeTaps ?: return chain.proceed()
                     val result = chain.proceed()
                     val instance = chain.thisObject ?: return result
                     val tap = synchronized(pending) {
@@ -72,17 +81,21 @@ internal object QsToggleToast : ModuleHelper.PreferenceObserver {
                     }
                     ModuleHelper.guarded {
                         val next = getState.invoke(instance)
-                        if (!booleanState.isInstance(next) || transient?.getBoolean(next) == true) return@guarded
+                        if (!booleanState.isInstance(next) || disabledByPolicy?.getBoolean(next) == true) {
+                            synchronized(pending) { pending.remove(instance, tap) }
+                            return@guarded
+                        }
+                        if (transient?.getBoolean(next) == true) return@guarded
                         val isOn = value.getBoolean(next)
                         if (tap.wasOn == isOn) return@guarded
                         val consumed = synchronized(pending) { pending.remove(instance, tap) }
-                        if (!consumed || !enabled) return@guarded
+                        if (!consumed || activeTaps !== pending) return@guarded
                         val name = label.invoke(instance) as? CharSequence ?: return@guarded
                         if (name.isBlank()) return@guarded
                         val tileContext = context.get(instance) as Context
                         val app = tileContext.applicationContext ?: tileContext
                         main.post {
-                            if (!enabled) return@post
+                            if (activeTaps !== pending || tap.expires < SystemClock.uptimeMillis()) return@post
                             ModuleHelper.guarded {
                                 val text = ModuleHelper.getModuleRes(app).getString(
                                     if (isOn) R.string.system_cc_tile_state_on else R.string.system_cc_tile_state_off, name)
