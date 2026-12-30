@@ -4,6 +4,7 @@
 -- snapshot with connected profiles before the controller publishes status.
 -- For BluetoothDevice use framework.jar or the btservices APEX framework-bluetooth.jar.
 -- Decode getAddress and getBondState to distinguish a field read from the bond cache query.
+-- For the settings picker, compare both blocking reads with BluetoothUtils.<clinit>.
 SELECT file_id, source_path, entry_name FROM dex_files ORDER BY file_id;
 
 SELECT file_id, method_descriptor FROM class_methods
@@ -25,7 +26,9 @@ AND method_name IN ('onAttachedToWindow','onDetachedFromWindow','updateAll','onD
 OR (class_descriptor='Lcom/android/systemui/statusbar/policy/BluetoothControllerImpl;'
     AND method_name IN ('<init>','getDevices','updateConnected'))
 OR (class_descriptor='Lcom/android/settingslib/bluetooth/CachedBluetoothDevice;' AND method_name='isConnected')
-OR (class_descriptor='Landroid/bluetooth/BluetoothDevice;' AND method_name IN ('getAddress','getBondState'))
+OR (class_descriptor='Landroid/bluetooth/BluetoothDevice;' AND method_name IN ('getAddress','getBondState','getName'))
+OR (class_descriptor='Landroid/bluetooth/BluetoothAdapter;' AND method_name='getBondedDevices')
+OR (class_descriptor='Landroid/bluetooth/BluetoothUtils;' AND method_name IN ('<clinit>','getSyncTimeout'))
 ORDER BY method_descriptor;
 
 SELECT file_id, field_descriptor FROM class_fields
@@ -48,4 +51,7 @@ WHERE (method_class='Lcom/android/systemui/statusbar/policy/BluetoothControllerI
        AND callee_class=method_class AND callee_name='updateConnected')
    OR (method_class='Lcom/android/settingslib/bluetooth/CachedBluetoothDevice;'
        AND method_name='isConnected' AND callee_name='getProfileConnectionState')
+   OR (((method_class='Landroid/bluetooth/BluetoothAdapter;' AND method_name='getBondedDevices')
+      OR (method_class='Landroid/bluetooth/BluetoothDevice;' AND method_name='getName'))
+       AND callee_name IN ('getSyncTimeout','awaitResultNoInterrupt','getRemoteName','getBondedDevices'))
 ORDER BY file_id, method, callee;

@@ -26,6 +26,12 @@ import android.bluetooth.BluetoothManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.mods.GlobalActions
@@ -38,34 +44,33 @@ class BTList : SubFragment() {
     private var rows by mutableStateOf<List<NetworkSelectionRow>>(emptyList())
     private var loading by mutableStateOf(false)
     private var addresses: MutableSet<String> = mutableSetOf()
+    private var paired = emptyMap<String, Pair<String, String>>()
+    private var deviceRead: Job? = null
+    private var pendingDevices: List<BluetoothDevice>? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private var receiverRegistered = false
     private val timeout = Runnable { loading = false }
-    private val adapter: BluetoothAdapter?
-        get() = requireContext().getSystemService(BluetoothManager::class.java)?.adapter
 
     private fun canReadDevices() =
         requireContext().checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")
-    private fun isBluetoothEnabled(): Boolean = canReadDevices() && adapter?.isEnabled == true
+    private fun enabledAdapter(): BluetoothAdapter? = if (canReadDevices())
+        requireContext().getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }
+    else null
 
     private val devicesReceiver = object : BroadcastReceiver() {
-        @SuppressLint("MissingPermission")
         override fun onReceive(context: Context, intent: Intent) {
             if (!receiverRegistered) return
             if (intent.action != GlobalActions.EVENT_PREFIX + "CACHEDDEVICESUPDATE") {
-                fetchCachedDevices()
-                refreshRows()
+                refreshDevices()
                 return
             }
             if (!ModuleHelper.isTrustedBroadcast(this, "com.android.systemui", rejectionResultCode = GlobalActions.ACTION_FAILED)) return
             val deviceList = intent.getParcelableArrayListExtra("device_list", BluetoothDevice::class.java)
-            btList.clear()
-            if (isBluetoothEnabled()) deviceList?.forEach { btList.add(Pair(it.address, it.name)) }
             stopWaiting()
-            refreshRows()
+            refreshDevices(deviceList.orEmpty())
             if (isOrderedBroadcast) setResultCode(GlobalActions.ACTION_HANDLED)
         }
     }
@@ -76,28 +81,87 @@ class BTList : SubFragment() {
         key = requireArguments().getString("key")
         addresses = AppHelper.getStringSetOfAppPrefs(key, emptySet())
 
-        if (!isBluetoothEnabled() && canReadDevices()) {
+        if (enabledAdapter() == null && canReadDevices()) {
             Toast.makeText(requireActivity(), R.string.request_bt, Toast.LENGTH_SHORT).show()
         }
     }
 
     @SuppressLint("MissingPermission")
-    private fun fetchCachedDevices(manual: Boolean = false) {
-        if (!receiverRegistered || loading) return
-        if (!isBluetoothEnabled()) {
+    private fun refreshDevices(devices: List<BluetoothDevice>? = null, manual: Boolean = false) {
+        if (!receiverRegistered) return
+        val adapter = enabledAdapter()
+        if (adapter == null) {
+            clearDevices()
             if (manual) {
                 val message = if (canReadDevices()) R.string.request_bt else R.string.permission_permanent
                 Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
             }
             return
         }
-        val now = SystemClock.elapsedRealtime()
-        if (lastRequest?.let { now - it in 0 until 10_000L } == true) return
-        lastRequest = now
-        val intent = Intent(GlobalActions.ACTION_PREFIX + "FetchCachedDevices").setPackage("com.android.systemui")
-        loading = true
-        handler.postDelayed(timeout, 12_000L)
-        ModuleHelper.sendBroadcastWithIdentity(getValidContext(), intent)
+        if (devices != null) {
+            pendingDevices = devices
+        } else {
+            val now = SystemClock.elapsedRealtime()
+            if (!loading && lastRequest?.let { now - it in 0 until 10_000L } != true) {
+                lastRequest = now
+                val intent = Intent(GlobalActions.ACTION_PREFIX + "FetchCachedDevices").setPackage("com.android.systemui")
+                loading = true
+                handler.postDelayed(timeout, 12_000L)
+                ModuleHelper.sendBroadcastWithIdentity(getValidContext(), intent)
+            } else if (manual) return
+        }
+
+        // A bond event can arrive while the SystemUI reply is being read. Keep that reply until committed.
+        val incoming = pendingDevices
+        val cached = if (incoming == null) btList.toList() else emptyList()
+        val previous = if (manual) emptyMap() else paired
+        deviceRead?.cancel()
+        deviceRead = viewLifecycleOwner.lifecycleScope.launch {
+            val snapshot = withContext(deviceIo) {
+                try {
+                    val names = incoming?.map {
+                        ensureActive()
+                        Pair(it.address, it.name.orEmpty())
+                    } ?: cached
+                    val byAddress = names.associateBy { it.first.lowercase() }
+                    ensureActive()
+                    val bonds = adapter.bondedDevices.orEmpty().associate {
+                        ensureActive()
+                        val id = it.address.lowercase()
+                        id to (byAddress[id] ?: previous[id] ?: Pair(it.address, it.name.orEmpty()))
+                    }
+                    names to bonds
+                } catch (_: SecurityException) {
+                    null
+                }
+            }
+            if (snapshot == null || enabledAdapter() == null) {
+                clearDevices()
+                return@launch
+            }
+            if (incoming != null) {
+                btList.clear()
+                btList.addAll(snapshot.first)
+                pendingDevices = null
+            }
+            paired = snapshot.second
+            refreshRows()
+        }
+    }
+
+    private fun cancelRead() {
+        deviceRead?.cancel()
+        deviceRead = null
+        pendingDevices = null
+        paired = emptyMap()
+    }
+
+    private fun clearDevices() {
+        cancelRead()
+        btList.clear()
+        lastRequest = null
+        stopWaiting()
+        refreshRows()
     }
 
     private fun stopWaiting() {
@@ -106,6 +170,7 @@ class BTList : SubFragment() {
     }
 
     override fun onPause() {
+        cancelRead()
         if (receiverRegistered) {
             receiverRegistered = false
             requireContext().unregisterReceiver(devicesReceiver)
@@ -128,31 +193,23 @@ class BTList : SubFragment() {
             requireContext().registerReceiver(devicesReceiver, filter, Context.RECEIVER_EXPORTED)
             receiverRegistered = true
         }
+        refreshDevices()
         refreshRows()
-        fetchCachedDevices()
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View = settingsView {
         SettingsNetworkList(getString(R.string.bt_fetch_devices_title),
-            getString(R.string.bt_fetch_devices_summ), { fetchCachedDevices(manual = true) },
+            getString(R.string.bt_fetch_devices_summ), { refreshDevices(manual = true) },
             getString(R.string.bt_category1), getString(R.string.bt_category2), rows, loading, ::toggleNetwork)
     }
 
-    @SuppressLint("MissingPermission")
     private fun refreshRows() {
-        val current = if (isBluetoothEnabled()) {
-            try { adapter?.bondedDevices?.mapTo(HashSet()) { it.address.lowercase() }.orEmpty() }
-            catch (_: SecurityException) { emptySet() }
-        } else {
-            btList.clear()
-            lastRequest = null
-            stopWaiting()
-            emptySet()
-        }
-        rows = networkSelectionRows(addresses, btList, { it.first }, { it.second.orEmpty() }, current::contains)
+        rows = networkSelectionRows(addresses, btList + paired.values, { it.first }, { it.second.orEmpty() }, paired::containsKey)
     }
 
     companion object {
+        // A14's synchronous Bluetooth calls can only be abandoned between service replies.
+        private val deviceIo = Dispatchers.IO.limitedParallelism(1)
         private var lastRequest: Long? = null
         // Reuse the last system cache response during cross-page cooldown. One
         // snapshot of address/name values only; no device, Context or View owners.
