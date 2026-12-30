@@ -1,15 +1,21 @@
 package tv.withaibuild.customiuizer
 
 import android.app.Application
+import android.app.UiModeManager
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.wifi.WifiManager
 import android.nfc.NfcAdapter
 import android.os.Looper
+import android.provider.Settings
+import com.android.systemui.Dependency
+import com.android.systemui.statusbar.policy.HotspotController
+import com.android.systemui.statusbar.policy.LocationController
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -25,13 +31,16 @@ import org.robolectric.shadows.ShadowBluetoothAdapter
 import org.robolectric.shadows.ShadowBroadcastReceiver
 import org.robolectric.shadows.ShadowNfcAdapter
 import org.robolectric.shadows.ShadowToast
+import org.robolectric.shadows.ShadowUIModeManager
 import org.robolectric.shadows.ShadowWifiManager
+import tv.withaibuild.customiuizer.mods.GlobalActionToggles
 import tv.withaibuild.customiuizer.mods.GlobalActions
 import java.util.concurrent.ConcurrentLinkedQueue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, shadows = [GlobalRadioActionTest.Sender::class,
-    GlobalRadioActionTest.Wifi::class, GlobalRadioActionTest.Bluetooth::class, GlobalRadioActionTest.Nfc::class])
+    GlobalRadioActionTest.Wifi::class, GlobalRadioActionTest.Bluetooth::class, GlobalRadioActionTest.Nfc::class,
+    GlobalRadioActionTest.Night::class])
 class GlobalRadioActionTest {
     private val app = RuntimeEnvironment.getApplication()
     private val receiver = GlobalActions.mSBReceiver
@@ -44,6 +53,11 @@ class GlobalRadioActionTest {
         private var enabled = false
         private var accepted = false
         private var denied = false
+        private const val MANUAL_NIGHT = "dark_mode_enable_by_setting"
+        private var configuredNightMode = UiModeManager.MODE_NIGHT_AUTO
+        private val requests = mutableListOf<Boolean>()
+        private var resetNightMarker = false
+        private var markerAtRequest: String? = null
 
         private fun record(name: String, enable: Boolean? = null): Boolean {
             val call = "$name:${enable ?: "read"}"
@@ -79,11 +93,51 @@ class GlobalRadioActionTest {
         @Implementation override fun disable() = record("NFC", false)
     }
 
+    @Implements(UiModeManager::class)
+    class Night : ShadowUIModeManager() {
+        @Implementation override fun getNightMode() = configuredNightMode
+
+        @Implementation fun setNightModeActivated(active: Boolean): Boolean {
+            requests.add(active)
+            val resolver = RuntimeEnvironment.getApplication().contentResolver
+            markerAtRequest = Settings.System.getString(resolver, MANUAL_NIGHT)
+            if (resetNightMarker) Settings.System.putInt(resolver, MANUAL_NIGHT, 0)
+            if (denied) throw SecurityException("night mode denied")
+            return accepted
+        }
+    }
+
+    private class Location : LocationController {
+        var active = false
+        fun isLocationEnabled() = active
+        fun setLocationEnabled(enable: Boolean): Boolean {
+            requests.add(enable)
+            if (denied) throw SecurityException("location denied")
+            return accepted
+        }
+    }
+
+    private class Hotspot : HotspotController {
+        var supported = true
+        @JvmField var mHotspotState = 11
+        @JvmField var mWaitingForTerminalState = false
+        fun isHotspotEnabled() = mHotspotState == 13
+        fun isHotspotSupported() = supported
+        fun setHotspotEnabled(enable: Boolean) {
+            requests.add(enable)
+            if (denied) throw SecurityException("tethering denied")
+        }
+    }
+
     @Before fun register() {
         sender = "com.android.systemui"
         enabled = false
         accepted = false
         denied = false
+        requests.clear()
+        configuredNightMode = UiModeManager.MODE_NIGHT_AUTO
+        resetNightMarker = false
+        markerAtRequest = null
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_NFC, true)
         ShadowNfcAdapter.setNfcHardwareExists(true)
         // Android's adapter constructor calls getService(), which itself reads isEnabled().
@@ -91,11 +145,15 @@ class GlobalRadioActionTest {
         calls.clear()
         onMain.clear()
         app.registerReceiver(receiver, IntentFilter().apply {
-            radios.forEach { addAction(GlobalActions.ACTION_PREFIX + "Toggle" + it) }
+            (radios + listOf("GPS", "Hotspot", "NightMode")).forEach { addAction(GlobalActions.ACTION_PREFIX + "Toggle" + it) }
         }, Context.RECEIVER_EXPORTED)
     }
 
-    @After fun unregister() = app.unregisterReceiver(receiver)
+    @After fun unregister() {
+        app.unregisterReceiver(receiver)
+        Dependency.location = null
+        Dependency.hotspot = null
+    }
 
     private fun action(name: String) = Intent(GlobalActions.ACTION_PREFIX + "Toggle" + name).setPackage(app.packageName)
 
@@ -152,5 +210,104 @@ class GlobalRadioActionTest {
         assertEquals(app.getString(R.string.toggle_wifi_on), ShadowToast.getTextOfLatestToast())
         assertEquals(listOf("WiFi:read", "WiFi:true"), calls.toList())
         assertTrue(onMain.isEmpty())
+    }
+
+    @Test fun legacyGpsActionAndSummaryDescribeTheSystemLocationSwitch() {
+        val title = app.getString(R.string.system_secureqs_location_title)
+        assertEquals("ToggleGPS", GlobalActionToggles.broadcastAction(3))
+        assertEquals(title, app.getString(requireNotNull(GlobalActionToggles.labelResId(3))))
+        assertEquals(title, app.resources.getStringArray(R.array.global_toggles)[2])
+    }
+
+    @Test fun locationRepliesRespectTheControllersDecisionAndDoNotReportRefusalAsSuccess() {
+        val location = Location()
+        Dependency.location = location
+        assertEquals(GlobalActions.ACTION_FAILED, send("GPS"))
+        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
+        accepted = true
+        assertEquals(GlobalActions.ACTION_HANDLED, send("GPS"))
+        assertEquals(app.getString(R.string.toggle_gps_on), ShadowToast.getTextOfLatestToast())
+        location.active = true
+        assertEquals(GlobalActions.ACTION_HANDLED, send("GPS"))
+        assertEquals(app.getString(R.string.toggle_gps_off), ShadowToast.getTextOfLatestToast())
+        denied = true
+        assertEquals(GlobalActions.ACTION_FAILED, send("GPS"))
+        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
+        assertEquals(listOf(true, true, false, false), requests)
+    }
+
+    @Test fun hotspotOnlySwitchesFromAnAvailableTerminalState() {
+        val hotspot = Hotspot()
+        Dependency.hotspot = hotspot
+        hotspot.mWaitingForTerminalState = true
+        assertEquals(GlobalActions.ACTION_FAILED, send("Hotspot"))
+        hotspot.mWaitingForTerminalState = false
+        for (state in listOf(10, 12)) {
+            hotspot.mHotspotState = state
+            assertEquals(GlobalActions.ACTION_FAILED, send("Hotspot"))
+            assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
+        }
+        hotspot.mHotspotState = 11
+        hotspot.supported = false
+        assertEquals(GlobalActions.ACTION_FAILED, send("Hotspot"))
+        assertTrue(requests.isEmpty())
+        hotspot.supported = true
+        for (state in listOf(11, 13, 14)) {
+            hotspot.mHotspotState = state
+            assertEquals(GlobalActions.ACTION_HANDLED, send("Hotspot"))
+            val label = if (state == 13) R.string.toggle_hotspot_off else R.string.toggle_hotspot_on
+            assertEquals(app.getString(label), ShadowToast.getTextOfLatestToast())
+        }
+        assertEquals(listOf(true, false, true), requests)
+        denied = true
+        assertEquals(GlobalActions.ACTION_FAILED, send("Hotspot"))
+        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun nightActionInvertsTheVisibleThemeIncludingScheduledAndAutomaticModes() {
+        accepted = true
+        val resolver = app.contentResolver
+        val before = Settings.System.getString(resolver, MANUAL_NIGHT)
+        val qualifiers = RuntimeEnvironment.getQualifiers()
+        try {
+            for (mode in listOf(UiModeManager.MODE_NIGHT_AUTO, UiModeManager.MODE_NIGHT_CUSTOM,
+                UiModeManager.MODE_NIGHT_YES, UiModeManager.MODE_NIGHT_NO)) {
+                configuredNightMode = mode
+                for (active in listOf(true, false)) {
+                    RuntimeEnvironment.setQualifiers(if (active) "+night" else "+notnight")
+                    assertEquals(active, app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+                        Configuration.UI_MODE_NIGHT_YES)
+                    requests.clear()
+                    assertEquals(GlobalActions.ACTION_HANDLED, send("NightMode"))
+                    assertEquals(listOf(!active), requests)
+                    assertEquals("1", markerAtRequest)
+                    assertEquals(1, Settings.System.getInt(resolver, MANUAL_NIGHT))
+                }
+            }
+        } finally {
+            RuntimeEnvironment.setQualifiers(qualifiers)
+            Settings.System.putString(resolver, MANUAL_NIGHT, before)
+        }
+    }
+
+    @Test fun rejectedNightActionLeavesNoManualOverride() {
+        val resolver = app.contentResolver
+        val before = Settings.System.getString(resolver, MANUAL_NIGHT)
+        try {
+            for (previous in listOf(null, "0", "1")) for (throws in listOf(false, true)) {
+                denied = throws
+                Settings.System.putString(resolver, MANUAL_NIGHT, previous)
+                assertEquals(GlobalActions.ACTION_FAILED, send("NightMode"))
+                assertEquals("1", markerAtRequest)
+                assertEquals(previous, Settings.System.getString(resolver, MANUAL_NIGHT))
+            }
+            denied = false
+            resetNightMarker = true
+            Settings.System.putString(resolver, MANUAL_NIGHT, null)
+            assertEquals(GlobalActions.ACTION_FAILED, send("NightMode"))
+            assertEquals("A schedule reset must win over rollback", "0", Settings.System.getString(resolver, MANUAL_NIGHT))
+        } finally {
+            Settings.System.putString(resolver, MANUAL_NIGHT, before)
+        }
     }
 }

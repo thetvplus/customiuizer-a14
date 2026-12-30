@@ -656,10 +656,10 @@
     <string name="toggle_wifi_off">Desactivando Wi-Fi…</string>
     <string name="toggle_bt_on">Activando Bluetooth…</string>
     <string name="toggle_bt_off">Desactivando Bluetooth…</string>
-    <string name="toggle_gps_on">GPS habilitado</string>
-    <string name="toggle_gps_off">GPS deshabilitado</string>
-    <string name="toggle_hotspot_on">Hotspot habilitado</string>
-    <string name="toggle_hotspot_off">Hotspot deshabilitado</string>
+    <string name="toggle_gps_on">Activando la ubicación…</string>
+    <string name="toggle_gps_off">Desactivando la ubicación…</string>
+    <string name="toggle_hotspot_on">Activando el punto de acceso…</string>
+    <string name="toggle_hotspot_off">Desactivando el punto de acceso…</string>
     <string name="toggle_nfc_on">Activando NFC…</string>
     <string name="toggle_nfc_off">Desactivando NFC…</string>
     <string name="toggle_sound_normal">Perfil de sonido: Normal</string>

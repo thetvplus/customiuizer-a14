@@ -700,10 +700,10 @@
     <string name="toggle_wifi_off">Wi-Fiをオフにしています…</string>
     <string name="toggle_bt_on">Bluetoothをオンにしています…</string>
     <string name="toggle_bt_off">Bluetoothをオフにしています…</string>
-    <string name="toggle_gps_on">位置情報を有効</string>
-    <string name="toggle_gps_off">位置情報を無効</string>
-    <string name="toggle_hotspot_on">ホットスポットを有効</string>
-    <string name="toggle_hotspot_off">ホットスポットを無効</string>
+    <string name="toggle_gps_on">位置情報をオンにしています…</string>
+    <string name="toggle_gps_off">位置情報をオフにしています…</string>
+    <string name="toggle_hotspot_on">ホットスポットをオンにしています…</string>
+    <string name="toggle_hotspot_off">ホットスポットをオフにしています…</string>
     <string name="toggle_nfc_on">NFCをオンにしています…</string>
     <string name="toggle_nfc_off">NFCをオフにしています…</string>
     <string name="toggle_sound_normal">サウンドプロファイル: 通常</string>

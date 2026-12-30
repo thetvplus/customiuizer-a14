@@ -700,10 +700,10 @@
     <string name="toggle_wifi_off">Đang tắt Wi-Fi…</string>
     <string name="toggle_bt_on">Đang bật Bluetooth…</string>
     <string name="toggle_bt_off">Đang tắt Bluetooth…</string>
-    <string name="toggle_gps_on">GPS đã bật</string>
-    <string name="toggle_gps_off">GPS đã tắt</string>
-    <string name="toggle_hotspot_on">Điểm phát sóng đã bật</string>
-    <string name="toggle_hotspot_off">Điểm phát sóng đã tắt</string>
+    <string name="toggle_gps_on">Đang bật vị trí…</string>
+    <string name="toggle_gps_off">Đang tắt vị trí…</string>
+    <string name="toggle_hotspot_on">Đang bật điểm phát sóng…</string>
+    <string name="toggle_hotspot_off">Đang tắt điểm phát sóng…</string>
     <string name="toggle_nfc_on">Đang bật NFC…</string>
     <string name="toggle_nfc_off">Đang tắt NFC…</string>
     <string name="toggle_sound_normal">Cấu hình âm thanh: Bình thường</string>

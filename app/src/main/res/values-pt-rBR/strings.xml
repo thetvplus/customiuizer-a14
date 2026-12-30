@@ -700,10 +700,10 @@
     <string name="toggle_wifi_off">Desativando Wi-Fi…</string>
     <string name="toggle_bt_on">Ativando Bluetooth…</string>
     <string name="toggle_bt_off">Desativando Bluetooth…</string>
-    <string name="toggle_gps_on">GPS ativado</string>
-    <string name="toggle_gps_off">GPS desativado</string>
-    <string name="toggle_hotspot_on">Ponto de acesso ativado</string>
-    <string name="toggle_hotspot_off">Ponto de acesso desativado</string>
+    <string name="toggle_gps_on">Ativando a localização…</string>
+    <string name="toggle_gps_off">Desativando a localização…</string>
+    <string name="toggle_hotspot_on">Ativando o ponto de acesso…</string>
+    <string name="toggle_hotspot_off">Desativando o ponto de acesso…</string>
     <string name="toggle_nfc_on">Ativando NFC…</string>
     <string name="toggle_nfc_off">Desativando NFC…</string>
     <string name="toggle_sound_normal">Perfil de som: Normal</string>

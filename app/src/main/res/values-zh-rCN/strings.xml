@@ -722,10 +722,10 @@
     <string name="toggle_wifi_off">正在关闭 Wi-Fi…</string>
     <string name="toggle_bt_on">正在开启蓝牙…</string>
     <string name="toggle_bt_off">正在关闭蓝牙…</string>
-    <string name="toggle_gps_on">GPS已启用</string>
-    <string name="toggle_gps_off">GPS已禁用</string>
-    <string name="toggle_hotspot_on">热点已启用</string>
-    <string name="toggle_hotspot_off">热点已关闭</string>
+    <string name="toggle_gps_on">正在开启定位…</string>
+    <string name="toggle_gps_off">正在关闭定位…</string>
+    <string name="toggle_hotspot_on">正在开启热点…</string>
+    <string name="toggle_hotspot_off">正在关闭热点…</string>
     <string name="toggle_nfc_on">正在开启 NFC…</string>
     <string name="toggle_nfc_off">正在关闭 NFC…</string>
     <string name="toggle_sound_normal">声音情景：正常</string>

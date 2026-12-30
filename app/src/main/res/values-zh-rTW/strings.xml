@@ -639,10 +639,10 @@
     <string name="toggle_wifi_off">正在關閉 Wi-Fi…</string>
     <string name="toggle_bt_on">正在開啟藍牙…</string>
     <string name="toggle_bt_off">正在關閉藍牙…</string>
-    <string name="toggle_gps_on">GPS已啟用</string>
-    <string name="toggle_gps_off">GPS已禁用</string>
-    <string name="toggle_hotspot_on">熱點已啟用</string>
-    <string name="toggle_hotspot_off">熱點已關閉</string>
+    <string name="toggle_gps_on">正在開啟定位服務…</string>
+    <string name="toggle_gps_off">正在關閉定位服務…</string>
+    <string name="toggle_hotspot_on">正在開啟熱點…</string>
+    <string name="toggle_hotspot_off">正在關閉熱點…</string>
     <string name="toggle_nfc_on">正在開啟 NFC…</string>
     <string name="toggle_nfc_off">正在關閉 NFC…</string>
     <string name="toggle_sound_normal">聲音情景：正常</string>

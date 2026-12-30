@@ -731,10 +731,10 @@
     <string name="toggle_wifi_off">جارٍ إيقاف Wi-Fi…</string>
     <string name="toggle_bt_on">جارٍ تشغيل Bluetooth…</string>
     <string name="toggle_bt_off">جارٍ إيقاف Bluetooth…</string>
-    <string name="toggle_gps_on">مكّن GPS</string>
-    <string name="toggle_gps_off">تم تعطيل النظام العالمي لتحديد المواقع</string>
-    <string name="toggle_hotspot_on">تم تفعيل نقطة الاتصال</string>
-    <string name="toggle_hotspot_off">تم إيقاف نقطة الاتصال</string>
+    <string name="toggle_gps_on">جارٍ تشغيل الموقع…</string>
+    <string name="toggle_gps_off">جارٍ إيقاف الموقع…</string>
+    <string name="toggle_hotspot_on">جارٍ تشغيل نقطة الاتصال…</string>
+    <string name="toggle_hotspot_off">جارٍ إيقاف نقطة الاتصال…</string>
     <string name="toggle_nfc_on">جارٍ تشغيل NFC…</string>
     <string name="toggle_nfc_off">جارٍ إيقاف NFC…</string>
     <string name="toggle_sound_normal">التوصيف الصوتي: عادي</string>

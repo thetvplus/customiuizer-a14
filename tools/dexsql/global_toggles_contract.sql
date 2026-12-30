@@ -1,0 +1,57 @@
+-- Query MiuiSystemUI.apk, framework.jar, services.jar and miui-services.jar separately.
+-- Decode Dependency.start and CentralSurfacesImpl.start to check controller ownership.
+-- Compare the location refusal branch with the void hotspot setter and its early return.
+SELECT file_id, method_descriptor FROM class_methods
+WHERE (class_descriptor='Lcom/android/systemui/Dependency;' AND method_name IN ('start','get'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/phone/CentralSurfacesImpl;' AND method_name='start')
+   OR (class_descriptor='Lcom/android/systemui/statusbar/policy/LocationControllerImpl;'
+       AND method_name IN ('isLocationEnabled','setLocationEnabled'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/policy/HotspotControllerImpl;'
+       AND method_name IN ('addCallback','isHotspotSupported','isHotspotEnabled','setHotspotEnabled',
+                           'onStateChanged','maybeResetSoftApState'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/policy/HotspotControllerImpl$2;' AND method_name='onTetheringFailed')
+   OR (class_descriptor IN ('Lcom/android/systemui/qs/tiles/MiuiHotspotTile;','Lcom/android/systemui/qs/tiles/MiuiLocationTile;')
+       AND method_name='handleClick')
+   OR (class_descriptor IN ('Lcom/android/systemui/qs/tiles/NightModeTile;','Lcom/android/systemui/qs/tiles/UiModeNightTile;')
+       AND method_name IN ('handleClick','handleUpdateState'))
+   OR (class_descriptor='Landroid/app/UiModeManager;' AND method_name IN ('getNightMode','setNightModeActivated'))
+   OR (class_descriptor LIKE 'Lcom/android/server/UiModeManagerService$%;'
+       AND method_name IN ('getNightMode','setNightModeActivated','setNightModeActivatedForModeInternal','onTwilightStateChanged'))
+   OR method_descriptor='Lcom/android/server/MiuiUiModeManagerServiceStubImpl;->modifySettingValue(II)V'
+ORDER BY method_descriptor;
+
+-- Check the terminal states in both MiuiHotspotTile.handleClick and maybeResetSoftApState.
+-- Distinguish the configured schedule from the UI_MODE_NIGHT_MASK bits in handleUpdateState.
+SELECT file_id, field_descriptor FROM class_fields
+WHERE (class_descriptor='Lcom/android/systemui/Dependency;' AND field_name IN ('mLocationController','mHotspotController'))
+   OR (class_descriptor='Lcom/android/systemui/statusbar/policy/HotspotControllerImpl;'
+       AND field_name IN ('mHotspotState','mWaitingForTerminalState'))
+   OR (class_descriptor='Lcom/android/server/UiModeManagerService;'
+       AND field_name IN ('mNightMode','mOverrideNightModeOn','mOverrideNightModeOff'))
+ORDER BY field_descriptor;
+
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method_class='Lcom/android/systemui/statusbar/phone/CentralSurfacesImpl;' AND method_name='start'
+       AND callee='Lcom/android/systemui/statusbar/policy/HotspotControllerImpl;->addCallback(Ljava/lang/Object;)V')
+   OR (method_class IN ('Lcom/android/systemui/qs/tiles/MiuiHotspotTile;', 'Lcom/android/systemui/qs/tiles/MiuiLocationTile;',
+                        'Lcom/android/systemui/qs/tiles/NightModeTile;', 'Lcom/android/systemui/qs/tiles/UiModeNightTile;')
+       AND method_name IN ('handleClick','handleUpdateState')
+       AND callee_name IN ('getConfiguration','setNightModeActivated','setLocationEnabled','setHotspotEnabled'))
+   OR (method_class='Lcom/android/systemui/statusbar/policy/LocationControllerImpl;'
+       AND callee_name IN ('hasUserRestriction','isLocationEnabledForUser','setLocationEnabledForUser'))
+   OR (method_class IN ('Lcom/android/systemui/statusbar/policy/HotspotControllerImpl;',
+                        'Lcom/android/systemui/statusbar/policy/HotspotControllerImpl$2;')
+       AND callee_name IN ('registerSoftApCallback','maybeResetSoftApState','startTethering','stopTethering'))
+   OR (method_class LIKE 'Lcom/android/server/UiModeManagerService$%;'
+       AND callee_name IN ('setNightModeActivatedForModeInternal','-$$Nest$mpersistNightModeOverrides'))
+   OR (method_class LIKE 'Lcom/android/server/UiModeManagerService$%;'
+       AND method_name IN ('onTwilightStateChanged','onReceive')
+       AND callee='Lcom/android/server/MiuiUiModeManagerServiceStub;->modifySettingValue(II)V')
+ORDER BY method, callee;
+
+-- Compare the manual marker written by SystemUI with its automatic reset on schedule changes.
+-- If services.jar delegates (1, 0), decode case 1 of modifySettingValue in miui-services.jar.
+SELECT DISTINCT file_id, method, value FROM method_strings
+WHERE value='dark_mode_enable_by_setting'
+   OR (value='no_share_location' AND method='Lcom/android/systemui/statusbar/policy/LocationControllerImpl;->setLocationEnabled(Z)Z')
+ORDER BY method, value;

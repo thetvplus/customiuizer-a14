@@ -216,12 +216,7 @@ object GlobalActions {
                     try {
                         val label = ModuleHelper.guarded(0) { requestRadioChange(context, action) }
                         if (ordered && label != 0) pending.resultCode = ACTION_HANDLED
-                        context.mainExecutor.execute {
-                            ModuleHelper.guarded {
-                                val id = if (label == 0) R.string.preference_unavailable else label
-                                Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(id), Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                        context.mainExecutor.execute { ModuleHelper.guarded { showToggleFeedback(context, label) } }
                     } finally {
                         pending.finish()
                     }
@@ -230,6 +225,11 @@ object GlobalActions {
         } finally {
             if (!queued) pending.finish()
         }
+    }
+
+    private fun showToggleFeedback(context: Context, label: Int) {
+        val id = if (label == 0) R.string.preference_unavailable else label
+        Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(id), Toast.LENGTH_SHORT).show()
     }
 
     /** A true service reply acknowledges the request. The radio can still be transitioning. */
@@ -258,6 +258,50 @@ object GlobalActions {
                 if (enable) R.string.toggle_nfc_on else R.string.toggle_nfc_off
             }
             else -> 0
+        }
+    }
+
+    private fun requestLocationChange(context: Context): Int {
+        val controller = ModuleHelper.getDepInstance(context.classLoader,
+            "com.android.systemui.statusbar.policy.LocationController") ?: return 0
+        val enable = !(XposedHelpers.callMethod(controller, "isLocationEnabled") as Boolean)
+        if (XposedHelpers.callMethod(controller, "setLocationEnabled", enable) != true) return 0
+        return if (enable) R.string.toggle_gps_on else R.string.toggle_gps_off
+    }
+
+    private fun requestHotspotChange(context: Context): Int {
+        val controller = ModuleHelper.getDepInstance(context.classLoader,
+            "com.android.systemui.statusbar.policy.HotspotController") ?: return 0
+        // The void setter silently ignores requests while waiting. Match MiuiHotspotTile's
+        // terminal states so a second gesture during shutdown cannot turn tethering back on.
+        if (XposedHelpers.getBooleanField(controller, "mWaitingForTerminalState")) return 0
+        val enable = when (XposedHelpers.getIntField(controller, "mHotspotState")) {
+            11, 14 -> true // disabled or failed
+            13 -> false // enabled
+            else -> return 0
+        }
+        if (XposedHelpers.callMethod(controller, "isHotspotSupported") != true) return 0
+        XposedHelpers.callMethod(controller, "setHotspotEnabled", enable)
+        return if (enable) R.string.toggle_hotspot_on else R.string.toggle_hotspot_off
+    }
+
+    private fun requestNightModeChange(context: Context): Boolean {
+        val manager = context.getSystemService(UiModeManager::class.java) ?: return false
+        // NightModeTile inverts the displayed configuration, including automatic schedules.
+        val enable = !context.resources.configuration.isNightModeActive
+        val resolver = context.contentResolver
+        val key = "dark_mode_enable_by_setting"
+        val previous = Settings.System.getString(resolver, key)
+        val marked = previous != "1" && Settings.System.putInt(resolver, key, 1)
+        var accepted = false
+        try {
+            accepted = XposedHelpers.callMethod(manager, "setNightModeActivated", enable) == true
+            return accepted
+        } finally {
+            // A schedule change can reset the marker while the service is handling the request.
+            if (!accepted && marked && Settings.System.getString(resolver, key) == "1") {
+                Settings.System.putString(resolver, key, previous)
+            }
         }
     }
 
@@ -409,18 +453,14 @@ object GlobalActions {
                             }
                         }
                     }
-                    ACTION_PREFIX + "ToggleHotspot" -> {
-                        val mHotspotController = ModuleHelper.getDepInstance(context.classLoader, "com.android.systemui.statusbar.policy.HotspotController")
-                        if (mHotspotController == null) return
-                        val mHotspotSupported = XposedHelpers.callMethod(mHotspotController, "isHotspotSupported") as Boolean
-                        if (!mHotspotSupported) return
-                        val mHotspotEnabled = XposedHelpers.callMethod(mHotspotController, "isHotspotEnabled") as Boolean
-                        if (mHotspotEnabled) {
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_hotspot_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_hotspot_on), Toast.LENGTH_SHORT).show()
+                    ACTION_PREFIX + "ToggleHotspot", ACTION_PREFIX + "ToggleGPS" -> {
+                        val label = ModuleHelper.guarded(0) {
+                            if (action == ACTION_PREFIX + "ToggleGPS") requestLocationChange(context)
+                            else requestHotspotChange(context)
                         }
-                        XposedHelpers.callMethod(mHotspotController, "setHotspotEnabled", !mHotspotEnabled)
+                        if (isOrderedBroadcast) resultCode = if (label != 0) ACTION_HANDLED else ACTION_FAILED
+                        showToggleFeedback(context, label)
+                        return
                     }
                     ACTION_PREFIX + "ToggleZenMode" -> {
                         val zenModeController = ModuleHelper.getDepInstance(context.classLoader, "com.android.systemui.statusbar.policy.ZenModeController")
@@ -434,21 +474,11 @@ object GlobalActions {
                     ACTION_PREFIX + "ToggleFlashlight" -> {
                         XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.miui.systemui.util.CommonUtil", context.classLoader), "toggleTorch")
                     }
-                    ACTION_PREFIX + "ToggleGPS" -> {
-                        val locationController = ModuleHelper.getDepInstance(context.classLoader, "com.android.systemui.statusbar.policy.LocationController")
-                        val mGpsEnable = XposedHelpers.callMethod(locationController, "isLocationEnabled") as Boolean
-                        if (mGpsEnable) {
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_gps_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_gps_on), Toast.LENGTH_SHORT).show()
-                        }
-                        XposedHelpers.callMethod(locationController, "setLocationEnabled", !mGpsEnable)
-                    }
                     ACTION_PREFIX + "ToggleNightMode" -> {
-                        Settings.System.putInt(context.contentResolver, "dark_mode_enable_by_setting", 1)
-                        val mUiModeManager = context.getSystemService("uimode") as UiModeManager
-                        val nightMode = mUiModeManager.nightMode == 2
-                        XposedHelpers.callMethod(mUiModeManager, "setNightModeActivated", !nightMode)
+                        val accepted = ModuleHelper.guarded(false) { requestNightModeChange(context) }
+                        if (isOrderedBroadcast) resultCode = if (accepted) ACTION_HANDLED else ACTION_FAILED
+                        if (!accepted) showToggleFeedback(context, 0)
+                        return
                     }
                     ACTION_PREFIX + "ToggleWiFi", ACTION_PREFIX + "ToggleBluetooth", ACTION_PREFIX + "ToggleNFC" -> {
                         dispatchRadioChange(context, action)

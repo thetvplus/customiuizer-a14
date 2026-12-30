@@ -674,7 +674,7 @@
     <string name="array_global_actions_clear_notifs">clear notifications</string>
     <string name="array_global_toggle_wifi" translatable="false">Wi-Fi</string>
     <string name="array_global_toggle_bt">Bluetooth</string>
-    <string name="array_global_toggle_gps" translatable="false">GPS</string>
+    <string name="array_global_toggle_gps" translatable="false">@string/system_secureqs_location_title</string>
     <string name="array_global_toggle_nfc" translatable="false">NFC</string>
     <string name="array_global_toggle_sound">Sound profile</string>
     <string name="array_global_toggle_brightness">Auto brightness</string>
@@ -774,10 +774,10 @@
     <string name="toggle_wifi_off">Turning Wi-Fi off…</string>
     <string name="toggle_bt_on">Turning Bluetooth on…</string>
     <string name="toggle_bt_off">Turning Bluetooth off…</string>
-    <string name="toggle_gps_on">GPS enabled</string>
-    <string name="toggle_gps_off">GPS disabled</string>
-    <string name="toggle_hotspot_on">Hotspot enabled</string>
-    <string name="toggle_hotspot_off">Hotspot disabled</string>
+    <string name="toggle_gps_on">Turning location on…</string>
+    <string name="toggle_gps_off">Turning location off…</string>
+    <string name="toggle_hotspot_on">Turning hotspot on…</string>
+    <string name="toggle_hotspot_off">Turning hotspot off…</string>
     <string name="toggle_nfc_on">Turning NFC on…</string>
     <string name="toggle_nfc_off">Turning NFC off…</string>
     <string name="toggle_sound_normal">Sound profile: Normal</string>

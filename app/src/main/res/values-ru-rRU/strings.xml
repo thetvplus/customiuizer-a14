@@ -681,10 +681,10 @@
     <string name="toggle_wifi_off">Отключение Wi-Fi…</string>
     <string name="toggle_bt_on">Включение Bluetooth…</string>
     <string name="toggle_bt_off">Отключение Bluetooth…</string>
-    <string name="toggle_gps_on">GPS включен</string>
-    <string name="toggle_gps_off">GPS отключен</string>
-    <string name="toggle_hotspot_on">Мобильная точка доступа включена</string>
-    <string name="toggle_hotspot_off">Мобильная точка доступа отключена</string>
+    <string name="toggle_gps_on">Включение геолокации…</string>
+    <string name="toggle_gps_off">Отключение геолокации…</string>
+    <string name="toggle_hotspot_on">Включение мобильной точки доступа…</string>
+    <string name="toggle_hotspot_off">Отключение мобильной точки доступа…</string>
     <string name="toggle_nfc_on">Включение NFC…</string>
     <string name="toggle_nfc_off">Отключение NFC…</string>
     <string name="toggle_sound_normal">Профиль звука: обычный</string>

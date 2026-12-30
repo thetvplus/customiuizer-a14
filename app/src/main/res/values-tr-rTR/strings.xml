@@ -634,10 +634,10 @@ ss - iki basamaklı saniye(09)</string>
     <string name="toggle_wifi_off">Wi-Fi kapatılıyor…</string>
     <string name="toggle_bt_on">Bluetooth açılıyor…</string>
     <string name="toggle_bt_off">Bluetooth kapatılıyor…</string>
-    <string name="toggle_gps_on">GPS etkin</string>
-    <string name="toggle_gps_off">GPS devre dışı</string>
-    <string name="toggle_hotspot_on">Etkin nokta etkin</string>
-    <string name="toggle_hotspot_off">Etkin nokta devre dışı</string>
+    <string name="toggle_gps_on">Konum açılıyor…</string>
+    <string name="toggle_gps_off">Konum kapatılıyor…</string>
+    <string name="toggle_hotspot_on">Erişim noktası açılıyor…</string>
+    <string name="toggle_hotspot_off">Erişim noktası kapatılıyor…</string>
     <string name="toggle_nfc_on">NFC açılıyor…</string>
     <string name="toggle_nfc_off">NFC kapatılıyor…</string>
     <string name="toggle_sound_normal">Ses profili: Normal</string>
