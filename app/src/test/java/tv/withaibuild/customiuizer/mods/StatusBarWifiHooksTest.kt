@@ -110,10 +110,31 @@ class StatusBarWifiHooksTest {
     @Test fun ordinaryNativeFailureKeepsItsIdentityAndActivityAfterPhase() {
         register(true,2)
         val failure=IllegalStateException("native")
-        val view=wifiView();val chain=Chain(view,state(),failure)
+        val shared=state()
+        val view=wifiView();val chain=Chain(view,shared,failure)
         assertSame(failure,runCatching { chain.invoke() }.exceptionOrNull())
+        assertFalse(shared.showWifiStandard)
         assertEquals(View.INVISIBLE,view.mWifiActivityView!!.visibility)
         assertEquals(1,chain.nativeCalls)
+    }
+    @Test fun restoringDefaultUsesTheOriginalHolderStateOnTheNextView() {
+        register(false,2)
+        val key="system_statusbaricons_wifistandard"
+        for (shown in listOf(false,true)) {
+            val shared=state(6,shown)
+            MainModule.mPrefs.put(key,if (shown) "3" else "2")
+            PreferenceObserverRegistry.handlePreferenceChanged(key)
+            val first=Chain(wifiView(),shared)
+            first.invoke()
+            assertEquals(!shown,first.nativeStandard)
+            assertEquals(shown,shared.showWifiStandard)
+            MainModule.mPrefs.remove(key)
+            PreferenceObserverRegistry.handlePreferenceChanged(null)
+            val next=Chain(wifiView(),shared)
+            next.invoke()
+            assertEquals(shown,next.nativeStandard)
+            assertSame(shared,next.nativeArgument)
+        }
     }
     @Test fun bothEffectsPreserveTheNativeBodyResultAndArgumentIdentity() {
         register(true,2)

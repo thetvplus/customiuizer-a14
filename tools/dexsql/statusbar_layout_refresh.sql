@@ -125,6 +125,8 @@ WHERE (class_descriptor = 'Lcom/android/systemui/statusbar/phone/CentralSurfaces
 ORDER BY file_id, field_descriptor;
 
 -- Compare attach-time style delivery to the live level/power dispatch.
+-- For Wi-Fi, follow the caller's StatusBarIconHolder.mWifiState into both
+-- initial and subsequent applyWifiState branches. The View stores a copy.
 SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE (method_class = 'Lcom/android/systemui/statusbar/views/MiuiBatteryMeterView;'
        AND method_name IN ('onAttachedToWindow','onDetachedFromWindow','onBatteryStyleChanged')
@@ -134,4 +136,8 @@ WHERE (method_class = 'Lcom/android/systemui/statusbar/views/MiuiBatteryMeterVie
        AND callee_name IN ('onBatteryStyleChanged','onBatteryLevelChanged'))
  OR (method_class = 'Lcom/android/systemui/statusbar/policy/BatteryControllerImpl;'
        AND method_name = 'firePowerSaveChanged' AND callee_name = 'onPowerSaveChanged')
+ OR callee = 'Lcom/android/systemui/statusbar/StatusBarWifiView;->applyWifiState(Lcom/android/systemui/statusbar/phone/StatusBarSignalPolicy$WifiIconState;)V'
+ OR (method_class = 'Lcom/android/systemui/statusbar/StatusBarWifiView;' AND method_name = 'applyWifiState'
+       AND callee_class = 'Lcom/android/systemui/statusbar/phone/StatusBarSignalPolicy$WifiIconState;'
+       AND callee_name IN ('equals','copy'))
 ORDER BY file_id, method, callee;
