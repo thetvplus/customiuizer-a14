@@ -118,6 +118,25 @@ class PowerKeyLifecycleTest {
         idle(delay)
         assertEquals(0, torchRequests())
     }
+    @Test fun neitherKeyHookTreatsAnOldVolumeRepeatAsANewPowerChord() {
+        val power = hook()
+        val volume = Controls.volumeMediaButtonsHook(requireNotNull(KeyPolicyAccess.resolve(Policy::class.java, volume = true)))
+        val initial = KeyEvent(1, 1, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP, 0, 0, 3, 0, KeyEvent.FLAG_FROM_SYSTEM)
+        val stale = KeyEvent.changeTimeRepeat(initial, 120, 2)
+        val canceled = KeyEvent(130, 130, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP, 0, 0, 3, 0,
+            KeyEvent.FLAG_FROM_SYSTEM or KeyEvent.FLAG_CANCELED)
+        assertEquals(0, power.intercept(Chain(event(100))))
+        for (entry in listOf(power, volume)) {
+            for (ignored in listOf(stale, canceled)) {
+                val chain = Chain(ignored)
+                assertEquals(41, entry.intercept(chain))
+                assertEquals(1, chain.nativeCalls)
+                assertTrue(ReflectionHelpers.getStaticField(Controls::class.java, "isPowerPressed"))
+            }
+        }
+        idle(delay)
+        assertEquals(listOf(true), commands())
+    }
     @Test fun nativeFailureEscapesUnchangedAndUnrelatedKeysProceedOnce() {
         val failure=IllegalStateException("native")
         val hook=hook()

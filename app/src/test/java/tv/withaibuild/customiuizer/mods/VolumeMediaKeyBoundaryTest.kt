@@ -98,6 +98,22 @@ class VolumeMediaKeyBoundaryTest {
         assertTrue(ReflectionHelpers.getStaticField(Controls::class.java, "isWaitingForVolumeLongPressed"))
         hook.intercept(Chain(owner, event(action = KeyEvent.ACTION_UP, flags = KeyEvent.FLAG_FROM_SYSTEM or KeyEvent.FLAG_CANCELED)))
     }
+    @Test fun staleRepeatsAndCanceledDownsCannotCancelTheCurrentLongPress() {
+        val owner = Policy(context)
+        val hook = hook()
+        assertEquals(0, hook.intercept(Chain(owner, event())))
+        for (foreign in listOf(KeyEvent.changeTimeRepeat(event(time = 90), 110, 2), event(device = 9, repeat = 1),
+            event(time = 110, flags = KeyEvent.FLAG_FROM_SYSTEM or KeyEvent.FLAG_CANCELED))) {
+            val chain = Chain(null, foreign)
+            assertEquals(41, hook.intercept(chain))
+            assertEquals(1, chain.nativeCalls)
+            assertTrue(ReflectionHelpers.getStaticField(Controls::class.java, "isWaitingForVolumeLongPressed"))
+        }
+        val release = Chain(owner, event(action = KeyEvent.ACTION_UP, flags = KeyEvent.FLAG_FROM_SYSTEM or KeyEvent.FLAG_CANCELED))
+        assertEquals(0, hook.intercept(release))
+        assertEquals(0, release.nativeCalls)
+        assertFalse(ReflectionHelpers.getStaticField(Controls::class.java, "isWaitingForVolumeLongPressed"))
+    }
     @Test fun aNewStrokeRepairsAMissingReleaseAndDoesNotLeaveAnOldCallback() {
         val owner = Policy(context); val hook = hook()
         hook.intercept(Chain(owner, event()))

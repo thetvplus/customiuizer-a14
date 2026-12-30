@@ -147,6 +147,54 @@ class VolumeCursorKeysTest {
         assertFalse(keys.onUp(KeyEvent.KEYCODE_VOLUME_UP, event(action = KeyEvent.ACTION_UP, time = 99)))
         assertTrue(keys.onUp(KeyEvent.KEYCODE_VOLUME_UP, event(action = KeyEvent.ACTION_UP)))
     }
+    @Test fun unrelatedRepeatsAndRejectedDownsCannotStealAPhysicalRelease() {
+        val code = KeyEvent.KEYCODE_VOLUME_UP
+        val editor = Editor()
+        val keys = VolumeCursorKeys(editor)
+        assertTrue(keys.onDown(code, event(), enabled))
+        for (foreign in listOf(KeyEvent.changeTimeRepeat(event(time = 90), 110, 2), event(device = 9, repeat = 1),
+            event(time = 110, flags = KeyEvent.FLAG_CANCELED), event(time = 120, modifiers = KeyEvent.META_CTRL_ON))) {
+            assertFalse(keys.onDown(code, foreign, enabled))
+        }
+        assertEquals(1, editor.reads)
+        assertTrue(keys.onDown(code, event(repeat = 1), enabled))
+        assertEquals(2, editor.moves.size)
+        assertTrue(keys.onUp(code, event(action = KeyEvent.ACTION_UP)))
+    }
+    @Test fun aDeclinedMoveOnAnotherDeviceLeavesTheAcceptedReleaseIntact() {
+        val code = KeyEvent.KEYCODE_VOLUME_UP
+        val editor = Editor()
+        val keys = VolumeCursorKeys(editor)
+        assertTrue(keys.onDown(code, event(), enabled))
+        editor.result = VolumeCursorKeys.Move.DECLINED
+        assertFalse(keys.onDown(code, event(device = 9), enabled))
+        assertFalse(keys.onUp(code, event(action = KeyEvent.ACTION_UP, device = 9)))
+        assertTrue(keys.onUp(code, event(action = KeyEvent.ACTION_UP)))
+    }
+    @Test fun virtualEventsWithMatchingTimesDoNotMoveOrReleaseAPhysicalKey() {
+        val code = KeyEvent.KEYCODE_VOLUME_UP
+        val editor = Editor()
+        val keys = VolumeCursorKeys(editor)
+        assertTrue(keys.onDown(code, event(), enabled))
+        assertFalse(keys.onDown(code, event(repeat = 1, flags = KeyEvent.FLAG_VIRTUAL_HARD_KEY), enabled))
+        assertFalse(keys.onUp(code, event(action = KeyEvent.ACTION_UP, flags = KeyEvent.FLAG_VIRTUAL_HARD_KEY)))
+        assertEquals(1, editor.moves.size)
+        assertTrue(keys.onUp(code, event(action = KeyEvent.ACTION_UP)))
+    }
+    @Test fun modifiersOrDisablingMidPressStopRepeatsBeforeQueryingTheEditor() {
+        val code = KeyEvent.KEYCODE_VOLUME_DOWN
+        for (disabled in listOf(false, true)) {
+            val editor = Editor()
+            val keys = VolumeCursorKeys(editor)
+            assertTrue(keys.onDown(code, event(code), enabled))
+            val repeat = event(code, repeat = 1, modifiers = if (disabled) 0 else KeyEvent.META_SHIFT_ON)
+            assertTrue(keys.onDown(code, repeat, enabled.copy(volumeCursorEnabled = !disabled)))
+            assertTrue(keys.onDown(code, event(code, repeat = 2), enabled))
+            assertTrue(keys.onUp(code, event(code, KeyEvent.ACTION_UP)))
+            assertEquals(1, editor.reads)
+            assertEquals(1, editor.moves.size)
+        }
+    }
     @Test fun twoVolumeKeysHaveIndependentLeasesAndCancelledUpOnlyReleasesItsOwnKey() {
         val editor = Editor(); val keys = VolumeCursorKeys(editor)
         keys.onDown(KeyEvent.KEYCODE_VOLUME_UP, event(), enabled)

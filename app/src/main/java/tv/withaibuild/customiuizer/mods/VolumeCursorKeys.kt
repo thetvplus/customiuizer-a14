@@ -31,15 +31,16 @@ internal class VolumeCursorKeys(private val editor: Editor) {
     private fun matches(press: Press, event: KeyEvent) = press.device == event.deviceId && press.downTime == event.downTime
 
     fun onDown(code: Int, event: KeyEvent, config: Controls.ControlsSnapshot): Boolean {
-        if (!volume(code) || event.keyCode != code || event.action != KeyEvent.ACTION_DOWN) return false
+        if (!volume(code) || event.keyCode != code || event.action != KeyEvent.ACTION_DOWN ||
+            event.flags and KeyEvent.FLAG_VIRTUAL_HARD_KEY != 0) return false
         val current = press(code)
         if (current != null && matches(current, event)) {
-            if (event.isCanceled) current.repeatable = false
+            if (event.isCanceled || !config.volumeCursorEnabled || !event.hasNoModifiers()) current.repeatable = false
             if (!current.repeatable || event.repeatCount <= current.repeat) return true
             current.repeat = event.repeatCount
             try {
                 val target = editor.target()
-                if (!config.volumeCursorEnabled || target == null || target.packageName != current.packageName ||
+                if (target == null || target.packageName != current.packageName ||
                     target.connection !== current.connection.get() || target.packageName in config.volumeCursorApps) {
                     current.repeatable = false
                     return true
@@ -52,9 +53,8 @@ internal class VolumeCursorKeys(private val editor: Editor) {
             }
             return true
         }
-        set(code, null)
-        if (!config.volumeCursorEnabled || event.repeatCount != 0 || event.isCanceled || !event.hasNoModifiers() ||
-            event.flags and KeyEvent.FLAG_VIRTUAL_HARD_KEY != 0) return false
+        // Only an accepted new stroke may replace an outstanding physical release.
+        if (!config.volumeCursorEnabled || event.repeatCount != 0 || event.isCanceled || !event.hasNoModifiers()) return false
         val target = editor.target() ?: return false
         if (target.packageName in config.volumeCursorApps) return false
         val direction = if ((code == KeyEvent.KEYCODE_VOLUME_UP) != config.volumeCursorReverse)
@@ -66,7 +66,8 @@ internal class VolumeCursorKeys(private val editor: Editor) {
     }
 
     fun onUp(code: Int, event: KeyEvent): Boolean {
-        if (!volume(code) || event.keyCode != code || event.action != KeyEvent.ACTION_UP) return false
+        if (!volume(code) || event.keyCode != code || event.action != KeyEvent.ACTION_UP ||
+            event.flags and KeyEvent.FLAG_VIRTUAL_HARD_KEY != 0) return false
         val current = press(code) ?: return false
         if (!matches(current, event)) return false
         set(code, null)
