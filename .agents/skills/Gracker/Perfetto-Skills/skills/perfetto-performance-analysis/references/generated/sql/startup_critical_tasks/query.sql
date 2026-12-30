@@ -49,9 +49,14 @@ effective_target_processes AS (
 -- roles through fragments/segment_wake_sources.sql rather than a copy, and
 -- backend/src/services/__tests__/threadRoleContract.test.ts executes the
 -- fragment to pin each role.
+--
+-- `binder_named` is the binder thread-name rule on its own, independent of the
+-- main-wins precedence: a native service whose main thread joined its binder
+-- pool keeps role `main` and is still binder_named, so a binder-pool reader
+-- uses this column rather than a second copy of the name rule.
 thread_roles AS (
   SELECT t.utid, t.tid, t.name AS thread_name, t.upid,
-    p.pid AS process_pid, p.name AS process_name,
+    p.pid AS process_pid, p.name AS process_name, t.binder_named,
     CASE
       WHEN p.pid IS NOT NULL AND p.pid > 0 AND t.tid = p.pid THEN 'main'
       WHEN t.name GLOB 'RenderThread*' THEN 'render'
@@ -60,10 +65,7 @@ thread_roles AS (
         OR t.name GLOB 'ReferenceQueueD*' THEN 'gc'
       WHEN t.name GLOB 'Jit thread pool*'
         OR t.name GLOB 'Profile Saver*' THEN 'jit'
-      WHEN t.name GLOB 'Binder:*'
-        OR t.name GLOB 'binder:*'
-        OR t.name GLOB 'HwBinder:*'
-        OR t.name GLOB 'hwbinder:*' THEN 'binder'
+      WHEN t.binder_named THEN 'binder'
       WHEN t.name GLOB 'OkHttp*'
         OR t.name GLOB 'Okio*'
         OR t.name GLOB 'Cronet*'
@@ -91,7 +93,12 @@ thread_roles AS (
       WHEN t.name GLOB 'Signal Catcher*' THEN 'system'
       ELSE 'other'
     END AS role
-  FROM thread t
+  FROM (
+    SELECT thread.*,
+      COALESCE(name GLOB 'Binder:*' OR name GLOB 'binder:*'
+        OR name GLOB 'HwBinder:*' OR name GLOB 'hwbinder:*', 0) AS binder_named
+    FROM thread
+  ) t
   LEFT JOIN process p ON p.upid = t.upid
 )
 ,
@@ -100,17 +107,21 @@ thread_roles AS (
 
 -- Inputs: system_windows(window_id, window_start_ts, window_end_ts),
 -- system_target_threads(window_id, upid, utid, role). Half-open intersections.
--- Unfinished states are observed only through the trace bound; clipping never
--- converts that bound into a real switch/wakeup event.
+-- Bound an unfinished state by the thread's next observation or trace end.
+-- Neither bound changes the raw duration or certifies a real switch/wakeup.
 system_thread_state_spans AS (
   SELECT w.window_id, w.window_start_ts, w.window_end_ts,
     tt.upid, tt.utid, tt.role, ts.id AS thread_state_id,
     ts.ts AS raw_start_ts, ts.dur AS raw_dur,
     CASE WHEN ts.dur >= 0 THEN ts.ts + ts.dur END AS raw_end_ts,
     MAX(ts.ts, w.window_start_ts) AS clipped_start_ts,
-    MIN(CASE WHEN ts.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN ts.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM thread_state n WHERE n.utid = ts.utid AND n.ts > ts.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE ts.ts + ts.dur END, w.window_end_ts) AS clipped_end_ts,
-    MIN(CASE WHEN ts.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN ts.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM thread_state n WHERE n.utid = ts.utid AND n.ts > ts.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE ts.ts + ts.dur END, w.window_end_ts) - MAX(ts.ts, w.window_start_ts) AS dur_ns,
     ts.dur = -1 AS is_unfinished,
     ts.ts < w.window_start_ts AS left_censored,
@@ -121,7 +132,9 @@ system_thread_state_spans AS (
   JOIN thread_state ts ON ts.utid = tt.utid
   WHERE w.window_end_ts > w.window_start_ts AND ts.dur != 0 AND ts.dur >= -1
     AND ts.ts < w.window_end_ts
-    AND CASE WHEN ts.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    AND CASE WHEN ts.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM thread_state n WHERE n.utid = ts.utid AND n.ts > ts.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE ts.ts + ts.dur END > w.window_start_ts
 )
 ,
@@ -161,9 +174,13 @@ system_sched_spans AS (
     s.ts AS raw_start_ts, s.dur AS raw_dur,
     CASE WHEN s.dur >= 0 THEN s.ts + s.dur END AS raw_end_ts,
     MAX(s.ts, w.window_start_ts) AS clipped_start_ts,
-    MIN(CASE WHEN s.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN s.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM sched_slice n WHERE n.ucpu = s.ucpu AND n.ts > s.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE s.ts + s.dur END, w.window_end_ts) AS clipped_end_ts,
-    MIN(CASE WHEN s.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN s.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM sched_slice n WHERE n.ucpu = s.ucpu AND n.ts > s.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE s.ts + s.dur END, w.window_end_ts) - MAX(s.ts, w.window_start_ts) AS dur_ns,
     s.dur = -1 AS is_unfinished,
     s.ts < w.window_start_ts AS left_censored,
@@ -174,7 +191,9 @@ system_sched_spans AS (
     COALESCE(ct.topology_source, 'cpu_identity_unavailable') AS topology_source
   FROM system_windows w JOIN sched_slice s
     ON s.ts < w.window_end_ts AND s.dur >= -1 AND s.dur != 0
-      AND CASE WHEN s.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+      AND CASE WHEN s.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM sched_slice n WHERE n.ucpu = s.ucpu AND n.ts > s.ts),
+        (SELECT end_ts FROM trace_bounds))
         ELSE s.ts + s.dur END > w.window_start_ts
   LEFT JOIN thread t ON t.utid = s.utid
   LEFT JOIN system_cpu_topology ct ON ct.ucpu = s.ucpu

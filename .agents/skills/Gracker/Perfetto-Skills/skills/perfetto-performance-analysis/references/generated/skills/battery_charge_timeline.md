@@ -1,6 +1,6 @@
 GENERATED FILE - DO NOT EDIT.
 Source: backend/skills/atomic/battery_charge_timeline.skill.yaml
-Source SHA-256: f2c833e0011fe26b5fa5876a09017049993e4ccd8fb399900e18e730417a037b
+Source SHA-256: c011a585bead066ad7063eb632ef3ae17928ffb5f7894e28bb82c5ebc2244bcb
 # 电池电量时间线
 
 This reference is the portable Agent Skill projection of the source definition. Execute SQL with `perfetto_query.py`; bind declared scalar or JSON-array inputs through `--param`, load prerequisites through `--module`, and pass non-empty saved rows from prior steps through `--result`; dotted fields and numeric indexes select saved scalar values. Evaluate conditions and dependent Skill calls in the listed order.
@@ -9,7 +9,7 @@ This reference is the portable Agent Skill projection of the source definition. 
 
 ```yaml
 name: battery_charge_timeline
-version: '1.0'
+version: '1.1'
 type: atomic
 category: power
 tier: B
@@ -19,7 +19,7 @@ tier: B
 
 ```yaml
 display_name: 电池电量时间线
-description: 电池电量/电压/电流采样时间序列
+description: 电池电量、电压、电流和剩余能量采样，未采集的值为空
 icon: battery_charging_full
 tags:
 - battery
@@ -73,6 +73,9 @@ display:
     label: 电荷(μAh)
     type: number
     format: compact
+  - name: energy_counter_uwh
+    label: 剩余能量(μWh)
+    type: number
   - name: voltage_uv
     label: 电压(μV)
     type: number

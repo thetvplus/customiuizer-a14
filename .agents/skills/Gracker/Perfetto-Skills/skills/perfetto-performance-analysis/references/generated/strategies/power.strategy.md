@@ -1,6 +1,6 @@
 GENERATED FILE - DO NOT EDIT.
 Source: backend/strategies/power.strategy.md
-Source SHA-256: f76bc14650a8408b1ef076b9f3f778a1c9ce3ed7c47d1f5032dedb2ea1e7c70d
+Source SHA-256: 00a0eca8ef883b856c88344b20a4c9f7e08aa35bc02605c4a59eea167c373a2d
 
 # Power Strategy
 
@@ -164,7 +164,7 @@ final_report_contract:
 
 ## Investigation methodology
 
-Apply `system_execution` version 1 from [shared investigation methods](investigation-profiles.yaml.md).
+Apply `system_execution` version 2 from [shared investigation methods](investigation-profiles.yaml.md).
 
 Apply `causal_reasoning` version 1 from [shared investigation methods](investigation-profiles.yaml.md).
 
@@ -268,6 +268,8 @@ invoke_skill("app_process_starts_summary")
 invoke_skill("battery_drain_attribution", { package: "<包名>" })
 ```
 
+电池时间线的 energy_counter_uwh 是整机剩余能量（μWh），缺值保留未知。只在同一连续放电区间比较样本，不当作单应用或单条 rail 耗电。
+
 需要拆开看时再调用：
 ```
 invoke_skill("battery_drain_rate_summary")
@@ -287,6 +289,8 @@ invoke_skill("android_app_background_power_state", { package: "<包名>" })
 - Freezer（`freezer_summary` 或 `freezer_summary_slices`，按有数据的来源二选一）：冻结期间进程不执行代码，频繁解冻（binder、广播、服务绑定等原因）会把后台 CPU 和唤醒带回来；statsd 与 slice 两种来源的解冻原因写法不同（`UFR_BINDER_TXNS` 与 `binder_txns`），引用时保留原文。
 - 需要确认应用当时是否真在后台时，用 `invoke_skill("android_process_state_residency", { process_name: "<包名>" })` 看 framework 进程状态驻留（TOP、FOREGROUND_SERVICE、CACHED_* 等）：前台服务期间的持锁和唤醒与 cached 状态下的持锁是两类问题。
 - `runtime_lacks_*` 表示 trace 有数据但 trace processor 早于对应模块，只能写数据存在和版本缺口；`no_*_data` 表示没采集（statsd atom `app_standby_bucket_changed` / `app_freeze_changed`、atrace `power`/`am`），写成采集建议。
+
+`battery_doze_state_timeline` 先读 `doze_state_summary`：`outside_window_intervals > 0` 表示给定时间窗之外还有 Doze 状态变化（例如灭屏前已进入并退出 idle），要一起报告；`min_dwell_ms` 为亚秒级只说明观测到快速状态转换，首区间还可能被 trace 起点截短。是否由外部命令推进（如 dumpsys deviceidle），需额外命令或日志证据。
 
 输出要明确标注：这是状态/事件链证据，能说明“是否频繁唤醒、是否无法进入 Doze、是否有 wakelock”，但不是 rail 级功耗量化。
 

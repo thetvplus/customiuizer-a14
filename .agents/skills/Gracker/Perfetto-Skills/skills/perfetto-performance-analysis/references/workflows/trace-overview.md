@@ -20,6 +20,12 @@ and [device state](../generated/skills/device_state_snapshot.md). Save the probe
 trace hash/bounds, selected identities, availability matrix, and routing facts
 before any domain query.
 
+For Android symptoms, inspect positive loss and error stats and check
+[LMK evidence](../generated/skills/lmk_analysis.md) before relying on gaps.
+Check scheduler or symptom coverage inside the requested window. Trace-wide
+bounds can include unrelated tracks. Memory reclaim activity alone does not
+establish an LMK or memory exhaustion.
+
 ## Interpretation boundaries
 
 Do not treat absent tracks as absent system behavior until capture support is proven.

@@ -61,18 +61,19 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/gpu_compute_kernel_analysis/data_check.sql",
-      "sha256": "010e03fb4e6adf5207f024d9564326a955a3929ab9fa1366569c0014b87089f2",
+      "sha256": "f759c61bd42d1ca7121cbb9ff318f5992d79c4e1ece8e038c6bec266e8c63c1c",
       "signal_patterns": [],
       "skill_id": "gpu_compute_kernel_analysis",
       "source": {
         "path": "backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "04ce0fdb105d89c591b8d24656540615492754eb847da9f8bec211de2a39e9df"
+        "sha256": "02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e"
       },
       "sql_dependencies": {
         "creates": [],
         "declared_modules": [
-          "prelude.after_eof.events"
+          "prelude.after_eof.events",
+          "std.gpu.graph"
         ],
         "drops": [],
         "required_tables": [
@@ -165,18 +166,19 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/gpu_compute_kernel_analysis/kernel_summary.sql",
-      "sha256": "1ba2f6ac0a2708ae288defe347f97f154ec968fa9c6c6aa598d0ab15fa5fbe2d",
+      "sha256": "7afb3af100386c43e90fc4c8781c140f6eb1a9dd14437c1fc596a0039f5393a0",
       "signal_patterns": [],
       "skill_id": "gpu_compute_kernel_analysis",
       "source": {
         "path": "backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "04ce0fdb105d89c591b8d24656540615492754eb847da9f8bec211de2a39e9df"
+        "sha256": "02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e"
       },
       "sql_dependencies": {
         "creates": [],
         "declared_modules": [
-          "prelude.after_eof.events"
+          "prelude.after_eof.events",
+          "std.gpu.graph"
         ],
         "drops": [],
         "required_tables": [
@@ -270,18 +272,19 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/gpu_compute_kernel_analysis/launch_configuration.sql",
-      "sha256": "65301722804ae0b96743a7dd70b934804f27edcd2494550e1de9491f8e77687c",
+      "sha256": "ed3e42423cf8c8e1c4af0cb2ae85e51b7a08a467dd4005f38d836648a50061bc",
       "signal_patterns": [],
       "skill_id": "gpu_compute_kernel_analysis",
       "source": {
         "path": "backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "04ce0fdb105d89c591b8d24656540615492754eb847da9f8bec211de2a39e9df"
+        "sha256": "02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e"
       },
       "sql_dependencies": {
         "creates": [],
         "declared_modules": [
-          "prelude.after_eof.events"
+          "prelude.after_eof.events",
+          "std.gpu.graph"
         ],
         "drops": [],
         "required_tables": [
@@ -366,6 +369,213 @@
           "gpu"
         ]
       },
+      "id": "gpu_compute_kernel_analysis/graph_capability",
+      "identity": {
+        "policy": "none"
+      },
+      "license": {
+        "origin": "smartperfetto",
+        "spdx": "AGPL-3.0-or-later"
+      },
+      "path": "sql/gpu_compute_kernel_analysis/graph_capability.sql",
+      "sha256": "e00881020b8dd808d4b20d9683e7a9e3e247a03591de7104e8767e6f1806e59b",
+      "signal_patterns": [],
+      "skill_id": "gpu_compute_kernel_analysis",
+      "source": {
+        "path": "backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml",
+        "repository": "https://github.com/Gracker/SmartPerfetto",
+        "sha256": "02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e"
+      },
+      "sql_dependencies": {
+        "creates": [],
+        "declared_modules": [
+          "prelude.after_eof.events",
+          "std.gpu.graph"
+        ],
+        "drops": [],
+        "required_tables": [
+          "gpu_slice",
+          "gpu_track"
+        ],
+        "requires": [],
+        "setup_queries": []
+      },
+      "step_id": "graph_capability",
+      "template": {
+        "fragments": [],
+        "name_parameters": [],
+        "parameters": [],
+        "result_dependencies": [],
+        "result_references": [],
+        "runtime_bindings": []
+      },
+      "validation": {
+        "default_execution": "capability_gate_required",
+        "execution_verified": false,
+        "fixtures": [],
+        "runtime_compatible": null,
+        "semantic_verified": false,
+        "static_valid": true
+      }
+    },
+    {
+      "compatibility": {
+        "android": {
+          "28": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "29": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "30": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "31": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "32": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "33": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "34": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "35": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "36": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "37": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          }
+        },
+        "exact_scope": {
+          "reason": "SQL has no process_scope declaration",
+          "status": "unsupported"
+        },
+        "probe_capabilities": [
+          "gpu"
+        ]
+      },
+      "id": "gpu_compute_kernel_analysis/execution_metadata",
+      "identity": {
+        "policy": "none"
+      },
+      "license": {
+        "origin": "smartperfetto",
+        "spdx": "AGPL-3.0-or-later"
+      },
+      "path": "sql/gpu_compute_kernel_analysis/execution_metadata.sql",
+      "sha256": "c6b7f3ab941db8a930e58bda769894da72b60c1bae6977e3b106fd032bac86b1",
+      "signal_patterns": [],
+      "skill_id": "gpu_compute_kernel_analysis",
+      "source": {
+        "path": "backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml",
+        "repository": "https://github.com/Gracker/SmartPerfetto",
+        "sha256": "02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e"
+      },
+      "sql_dependencies": {
+        "creates": [],
+        "declared_modules": [
+          "prelude.after_eof.events",
+          "std.gpu.graph"
+        ],
+        "drops": [],
+        "required_tables": [
+          "gpu_slice",
+          "gpu_track"
+        ],
+        "requires": [],
+        "setup_queries": []
+      },
+      "step_id": "execution_metadata",
+      "template": {
+        "fragments": [],
+        "name_parameters": [],
+        "parameters": [
+          "end_ts",
+          "max_rows",
+          "start_ts",
+          "ugpu"
+        ],
+        "result_dependencies": [],
+        "result_references": [],
+        "runtime_bindings": []
+      },
+      "validation": {
+        "default_execution": "capability_gate_required",
+        "execution_verified": false,
+        "fixtures": [],
+        "runtime_compatible": null,
+        "semantic_verified": false,
+        "static_valid": true
+      }
+    },
+    {
+      "compatibility": {
+        "android": {
+          "28": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "29": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "30": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "31": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "32": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "33": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "34": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "35": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "36": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          },
+          "37": {
+            "reason": "No exact API semantic fixture; runtime capability proof required",
+            "status": "capability_gated"
+          }
+        },
+        "exact_scope": {
+          "reason": "SQL has no process_scope declaration",
+          "status": "unsupported"
+        },
+        "probe_capabilities": [
+          "gpu"
+        ]
+      },
       "id": "gpu_compute_kernel_analysis/no_compute_contract",
       "identity": {
         "policy": "none"
@@ -375,18 +585,19 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/gpu_compute_kernel_analysis/no_compute_contract.sql",
-      "sha256": "75a7177fdc518c625a0064f49ab93b353194ef654305c79c873b09e936a5fe0b",
+      "sha256": "5f9bc0379ecb740cf461747b3ef4a5a1ba6088befff35263f28caaa69191af90",
       "signal_patterns": [],
       "skill_id": "gpu_compute_kernel_analysis",
       "source": {
         "path": "backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "04ce0fdb105d89c591b8d24656540615492754eb847da9f8bec211de2a39e9df"
+        "sha256": "02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e"
       },
       "sql_dependencies": {
         "creates": [],
         "declared_modules": [
-          "prelude.after_eof.events"
+          "prelude.after_eof.events",
+          "std.gpu.graph"
         ],
         "drops": [],
         "required_tables": [
@@ -475,18 +686,19 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/gpu_compute_kernel_analysis/missing_launch_args_contract.sql",
-      "sha256": "d944a88774f3677e938d449f786415e69945e890e7828163b9d60e0ff0727089",
+      "sha256": "c57c3e7fa4a86754d980a7f0c3d7602f05c689323507192205db9d885c0d5187",
       "signal_patterns": [],
       "skill_id": "gpu_compute_kernel_analysis",
       "source": {
         "path": "backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "04ce0fdb105d89c591b8d24656540615492754eb847da9f8bec211de2a39e9df"
+        "sha256": "02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e"
       },
       "sql_dependencies": {
         "creates": [],
         "declared_modules": [
-          "prelude.after_eof.events"
+          "prelude.after_eof.events",
+          "std.gpu.graph"
         ],
         "drops": [],
         "required_tables": [

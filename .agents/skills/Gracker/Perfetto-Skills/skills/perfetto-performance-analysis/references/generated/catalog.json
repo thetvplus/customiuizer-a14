@@ -1,16 +1,21 @@
 {
-  "generated_files": 1882,
-  "runtime_conditions": 668,
-  "runtime_queries": 743,
-  "runtime_skills": 252,
+  "generated_files": 1934,
+  "runtime_conditions": 675,
+  "runtime_queries": 769,
+  "runtime_skills": 260,
   "schema_version": 2,
-  "source_commit": "5f439fa7f8d8aa30d60d416a3fd2531782b4c20b",
-  "sql_files": 743,
+  "source_commit": "ced989f5f1f83dcd623be37639143bcaf107faae",
+  "sql_files": 769,
   "transformations": [
     {
       "reason": "product snapshot comparison replaced by file-based JSON adapter",
       "removed_lines": 0,
       "source_path": "backend/skills/comparison/multi_trace_result_comparison.skill.yaml"
+    },
+    {
+      "reason": "product teaching cards and source references projected to local portable knowledge",
+      "removed_lines": 0,
+      "source_path": "backend/skills/pipelines/index.yaml"
     },
     {
       "reason": "investigation contract projected to portable methodology",
@@ -140,7 +145,7 @@
     },
     {
       "reason": "product runtime actions removed; concrete CLI contract added",
-      "removed_lines": 6,
+      "removed_lines": 1,
       "replacements": 1,
       "source_path": "backend/strategies/knowledge-perfetto-sql.template.md"
     },
@@ -159,6 +164,12 @@
     {
       "reason": "product runtime actions removed; concrete CLI contract added",
       "removed_lines": 0,
+      "replacements": 1,
+      "source_path": "backend/strategies/knowledge-rendering-outputs.template.md"
+    },
+    {
+      "reason": "product runtime actions removed; concrete CLI contract added",
+      "removed_lines": 3,
       "replacements": 1,
       "source_path": "backend/strategies/knowledge-rendering-pipeline.template.md"
     },
@@ -188,7 +199,7 @@
     },
     {
       "reason": "product runtime actions removed; concrete CLI contract added",
-      "removed_lines": 9,
+      "removed_lines": 20,
       "replacements": 1,
       "source_path": "backend/strategies/knowledge-trace-comparison.template.md"
     },
@@ -221,7 +232,7 @@
     },
     {
       "reason": "product runtime actions removed; concrete CLI contract added",
-      "removed_lines": 37,
+      "removed_lines": 38,
       "replacements": 0,
       "source_path": "backend/strategies/memory.strategy.md"
     },
@@ -259,7 +270,7 @@
     },
     {
       "reason": "product runtime actions removed; concrete CLI contract added",
-      "removed_lines": 16,
+      "removed_lines": 12,
       "replacements": 0,
       "source_path": "backend/strategies/pipeline.strategy.md"
     },
@@ -316,7 +327,7 @@
     },
     {
       "reason": "product runtime actions removed; concrete CLI contract added",
-      "removed_lines": 99,
+      "removed_lines": 98,
       "replacements": 0,
       "source_path": "backend/strategies/scrolling.strategy.md"
     },
@@ -343,7 +354,7 @@
     },
     {
       "reason": "product runtime actions removed; concrete CLI contract added",
-      "removed_lines": 13,
+      "removed_lines": 21,
       "replacements": 0,
       "source_path": "backend/strategies/teaching.strategy.md"
     },

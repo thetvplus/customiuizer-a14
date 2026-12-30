@@ -1,6 +1,6 @@
 GENERATED FILE - DO NOT EDIT.
 Source: backend/skills/atomic/android_gpu_work_period_track.skill.yaml
-Source SHA-256: dad0f300552c8a78618be018d8930c345109988d414c37fcef819ee4752758f5
+Source SHA-256: 5410fa03ce86abc172d1a67691167803205b8411c18d1ec38f5abe6307564013
 # GPU Work Period
 
 This reference is the portable Agent Skill projection of the source definition. Execute SQL with `perfetto_query.py`; bind declared scalar or JSON-array inputs through `--param`, load prerequisites through `--module`, and pass non-empty saved rows from prior steps through `--result`; dotted fields and numeric indexes select saved scalar values. Evaluate conditions and dependent Skill calls in the listed order.
@@ -9,7 +9,7 @@ This reference is the portable Agent Skill projection of the source definition. 
 
 ```yaml
 name: android_gpu_work_period_track
-version: '1.0'
+version: '1.1'
 type: atomic
 category: gpu
 tier: B
@@ -19,7 +19,9 @@ tier: B
 
 ```yaml
 display_name: GPU Work Period
-description: GPU 实际工作区间（功耗模型前置数据）
+description: 按 UID 和 GPU 区分工作区间长度与实际活跃时长，缺失活跃时长时保留空值
+description_i18n:
+  en: GPU work periods by UID and GPU, separating elapsed time from recorded active time.
 icon: memory
 tags:
 - gpu
@@ -52,7 +54,7 @@ modules:
 
 ## Ordered execution
 
-### GPU 工作区间
+### GPU 工作区间与活跃时长
 
 - ID: `gpu_work`
 - Type: `atomic`
@@ -69,8 +71,16 @@ display:
   - name: ts
     label: 起始
     type: timestamp
+  - name: active_ns
+    label: GPU 活跃时长
+    type: duration
+    unit: ns
+    format: duration_ms
+  - name: gpu_id
+    label: GPU ID
+    type: number
   - name: dur_ms
-    label: 时长(ms)
+    label: 区间长度(ms)
     type: duration
     format: duration_ms
   - name: uid

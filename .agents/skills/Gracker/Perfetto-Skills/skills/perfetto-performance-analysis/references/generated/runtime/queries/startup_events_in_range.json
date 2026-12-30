@@ -16,12 +16,16 @@
             "status": "capability_gated"
           },
           "31": {
-            "reason": "No exact API semantic fixture; runtime capability proof required",
-            "status": "capability_gated"
+            "fixtures": [
+              "startup-api31-cold"
+            ],
+            "status": "verified"
           },
           "32": {
-            "reason": "No exact API semantic fixture; runtime capability proof required",
-            "status": "capability_gated"
+            "fixtures": [
+              "startup-api32-warm-smoke"
+            ],
+            "status": "verified"
           },
           "33": {
             "reason": "No exact API semantic fixture; runtime capability proof required",
@@ -71,12 +75,16 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/startup_events_in_range/query.sql",
-      "sha256": "092df0113744e58588c30431de3c4ad28d1a1ec4468c0148d095cad01c4176de",
+      "sha256": "5117a31c67a7fe79e4da3019e2fbd95a8b72a09da7bb5dcae174e768ce4e46b9",
       "signal_patterns": [
         "OpenDexFilesFromOat*",
         "PostFork",
+        "activityResume",
+        "activityStart",
         "bindApplication",
         "handleRelaunchActivity*",
+        "launchingActivity#",
+        "launchingActivity#*:completed-*:*",
         "performCreate:*",
         "performRestart*",
         "relaunchActivity*"
@@ -85,7 +93,7 @@
       "source": {
         "path": "backend/skills/atomic/startup_events_in_range.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "038e6baef3bea018d57ff5db83ee6b30d4f089f339989e7aeaac6cd804ee108d"
+        "sha256": "d18b40a771126f6f1c763132777176b3b2ed839052dba01b332888d3383756b3"
       },
       "sql_dependencies": {
         "creates": [],
@@ -117,11 +125,14 @@
         "runtime_bindings": []
       },
       "validation": {
-        "default_execution": "capability_gate_required",
-        "execution_verified": false,
-        "fixtures": [],
-        "runtime_compatible": null,
-        "semantic_verified": false,
+        "default_execution": "verified",
+        "execution_verified": true,
+        "fixtures": [
+          "startup-api31-cold",
+          "startup-api32-warm-smoke"
+        ],
+        "runtime_compatible": true,
+        "semantic_verified": true,
         "static_valid": true
       }
     }

@@ -1,9 +1,11 @@
 -- GENERATED FILE - DO NOT EDIT.
 -- Source: backend/skills/atomic/android_gpu_work_period_track.skill.yaml
--- Source SHA-256: dad0f300552c8a78618be018d8930c345109988d414c37fcef819ee4752758f5
+-- Source SHA-256: 5410fa03ce86abc172d1a67691167803205b8411c18d1ec38f5abe6307564013
 
 SELECT
   s.ts,
+  s.dur,
+  CASE WHEN s.thread_dur BETWEEN 0 AND s.dur THEN s.thread_dur END AS active_ns,
   ROUND(s.dur / 1e6, 2) AS dur_ms,
   t.uid,
   t.gpu_id
@@ -21,5 +23,5 @@ WHERE s.dur > 0
         AND ('${package}' = '' OR p.package_name = '${package}' OR p.package_name GLOB '${package}:*')
     )
   )
-ORDER BY s.ts ASC
+ORDER BY s.ts, s.id
 LIMIT 100

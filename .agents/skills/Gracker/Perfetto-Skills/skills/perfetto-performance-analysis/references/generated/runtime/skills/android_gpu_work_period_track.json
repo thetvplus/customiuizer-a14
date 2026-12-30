@@ -54,19 +54,19 @@
   "schema_version": 1,
   "source": {
     "path": "backend/skills/atomic/android_gpu_work_period_track.skill.yaml",
-    "sha256": "dad0f300552c8a78618be018d8930c345109988d414c37fcef819ee4752758f5"
+    "sha256": "5410fa03ce86abc172d1a67691167803205b8411c18d1ec38f5abe6307564013"
   },
   "steps": [
     {
       "displayed": true,
       "id": "gpu_work",
-      "name": "GPU 工作区间",
+      "name": "GPU 工作区间与活跃时长",
       "query_id": "android_gpu_work_period_track/gpu_work",
       "result_dependencies": [],
       "type": "atomic"
     }
   ],
   "type": "atomic",
-  "version": "1.0",
+  "version": "1.1",
   "workflow": "gpu-rendering"
 }

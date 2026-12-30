@@ -71,7 +71,7 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/android_process_state_residency/process_state_capability.sql",
-      "sha256": "17a64fe0621ccb50a0f5134ba327c3b447251869f91ae8a3d80afc64388af87f",
+      "sha256": "9713f668590ddb07f0de6ae278f90536488103c8e71eda46303f26035f9b8523",
       "signal_patterns": [
         "_android_process_state_intervals"
       ],
@@ -79,7 +79,7 @@
       "source": {
         "path": "backend/skills/atomic/android_process_state_residency.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "f785279fb41abf9e40451b7089d02655c17180229724e8a28759af866c6347cf"
+        "sha256": "fc2ade57e258c7a73f1bf2b9db64bfde546a14c1da8e18acddbfac65603bb8a3"
       },
       "sql_dependencies": {
         "creates": [],
@@ -180,13 +180,13 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/android_process_state_residency/process_state_data.sql",
-      "sha256": "b1155da78ac52e56e42f313ddf46e0c932fb8356bb6ff512bfcbec44e6b247ef",
+      "sha256": "ad931ef1495bbfcb1ac0ea0ba0371c3ffffda942b1dad6ad0087e7f3e5374d0e",
       "signal_patterns": [],
       "skill_id": "android_process_state_residency",
       "source": {
         "path": "backend/skills/atomic/android_process_state_residency.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "f785279fb41abf9e40451b7089d02655c17180229724e8a28759af866c6347cf"
+        "sha256": "fc2ade57e258c7a73f1bf2b9db64bfde546a14c1da8e18acddbfac65603bb8a3"
       },
       "sql_dependencies": {
         "creates": [],
@@ -204,7 +204,7 @@
           {
             "order": 0,
             "source_path": "backend/skills/fragments/process_state_scoped_intervals.sql",
-            "source_sha256": "af3414537aa1a703e9b854a6abda6fa0df8ae3488f58c8cf650ecb2647cd802f"
+            "source_sha256": "036e977e6af981b85f52f024d28e526f29debbe32207e242fc8fffc8c3f3c8ae"
           }
         ],
         "name_parameters": [
@@ -298,13 +298,13 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/android_process_state_residency/process_state_residency.sql",
-      "sha256": "638a86bed999c14a232c810f915974df6a0e0da036b5ade6b99cdd86adf0227f",
+      "sha256": "96fbda373199a2a68521f0f0e65f575d5247e11fac0b6b7cb0e51452ffe47982",
       "signal_patterns": [],
       "skill_id": "android_process_state_residency",
       "source": {
         "path": "backend/skills/atomic/android_process_state_residency.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "f785279fb41abf9e40451b7089d02655c17180229724e8a28759af866c6347cf"
+        "sha256": "fc2ade57e258c7a73f1bf2b9db64bfde546a14c1da8e18acddbfac65603bb8a3"
       },
       "sql_dependencies": {
         "creates": [],
@@ -322,7 +322,7 @@
           {
             "order": 0,
             "source_path": "backend/skills/fragments/process_state_scoped_intervals.sql",
-            "source_sha256": "af3414537aa1a703e9b854a6abda6fa0df8ae3488f58c8cf650ecb2647cd802f"
+            "source_sha256": "036e977e6af981b85f52f024d28e526f29debbe32207e242fc8fffc8c3f3c8ae"
           }
         ],
         "name_parameters": [
@@ -418,13 +418,13 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/android_process_state_residency/process_state_transitions.sql",
-      "sha256": "ff6e83c407b51cdababf9c40554a06c6d5b039998c003f2c60b5be987f5e436a",
+      "sha256": "b830e6223fd127613245fa912cb491180e840b619da37f39a73f422408184b2d",
       "signal_patterns": [],
       "skill_id": "android_process_state_residency",
       "source": {
         "path": "backend/skills/atomic/android_process_state_residency.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "f785279fb41abf9e40451b7089d02655c17180229724e8a28759af866c6347cf"
+        "sha256": "fc2ade57e258c7a73f1bf2b9db64bfde546a14c1da8e18acddbfac65603bb8a3"
       },
       "sql_dependencies": {
         "creates": [],
@@ -442,7 +442,7 @@
           {
             "order": 0,
             "source_path": "backend/skills/fragments/process_state_scoped_intervals.sql",
-            "source_sha256": "af3414537aa1a703e9b854a6abda6fa0df8ae3488f58c8cf650ecb2647cd802f"
+            "source_sha256": "036e977e6af981b85f52f024d28e526f29debbe32207e242fc8fffc8c3f3c8ae"
           }
         ],
         "name_parameters": [
@@ -539,13 +539,13 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/android_process_state_residency/process_state_last_observed.sql",
-      "sha256": "8fef064d2189c691e1f8506a3eb764a9d57732f2b1563416f95742b1292f6783",
+      "sha256": "55d9b39b01dfbf763bd438a566a2efd509f75e72405ffa445e26d3bbbc7b065c",
       "signal_patterns": [],
       "skill_id": "android_process_state_residency",
       "source": {
         "path": "backend/skills/atomic/android_process_state_residency.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "f785279fb41abf9e40451b7089d02655c17180229724e8a28759af866c6347cf"
+        "sha256": "fc2ade57e258c7a73f1bf2b9db64bfde546a14c1da8e18acddbfac65603bb8a3"
       },
       "sql_dependencies": {
         "creates": [],
@@ -563,7 +563,7 @@
           {
             "order": 0,
             "source_path": "backend/skills/fragments/process_state_scoped_intervals.sql",
-            "source_sha256": "af3414537aa1a703e9b854a6abda6fa0df8ae3488f58c8cf650ecb2647cd802f"
+            "source_sha256": "036e977e6af981b85f52f024d28e526f29debbe32207e242fc8fffc8c3f3c8ae"
           }
         ],
         "name_parameters": [

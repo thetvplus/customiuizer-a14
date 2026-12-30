@@ -68,17 +68,21 @@
       "*syncAndDrawFrame*",
       "*syncFrameState*",
       "*waitToFinish*",
+      "1.raster",
       "Choreographer#doFrame%",
       "DrawFrame%",
       "Framework::BeginFrame%",
       "PlayerLoop%",
       "RenderThread",
-      "VSYNC-sf",
       "[0-9]*",
       "[0-9]*.raster",
       "[0-9]*.ui",
       "actual_frame_timeline_slice",
       "cpufreq",
+      "dispatchInputEvent MotionEvent ACTION_*",
+      "dispatchInputEvent MotionEvent ACTION_MOVE",
+      "dispatchInputEvent MotionEvent ACTION_MOVE *",
+      "eglSwapBuffers",
       "frame_slice"
     ]
   },
@@ -102,10 +106,16 @@
       "type": "number"
     },
     {
-      "description": "应用包名（可选，不填则分析所有应用）",
+      "description": "应用包名（可选；未提供任何目标选择器时分析所有应用）",
       "name": "package",
       "required": false,
       "type": "string"
+    },
+    {
+      "description": "证据选定的 trace 内唯一进程 ID；用于消除同名实例歧义，仍须通过身份门禁",
+      "name": "upid",
+      "required": false,
+      "type": "integer"
     },
     {
       "description": "分析起始时间戳（纳秒，可选）",
@@ -169,6 +179,7 @@
   ],
   "prerequisites": {
     "modules": [
+      "intervals.intersect",
       "android.input",
       "android.frames.timeline",
       "android.frames.jank_type",
@@ -183,7 +194,7 @@
   "schema_version": 1,
   "source": {
     "path": "backend/skills/composite/scrolling_analysis.skill.yaml",
-    "sha256": "03591cddcd2bd4a278369cc8089e92f224d405b0e9adf66f618e4e44a72056fd"
+    "sha256": "c8fa8d9388bb239f0a86f35669ebe6c6c70f8b1cc8e13bdd22531b1fa4a1668f"
   },
   "steps": [
     {
@@ -236,6 +247,20 @@
       },
       "save_as": "system_task_handoffs",
       "skill": "thread_preemption_handoffs_in_range",
+      "type": "skill"
+    },
+    {
+      "displayed": true,
+      "id": "system_runnable_cpu_occupancy",
+      "name": "Runnable 等待期间目标 CPU 占用",
+      "optional": true,
+      "params": {
+        "end_ts": "${system_context_window.data[0].end_ts}",
+        "package": "${package}",
+        "start_ts": "${system_context_window.data[0].start_ts}"
+      },
+      "save_as": "system_runnable_cpu_occupancy",
+      "skill": "runnable_cpu_occupancy_in_range",
       "type": "skill"
     },
     {
@@ -351,7 +376,7 @@
         "result_dependencies": []
       },
       "id": "buffer_tx_coverage_probe",
-      "name": "BufferTX / FrameTimeline 覆盖探针",
+      "name": "BufferTX / FrameTimeline 来源事件探针",
       "optional": true,
       "process_scope": {
         "exact_unavailable": "BufferTX track names do not identify a unique UPID; exact process evidence uses FrameTimeline only.",
@@ -387,7 +412,7 @@
       "condition": "frame_timeline.data[0]?.has_frame_timeline === 1 && buffer_tx_coverage.data[0]?.should_fallback === 1",
       "displayed": true,
       "id": "buffer_tx_performance_fallback",
-      "name": "BufferTX 帧率回退",
+      "name": "BufferTX 接收更新观测",
       "process_scope": {
         "exact_unavailable": "BufferTX track names do not identify a unique UPID; exact process evidence uses FrameTimeline only.",
         "role": "target"
@@ -409,6 +434,19 @@
       "query_id": "scrolling_analysis/smoothness_basis",
       "result_dependencies": [],
       "save_as": "smoothness_basis",
+      "type": "atomic"
+    },
+    {
+      "displayed": true,
+      "id": "flutter_swap_touch_gaps",
+      "name": "Flutter 换帧间隔与触摸边界",
+      "process_scope": {
+        "binding": "effective_target_processes",
+        "role": "target"
+      },
+      "query_id": "scrolling_analysis/flutter_swap_touch_gaps",
+      "result_dependencies": [],
+      "save_as": "flutter_swap_touch_gaps",
       "type": "atomic"
     },
     {

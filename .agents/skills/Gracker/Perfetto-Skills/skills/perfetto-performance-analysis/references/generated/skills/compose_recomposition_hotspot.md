@@ -1,6 +1,6 @@
 GENERATED FILE - DO NOT EDIT.
 Source: backend/skills/atomic/compose_recomposition_hotspot.skill.yaml
-Source SHA-256: ba394bc6522c94269f377cc156491c1e086d8b56f93d0b139390c08f76100b3b
+Source SHA-256: f55a189a0b8a5c2ad0e8069fdf5c640ba5668f6833b4e41c64063669e1cb5108
 # Compose 重组热点检测
 
 This reference is the portable Agent Skill projection of the source definition. Execute SQL with `perfetto_query.py`; bind declared scalar or JSON-array inputs through `--param`, load prerequisites through `--module`, and pass non-empty saved rows from prior steps through `--result`; dotted fields and numeric indexes select saved scalar values. Evaluate conditions and dependent Skill calls in the listed order.
@@ -9,7 +9,7 @@ This reference is the portable Agent Skill projection of the source definition. 
 
 ```yaml
 name: compose_recomposition_hotspot
-version: '1.0'
+version: '1.1'
 type: atomic
 category: rendering
 tier: B
@@ -269,6 +269,50 @@ display:
     type: string
 save_as: recomposition_frame_overlap
 condition: frame_timeline.data[0]?.has_frame_timeline === 1
+```
+### Compose 主线程阶段与 Composable 自身耗时
+
+- ID: `compose_phase_self_time`
+- Type: `atomic`
+- SQL: [`../sql/compose_recomposition_hotspot/compose_phase_self_time.sql`](../sql/compose_recomposition_hotspot/compose_phase_self_time.sql)
+
+```yaml
+id: compose_phase_self_time
+type: atomic
+display:
+  level: detail
+  layer: list
+  title: Compose 主线程耗时（含子项与自身）
+  columns:
+  - name: process_name
+    label: 进程
+    type: string
+  - name: upid
+    label: UPID
+    type: number
+  - name: utid
+    label: UTID
+    type: number
+  - name: kind
+    label: 标记类型
+    type: string
+  - name: slice_name
+    label: 阶段或函数
+    type: string
+  - name: calls
+    label: 相交次数
+    type: number
+  - name: inclusive_ns
+    label: 含子项耗时
+    type: duration
+    unit: ns
+    format: duration_ms
+  - name: self_ns
+    label: 自身耗时
+    type: duration
+    unit: ns
+    format: duration_ms
+save_as: compose_phase_self_time
 ```
 ## Output and evidence contract
 

@@ -1,6 +1,6 @@
 GENERATED FILE - DO NOT EDIT.
 Source: backend/skills/pipelines/android_view_standard_legacy.skill.yaml
-Source SHA-256: a1541a7ac62141bec397dc6d281b792fa3119ed2e8fc21f48ceb33d0264494b0
+Source SHA-256: 5fcdb505d0195faace5ed8bceafc905ab5470b9a6331073e610921350668979a
 # 标准 Android View (Legacy)
 
 This reference is the portable Agent Skill projection of the source definition. Execute SQL with `perfetto_query.py`; bind declared scalar or JSON-array inputs through `--param`, load prerequisites through `--module`, and pass non-empty saved rows from prior steps through `--result`; dotted fields and numeric indexes select saved scalar values. Evaluate conditions and dependent Skill calls in the listed order.
@@ -14,6 +14,10 @@ type: pipeline_definition
 category: rendering
 ```
 
+## Product teaching card
+
+[Read the local teaching card](../knowledge/rendering-teaching.md#s02_aosp_standard). This is reference topology; verify observed handoffs in the trace.
+
 ## Metadata
 
 ```yaml
@@ -22,7 +26,7 @@ display_name: 标准 Android View (Legacy)
 description: Android 12 之前的 HWUI + Legacy BufferQueue 渲染管线
 icon: android
 family: hwui
-doc_path: rendering_pipelines/S02_aosp_standard_type.md
+doc_path: references/generated/knowledge/rendering-teaching.md#s02_aosp_standard
 s_article_ref: S02
 four_features:
   producer_threads:
@@ -39,11 +43,9 @@ deviation_anchors: baseline_legacy_no_blast_anchor_6
 required_signals:
 - thread: RenderThread
   min_count: 1
-- thread: main
-  min_count: 1
 scoring_signals:
 - signal: has_queue_buffer
-  slice_pattern: '*queueBuffer*'
+  slice_pattern: queueBuffer*
   weight: 30
 - signal: has_dequeue_buffer
   slice_pattern: '*dequeueBuffer*'
@@ -54,16 +56,12 @@ scoring_signals:
 exclude_if:
 - slice_pattern: '*BLASTBufferQueue*'
 - slice_pattern: '*applyTransaction*'
-- thread: 1.ui
-- thread: CrRendererMain
-- thread: UnityMain
-- thread: UnityGfx
 ```
 
 ## Teaching model
 
 ```yaml
-source: rendering_pipelines/S02_aosp_standard_type.md
+source: references/generated/knowledge/rendering-teaching.md#s02_aosp_standard
 ```
 
 ## Analysis guidance

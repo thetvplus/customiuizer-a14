@@ -1,6 +1,6 @@
 GENERATED FILE - DO NOT EDIT.
 Source: backend/strategies/knowledge-trace-comparison.template.md
-Source SHA-256: fcf732b8f1e0d71fcd611d247546129334ab569193c5aa2946a9cc9945412901
+Source SHA-256: 2633fa5bb7f7654728af7c1fc34ad7950872a7639e02ef914518eeb01d106788
 
 # Knowledge Trace Comparison Template
 

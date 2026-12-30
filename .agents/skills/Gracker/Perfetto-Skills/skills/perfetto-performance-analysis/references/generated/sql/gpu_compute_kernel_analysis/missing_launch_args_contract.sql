@@ -1,6 +1,6 @@
 -- GENERATED FILE - DO NOT EDIT.
 -- Source: backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml
--- Source SHA-256: 04ce0fdb105d89c591b8d24656540615492754eb847da9f8bec211de2a39e9df
+-- Source SHA-256: 02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e
 
 SELECT
   'compute_kernels_without_launch_args' AS status,

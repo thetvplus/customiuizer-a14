@@ -24,6 +24,11 @@ computes deltas only when definitions, units, and observed states match. Trace
 significant differences back to side-specific evidence and test platform,
 workload, and capture alternatives.
 
+For [memory](memory.md), resolve each UPID locally and compare identical
+counter names and units across similar foreground workloads. Compare
+post-GC floors only when both sides recorded collections. Check for a
+different set of visible processes before attributing system memory changes.
+
 ## Interpretation boundaries
 
 Do not use frequency percent, raw duration, or missing vendor tracks as a cross-platform root cause without workload and capability context.
