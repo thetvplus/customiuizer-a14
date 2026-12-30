@@ -2071,7 +2071,15 @@ object SystemUIStatusBarHooks {
         state.sample(nativeBaselineReset)
     }
 
-    internal class NetSpeedTypefaceState(var base: Typeface? = null, var target: Typeface? = null)
+    internal class NetSpeedTypefaceState(var base: Typeface? = null, var target: Typeface? = null) {
+        var refreshedSizePx = 0f
+    }
+
+    private fun TextView.netSpeedSizePx(initial: Float): Float {
+        val style = netSpeedRuntimeState?.styleState ?: return initial
+        val state = getTag(style.typefaceStateTag) as? NetSpeedTypefaceState ?: return initial
+        return state.refreshedSizePx.takeIf { it > 0f } ?: initial
+    }
 
     /**
      * Immutable snapshot of the original, system-provided style state of a
@@ -2440,7 +2448,7 @@ object SystemUIStatusBarHooks {
             if (fontSize > 13) {
                 numberText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize * 0.5f)
             } else {
-                val size = if (singleOrDual) defaultSizePx else minOf(original.numberTextSizePx, defaultSizePx)
+                val size = if (singleOrDual) defaultSizePx else minOf(numberText.netSpeedSizePx(original.numberTextSizePx), defaultSizePx)
                 numberText.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
             }
 
@@ -2506,7 +2514,7 @@ object SystemUIStatusBarHooks {
                     if (fontSize > 13) {
                         unit.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize * 0.5f)
                     } else {
-                        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(original.unitTextSizePx, defaultSizePx))
+                        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(unit.netSpeedSizePx(original.unitTextSizePx), defaultSizePx))
                     }
                     unit.textAlignment = if (snapshot.align > 1) {
                         when (snapshot.align) {
@@ -2613,32 +2621,46 @@ object SystemUIStatusBarHooks {
         }
 
         val snapshot = currentOrBuildNetSpeedTextStyleSnapshot()
-        val useClockStyle = MainModule.mPrefs.getBoolean("system_netspeed_use_clock_style")
-        if (useClockStyle) {
-            val styleId = speedView.resources.getIdentifier("TextAppearance.StatusBar.Clock", "style", "com.android.systemui")
-            if (styleId != 0) {
-                numberText.setTextAppearance(styleId)
-                onNetworkSpeedTextAppearanceChanged(numberText, speedView)
-                if (snapshot.speedStyle == 1 && unitText != null) {
-                    unitText.setTextAppearance(styleId)
-                    onNetworkSpeedTextAppearanceChanged(unitText, speedView)
-                }
+        val styleId = netSpeedClockStyle(speedView)
+        if (styleId != 0) {
+            numberText.setTextAppearance(styleId)
+            onNetworkSpeedTextAppearanceChanged(numberText, speedView)
+            if (unitText != null) {
+                unitText.setTextAppearance(styleId)
+                onNetworkSpeedTextAppearanceChanged(unitText, speedView)
             }
         }
 
         applyNetSpeedTextStyle(speedView, snapshot)
     }
 
+    private fun netSpeedClockStyle(speedView: LinearLayout): Int {
+        if (!MainModule.mPrefs.getBoolean("system_netspeed_use_clock_style")) return 0
+        return speedView.resources.getIdentifier("TextAppearance.StatusBar.Clock", "style", "com.android.systemui")
+    }
+
+    internal fun restoreNetSpeedClockAppearance(text: TextView, style: Int) {
+        // The host has already applied onDarkChanged after both native appearances.
+        val tint = text.textColors
+        text.setTextAppearance(style)
+        if (tint != null && text.textColors !== tint) text.setTextColor(tint)
+    }
+
     internal fun onNetworkSpeedDensityChanged(speedView: LinearLayout) {
         val state = netSpeedRuntimeState?.styleState ?: return
         // The tagged children were prepared during inflation. Other NetworkSpeedView uses
         // (including the synthetic status icons) have no style state to restore.
-        (speedView.getTag(state.numberViewTag) as? TextView)?.let {
-            onNetworkSpeedTextAppearanceChanged(it, speedView)
+        val number = speedView.getTag(state.numberViewTag) as? TextView ?: return
+        val style = netSpeedClockStyle(speedView)
+        fun refresh(text: TextView) {
+            val face = text.getTag(state.typefaceStateTag) as? NetSpeedTypefaceState ?: return
+            if (style != 0) restoreNetSpeedClockAppearance(text, style)
+            // Only the appearance size changes here. Keep the original layout and visibility.
+            face.refreshedSizePx = text.textSize
+            onNetworkSpeedTextAppearanceChanged(text, speedView)
         }
-        (speedView.getTag(state.unitViewTag) as? TextView)?.let {
-            onNetworkSpeedTextAppearanceChanged(it, speedView)
-        }
+        refresh(number)
+        (speedView.getTag(state.unitViewTag) as? TextView)?.let { refresh(it) }
     }
 
     @JvmStatic

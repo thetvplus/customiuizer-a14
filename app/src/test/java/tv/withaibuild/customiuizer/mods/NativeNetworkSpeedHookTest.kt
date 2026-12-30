@@ -1,9 +1,11 @@
 package tv.withaibuild.customiuizer.mods
 
 import android.app.Application
+import android.content.res.ColorStateList
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.widget.TextView
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Executable
 import java.lang.reflect.Field
@@ -15,6 +17,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import tv.withaibuild.customiuizer.mods.SystemUIStatusBarHooks.NetSpeedTickAccess
@@ -22,6 +25,21 @@ import tv.withaibuild.customiuizer.mods.SystemUIStatusBarHooks.NetSpeedTickAcces
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class NativeNetworkSpeedHookTest {
+    @Test
+    fun reapplyingClockAppearanceKeepsTheHostsStatefulTint() {
+        val text = TextView(RuntimeEnvironment.getApplication())
+        val colors = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+            intArrayOf(0xff8899aa.toInt(), 0xff123456.toInt()),
+        )
+        text.setTextColor(colors)
+        SystemUIStatusBarHooks.restoreNetSpeedClockAppearance(text, android.R.style.TextAppearance_Large)
+        assertSame(colors, text.textColors)
+        assertEquals(0xff123456.toInt(), text.currentTextColor)
+        text.isSelected = true
+        assertEquals(0xff8899aa.toInt(), text.currentTextColor)
+    }
+
     @Test
     fun defaultAndInvalidIntervalsLeaveTheNativeSuccessorInPlace() {
         val owner = Controller()

@@ -1251,6 +1251,24 @@ class SystemUIStatusBarHotPathTest {
 
     // H. useClockStyle path
     @Test
+    fun nextTickUsesTheRefreshedNativeSizesWithoutRecapturingCustomLayout() {
+        setMainPrefs(mapOf("system_netspeed_boldfont" to true))
+        val number = RecordingTextView()
+        val unit = RecordingTextView()
+        val view = speedViewWith(number, unit, applyOriginalStyle = true)
+        SystemUIStatusBarHooks.onNetworkSpeedViewInflated(view)
+        val original = view.getTag(NETSPEED_ORIGINAL_STYLE_STATE_TAG)
+        number.setTextSize(TypedValue.COMPLEX_UNIT_PX, 32f)
+        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, 24f)
+        SystemUIStatusBarHooks.onNetworkSpeedDensityChanged(view)
+        SystemUIStatusBarHooks.applyNetSpeedTextStyle(view, makeDefaultSnapshot())
+        assertEquals(32f, number.textSize)
+        assertEquals(24f, unit.textSize)
+        assertSame(original, view.getTag(NETSPEED_ORIGINAL_STYLE_STATE_TAG))
+        assertTrue(number.setTextAppearanceCalls.isEmpty())
+    }
+
+    @Test
     fun onNetworkSpeedViewInflated_useClockStyle_appliesFullCustomStyleAndCallbackDoesNotComplete() {
         setMainPrefs(
             mapOf(
@@ -1298,6 +1316,8 @@ class SystemUIStatusBarHotPathTest {
         val paddingBefore = speedView.setPaddingRelativeCalls.size
         SystemUIStatusBarHooks.onNetworkSpeedDensityChanged(speedView)
 
+        assertEquals(listOf(123456, 321, 123456), number.setTextAppearanceCalls)
+        assertEquals(listOf(123456, 654, 123456), unit.setTextAppearanceCalls)
         assertEquals(textSizeBefore, number.setTextSizeCalls.size)
         assertEquals(unitSizeBefore, unit.setTextSizeCalls.size)
         assertTrue(number.setTypefaceCalls.size > typefaceBefore)
