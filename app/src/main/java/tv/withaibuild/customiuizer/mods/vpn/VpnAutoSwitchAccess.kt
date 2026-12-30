@@ -113,8 +113,8 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
     } }
 
     /** Only profile identifiers and labels cross IPC. Credentials remain in the system store. */
-    fun profiles(): List<Pair<String, String>> = identity {
-        val manager = serviceManager.invoke(null, "vpn_management")?.takeIf(managerClass::isInstance) ?: return@identity emptyList()
+    fun profiles(): List<Pair<String, String>>? = identity {
+        val manager = serviceManager.invoke(null, "vpn_management")?.takeIf(managerClass::isInstance) ?: return@identity null
         profiles.list(manager)
     }
 
@@ -134,11 +134,11 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
             return profile.takeIf { type.getInt(it) in 6..9 }
         }
 
-        fun list(manager: Any): List<Pair<String, String>> {
+        fun list(manager: Any): List<Pair<String, String>>? {
             val list = storeClass.getDeclaredMethod("list", String::class.java)
-            val keys = list.invoke(store.get(manager), "VPN_") as? Array<*> ?: return emptyList()
+            val keys = list.invoke(store.get(manager), "VPN_") as? Array<*> ?: return null
             val name = field(profileClass, "name")
-            return keys.take(128).mapNotNull { raw ->
+            return keys.take(Settings.MAX_PROFILES).mapNotNull { raw ->
                 val key = raw as? String ?: return@mapNotNull null
                 val profile = load(manager, key) ?: return@mapNotNull null
                 key to (name.get(profile) as String).take(120)

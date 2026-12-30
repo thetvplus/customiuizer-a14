@@ -33,14 +33,15 @@ class System_WifiAutomatic : SubFragment() {
     private val prefix = "pref_key_system_wifiauto_"
     private var dialog: AlertDialog? = null
     private val currentWifi = CurrentWifiRequest()
-    private var permissionContinuation: (() -> Unit)? = null
+    private var pendingChoice: ((Config.Identity?) -> Unit)? = null
     private var pendingCurrentAdd = false
     private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        val resume = if (pendingCurrentAdd) ::addCurrent else permissionContinuation
-        permissionContinuation = null
+        val resume = if (pendingCurrentAdd) ::addCurrent else pendingChoice
+        pendingChoice = null
         pendingCurrentAdd = false
         if (resume != null && isAdded && view != null && !parentFragmentManager.isStateSaved) {
-            if (WifiNetworkAccess.canReadCurrent(requireContext())) resume() else message()
+            // A denied current-network read still leaves the user's saved names available.
+            currentWifi.read(requireContext(), deliver = resume)
         }
     }
 
@@ -58,9 +59,9 @@ class System_WifiAutomatic : SubFragment() {
 
     override fun onViewCreated(view: android.view.View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        findPreference<Preference>(prefix + "add")?.setOnPreferenceClickListener { edit(null); true }
+        findPreference<Preference>(prefix + "add")?.setOnPreferenceClickListener { edit(); true }
         findPreference<Preference>(prefix + "current")?.setOnPreferenceClickListener {
-            addCurrent()
+            readCurrent()
             true
         }
         findPreference<Preference>(prefix + "dnd_access")?.setOnPreferenceClickListener {
@@ -98,30 +99,27 @@ class System_WifiAutomatic : SubFragment() {
         for (key in listOf("add", "current")) findPreference<Preference>(prefix + key)?.isEnabled = values.size < Config.MAX_RULES
     }
 
-    private fun current(onGranted: () -> Unit, result: (Config.Identity?) -> Unit) {
+    private fun readCurrent(choose: ((Config.Identity?) -> Unit)? = null) {
         val ctx = requireContext()
         if (!WifiNetworkAccess.canReadCurrent(ctx)) {
-            permissionContinuation = onGranted
+            pendingCurrentAdd = choose == null
+            pendingChoice = choose
             wifiPermission.launch(WifiNetworkAccess.foregroundPermissions())
             return
         }
-        currentWifi.read(ctx, deliver = result)
+        currentWifi.read(ctx, deliver = choose ?: ::addCurrent)
     }
 
-    private fun addCurrent() {
-        pendingCurrentAdd = false
-        current(::addCurrent) {
-            if (it == null) message()
-            else edit(Config.Rule(UUID.randomUUID().toString(), it.ssid, it.ssid, binary = it.binary))
-        }
-        pendingCurrentAdd = permissionContinuation != null
+    private fun addCurrent(identity: Config.Identity?) {
+        if (identity == null) message() else edit(current = identity)
     }
 
     private fun message() { AlertDialog.Builder(requireContext()).setMessage(R.string.wifiauto_unavailable).setPositiveButton(android.R.string.ok, null).show() }
 
-    private fun edit(existing: Config.Rule?) {
+    private fun edit(existing: Config.Rule? = null, current: Config.Identity? = null) {
         currentWifi.cancel()
-        val original = existing ?: Config.Rule(UUID.randomUUID().toString(), "", "")
+        val original = existing ?: Config.Rule(UUID.randomUUID().toString(), current?.ssid.orEmpty(),
+            current?.ssid.orEmpty(), binary = current?.binary == true)
         val builder = AlertDialog.Builder(requireContext())
         val ctx = if ((activity as? MainActivity)?.vintage == true) builder.context else requireContext()
         val layout = LinearLayout(ctx).apply {
@@ -144,9 +142,9 @@ class System_WifiAutomatic : SubFragment() {
         val bssid = text(R.string.wifiauto_bssid, original.bssid, "bssid", 17)
         layout.addView(Button(ctx).apply {
             setText(R.string.wifi_networks)
-            fun choose() {
-                current(::choose) { identity ->
-                    if (!ssid.isAttachedToWindow) return@current
+            setOnClickListener {
+                readCurrent { identity ->
+                    if (!ssid.isAttachedToWindow) return@readCurrent
                     val networks = (rules().map { Config.Identity(it.ssid, null, it.binary) } +
                         listOfNotNull(identity?.copy(bssid = null))).distinct()
                     if (networks.isEmpty()) message()
@@ -161,7 +159,6 @@ class System_WifiAutomatic : SubFragment() {
                     }
                 }
             }
-            setOnClickListener { choose() }
         })
         val priority = text(R.string.wifiauto_priority, original.priority.toString(), "priority", 3).apply { inputType = InputType.TYPE_CLASS_NUMBER }
         val enabled = CheckBox(ctx).apply { setText(R.string.system_island_state_enabled); isChecked = original.enabled; layout.addView(this) }
@@ -220,7 +217,7 @@ class System_WifiAutomatic : SubFragment() {
 
     override fun onDestroyView() {
         currentWifi.cancel()
-        permissionContinuation = null
+        pendingChoice = null
         if (isRemoving) pendingCurrentAdd = false
         dialog?.dismiss(); dialog = null
         super.onDestroyView()

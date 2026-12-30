@@ -12,6 +12,7 @@ internal object VpnAutoSwitchSettings {
     const val MAX_CLOSE_DELAY_SECONDS = 30
     const val START_TIMEOUT = 20_000L
     const val MAX_APPS = 256
+    const val MAX_PROFILES = 128
     const val MAX_TASKS = 128
 
     data class Target(val kind: String, val id: String) {

@@ -1,6 +1,5 @@
 package tv.withaibuild.customiuizer.subs
 
-import android.app.BroadcastOptions
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -32,6 +31,7 @@ import tv.withaibuild.customiuizer.MainActivity
 import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.SubFragment
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
+import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.prefs.PreferenceEx
 import tv.withaibuild.customiuizer.utils.AppHelper
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
@@ -43,8 +43,8 @@ import java.util.Locale
 
 class System_VpnAutoSwitch : SubFragment() {
     private val handler = Handler(Looper.getMainLooper())
-    private var generation = 0
-    private var timeout: Runnable? = null
+    private var pendingOptions: BroadcastReceiver? = null
+    private val timeout = Runnable { finishOptions(null) }
     private var wifiDialog: AlertDialog? = null
     private val currentWifi = CurrentWifiRequest()
     private val wifiPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -88,7 +88,6 @@ class System_VpnAutoSwitch : SubFragment() {
                 } catch (error: Throwable) {
                     FatalErrors.unwrapAndRethrowIfFatal(error)
                     if (error is CancellationException) throw error
-                    error.printStackTrace()
                     emptyList()
                 }
             }
@@ -108,9 +107,7 @@ class System_VpnAutoSwitch : SubFragment() {
 
     override fun onPause() {
         currentWifi.cancel()
-        generation++
-        timeout?.let(handler::removeCallbacks)
-        timeout = null
+        cancelOptions()
         super.onPause()
     }
 
@@ -206,40 +203,56 @@ class System_VpnAutoSwitch : SubFragment() {
         }
     }
 
+    private fun cancelOptions() {
+        if (pendingOptions != null) handler.removeCallbacks(timeout)
+        pendingOptions = null
+    }
+
     private fun requestOptions() {
         val ctx = context ?: return
-        val expected = ++generation
-        timeout?.let(handler::removeCallbacks)
+        cancelOptions()
+        findPreference<ListPreference>("pref_key_system_vpnauto_profile")?.apply {
+            isEnabled = false
+            entryValues = emptyArray<CharSequence>()
+            entries = emptyArray<CharSequence>()
+            setSummary(R.string.system_vpnauto_loading)
+        }
+        findPreference<Preference>("pref_key_system_vpnauto_status")?.setSummary(R.string.system_vpnauto_loading)
         val weak = WeakReference(this)
-        timeout = Runnable { weak.get()?.takeIf { it.generation == expected && it.view != null }?.showStatus("UNAVAILABLE") }
-            .also { handler.postDelayed(it, 4_000) }
         val result = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                val fragment = weak.get()?.takeIf { it.generation == expected && it.view != null } ?: return
-                fragment.timeout?.let(fragment.handler::removeCallbacks)
-                fragment.timeout = null
-                if (resultCode != -1) { fragment.showStatus("UNAVAILABLE"); return }
-                val data = getResultExtras(false)
-                val keys = data?.getStringArrayList("keys").orEmpty().take(128)
-                val names = data?.getStringArrayList("names").orEmpty().take(128)
-                fragment.findPreference<ListPreference>("pref_key_system_vpnauto_profile")?.apply {
-                    entryValues = keys.toTypedArray()
-                    entries = keys.indices.map { names.getOrElse(it) { keys[it] } }.toTypedArray()
-                    isEnabled = keys.isNotEmpty()
-                    summary = fragment.getString(if (keys.isEmpty()) R.string.system_vpnauto_no_profiles else R.string.system_vpnauto_profile_summary)
-                }
-                fragment.showStatus(data?.getString("status") ?: "UNAVAILABLE")
+                val page = weak.get() ?: return
+                if (page.pendingOptions !== this) return
+                page.finishOptions(if (resultCode == -1) getResultExtras(false) else null)
             }
         }
-        val identity = BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle()
-        try {
-            ctx.sendOrderedBroadcast(Intent(Settings.OPTIONS).setPackage("android"), null, identity, result, handler, 0, null, null)
-        } catch (error: Throwable) {
-            FatalErrors.unwrapAndRethrowIfFatal(error)
-            error.printStackTrace()
-            timeout?.let(handler::removeCallbacks)
-            timeout = null
-            showStatus("UNAVAILABLE")
+        pendingOptions = result
+        handler.postDelayed(timeout, 4_000)
+        val sent = ModuleHelper.guarded(false) {
+            ModuleHelper.sendOrderedBroadcastWithIdentity(ctx, Intent(Settings.OPTIONS).setPackage("android"),
+                resultReceiver = result, scheduler = handler)
+            true
+        }
+        if (!sent) finishOptions(null)
+    }
+
+    private fun finishOptions(data: Bundle?) {
+        cancelOptions()
+        // The bridge can report automation status even when the profile store is unavailable.
+        showStatus(data?.getString("status") ?: "UNAVAILABLE")
+        val keys = data?.getStringArrayList("keys")
+        val names = data?.getStringArrayList("names")
+        val profile = findPreference<ListPreference>("pref_key_system_vpnauto_profile") ?: return
+        when {
+            keys == null || names == null || keys.size != names.size || keys.size > Settings.MAX_PROFILES ->
+                profile.setSummary(R.string.system_vpnauto_unavailable)
+            keys.isEmpty() -> profile.setSummary(R.string.system_vpnauto_no_profiles)
+            else -> {
+                profile.entryValues = keys.toTypedArray()
+                profile.entries = names.toTypedArray()
+                profile.setSummary(R.string.system_vpnauto_profile_summary)
+                profile.isEnabled = true
+            }
         }
     }
 
@@ -265,9 +278,7 @@ class System_VpnAutoSwitch : SubFragment() {
         currentWifi.cancel()
         wifiDialog?.dismiss()
         wifiDialog = null
-        generation++
-        timeout?.let(handler::removeCallbacks)
-        timeout = null
+        cancelOptions()
         super.onDestroyView()
     }
 }

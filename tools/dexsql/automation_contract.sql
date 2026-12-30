@@ -1,4 +1,4 @@
--- Query services.jar, miui-services.jar, framework.jar, MITSMClient, NQNfcNci, SettingsProvider and the active
+-- Query services.jar, miui-services.jar, framework.jar, MITSMClient, NQNfcNci, Settings, SettingsProvider and the active
 -- framework-{connectivity,wifi}.jar and service-{connectivity,wifi}.jar separately. Keep each file_id for decode.
 -- Follow the connecting branch before COMPLETED. Compare the state and identity in the redacted WifiInfo copy.
 -- Decode WifiSsid.toString as well as WifiInfo.getSSID: quoted UTF-8 and unquoted bytes may look identical.
@@ -7,6 +7,8 @@
 -- Trace location_mode from SystemSettingsHelper to Secure. Compare the no-op and new-ID branches
 -- in Setting.update, then check how query returns the requested _id and value columns.
 -- Compare IKEv2 failure with normal exit. FAILED can precede runner removal.
+-- Follow VpnSettings.loadVpnProfiles and the server store into LegacyVpnProfileStore.
+-- Check prefix removal, the exception path in list, and the type ranges in decode and isLegacyType.
 -- Follow startLegacyVpn(VpnProfile, Network, LinkProperties) to the synchronous mVpnRunner assignment.
 SELECT file_id, method_descriptor FROM class_methods
 WHERE (class_descriptor='Lcom/android/server/wm/ActivityRecord;' AND method_name IN ('getTask','setState','completeResumeLocked','forToken'))
@@ -27,8 +29,10 @@ OR (class_descriptor='Lcom/android/server/connectivity/Vpn$IkeV2VpnRunner;'
     AND method_name IN ('markFailedAndDisconnect','disconnectVpnRunner','exitVpnRunner'))
 OR (class_descriptor='Lcom/android/server/connectivity/Vpn$VpnRunner;' AND method_name='exit')
 OR (class_descriptor='Lcom/android/server/connectivity/VpnProfileStore;' AND method_name IN ('get','list'))
+OR (class_descriptor='Landroid/security/LegacyVpnProfileStore;' AND method_name IN ('get','list'))
+OR (class_descriptor='Lcom/android/settings/vpn2/VpnSettings;' AND method_name='loadVpnProfiles')
 OR (class_descriptor='Lcom/android/server/VpnManagerService;' AND method_name IN ('getVpnConfig','startLegacyVpn'))
-OR (class_descriptor='Lcom/android/internal/net/VpnProfile;' AND method_name = 'decode')
+OR (class_descriptor='Lcom/android/internal/net/VpnProfile;' AND method_name IN ('decode','isLegacyType'))
 OR (class_descriptor='Lcom/android/internal/os/BackgroundThread;' AND method_name = 'getHandler')
 OR (class_descriptor='Landroid/app/ActivityManager;' AND method_name IN ('getCurrentUser','getRecentTasks'))
 OR (class_descriptor='Landroid/app/AppOpsManager;' AND method_name IN ('checkOpNoThrow','unsafeCheckOpNoThrow')
@@ -73,6 +77,14 @@ ORDER BY field_descriptor;
 
 SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE (method_class='Lcom/android/server/VpnManagerService;' AND callee LIKE 'Lcom/android/server/connectivity/Vpn;->startLegacyVpn(%')
+   OR (method_class='Lcom/android/settings/vpn2/VpnSettings;' AND method_name='loadVpnProfiles'
+       AND callee_name IN ('list','get','decode'))
+   OR (method_class='Lcom/android/server/connectivity/VpnProfileStore;' AND method_name IN ('list','get')
+       AND callee_class='Landroid/security/LegacyVpnProfileStore;')
+   OR (method_class='Landroid/security/LegacyVpnProfileStore;' AND method_name IN ('list','get')
+       AND callee_name IN ('list','get','substring'))
+   OR (method_class='Lcom/android/server/connectivity/Vpn;' AND method_name='startLegacyVpnPrivileged'
+       AND callee_name='startVpnProfilePrivileged')
    OR (method LIKE 'Landroid/app/Instrumentation;->execStartActivity(%'
        AND callee LIKE 'Landroid/app/IActivityTaskManager;->startActivity(%')
    OR (method LIKE 'Lcom/android/server/wm/ActivityTaskManagerService;->startActivity(%'
