@@ -5,7 +5,9 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Binder
 import android.os.Handler
+import android.os.Process
 import android.provider.Settings
+import io.github.libxposed.api.XposedInterface
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ContextResolver
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
@@ -26,7 +28,7 @@ internal object AppVolumeMemoryHooks {
         val uid = AppWindowBehaviorHooks.field(focus, "mCallingUid")
         val attrs = AppWindowBehaviorHooks.field(focus, "mAttributes")
         val gain = AppWindowBehaviorHooks.field(focus, "mFocusGainRequest")
-        val manualFlags = AudioManager.FLAG_SHOW_UI or AppWindowBehaviorHooks.field(AudioManager::class.java, "FLAG_FROM_KEY").getInt(null)
+        val fromKey = AppWindowBehaviorHooks.field(AudioManager::class.java, "FLAG_FROM_KEY").getInt(null)
         val handler = XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.android.internal.os.BackgroundThread", loader), "getHandler") as Handler
         val runtime = VolumeRuntime(loader, service, handler)
         val handles = ArrayList<tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.CustomMethodUnhooker>()
@@ -59,19 +61,18 @@ internal object AppVolumeMemoryHooks {
             }
             hook("handleFocusLoss", arrayOf(Int::class.javaPrimitiveType!!, focus, Boolean::class.javaPrimitiveType!!), lost)
             hook("release", emptyArray(), lost)
-            handles.add(checkNotNull(ModuleHelper.hookMethod(AppWindowBehaviorHooks.method(service, "sendVolumeUpdate",
-                *Array(5) { Int::class.javaPrimitiveType!! }), object : MethodHook() {
-                override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
-                    if (callback.getThrowable() != null || callback.getArg(0) != AudioManager.STREAM_MUSIC ||
-                        callback.getArg(1) == callback.getArg(2) || (callback.getArg(3) as Int and manualFlags) == 0) return@guarded
-                    val current = session.owner ?: return@guarded
-                    current.manuallyAdjusted = true // Supersedes even an already queued focus restore.
-                    val device = callback.getArg(4) as Int
-                    handler.post { ModuleHelper.guarded {
-                        runtime.remember(current, device)
-                    } }
+            val input = VolumeInput(session, fromKey) { owner, route ->
+                handler.post { ModuleHelper.guarded { runtime.remember(owner, route) } }
+            }
+            val int = Int::class.javaPrimitiveType!!
+            val update = AppWindowBehaviorHooks.method(service, "sendVolumeUpdate", int, int, int, int, int)
+            handles.add(checkNotNull(ModuleHelper.hookMethod(update, input)))
+            for (name in listOf("setStreamVolumeWithAttribution", "adjustStreamVolumeWithAttribution")) {
+                ModuleHelper.guarded {
+                    val request = AppWindowBehaviorHooks.method(service, name, int, int, int, String::class.java, String::class.java)
+                    handles.add(checkNotNull(ModuleHelper.hookMethod(request, input.attributed)))
                 }
-            })))
+            }
         } catch (error: Throwable) {
             handles.asReversed().forEach { ModuleHelper.guarded { it.unhook() } }
             throw error
@@ -156,6 +157,51 @@ internal object AppVolumeMemoryHooks {
             val token = Binder.clearCallingIdentity()
             try { return block() } finally { Binder.restoreCallingIdentity(token) }
         }
+    }
+}
+
+/** A14's volume dialog and Control Center send zero flags. Scope attribution to the synchronous update. */
+internal class VolumeInput(
+    private val session: VolumeFocusSession,
+    private val fromKey: Int,
+    private val remember: (VolumeFocusSession.Owner, Int) -> Unit,
+) : MethodHook() {
+    private val panelOwner = ThreadLocal<VolumeFocusSession.Owner>()
+    private val manualFlags = AudioManager.FLAG_SHOW_UI or fromKey
+
+    val attributed = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val owner = session.owner ?: return chain.proceed()
+            val fromPanel = ModuleHelper.guarded(false) {
+                if (chain.getArg(0) != AudioManager.STREAM_MUSIC || chain.getArg(2) != 0) return@guarded false
+                val source = chain.getArg(3)
+                // Both packages share the system UID. Exclude local restores and other system callers.
+                (source == "com.android.systemui" || source == "miui.systemui.plugin") &&
+                    Binder.getCallingUid() == Process.SYSTEM_UID && Binder.getCallingPid() != Process.myPid()
+            }
+            val panel = if (fromPanel) owner else null
+            val previous = panelOwner.get()
+            if (panel === previous) return chain.proceed()
+            panelOwner.set(panel)
+            return try {
+                chain.proceed()
+            } finally {
+                if (previous == null) panelOwner.remove() else panelOwner.set(previous)
+            }
+        }
+    }
+
+    override fun after(callback: AfterHookCallback) = ModuleHelper.guarded {
+        if (callback.getThrowable() != null || callback.getArg(0) != AudioManager.STREAM_MUSIC) return@guarded
+        val current = session.owner ?: return@guarded
+        val flags = callback.getArg(3) as Int
+        val panel = flags == 0 && panelOwner.get() === current
+        if (!panel && flags and manualFlags == 0) return@guarded
+        val changed = callback.getArg(1) != callback.getArg(2)
+        // A key at the volume limit still supersedes a queued restore. Merely showing the UI does not.
+        if (!changed && !panel && flags and fromKey == 0) return@guarded
+        current.manuallyAdjusted = true
+        if (changed) remember(current, callback.getArg(4) as Int)
     }
 }
 

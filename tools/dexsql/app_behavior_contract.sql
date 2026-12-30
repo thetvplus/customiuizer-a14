@@ -1,4 +1,4 @@
--- Run separately on services.jar, miui-services.jar and framework.jar. Decode the
+-- Run separately on services.jar, miui-services.jar, framework.jar, SystemUI and its plugin. Decode the
 -- FINISH_LAYOUT_REDO_CONFIG branch, manual brightness veto and audio focus handoff.
 SELECT file_id, method_descriptor FROM class_methods
 WHERE (class_descriptor='Lcom/android/server/wm/ActivityRecord;' AND method_name IN ('getOrientation','getDisplayId'))
@@ -47,4 +47,36 @@ ORDER BY file_id, method_descriptor;
 
 SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE callee = 'Lcom/android/server/wm/WindowManagerService;->onInitReady()V'
+ORDER BY file_id, method, callee;
+
+-- Decode each input separately. Both SystemUI sliders pass zero flags. Check the
+-- actual argument registers, op package forwarding and the synchronous device/index update.
+SELECT file_id, method_idx, method_descriptor FROM class_methods
+WHERE (class_descriptor = 'Lcom/android/systemui/volume/VolumeDialogControllerImpl$W;'
+       AND method_name = 'handleMessage')
+   OR (class_descriptor = 'Lmiui/systemui/controlcenter/panel/main/volume/VolumeSliderController$bgHandler$1;'
+       AND method_name = 'handleMessage')
+   OR (class_descriptor = 'Lcom/android/systemui/SystemVolumeController;'
+       AND method_name IN ('doSetVolume','doAdjustVolume'))
+   OR (class_descriptor = 'Landroid/media/AudioManager;'
+       AND method_name IN ('setStreamVolume','adjustStreamVolume'))
+   OR (class_descriptor = 'Landroid/media/IAudioService$Stub$Proxy;'
+       AND method_name IN ('setStreamVolumeWithAttribution','adjustStreamVolumeWithAttribution'))
+   OR (class_descriptor = 'Lcom/android/server/audio/AudioService;'
+       AND method_name IN ('setStreamVolumeWithAttribution','setStreamVolumeWithAttributionInt',
+           'adjustStreamVolumeWithAttribution','setStreamVolume','adjustStreamVolume','handleVolumeKey',
+           'sendVolumeUpdate','getStreamVolume','getDeviceForStream','isVolumeFixed'))
+ORDER BY file_id, method_descriptor;
+
+-- Also list callers outside the panel and system_server restore path. An update
+-- without SHOW_UI or FROM_KEY alone is insufficient to identify a panel adjustment.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE callee IN ('Landroid/media/AudioManager;->setStreamVolume(III)V',
+                 'Landroid/media/AudioManager;->adjustStreamVolume(III)V',
+                 'Lcom/android/server/audio/AudioService;->sendVolumeUpdate(IIIII)V')
+   OR (method_class = 'Landroid/media/AudioManager;' AND method_name IN ('setStreamVolume','adjustStreamVolume')
+       AND callee_name IN ('getOpPackageName','setStreamVolumeWithAttribution','adjustStreamVolumeWithAttribution'))
+   OR (method_class = 'Lcom/android/server/audio/AudioService;'
+       AND method_name IN ('setStreamVolumeWithAttribution','setStreamVolumeWithAttributionInt','adjustStreamVolumeWithAttribution')
+       AND callee_name IN ('getCallingUid','setStreamVolumeWithAttributionInt','setStreamVolume','adjustStreamVolume'))
 ORDER BY file_id, method, callee;

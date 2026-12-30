@@ -25,7 +25,7 @@
 | `window_blur_contract.sql` | services.jar / miui-services.jar | 系统窗口级模糊。核对控制器创建和偏好补读顺序、开发者选项写入、各 ROM 的限制条件及锁内通知。 |
 | `wallpaper_dimming_contract.sql` | WallpaperT.apk | 静态壁纸压暗。核对桌面和锁屏传给 `updateMaskLayerStatus` 的参数顺序、渲染器重绘与销毁入口，以及着色器的 `uDarkMode` 和 `uDarken`。 |
 | `wallpaper_zoom_contract.sql` | MiuiHome / MiLauncherGlobal / framework.jar / WallpaperT.apk | 壁纸缩放。核对桌面反射入口、窗口令牌和缩放量、POCO 动画、系统能力标记与壁纸进程的解锁判断。 |
-| `app_behavior_contract.sql` | services.jar / miui-services.jar / framework.jar | 按应用旋转、窗口亮度和媒体音量记忆。解码主屏配置重算、手动亮度记录的创建与清理及音频焦点交接，核对关闭后的系统处理和输出切换。 |
+| `app_behavior_contract.sql` | services.jar / miui-services.jar / framework.jar / SystemUI / 控制中心插件 | 按应用旋转、窗口亮度和媒体音量记忆。解码主屏配置重算、手动亮度记录和焦点交接。对照音量面板与控制中心的调用参数、来源包名和系统服务的音量更新，结合 Manifest 核对共享 UID。 |
 | `automation_contract.sql` | services / miui-services / framework / MITSMClient / NQNfcNci / SettingsProvider / framework-connectivity / service-connectivity / framework-wifi / service-wifi | 外链核对启动参数、来源令牌和默认浏览器，刷卡核对小米快捷入口、页面状态与 NFC 开关。VPN、定位和 Wi-Fi 核对前台切换、最近任务移除、设置行 ID 和网络回调顺序。对照 IKEv2 失败与正常退出时的会话清理。在实际加载的 APEX 中核对握手阶段的名称与地址写入、连接状态复制，以及同步读取与回调的脱敏条件。 |
 | `maintenance_contract.sql` | Updater、Settings、MiuiSettingsSearchLib、SystemUI、framework / services / miui-services | 「我的设备」触发更新的条件、版本提示与安装就绪状态、启动时的任务调度与服务校验、组件默认值恢复、设置入口及锁屏磁贴。配合同一 ROM 的 Manifest 核对服务声明与默认状态。 |
 | `apk_hook_api_definitions.sql` | 最终 R8 模块 APK | 应为零行：检查 compileOnly Hook API 未被打包，Service SDK 不在禁止范围。 |
