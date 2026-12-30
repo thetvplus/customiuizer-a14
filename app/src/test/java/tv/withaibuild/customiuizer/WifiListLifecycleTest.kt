@@ -7,12 +7,15 @@ import android.content.Intent
 import android.location.LocationManager
 import android.net.wifi.ScanResult
 import android.net.wifi.SupplicantState
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiSsid
 import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
 import org.junit.Assert.*
 import org.junit.After
 import org.junit.Before
@@ -33,11 +36,59 @@ import tv.withaibuild.customiuizer.subs.WiFiList
 import tv.withaibuild.customiuizer.ui.NetworkSelectionRow
 import tv.withaibuild.customiuizer.utils.AppHelper
 import java.time.Duration
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @Implements(WifiManager::class)
 class CountingScanWifiShadow : ShadowWifiManager() {
-    var scans = 0
-    @Implementation override fun startScan(): Boolean { scans++; return super.startScan() }
+    @Volatile var scans = 0
+    @Volatile var stateReads = 0
+    @Volatile var resultReads = 0
+    @Volatile var connectionReads = 0
+    val mainCalls = ConcurrentLinkedQueue<String>()
+    val connectionEntered = CountDownLatch(1)
+    val resultsEntered = CountDownLatch(1)
+    val scanEntered = CountDownLatch(1)
+    var holdConnection: CountDownLatch? = null
+    var holdResults: CountDownLatch? = null
+    var holdScan: CountDownLatch? = null
+    private var inShadowScan = false
+
+    private fun observe(name: String, entered: CountDownLatch? = null, hold: CountDownLatch? = null) {
+        entered?.countDown()
+        if (Looper.myLooper() == Looper.getMainLooper()) mainCalls.add(name)
+        else hold?.await(5, TimeUnit.SECONDS)
+    }
+
+    @Implementation override fun isWifiEnabled(): Boolean {
+        stateReads++
+        observe("isWifiEnabled")
+        return super.isWifiEnabled()
+    }
+
+    @Implementation override fun getConnectionInfo(): WifiInfo? {
+        connectionReads++
+        val result = super.getConnectionInfo()
+        observe("getConnectionInfo", connectionEntered, holdConnection)
+        return result
+    }
+
+    @Implementation override fun getScanResults(): List<ScanResult> {
+        // ShadowWifiManager.startScan inspects its own list twice to decide whether to send a broadcast.
+        if (inShadowScan) return super.getScanResults().orEmpty()
+        resultReads++
+        val result = super.getScanResults().orEmpty()
+        observe("getScanResults", resultsEntered, holdResults)
+        return result
+    }
+
+    @Implementation override fun startScan(): Boolean {
+        scans++
+        observe("startScan", scanEntered, holdScan)
+        inShadowScan = true
+        return try { super.startScan() } finally { inShadowScan = false }
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -64,19 +115,155 @@ class WifiListLifecycleTest {
         if (::page.isInitialized) controller.pause().stop().destroy()
         AppHelper.appPrefs = null
     }
-    private fun launch() {
+    private fun awaitReads() {
+        val owner = checkNotNull(page.viewLifecycleOwner.lifecycleScope.coroutineContext[Job])
+        awaitWifi { owner.children.none() }
+    }
+    private fun launch(wait: Boolean = true) {
         controller.get().setTheme(R.style.AppTheme)
         controller.setup()
         page = WiFiList().apply { arguments = Bundle().apply { putString("key", "pref_key_test_networks"); putInt("contentResId", R.id.prefs_system); putInt("settingsType", AppHelper.SettingsType.Edit.ordinal) } }
         controller.get().supportFragmentManager.beginTransaction().add(android.R.id.content, page).commitNow()
+        if (wait) awaitReads()
     }
     private fun result(id: String) = ScanResult().apply { BSSID = id; timestamp = SystemClock.elapsedRealtime() * 1000 }
-    private fun refresh() = WiFiList::class.java.getDeclaredMethod("requestScan", Boolean::class.javaPrimitiveType).apply { isAccessible = true }.invoke(page, true)
+    private fun refresh() {
+        WiFiList::class.java.getDeclaredMethod("requestScan").apply { isAccessible = true }.invoke(page)
+        awaitReads()
+    }
     @Suppress("UNCHECKED_CAST")
     private fun rows() = WiFiList::class.java.getDeclaredMethod("getRows").apply { isAccessible = true }.invoke(page) as List<NetworkSelectionRow>
     private fun broadcast() {
         controller.get().sendBroadcast(Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitReads()
+    }
+
+    @Test fun openingWithAnEmptyCacheDoesNotWaitForTheWifiServiceOnMain() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadow.setConnectionInfo(connectedWifiInfo("Home".toByteArray(), "aa:bb:cc:dd:ee:ff"))
+        launch()
+        assertTrue("main thread waited for ${shadow.mainCalls}", shadow.mainCalls.isEmpty())
+        assertEquals(1, shadow.scans)
+        assertEquals(1, shadow.stateReads)
+        assertEquals(1, shadow.resultReads)
+        assertEquals(1, shadow.connectionReads)
+        assertTrue(rows().single().current)
+    }
+
+    @Test fun resultsThatReturnAfterPermissionLossCannotRepopulateTheList() {
+        val app = RuntimeEnvironment.getApplication()
+        val saved = "aa:bb:cc:dd:ee:ff"
+        AppHelper.appPrefs!!.edit().putStringSet("pref_key_test_networks", setOf("$saved|Office")).commit()
+        shadow.setScanResults(listOf(result("00:11:22:33:44:55")))
+        val release = CountDownLatch(1)
+        shadow.holdResults = release
+        try {
+            launch(wait = false)
+            assertTrue(shadow.resultsEntered.await(5, TimeUnit.SECONDS))
+            assertEquals(listOf(NetworkSelectionRow(saved, "Office", selected = true)), rows())
+            shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        } finally {
+            release.countDown()
+        }
+        awaitReads()
+        assertEquals(listOf(NetworkSelectionRow(saved, "Office", selected = true)), rows())
+        assertEquals(0, shadow.scans)
+    }
+
+    @Test fun networkChangeAfterLosingAccessDiscardsExistingScanRows() {
+        val app = RuntimeEnvironment.getApplication()
+        shadow.setScanResults(listOf(result("00:11:22:33:44:55")))
+        launch()
+        assertEquals(1, rows().size)
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        controller.get().sendBroadcast(Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION))
+        awaitReads()
+        assertTrue(rows().isEmpty())
+        assertEquals(1, shadow.resultReads)
+        assertEquals(0, shadow.scans)
+    }
+
+    @Test fun permissionLossWhileRefreshingRemovesPreviousRowsBeforeTheServiceResponds() {
+        val app = RuntimeEnvironment.getApplication()
+        shadow.setScanResults(listOf(result("00:11:22:33:44:55")))
+        launch()
+        assertEquals(1, rows().size)
+        val release = CountDownLatch(1)
+        shadow.holdResults = release
+        try {
+            controller.get().sendBroadcast(Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
+            awaitWifi { shadow.resultReads == 2 }
+            shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+            controller.get().sendBroadcast(Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue("The old list must disappear immediately", rows().isEmpty())
+        } finally {
+            release.countDown()
+            awaitReads()
+        }
+        assertTrue(rows().isEmpty())
+        assertEquals(0, shadow.scans)
+    }
+
+    @Test fun resultsArrivingBeforeScanReturnsDoNotRestartTheWait() {
+        val release = CountDownLatch(1)
+        shadow.holdScan = release
+        try {
+            launch(wait = false)
+            awaitWifi { shadow.scanEntered.count == 0L }
+            controller.get().sendBroadcast(Intent(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
+            shadowOf(Looper.getMainLooper()).idle()
+        } finally {
+            release.countDown()
+        }
+        awaitReads()
+        assertEquals(1, shadow.scans)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+        refresh()
+        assertEquals("Manual refresh must be possible before the 12s UI timeout", 2, shadow.scans)
+    }
+
+    @Test fun radioOffWhileTheConnectionIsBeingReadCancelsTheQueuedScan() {
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadow.setConnectionInfo(connectedWifiInfo("Home".toByteArray(), "aa:bb:cc:dd:ee:ff"))
+        val release = CountDownLatch(1)
+        shadow.holdConnection = release
+        try {
+            launch(wait = false)
+            awaitWifi { shadow.connectionEntered.count == 0L }
+            shadow.setWifiState(WifiManager.WIFI_STATE_DISABLED)
+            controller.get().sendBroadcast(Intent(WifiManager.WIFI_STATE_CHANGED_ACTION)
+                .putExtra(WifiManager.EXTRA_WIFI_STATE, WifiManager.WIFI_STATE_DISABLED))
+            shadowOf(Looper.getMainLooper()).idle()
+        } finally {
+            release.countDown()
+        }
+        awaitReads()
+        assertTrue(rows().isEmpty())
+        assertEquals(0, shadow.scans)
+    }
+
+    @Test fun pauseDropsLateScanRejectionWithoutResettingTheAttemptCooldown() {
+        val release = CountDownLatch(1)
+        shadow.holdScan = release
+        shadow.setStartScanSucceeds(false)
+        ShadowToast.reset()
+        try {
+            launch(wait = false)
+            awaitWifi { shadow.scanEntered.count == 0L }
+            controller.pause()
+        } finally {
+            release.countDown()
+        }
+        controller.resume()
+        awaitReads()
+        assertEquals(1, shadow.scans)
+        assertNull(ShadowToast.getTextOfLatestToast())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+        refresh()
+        assertEquals(2, shadow.scans)
+        assertEquals(RuntimeEnvironment.getApplication().getString(R.string.wifi_scan_unavailable),
+            ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun cachedResultsAvoidInitialScanAndSystemBroadcastUpdatesRows() {
@@ -104,11 +291,11 @@ class WifiListLifecycleTest {
         assertEquals(0, shadow.scans)
         shadowOf(current).setSupplicantState(SupplicantState.ASSOCIATING)
         controller.get().sendBroadcast(Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION))
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitReads()
         assertTrue(rows().isEmpty())
         shadow.setConnectionInfo(connectedWifiInfo("Home".toByteArray(), "02:00:00:00:00:00"))
         controller.get().sendBroadcast(Intent(WifiManager.NETWORK_STATE_CHANGED_ACTION))
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitReads()
         assertTrue(rows().isEmpty())
         assertEquals(0, shadow.scans)
     }
@@ -160,6 +347,9 @@ class WifiListLifecycleTest {
             .apply { isAccessible = true }.invoke(page, row)
         assertFalse(rows().single().selected)
         assertFalse(AppHelper.appPrefs!!.contains("pref_key_test_networks"))
+        awaitReads()
+        assertEquals(1, shadow.stateReads)
+        assertEquals(1, shadow.resultReads)
     }
 
     @Test fun nativeSsidDecodingPreservesUnicodeQuotesAndHiddenIdentity() {
@@ -191,6 +381,7 @@ class WifiListLifecycleTest {
         refresh()
         assertEquals(2, shadow.scans)
         controller.resume()
+        awaitReads()
         assertEquals(3, shadow.scans)
     }
     @Test fun deniedPermissionAndRejectedScanNeverLeaveAnInfiniteWait() {
@@ -213,10 +404,12 @@ class WifiListLifecycleTest {
         manager.beginTransaction().remove(page).commitNow()
         page = WiFiList().apply { arguments = Bundle().apply { putString("key", "pref_key_test_networks"); putInt("contentResId", R.id.prefs_system); putInt("settingsType", AppHelper.SettingsType.Edit.ordinal) } }
         manager.beginTransaction().add(android.R.id.content, page).commitNow()
+        awaitReads()
         assertEquals(1, shadow.scans)
         controller.pause()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(18))
         controller.resume()
+        awaitReads()
         assertEquals(2, shadow.scans)
     }
 }

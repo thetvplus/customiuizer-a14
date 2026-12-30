@@ -9,7 +9,6 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.preference.Preference
 import org.junit.Assert.*
@@ -72,17 +71,13 @@ class PermissionContinuationTest {
             val manager = controller.get().supportFragmentManager
             manager.beginTransaction().add(android.R.id.content, page).commitNow()
             val action = if (choose) "add" else "current"
-            requireNotNull(page.findPreference<Preference>(prefix + action)).performClick()
-            main.idle()
-            val first = ShadowDialog.getLatestDialog() as AlertDialog
-            if (choose) {
+            val first = openWifiDialog { requireNotNull(page.findPreference<Preference>(prefix + action)).performClick() }
+            val prompt = if (choose) openWifiDialog {
                 val field = first.findViewById<View>(android.R.id.content)!!.findViewWithTag<EditText>("ssid")
                 val layout = field.parent as LinearLayout
                 (0 until layout.childCount).map { layout.getChildAt(it) }.filterIsInstance<Button>()
                     .single { it.text == app.getString(R.string.wifi_networks) }.performClick()
-                main.idle()
-            }
-            val prompt = ShadowDialog.getLatestDialog() as AlertDialog
+            } else first
             if (choose) assertEquals("Home", prompt.listView.getItemAtPosition(0))
             assertTrue(first.isShowing && prompt.isShowing)
             manager.beginTransaction().remove(page).commitNow()
@@ -205,12 +200,14 @@ class PermissionContinuationTest {
             // With no connected test network, continuing the action must show its
             // normal unavailable feedback, rather than silently losing the request.
             val result = request.requestedPermissions.associateWith { true }
-            assertTrue(restored.activityResultRegistry.dispatchResult(request.requestCode, result))
-            val feedback = ShadowDialog.getLatestDialog()
+            val feedback = openWifiDialog {
+                assertTrue(restored.activityResultRegistry.dispatchResult(request.requestCode, result))
+            }
             assertNotNull("Restored permission must continue the original action", feedback)
             assertTrue(feedback.isShowing)
             feedback.dismiss()
             restored.activityResultRegistry.dispatchResult(request.requestCode, emptyMap<String, Boolean>())
+            shadowOf(Looper.getMainLooper()).idle()
             assertFalse("The completed action cannot run again", feedback.isShowing)
             assertSame(feedback, ShadowDialog.getLatestDialog())
             assertEquals(before, AppHelper.appPrefs!!.all)

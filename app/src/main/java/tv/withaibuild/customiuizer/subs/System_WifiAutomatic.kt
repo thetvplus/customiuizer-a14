@@ -16,6 +16,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import tv.withaibuild.customiuizer.MainActivity
@@ -42,7 +43,7 @@ class System_WifiAutomatic : SubFragment() {
         pendingCurrentAdd = false
         if (resume != null && isAdded && view != null && !parentFragmentManager.isStateSaved) {
             // A denied current-network read still leaves the user's saved names available.
-            currentWifi.read(requireContext(), deliver = resume)
+            currentWifi.read(requireContext(), viewLifecycleOwner.lifecycleScope, deliver = resume)
         }
     }
 
@@ -108,7 +109,7 @@ class System_WifiAutomatic : SubFragment() {
             wifiPermission.launch(WifiNetworkAccess.foregroundPermissions())
             return
         }
-        currentWifi.read(ctx, deliver = choose ?: ::addCurrent)
+        currentWifi.read(ctx, viewLifecycleOwner.lifecycleScope, deliver = choose ?: ::addCurrent)
     }
 
     private fun addCurrent(identity: Config.Identity?) {

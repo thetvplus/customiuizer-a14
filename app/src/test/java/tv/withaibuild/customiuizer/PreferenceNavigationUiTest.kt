@@ -1277,9 +1277,7 @@ class PreferenceNavigationUiTest {
         val prefix = "pref_key_system_wifiauto_"
         openSettingsPage("pref_key_various", prefix + "cat")
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
-        requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        val editor = ShadowDialog.getLatestDialog() as AlertDialog
+        val editor = openWifiDialog { requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick() }
         val fields = editor.findViewById<View>(android.R.id.content)!!
         assertEquals("Mesh", fields.findViewWithTag<android.widget.EditText>("ssid").text.toString())
         assertEquals("", fields.findViewWithTag<android.widget.EditText>("bssid").text.toString())
@@ -1301,9 +1299,7 @@ class PreferenceNavigationUiTest {
         val prefix = "pref_key_system_wifiauto_"
         openSettingsPage("pref_key_various", prefix + "cat")
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
-        requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        val editor = ShadowDialog.getLatestDialog() as AlertDialog
+        val editor = openWifiDialog { requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick() }
         val fields = editor.findViewById<View>(android.R.id.content)!!
         val ssid = requireNotNull(fields.findViewWithTag<android.widget.EditText>("ssid"))
         val raw = "ff".repeat(32)
@@ -1339,17 +1335,13 @@ class PreferenceNavigationUiTest {
         AppHelper.appPrefs!!.edit().putString(prefix + "rules", config.encode(listOf(literal))).apply()
         openSettingsPage("pref_key_various", prefix + "cat")
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
-        requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        val editor = ShadowDialog.getLatestDialog() as AlertDialog
+        val editor = openWifiDialog { requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick() }
         val ssid = editor.findViewById<View>(android.R.id.content)!!.findViewWithTag<android.widget.EditText>("ssid")
         val layout = ssid.parent as android.widget.LinearLayout
         val button = (0 until layout.childCount).map { layout.getChildAt(it) }
             .filterIsInstance<android.widget.Button>().single { it.text == app.getString(R.string.wifi_networks) }
         fun choose(index: Int) {
-            button.performClick()
-            shadowOf(Looper.getMainLooper()).idle()
-            val list = (ShadowDialog.getLatestDialog() as AlertDialog).listView
+            val list = openWifiDialog { button.performClick() }.listView
             assertEquals(listOf("fffe", "fffe (HEX)"), (0 until list.count).map { list.getItemAtPosition(it).toString() })
             list.performItemClick(list.adapter.getView(index, null, list), index, list.getItemIdAtPosition(index))
             shadowOf(Looper.getMainLooper()).idle()
@@ -1390,9 +1382,9 @@ class PreferenceNavigationUiTest {
             .single { it.text == app.getString(R.string.wifi_networks) }.performClick()
         val request = requireNotNull(shadowOf(activity).lastRequestedPermission)
         val denied = request.requestedPermissions.associateWith { false }
-        assertTrue(activity.activityResultRegistry.dispatchResult(request.requestCode, denied))
-        main.idle()
-        val list = requireNotNull((ShadowDialog.getLatestDialog() as AlertDialog).listView)
+        val list = requireNotNull(openWifiDialog {
+            assertTrue(activity.activityResultRegistry.dispatchResult(request.requestCode, denied))
+        }.listView)
         assertEquals(1, list.count)
         assertEquals("Office", list.getItemAtPosition(0))
         list.performItemClick(list.adapter.getView(0, null, list), 0, list.getItemIdAtPosition(0))
@@ -1579,11 +1571,7 @@ class PreferenceNavigationUiTest {
         openSettingsPage("pref_key_various", "pref_key_system_vpnauto_cat")
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
         val current = requireNotNull(page.findPreference<Preference>("pref_key_system_vpnauto_current"))
-        fun editor(): AlertDialog {
-            current.performClick()
-            shadowOf(Looper.getMainLooper()).idle()
-            return ShadowDialog.getLatestDialog() as AlertDialog
-        }
+        fun editor() = openWifiDialog { current.performClick() }
         val cancel = editor()
         val fields = cancel.findViewById<View>(android.R.id.content)!!
         assertEquals("Mesh", fields.findViewWithTag<android.widget.EditText>("ssid").text.toString())

@@ -146,7 +146,7 @@ class System_VpnAutoSwitch : SubFragment() {
     }
 
     private fun addCurrentWifi() {
-        currentWifi.read(requireContext()) { current ->
+        currentWifi.read(requireContext(), viewLifecycleOwner.lifecycleScope) { current ->
             if (current != null) editWifi(current = current)
             else wifiDialog = AlertDialog.Builder(requireContext()).setMessage(R.string.wifiauto_unavailable)
                 .setPositiveButton(android.R.string.ok, null).show()
