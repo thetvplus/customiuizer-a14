@@ -145,6 +145,36 @@ class LockScreenAlbumArtRequestTest {
         } finally { finish.countDown() }
     }
 
+    @Test fun aRewrittenSourceCannotPublishFromAnOlderColorPass() {
+        val publications = ArrayList<Pair<Int, Int>>()
+        val art = source(Color.RED)
+        AlbumArtColorsShadow.beforeColors = { art.eraseColor(Color.BLUE) }
+        try {
+            controller.updateMediaMetaData(recordingContext(publications), art, 0, 1, false)
+            await(job())
+            assertNull("The rendered frame has lost its source generation", result())
+            assertTrue(publications.isEmpty())
+        } finally { AlbumArtColorsShadow.beforeColors = null }
+        update(art)
+        assertEquals(Color.BLUE, result()!!.getPixel(16, 16))
+    }
+
+    @Test fun aDeferredSourceCannotStartWorkForPixelsFromAnotherTrack() {
+        controller.setAod(true)
+        val art = source(Color.RED)
+        controller.updateMediaMetaData(context, art, 0, 1, false)
+        art.eraseColor(Color.BLUE)
+        controller.setAod(false)
+        val bound = controller.applyTo(view)
+        val unexpected = job()
+        // Drain even on regression before teardown recycles the native bitmap.
+        await(unexpected, requireSuccess = false)
+        assertFalse(bound)
+        assertNull("Wait for metadata identifying the changed cover", unexpected)
+        update(art)
+        assertEquals(Color.BLUE, result()!!.getPixel(16, 16))
+    }
+
     @Test fun absentArtworkClearsPendingAndProcessedState() {
         update(source(Color.RED))
         controller.updateMediaMetaData(context, null, 0, 1, false)

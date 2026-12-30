@@ -295,14 +295,16 @@ object LockScreenAlbumArtController {
     }
 
     private fun generate(context: Context, art: Bitmap, blur: Int, rescale: Int, grayscale: Boolean, targetWidth: Int, targetHeight: Int) {
-        if (isAod) return
+        if (isAod || art.isRecycled) return
         val key = cacheKey(art, blur, rescale, grayscale, targetWidth, targetHeight)
+        // A delayed wake or layout can see the next track's pixels before its metadata.
+        if (key.sourceGenerationId != pendingSourceGenerationId) return
         if (generationJob?.isActive == true && generationKey == key) return
         val generation = invalidateGeneration()
         generationKey = key
         generationJob = controllerScope.launch {
-            val processed = process(context, art, blur, rescale, grayscale, targetWidth, targetHeight, generation)
-            if (processed == null || !isCurrent(generation)) return@launch
+            val processed = process(context, art, key, generation)
+            if (processed == null || !isCurrent(generation, art, key)) return@launch
 
             val wallpaperColors = try {
                 WallpaperColors.fromBitmap(processed)
@@ -312,10 +314,10 @@ object LockScreenAlbumArtController {
                 FatalErrors.unwrapAndRethrowIfFatal(t)
                 null
             }
-            if (!isCurrent(generation)) return@launch
+            if (!isCurrent(generation, art, key)) return@launch
 
             withContext(Dispatchers.Main) {
-                if (isCurrent(generation)) {
+                if (isCurrent(generation, art, key)) {
                     // Native layout can change while processing, without another bind.
                     // Reuse the existing latest-only worker for the measured current size;
                     // an unmeasured consumer still permits fallback preparation.
@@ -353,8 +355,9 @@ object LockScreenAlbumArtController {
         targetHeight = height
     )
 
-    private fun isCurrent(generation: Long): Boolean =
-        AlbumArtPolicy.shouldPublish(generation, requestGeneration.get())
+    private fun isCurrent(generation: Long, art: Bitmap, key: CacheKey): Boolean =
+        AlbumArtPolicy.shouldPublish(generation, requestGeneration.get()) &&
+            !art.isRecycled && art.generationId == key.sourceGenerationId
 
     /**
      * Blur, scale and colour, checked for staleness between each stage.
@@ -365,41 +368,35 @@ object LockScreenAlbumArtController {
     private fun process(
         context: Context,
         art: Bitmap,
-        blur: Int,
-        rescale: Int,
-        grayscale: Boolean,
-        targetWidth: Int,
-        targetHeight: Int,
+        request: CacheKey,
         generation: Long
     ): Bitmap? {
-        if (!isCurrent(generation)) return null
+        if (!isCurrent(generation, art, request)) return null
 
-        var width = targetWidth
-        var height = targetHeight
+        var width = request.targetWidth
+        var height = request.targetHeight
+        var key = request
         if (width <= 0 || height <= 0) {
             val size = displaySize(context)
             if (width <= 0) width = size.x
             if (height <= 0) height = size.y
+            key = request.copy(targetWidth = width, targetHeight = height)
         }
         if (width <= 0 || height <= 0) return null
 
-        // Keyed on the source, not on the blurred intermediate. The old key hashed the
-        // bitmap that came out of the blur - a new object every time - and recorded the blur
-        // radius as a hard-coded 0, so it could never hit and the cache was pure cost.
-        val key = cacheKey(art, blur, rescale, grayscale, width, height)
         val cache = cacheFor(width, height)
         cache?.get(key)?.let { return it }
 
         var blurred: Bitmap? = null
         var processed: Bitmap? = null
         try {
-            if (!isCurrent(generation)) return null
-            blurred = if (blur > 0) blurArt(art, blur) else art
+            if (!isCurrent(generation, art, key)) return null
+            blurred = if (key.blur > 0) blurArt(art, key.blur) else art
 
-            if (!isCurrent(generation)) return null
-            processed = drawAlbumArt(blurred, rescale, grayscale, width, height) ?: return null
+            if (!isCurrent(generation, art, key)) return null
+            processed = drawAlbumArt(blurred, key.rescale, key.grayscale, width, height) ?: return null
 
-            if (!isCurrent(generation)) {
+            if (!isCurrent(generation, art, key)) {
                 recycleIntermediate(processed, art, null)
                 processed = null
                 return null
