@@ -39,6 +39,9 @@ class StatusBarGestureEffectExecutor(
 
     private class Preview(val ownerId: Int, var ratio: Float)
     private val previews = mutableMapOf<Int, Preview>()
+    // An older gesture can end after its replacement has already committed or cancelled.
+    // Keep only displaced owners until they write again, reset or detach.
+    private val displaced = HashSet<Int>()
 
     override fun execute(
         commands: List<GestureCommand>,
@@ -67,6 +70,8 @@ class StatusBarGestureEffectExecutor(
                         if (preview != null && preview.ownerId == dependencies.ownerId) {
                             preview.ratio = command.ratio
                         } else {
+                            if (preview != null) displaced.add(preview.ownerId)
+                            if (displaced.isNotEmpty()) displaced.remove(dependencies.ownerId)
                             previews[dependencies.displayId] = Preview(dependencies.ownerId, command.ratio)
                         }
                     }
@@ -74,6 +79,7 @@ class StatusBarGestureEffectExecutor(
                 is GestureCommand.CommitBrightness -> {
                     val preview = previews[dependencies.displayId]
                     if (preview != null && preview.ownerId != dependencies.ownerId) continue
+                    if (preview == null && displaced.isNotEmpty() && dependencies.ownerId in displaced) continue
                     val committed = invokePrepared(
                         dependencies.setBrightnessMethod,
                         dependencies.displayManager,
@@ -110,6 +116,7 @@ class StatusBarGestureEffectExecutor(
                     }
                 }
                 GestureCommand.Reset -> {
+                    if (displaced.isNotEmpty()) displaced.remove(dependencies.ownerId)
                     if (previews[dependencies.displayId]?.ownerId == dependencies.ownerId) {
                         // MiuiBrightnessController releases an unchanged preview with NaN.
                         previews.remove(dependencies.displayId)

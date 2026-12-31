@@ -22,7 +22,7 @@ private fun NetworkRules.result(selected: Boolean) =
 internal fun NetworkRules.fixedDecision(): NetworkDecision? = if (hasSelection) null else result(false)
 
 /** One passive, handler-owned request for the best Internet route below the VPN. */
-internal class VpnNetworkMonitor(private val context: Context, private val handler: Handler, private val changed: () -> Unit) {
+internal class VpnNetworkMonitor(private val context: Context, private val handler: Handler, private val changed: (NetworkDecision) -> Unit) {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     private val request = NetworkRequest.Builder()
         .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -47,7 +47,7 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
         val reply = initialReply ?: return
         initialReply = null
         handler.removeCallbacks(replyTimeout)
-        // changed() queues reconciliation on this same handler before the status is read.
+        // The change callback queues reconciliation on this same handler before the status is read.
         if (!handler.post(reply)) reply.run()
     }
 
@@ -128,7 +128,7 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
             route = ModuleHelper.guarded(Route.UNKNOWN) { readRoute(caps) }
             val next = classify()
             // A grant may have changed on mobile while no Wi-Fi identity was needed.
-            if (!wasWifi && onWifi && rules.needsIdentity && next == decision) changed() else publish(next)
+            if (!wasWifi && onWifi && rules.needsIdentity && next == decision) changed(next) else publish(next)
             releaseReply()
         }
 
@@ -149,7 +149,7 @@ internal class VpnNetworkMonitor(private val context: Context, private val handl
         private fun publish(next: NetworkDecision) {
             if (decision == next) return
             decision = next
-            changed()
+            changed(next)
         }
 
         private fun readRoute(caps: NetworkCapabilities): Route {

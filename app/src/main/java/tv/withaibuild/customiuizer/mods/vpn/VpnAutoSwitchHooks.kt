@@ -189,7 +189,10 @@ internal object VpnAutoSwitchHooks {
                 return fixed
             }
             return ModuleHelper.guarded(NetworkDecision.WAIT) {
-                val monitor = networks ?: VpnNetworkMonitor(context, handler, ::signal).also { networks = it }
+                val monitor = networks ?: VpnNetworkMonitor(context, handler) { decision ->
+                    coordinator.observeRoute(decision)
+                    signal()
+                }.also { networks = it }
                 monitor.decision(rules)
             }
         }

@@ -5,6 +5,7 @@ import io.github.libxposed.api.XposedInterface
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
+import tv.withaibuild.customiuizer.testsupport.changePreferenceDuringRead
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.lang.reflect.Proxy
 
@@ -43,6 +44,16 @@ class OrientationLockTest {
                 assertEquals(if (expected) 1 else 0, allowed { if (resource) 1 else 0 })
             }
         }
+    }
+
+    @Test fun installationCannotReplaceANewerRotationChoiceWithAnOlderRead() {
+        val prefs = PrefMap()
+        prefs.changePreferenceDuringRead("system_allrotations2", "2", "3") {
+            SystemWindowHooks.refreshWindowSnapshot(prefs)
+        }
+        SystemWindowHooks.refreshWindowSnapshot(prefs)
+        assertEquals(false, allowed { true })
+        assertEquals(0, allowed { 1 })
     }
 
     @Test fun allRotationsPreservesNativeFailuresAndDoesNotOverrideExplicitRequests() {

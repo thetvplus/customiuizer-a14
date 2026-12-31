@@ -79,7 +79,7 @@ class LockScreenSwipeLiveStateTest {
     @Test
     fun falseToTrueWithoutRestartActivatesRightSwipeSuppression() {
         MainModule.mPrefs.put(rightOffKey, true)
-        SystemUILockScreenHooks.onSwipeSuppressionPreferenceChanged(null)
+        SystemUILockScreenHooks.LockScreenObserver.onChange(null)
 
         val setTranslation = newCallback(
             target = FakeKeyguardMoveHelper(mCurrentScreen = 1),
@@ -104,10 +104,10 @@ class LockScreenSwipeLiveStateTest {
     @Test
     fun trueToFalseWithoutRestartDisablesRightSwipeSuppression() {
         MainModule.mPrefs.put(rightOffKey, true)
-        SystemUILockScreenHooks.onSwipeSuppressionPreferenceChanged(null)
+        SystemUILockScreenHooks.LockScreenObserver.onChange(null)
 
         MainModule.mPrefs.put(rightOffKey, false)
-        SystemUILockScreenHooks.onSwipeSuppressionPreferenceChanged(null)
+        SystemUILockScreenHooks.LockScreenObserver.onChange(null)
 
         val setTranslation = newCallback(
             target = FakeKeyguardMoveHelper(mCurrentScreen = 1),
@@ -133,7 +133,7 @@ class LockScreenSwipeLiveStateTest {
         SystemUILockScreenHooks.swipeRightOff = false
         SystemUILockScreenHooks.swipeLeftOff = false
 
-        SystemUILockScreenHooks.onSwipeSuppressionPreferenceChanged("system_lockscreenshortcuts_left_tapaction")
+        SystemUILockScreenHooks.LockScreenObserver.onChange("system_lockscreenshortcuts_left_tapaction")
 
         assertFalse(SystemUILockScreenHooks.swipeRightOff)
     }
@@ -145,7 +145,7 @@ class LockScreenSwipeLiveStateTest {
         SystemUILockScreenHooks.swipeRightOff = false
         SystemUILockScreenHooks.swipeLeftOff = false
 
-        SystemUILockScreenHooks.onSwipeSuppressionPreferenceChanged(null)
+        SystemUILockScreenHooks.LockScreenObserver.onChange(null)
 
         assertTrue(SystemUILockScreenHooks.swipeRightOff)
         assertTrue(SystemUILockScreenHooks.swipeLeftOff)

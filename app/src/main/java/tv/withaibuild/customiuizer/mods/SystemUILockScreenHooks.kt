@@ -55,9 +55,6 @@ object SystemUILockScreenHooks {
     @Volatile
     internal var swipeLeftOff = false
 
-    @Volatile
-    private var swipeSuppressionObserverRegistered = false
-
     internal data class LockScreenConfigSnapshot(
         val albumArtBlur: Int = 0,
         val albumArtScale: Int = 1,
@@ -78,8 +75,6 @@ object SystemUILockScreenHooks {
     @Volatile
     private var shortcutButtons: LockScreenShortcutButtons? = null
 
-    private var lockScreenConfigObserverRegistered = false
-
     private val LOCK_SCREEN_CONFIG_KEYS = setOf(
         "system_albumartonlock_blur",
         "system_albumartonlock_scale",
@@ -95,7 +90,8 @@ object SystemUILockScreenHooks {
         "system_clock_app",
     )
 
-    internal fun refreshLockScreenConfig() {
+    @Synchronized
+    internal fun refreshLockScreenConfig(key: String? = null) {
         val prefs = MainModule.mPrefs
         val previous = lockScreenConfig
         val shortcuts = prefs.getBoolean(PREF_SHORTCUTS)
@@ -112,47 +108,29 @@ object SystemUILockScreenHooks {
             clockAppUser = prefs.getInt("system_clock_app_user", 0),
             clockApp = prefs.getString("system_clock_app", ""),
         )
+        // A reentrant notification already refreshed the buttons and the swipe gates.
+        if (lockScreenConfig !== previous) return
         lockScreenConfig = next
+        if (key == null || key == PREF_SHORTCUTS || key == PREF_SWIPE_RIGHT_OFF || key == PREF_SWIPE_LEFT_OFF) {
+            swipeRightOff = next.rightOff
+            swipeLeftOff = next.leftOff
+        }
         if (previous.leftTapAction != next.leftTapAction || previous.leftOff != next.leftOff ||
             (previous.rightAction > 1) != (next.rightAction > 1) || previous.rightOff != next.rightOff) {
             shortcutButtons?.requestRefresh()
         }
     }
 
-    @JvmStatic
-    internal fun installLockScreenConfigSnapshot() {
-        refreshLockScreenConfig()
-        if (lockScreenConfigObserverRegistered) return
-        lockScreenConfigObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null || key in LOCK_SCREEN_CONFIG_KEYS) refreshLockScreenConfig()
-            }
-        })
-    }
-
-    internal fun refreshSwipeSuppression() {
-        val enabled = MainModule.mPrefs.getBoolean(PREF_SHORTCUTS)
-        swipeRightOff = enabled && MainModule.mPrefs.getBoolean(PREF_SWIPE_RIGHT_OFF)
-        swipeLeftOff = enabled && MainModule.mPrefs.getBoolean(PREF_SWIPE_LEFT_OFF)
-    }
-
-    internal fun onSwipeSuppressionPreferenceChanged(key: String?) {
-        if (key == null || key == PREF_SHORTCUTS || key == PREF_SWIPE_RIGHT_OFF || key == PREF_SWIPE_LEFT_OFF) {
-            refreshSwipeSuppression()
+    internal object LockScreenObserver : ModuleHelper.PreferenceObserver {
+        override fun onChange(key: String?) = ModuleHelper.guarded {
+            if (key == null || key in LOCK_SCREEN_CONFIG_KEYS) refreshLockScreenConfig(key)
         }
     }
 
     @JvmStatic
-    internal fun installSwipeSuppressionSnapshot() {
-        refreshSwipeSuppression()
-        if (swipeSuppressionObserverRegistered) return
-        swipeSuppressionObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                onSwipeSuppressionPreferenceChanged(key)
-            }
-        })
+    internal fun installLockScreenConfigSnapshot() {
+        ModuleHelper.observePreferenceChange(LockScreenObserver)
+        refreshLockScreenConfig()
     }
 
     @JvmStatic
@@ -411,8 +389,6 @@ object SystemUILockScreenHooks {
             }
         })
         shortcutButtons = buttons
-
-        installSwipeSuppressionSnapshot()
 
         ModuleHelper.findAndHookMethod("com.android.keyguard.KeyguardMoveHelper", lpparam.classLoader, "setTranslation", Float::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, Boolean::class.javaPrimitiveType!!, object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {

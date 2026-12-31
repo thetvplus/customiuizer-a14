@@ -43,9 +43,11 @@ object SystemWindowHooks {
     @Volatile
     internal var windowConfig = WindowSnapshot()
 
+    @Synchronized
     internal fun refreshWindowSnapshot(prefs: PrefMap) {
+        val previous = windowConfig
         val allowFloat = prefs.getBoolean("system_betterpopups_allowfloat")
-        windowConfig = WindowSnapshot(
+        val next = WindowSnapshot(
             autoRotateState = if (prefs.getBoolean("system_orientationlock")) prefs.getInt("qs_autorotate_state", 0) else 0,
             allowAllRotations = when (prefs.getStringAsInt("system_allrotations2", 1)) {
                 2 -> 1
@@ -55,6 +57,8 @@ object SystemWindowHooks {
             floatApps = if (allowFloat) HashSet(prefs.getStringSet("system_betterpopups_allowfloat_apps")) else emptySet(),
             floatAppsBlack = if (allowFloat) HashSet(prefs.getStringSet("system_betterpopups_allowfloat_apps_black")) else emptySet(),
         )
+        // A reentrant preference notification may already have published a newer choice.
+        if (windowConfig === previous) windowConfig = next
     }
 
     private object WindowObserver : ModuleHelper.PreferenceObserver {

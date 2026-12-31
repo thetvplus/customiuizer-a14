@@ -10,6 +10,7 @@ import org.junit.Test
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
 import tv.withaibuild.customiuizer.testsupport.changePreferenceDuringRead
+import tv.withaibuild.customiuizer.testsupport.installPreferenceReadProbe
 import tv.withaibuild.customiuizer.utils.PrefMap
 
 /**
@@ -22,7 +23,6 @@ class PreferenceObserverKeyContractTest {
         PreferenceObserverRegistry.observers.clear()
         PreferenceObserverRegistry.observerOwners.clear()
         MainModule.mPrefs.clear()
-        setObserverRegisteredFlag(SystemUILockScreenHooks, "swipeSuppressionObserverRegistered", false)
         setObserverRegisteredFlag(LauncherFolderHooks, "folderPreferenceObserverRegistered", false)
         setObserverRegisteredFlag(Launcher, "recentsBlurObserverRegistered", false)
     }
@@ -39,7 +39,7 @@ class PreferenceObserverKeyContractTest {
         MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_left_off", false)
-        SystemUILockScreenHooks.installSwipeSuppressionSnapshot()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
 
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", false)
         PreferenceObserverRegistry.handlePreferenceChanged("system_lockscreenshortcuts_right_off")
@@ -51,7 +51,7 @@ class PreferenceObserverKeyContractTest {
     fun swipeSuppressionUnrelatedKeyDoesNotRefresh() {
         MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", true)
-        SystemUILockScreenHooks.installSwipeSuppressionSnapshot()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
 
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", false)
         PreferenceObserverRegistry.handlePreferenceChanged("system_statusbarheight")
@@ -64,7 +64,7 @@ class PreferenceObserverKeyContractTest {
         MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_left_off", true)
-        SystemUILockScreenHooks.installSwipeSuppressionSnapshot()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
 
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", false)
         MainModule.mPrefs.put("system_lockscreenshortcuts_left_off", false)
@@ -210,6 +210,36 @@ class PreferenceObserverKeyContractTest {
 
         assertFalse(getSuppressLauncherWallpaperZoom())
         assertFalse(getDisableRecentsDimLayer())
+    }
+
+    @Test
+    fun shortcutInstallCannotRestoreAnActionDisabledDuringTheFirstRead() {
+        val master = "system_lockscreenshortcuts"
+        val action = "system_lockscreenshortcuts_right_action"
+        val off = "system_lockscreenshortcuts_left_off"
+        val prefs = MainModule.mPrefs
+        fun disableDuringRead() {
+            prefs.installPreferenceReadProbe(object : AbstractMap<String, Any>() {
+                override val entries = mapOf(master to true, action to 4, off to true).entries
+                override fun get(key: String): Any? {
+                    if (key == master) {
+                        prefs.replaceSnapshot(mapOf(master to false, action to 4, off to true))
+                        PreferenceObserverRegistry.handlePreferenceChanged(master)
+                        return true
+                    }
+                    return entries.firstOrNull { it.key == key }?.value
+                }
+            })
+        }
+        disableDuringRead()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
+        assertEquals(1, SystemUILockScreenHooks.lockScreenConfig.rightAction)
+        assertFalse(SystemUILockScreenHooks.lockScreenConfig.leftOff)
+        assertFalse(SystemUILockScreenHooks.swipeLeftOff)
+        disableDuringRead()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
+        assertEquals(1, PreferenceObserverRegistry.observers.size)
+        assertFalse(SystemUILockScreenHooks.swipeLeftOff)
     }
 
     @Test

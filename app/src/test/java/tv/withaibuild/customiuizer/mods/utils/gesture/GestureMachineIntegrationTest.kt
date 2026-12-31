@@ -158,6 +158,32 @@ class GestureMachineIntegrationTest {
     }
 
     @Test
+    fun lateReleaseCannotCommitAfterAnotherOwnerFinishesOnTheSameDisplay() {
+        for (terminal in listOf(GestureAction.UP, GestureAction.CANCEL)) {
+            val executor = StatusBarGestureEffectExecutor()
+            val stub = DisplayManagerStub()
+            val old = machineWith(stub, executor).first
+            val newer = machineWith(stub, executor).first
+            old.prepare(1, dummyContext)
+            old.dispatch(event(GestureAction.DOWN, 100f, 0L), dummyContext)
+            old.dispatch(event(GestureAction.MOVE, 300f, 10L), dummyContext)
+            newer.prepare(2, dummyContext)
+            fun second(action: Int, x: Float, time: Long) =
+                newer.dispatch(event(action, x, time, 20L).copy(ownerId = 2, entry = GestureEntry.CONTROL_CENTER_TOUCH), dummyContext)
+            second(GestureAction.DOWN, 100f, 20L)
+            second(GestureAction.MOVE, 500f, 30L)
+            val latest = stub.temporaryCalls.last()
+            second(terminal, 500f, 40L)
+            old.dispatch(event(GestureAction.UP, 300f, 50L), dummyContext)
+            assertEquals(if (terminal == GestureAction.UP) listOf(latest) else emptyList(), stub.commitCalls)
+            old.dispatch(event(GestureAction.DOWN, 100f, 60L, 60L), dummyContext)
+            old.dispatch(event(GestureAction.MOVE, 400f, 70L, 60L), dummyContext)
+            old.dispatch(event(GestureAction.UP, 400f, 80L, 60L), dummyContext)
+            assertEquals(stub.temporaryCalls.last(), stub.commitCalls.last())
+        }
+    }
+
+    @Test
     fun duplicateBrightnessValueIsSkipped() {
         val stub = DisplayManagerStub(0.5f)
         val (m, _) = machineWith(stub)

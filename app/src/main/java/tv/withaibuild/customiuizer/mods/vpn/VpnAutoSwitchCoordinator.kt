@@ -19,6 +19,13 @@ internal class VpnAutoSwitchCoordinator(options: Settings.Options, private val b
         private set
     val active: Boolean get() = policy.active || retiring != null
 
+    // A second network callback can replace EXCLUDE before the queued check runs.
+    // Retire only the pending ownership claim here. Commands still use the latest route.
+    fun observeRoute(decision: NetworkDecision) {
+        if (decision != NetworkDecision.EXCLUDE) return
+        (policy.pendingStart ?: retiring)?.observe(decision, null)
+    }
+
     fun configure(updated: Settings.Options, now: Long) {
         if (updated.configured && policy.options.configured && updated.target == policy.options.target) {
             policy.update(updated, now)

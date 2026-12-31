@@ -22,6 +22,7 @@ import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowNetworkCapabilities
 import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchPolicy.NetworkDecision.*
 import tv.withaibuild.customiuizer.utils.Helpers
+import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings as Settings
 import tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.NetworkRules
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
@@ -36,7 +37,7 @@ class VpnNetworkMonitorTest {
     private val home = ShadowNetwork.newInstance(101)
     private val mobile = ShadowNetwork.newInstance(102)
     private var changes = 0
-    private val monitor = VpnNetworkMonitor(app, Handler(Looper.getMainLooper())) { changes++ }
+    private var monitor = VpnNetworkMonitor(app, Handler(Looper.getMainLooper())) { changes++ }
 
     @Before fun setup() {
         shadowOf(app.getSystemService(LocationManager::class.java)).setLocationEnabled(true)
@@ -206,6 +207,42 @@ class VpnNetworkMonitorTest {
         callback.onLost(home)
         assertEquals(count, changes)
         assertTrue(callbacks.isEmpty())
+    }
+
+    @Test fun excludedRouteBetweenQueuedChecksCannotGiveUsAManualClientSession() {
+        val client = Settings.Target("app", "vpn.client")
+        val options = Settings.Options(true, client, setOf("app.a"), true, networkRules = rules)
+        val backend = object : VpnAutoSwitchCoordinator.Backend {
+            var state = VpnAutoSwitchPolicy.Snapshot(true)
+            var starts = 0
+            override fun snapshot() = state
+            override fun start(target: Settings.Target) = state.also { starts++ }
+            override fun stop(expected: VpnAutoSwitchPolicy.Session): Boolean = error("Stopped a manual connection")
+        }
+        val coordinator = VpnAutoSwitchCoordinator(options, backend)
+        monitor = VpnNetworkMonitor(app, Handler(Looper.getMainLooper()), coordinator::observeRoute)
+        coordinator.policy.resumed("app.a", 0, 1, Any())
+        coordinator.reconcile(0, monitor.decision(rules))
+        val callback = callbacks.single()
+        val cellular = caps(NetworkCapabilities.TRANSPORT_CELLULAR)
+        callback.onAvailable(mobile)
+        callback.onCapabilitiesChanged(mobile, cellular)
+        coordinator.reconcile(100, monitor.decision(rules))
+        assertEquals(1, backend.starts)
+
+        // Both callbacks precede the single posted reconciliation on the same handler.
+        callback.onAvailable(home)
+        callback.onCapabilitiesChanged(home, wifi("Home"))
+        callback.onAvailable(mobile)
+        callback.onCapabilitiesChanged(mobile, cellular)
+        val manual = VpnAutoSwitchPolicy.Session(client, Any())
+        backend.state = VpnAutoSwitchPolicy.Snapshot(true, session = manual)
+        coordinator.reconcile(200, monitor.decision(rules))
+        assertNull(coordinator.policy.owned)
+        coordinator.policy.removed(1, 0, 300)
+        coordinator.reconcile(3_300, monitor.decision(rules))
+        assertEquals(1, backend.starts)
+        assertSame(manual, backend.state.session)
     }
 
     @Test fun locationOffUsesTheDeliveredNameAndNeverGuessesARedactedOne() {
