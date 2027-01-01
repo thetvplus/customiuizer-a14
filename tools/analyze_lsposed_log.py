@@ -18,7 +18,7 @@ import os
 import re
 import sys
 import zipfile
-from collections import Counter, defaultdict, deque
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
