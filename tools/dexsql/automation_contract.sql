@@ -16,8 +16,10 @@
 -- Follow VpnSettings.loadVpnProfiles and the server store into LegacyVpnProfileStore.
 -- Check prefix removal, the exception path in list, and the type ranges in decode and isLegacyType.
 -- Follow startLegacyVpn(VpnProfile, Network, LinkProperties) to the synchronous mVpnRunner assignment.
+-- In getReusableTask, check NEW_TASK with and without MULTIPLE_TASK for a standard VPN control activity.
 SELECT file_id, method_descriptor FROM class_methods
 WHERE (class_descriptor='Lcom/android/server/wm/ActivityRecord;' AND method_name IN ('getTask','setState','completeResumeLocked','forToken'))
+OR (class_descriptor='Lcom/android/server/wm/ActivityStarter;' AND method_name='getReusableTask')
 OR (class_descriptor='Lcom/android/server/wm/ActivityTaskManagerService;' AND method_name='startActivity')
 OR (class_descriptor IN ('Landroid/content/pm/PackageManager;','Landroid/app/ApplicationPackageManager;')
     AND method_name='getDefaultBrowserPackageNameAsUser')

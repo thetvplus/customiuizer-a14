@@ -10,7 +10,7 @@ versionCode 711. Changes since r2612:
 
 ### Release summary
 
-- Automatic VPN can now skip selected Wi-Fi networks, all Wi-Fi or mobile data, or connect only on the networks you choose. Rapid network changes leave VPN sessions of uncertain origin alone.
+- Automatic VPN can now skip selected Wi-Fi networks, all Wi-Fi or mobile data, or connect only on the networks you choose. Fixed an issue that could bring some VPN clients to the foreground during connection.
 - An earlier gesture can no longer overwrite a newer brightness setting on the same display. Configure each lock screen long press separately and restore the original tap action by turning it off.
 - The mobile data toggle follows the selected data SIM. Stacked signal indicators return to the system icons when a SIM is hidden or disabled.
 - Fixed stale album art on the lock screen and Dynamic Island after track changes. Per-app volume now respects manual adjustments in the volume panel and Control Center.
@@ -20,6 +20,7 @@ versionCode 711. Changes since r2612:
 
 - In Automatic VPN → Network rules → Apply automatic VPN to, choose All except selected networks or Selected networks only. An empty list allows every network in the first mode and pauses automatic connections in the second. Restart the device after first enabling Automatic VPN. Later rule changes take effect without a restart.
 - With automatic disconnection enabled, leaving an allowed network immediately closes only a VPN connection the module can identify as its own. Connections of uncertain origin during a handoff stay open. Returning to an allowed network can reconnect the VPN if a trigger app is still in Recents. A manual disconnect still pauses automation.
+- For supported VPN clients, the temporary connection screen opens in a separate task so it cannot bring the client's existing window to the foreground. The client may still briefly show its own connection prompt.
 - Automatic VPN and Wi-Fi automation can match access points by name. Enter a BSSID to limit a rule to one access point. Grant precise location access at all times and allow access to nearby devices. With Location off, rules still work if the system supplies the connected Wi-Fi name. The current network is filled in only after connection completes.
 - Lock screen trust distinguishes access points with the same Wi-Fi name. The Bluetooth list shows pairing status and lets you remove saved devices even after denying Nearby devices access. Leaving the settings page cancels pending scans.
 - Long presses on the two lock screen shortcuts work independently. Disabling a long press restores the original tap action. Blocking a swipe on one side preserves the release gesture on the other side and the system snap-back animation.
