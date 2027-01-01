@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.util.DisplayMetrics
 import android.view.View
 import android.widget.FrameLayout
@@ -20,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSubscriptionManager
 import java.lang.reflect.Executable
 
 @RunWith(RobolectricTestRunner::class)
@@ -158,6 +160,146 @@ class DualRowSignalBindingTest {
     }
 
     @Test
+    fun aHiddenUnusableOrUnpreparedPairLeavesBothNativeIconsAlone() {
+        val binding = binding()
+        for ((first, second) in listOf(
+            IconState(7, 4).apply { visible = false } to IconState(9, 2),
+            IconState(7, 4) to IconState(9, 2).apply { visible = false },
+            IconState(7, 4) to IconState(9, 2).apply { airplane = true },
+            IconState(7, 4) to IconState(7, 2),
+            IconState(7, 4) to IconState(-1, 2)
+        )) {
+            publishPair(binding)
+            val wasVisible = second.visible
+            second.dataConnected = true
+            binding.capturePair.intercept(Chain(controller(SignalResources()), listOf(first, second)))
+            assertEquals(wasVisible, second.visible)
+            assertFalse(first.dataConnected)
+            val view = MobileView(IconState(7, 4))
+            binding.drawAfterDarkness.intercept(Chain(view))
+            assertEquals(emptyList<Int>(), view.mMobile.resourceWrites)
+        }
+        val missing = SystemUIStatusBarHooks.DualRowSignalBinding(
+            IconController::class.java, MobileView::class.java, IconState::class.java,
+            Array(2) { Array(6) { IntArray(3) } }, true
+        )
+        val other = IconState(9, 2)
+        missing.capturePair.intercept(Chain(controller(SignalResources()), listOf(IconState(7, 4), other)))
+        assertEquals(true, other.visible)
+    }
+
+    @Test
+    fun nestedInitialViewBindingsKeepTheirOwnVisibility() {
+        val binding = binding()
+        val primary = publishPair(binding)
+        val outer = MobileView(null)
+        val inner = MobileView(null)
+        binding.stateUpdate.intercept(Chain(outer, primary, applyMethod) {
+            outer.mState = primary
+            binding.drawAfterDarkness.intercept(Chain(outer))
+            binding.stateUpdate.intercept(Chain(inner, primary, applyMethod) {
+                inner.mState = primary
+                binding.drawAfterDarkness.intercept(Chain(inner))
+            })
+        })
+        for (view in listOf(outer, inner)) {
+            assertEquals(View.VISIBLE, view.mSmallRoaming.visibility)
+            assertEquals(View.GONE, view.mSmallHd.visibility)
+            assertEquals(listOf(130), view.mMobile.resourceWrites)
+            assertEquals(listOf(210), view.mSmallRoaming.resourceWrites)
+        }
+    }
+
+    @Test
+    fun equalPrimaryStateCanEnterAndLeaveThePairWithoutNativeDrawing() {
+        val binding = binding()
+        val primary = publishPair(binding)
+        val view = MobileView(primary)
+        val original = ColorDrawable(Color.RED)
+        val roaming = ColorDrawable(Color.BLUE)
+        val originalTint = ColorStateList.valueOf(Color.MAGENTA)
+        view.mMobile.setImageDrawable(original)
+        view.mMobile.imageTintList = originalTint
+        view.mSmallRoaming.setImageDrawable(roaming)
+        binding.stateUpdate.intercept(Chain(view, primary, applyMethod))
+        assertEquals(listOf(130), view.mMobile.resourceWrites)
+        assertEquals(listOf(210), view.mSmallRoaming.resourceWrites)
+        assertEquals(View.VISIBLE, view.mSmallRoaming.visibility)
+        binding.capturePair.intercept(Chain(controller(SignalResources()), listOf(primary)))
+        binding.stateUpdate.intercept(Chain(view, primary, applyMethod))
+        assertSame(original, view.mMobile.drawable)
+        assertSame(originalTint, view.mMobile.imageTintList)
+        assertSame(roaming, view.mSmallRoaming.drawable)
+        assertEquals(null, view.mSmallRoaming.imageTintList)
+        assertEquals(View.GONE, view.mSmallRoaming.visibility)
+        assertEquals(View.VISIBLE, view.mSmallHd.visibility)
+        publishPair(binding)
+        binding.stateUpdate.intercept(Chain(view, primary, applyMethod))
+        assertEquals(listOf(130, 130), view.mMobile.resourceWrites)
+    }
+
+    @Test
+    fun leavingThePairRestoresTheLatestNativeImageAndPreservesAnotherWritersChanges() {
+        val binding = binding()
+        val view = MobileView(publishPair(binding))
+        binding.stateUpdate.intercept(Chain(view, view.mState, applyMethod))
+        val nativeIcon = ColorDrawable(Color.RED)
+        val nativeTint = ColorStateList.valueOf(Color.YELLOW)
+        val next = IconState(7, 2)
+        binding.stateUpdate.intercept(Chain(view, next, updateMethod) {
+            view.mState = next
+            view.mMobile.setImageDrawable(nativeIcon)
+            view.mMobile.imageTintList = nativeTint
+            view.mSmallRoaming.visibility = View.GONE
+            view.mSmallHd.visibility = View.INVISIBLE
+            binding.drawAfterDarkness.intercept(Chain(view))
+        })
+        assertEquals(View.VISIBLE, view.mSmallRoaming.visibility)
+        assertEquals(View.GONE, view.mSmallHd.visibility)
+        val otherIcon = ColorDrawable(Color.BLUE)
+        val otherTint = ColorStateList.valueOf(Color.CYAN)
+        view.mSmallRoaming.setImageDrawable(otherIcon)
+        view.mSmallRoaming.imageTintList = otherTint
+
+        binding.capturePair.intercept(Chain(controller(SignalResources()), listOf(next)))
+        binding.stateUpdate.intercept(Chain(view, next, applyMethod))
+        assertSame(nativeIcon, view.mMobile.drawable)
+        assertSame(nativeTint, view.mMobile.imageTintList)
+        assertSame(otherIcon, view.mSmallRoaming.drawable)
+        assertSame(otherTint, view.mSmallRoaming.imageTintList)
+        assertEquals(View.GONE, view.mSmallRoaming.visibility)
+        assertEquals(View.INVISIBLE, view.mSmallHd.visibility)
+    }
+
+    @Test
+    fun removingTheIconCannotReapplyAPreviousViewState() {
+        val binding = binding()
+        val view = MobileView(publishPair(binding))
+        binding.stateUpdate.intercept(Chain(view, view.mState, applyMethod))
+        binding.stateUpdate.intercept(Chain(view, null, applyMethod))
+        assertEquals(listOf(130), view.mMobile.resourceWrites)
+        assertEquals(View.GONE, view.mSmallRoaming.visibility)
+        assertEquals(View.VISIBLE, view.mSmallHd.visibility)
+    }
+
+    @Test
+    fun replacementOfOnlyTheSecondSubscriptionInvalidatesTheOldPair() {
+        val binding = binding()
+        val primary = publishPair(binding)
+        fun subscriptions(secondId: Int) = listOf(7, secondId).map {
+            ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder().setId(it).buildSubscriptionInfo()
+        }
+        binding.afterSubscriptionsChanged.intercept(Chain(Any(), subscriptions(9), applyMethod))
+        val first = MobileView(primary)
+        binding.drawAfterDarkness.intercept(Chain(first))
+        assertEquals(listOf(210), first.mSmallRoaming.resourceWrites)
+        binding.afterSubscriptionsChanged.intercept(Chain(Any(), subscriptions(12), applyMethod))
+        val replacement = MobileView(primary)
+        binding.drawAfterDarkness.intercept(Chain(replacement))
+        assertEquals(emptyList<Int>(), replacement.mSmallRoaming.resourceWrites)
+    }
+
+    @Test
     fun inactiveStatesAndFailedNativeDarknessDoNotDrawOverTheRom() {
         val binding = binding()
         val primary = publishPair(binding)
@@ -226,7 +368,10 @@ class DualRowSignalBindingTest {
 
     private class RecordingImage : ImageView(RuntimeEnvironment.getApplication()) {
         val resourceWrites = mutableListOf<Int>()
-        override fun setImageResource(resId: Int) { resourceWrites.add(resId) }
+        override fun setImageResource(resId: Int) {
+            resourceWrites.add(resId)
+            setImageDrawable(ColorDrawable(resId))
+        }
     }
 
     @Suppress("DEPRECATION")

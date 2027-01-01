@@ -293,9 +293,9 @@
     <string name="system_noscreenlock_scr_title">Skip lock screen</string>
     <string name="system_noscreenlock_scr_summ">Do not show lock screen at all when screen lock is disabled</string>
     <string name="system_noscreenlock_wifi_title">Trusted Wi-Fi networks</string>
-    <string name="system_noscreenlock_wifi_summ">Temporarily disable screen lock while connected to these networks</string>
+    <string name="system_noscreenlock_wifi_summ">Temporarily disable screen lock when connected to a trusted access point. Each access point is matched by BSSID.</string>
     <string name="system_noscreenlock_bt_title">Trusted Bluetooth devices</string>
-    <string name="system_noscreenlock_bt_summ">Temporarily disable screen lock while these devices are connected</string>
+    <string name="system_noscreenlock_bt_summ">Temporarily disable screen lock when a trusted Bluetooth device is paired and connected.</string>
     <string name="system_noscreenlock_force_locked">Force locked</string>
     <string name="system_noscreenlock_force_unlocked">Force unlocked</string>
     <string name="system_noscreenlock_force_off">Do not force</string>
@@ -614,6 +614,8 @@
     <string name="various_disable_update_services_bridge_unavailable">The system service bridge is unavailable. Confirm that the module is enabled, then fully reboot the device.</string>
     <string name="various_disable_update_services_failed">Could not verify the updater service change.</string>
     <string name="various_securitycenter_unlock_title">Security app</string>
+    <string name="various_adb_install_guard_title">Prevent Security from crashing during ADB installs</string>
+    <string name="various_adb_install_guard_summ">If the guard provider is missing, cancel the install. Normal confirmation stays in place. Restart Security after enabling.</string>
     <string name="various_package_installer_cat_title">Package installer</string>
     <string name="various_apps_title">Show additional app details</string>
     <string name="various_apps_summ">Add new fields to app info page:\n- version code\n- full path to apk\n- data path\n- user ID\n- target SDK version\n- link to Play Store page\n- launch an app</string>
@@ -672,7 +674,7 @@
     <string name="array_global_actions_clear_notifs">clear notifications</string>
     <string name="array_global_toggle_wifi" translatable="false">Wi-Fi</string>
     <string name="array_global_toggle_bt">Bluetooth</string>
-    <string name="array_global_toggle_gps" translatable="false">GPS</string>
+    <string name="array_global_toggle_gps" translatable="false">@string/system_secureqs_location_title</string>
     <string name="array_global_toggle_nfc" translatable="false">NFC</string>
     <string name="array_global_toggle_sound">Sound profile</string>
     <string name="array_global_toggle_brightness">Auto brightness</string>
@@ -768,16 +770,16 @@
 
     <string name="unlimited">Unlimited</string>
 
-    <string name="toggle_wifi_on">Wi-Fi enabled</string>
-    <string name="toggle_wifi_off">Wi-Fi disabled</string>
-    <string name="toggle_bt_on">Bluetooth enabled</string>
-    <string name="toggle_bt_off">Bluetooth disabled</string>
-    <string name="toggle_gps_on">GPS enabled</string>
-    <string name="toggle_gps_off">GPS disabled</string>
-    <string name="toggle_hotspot_on">Hotspot enabled</string>
-    <string name="toggle_hotspot_off">Hotspot disabled</string>
-    <string name="toggle_nfc_on">NFC enabled</string>
-    <string name="toggle_nfc_off">NFC disabled</string>
+    <string name="toggle_wifi_on">Turning Wi-Fi on…</string>
+    <string name="toggle_wifi_off">Turning Wi-Fi off…</string>
+    <string name="toggle_bt_on">Turning Bluetooth on…</string>
+    <string name="toggle_bt_off">Turning Bluetooth off…</string>
+    <string name="toggle_gps_on">Turning location on…</string>
+    <string name="toggle_gps_off">Turning location off…</string>
+    <string name="toggle_hotspot_on">Turning hotspot on…</string>
+    <string name="toggle_hotspot_off">Turning hotspot off…</string>
+    <string name="toggle_nfc_on">Turning NFC on…</string>
+    <string name="toggle_nfc_off">Turning NFC off…</string>
     <string name="toggle_sound_normal">Sound profile: Normal</string>
     <string name="toggle_sound_silent">Sound profile: Silent</string>
     <string name="toggle_sound_vibrate">Sound profile: Vibrate</string>
@@ -785,8 +787,8 @@
     <string name="toggle_autobright_off">Auto brightness disabled</string>
     <string name="toggle_autorotate_on">Auto rotation enabled</string>
     <string name="toggle_autorotate_off">Auto rotation disabled</string>
-    <string name="toggle_mobiledata_on">Mobile data enabled</string>
-    <string name="toggle_mobiledata_off">Mobile data disabled</string>
+    <string name="toggle_mobiledata_on">Request sent to turn on mobile data</string>
+    <string name="toggle_mobiledata_off">Request sent to turn off mobile data</string>
     <string name="qs_toggle_autorotate">Rotation lock</string>
     <string name="qs_toggle_autorotate_off">Unrestricted</string>
     <string name="qs_toggle_autorotate_portrait">Portrait</string>
@@ -840,11 +842,11 @@
     <string name="search_settings_no_results">No matching settings. Try another name or category.</string>
     <string name="wifi_networks">Wi-Fi networks</string>
     <string name="wifi_location_title">Location settings</string>
-    <string name="wifi_location_summ">Location access is required for apps to get a list of Wi-Fi networks on Android Pie</string>
+    <string name="wifi_location_summ">With Location off, you can still select the connected access point. Turn on Location to scan nearby networks.</string>
     <string name="wifi_category1">Trusted networks</string>
     <string name="wifi_category2">Available networks</string>
     <string name="bt_fetch_devices_title">Fetch device list</string>
-    <string name="bt_fetch_devices_summ">Retrieve cached Bluetooth devices list from the system</string>
+    <string name="bt_fetch_devices_summ">In the available devices list, ● marks paired devices. Other entries come from the system cache.</string>
     <string name="bt_category1">Trusted devices</string>
     <string name="bt_category2">Available devices</string>
     <string name="bt_devices">Bluetooth devices</string>
@@ -860,8 +862,8 @@
     <string name="lsposed_not_connected">Not connected to the LSPosed service yet.\nIf the module is not activated, open LSPosed, activate it and reboot.</string>
     <string name="lsposed_changes_not_delivered">Settings changed since then have not reached the module, so they are not in effect yet. They are saved and will be sent as soon as the connection is back.</string>
     <string name="needs_systemui_restart">Restart System UI to apply.</string>
-    <string name="permission_scan">Do you want to get a list of networks/devices or not?</string>
-    <string name="permission_permanent">You\'ll have to manually enable permission for this option now. Good job!</string>
+    <string name="permission_scan">To see the list, try again and grant the requested permissions.</string>
+    <string name="permission_permanent">To see the list, grant the requested permissions in the system settings for this app.</string>
 
     <string name="format_d_ms">%d ms</string>
     <string name="format_d_s">%d s</string>
@@ -1305,6 +1307,19 @@
     <string name="system_vpnauto_configure">Select a VPN target and between 1 and 256 trigger apps.</string>
     <string name="system_vpnauto_delay">Disconnect delay</string>
     <string name="system_vpnauto_delay_summary">Default: 3 seconds. 0 disconnects immediately. Reopening a trigger app cancels the countdown. Delay changes include time already waited.</string>
+    <string name="system_vpnauto_networks">Network rules</string>
+    <string name="system_vpnauto_network_mode">Apply automatic VPN to</string>
+    <string name="system_vpnauto_network_exclude">All except selected networks</string>
+    <string name="system_vpnauto_network_include">Selected networks only</string>
+    <string name="system_vpnauto_networks_summary">In “Selected networks only” mode, selecting nothing pauses automatic connections. On leaving an allowed network, automatic disconnection immediately closes only a VPN started by this feature. Returning reconnects if a trigger app is still in Recents.</string>
+    <string name="system_vpnauto_mobile">Mobile data</string>
+    <string name="system_vpnauto_all_wifi">All Wi-Fi networks</string>
+    <string name="system_vpnauto_add_wifi">Add Wi-Fi manually</string>
+    <string name="system_vpnauto_wifi_summary">The Wi-Fi name must match exactly. Leave BSSID blank to include all access points with that name.</string>
+    <string name="system_vpnauto_wifi_list">Selected Wi-Fi networks</string>
+    <string name="system_vpnauto_hex_ssid" translatable="false">%1$s (HEX)</string>
+    <string name="system_vpnauto_excluded">Automatic connection paused on this excluded network</string>
+    <string name="system_vpnauto_waiting_network">Waiting for a network or Wi-Fi name. Check app permissions.</string>
 
     <string name="appbehavior_title">App behavior</string>
     <string name="appbehavior_summary">Rotation, media volume memory and window brightness</string>
@@ -1333,8 +1348,8 @@
     <string name="wifiauto_rules">Network rules</string>
     <string name="wifiauto_permissions">Access and compatibility</string>
     <string name="wifiauto_dnd_access">Grant notification policy access in system settings. Only the interruption filter changes. Existing enabled automatic rules or timed DND keep priority; in these cases Wi-Fi DND changes are skipped.</string>
-    <string name="wifiauto_location">Allow precise location all the time and nearby Wi-Fi access, and turn on Location. Unreadable network identities pause actions. No nearby network scans.</string>
-    <string name="wifiauto_vpn">Reuses the automatic VPN target. Application VPN automation has priority. Automatic start/stop supports system IKEv2 profiles; other clients and always-on/lockdown VPNs are preserved.</string>
+    <string name="wifiauto_location">Allow precise location all the time and access to nearby devices. Rules can match the connected Wi-Fi name with Location off. No nearby networks are scanned.</string>
+    <string name="wifiauto_vpn">Uses the automatic VPN target for system IKEv2 only. App automation takes priority and skips this action. Set network rules in VPN Auto Switch. Always-on and lockdown VPNs stay unchanged.</string>
     <string name="wifiauto_priority">Priority</string>
     <string name="wifiauto_order">Higher priority wins, then exact BSSID, then list order. Up to 32 rules. Manual changes veto that property until leaving all matched networks. DND takes priority over conflicting ringer changes.</string>
     <string name="wifiauto_name">Rule name</string>
@@ -1344,7 +1359,7 @@
     <string name="wifiauto_priority_only">Priority interruptions</string>
     <string name="wifiauto_alarms">Alarms only</string>
     <string name="wifiauto_silence">Total silence</string>
-    <string name="wifiauto_unavailable">Connect to Wi-Fi and allow precise location and nearby Wi-Fi access. Turn on Location if the network name is unavailable.</string>
+    <string name="wifiauto_unavailable">Connect to Wi-Fi and allow precise location and nearby devices. If the name is unavailable, enter it manually.</string>
     <string name="wifiauto_edit">Edit network rule</string>
     <string name="wifiauto_delete">Delete rule</string>
     <string name="wifiauto_invalid">Check this value</string>

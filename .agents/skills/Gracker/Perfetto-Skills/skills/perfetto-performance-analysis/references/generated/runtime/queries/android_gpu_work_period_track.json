@@ -71,13 +71,13 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/android_gpu_work_period_track/gpu_work.sql",
-      "sha256": "7123278cdedde0b73ccc904bc0630566fb6fa1072505980083768a094d2c3dff",
+      "sha256": "f6101b572910682428484260ef5271b94b79cf5421a6e1bd74bfac69474e46ce",
       "signal_patterns": [],
       "skill_id": "android_gpu_work_period_track",
       "source": {
         "path": "backend/skills/atomic/android_gpu_work_period_track.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "dad0f300552c8a78618be018d8930c345109988d414c37fcef819ee4752758f5"
+        "sha256": "5410fa03ce86abc172d1a67691167803205b8411c18d1ec38f5abe6307564013"
       },
       "sql_dependencies": {
         "creates": [],

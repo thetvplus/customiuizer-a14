@@ -4,6 +4,7 @@ import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.VpnService
 import android.net.NetworkInfo
@@ -92,13 +93,11 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
             val uid = pm.getApplicationInfo(target.id, 0).uid
             if (uid / 100000 != 0 || context.getSystemService(AppOpsManager::class.java)
                     .checkOpNoThrow("android:activate_vpn", uid, target.id) != AppOpsManager.MODE_ALLOWED) return@identity null
-            val intent = Intent("${target.id}.action.START_CLASH").setPackage(target.id).addCategory(Intent.CATEGORY_DEFAULT)
-            val activity = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
-            if (activity != null && activity.exported && activity.enabled && activity.packageName == target.id) {
-                intent.component = ComponentName(activity.packageName, activity.name)
+            val intent = clientControlIntent(pm, target.id)
+            if (intent != null) {
                 val latest = snapshot()
                 if (!latest.known || latest.protected || latest.session != null) return@identity null
-                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+                context.startActivity(intent)
             } else {
                 val services = pm.queryIntentServices(Intent(VpnService.SERVICE_INTERFACE).setPackage(target.id), PackageManager.GET_META_DATA)
                     .mapNotNull { it.serviceInfo }.filter { it.enabled && it.permission == "android.permission.BIND_VPN_SERVICE" }
@@ -113,8 +112,8 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
     } }
 
     /** Only profile identifiers and labels cross IPC. Credentials remain in the system store. */
-    fun profiles(): List<Pair<String, String>> = identity {
-        val manager = serviceManager.invoke(null, "vpn_management")?.takeIf(managerClass::isInstance) ?: return@identity emptyList()
+    fun profiles(): List<Pair<String, String>>? = identity {
+        val manager = serviceManager.invoke(null, "vpn_management")?.takeIf(managerClass::isInstance) ?: return@identity null
         profiles.list(manager)
     }
 
@@ -134,11 +133,11 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
             return profile.takeIf { type.getInt(it) in 6..9 }
         }
 
-        fun list(manager: Any): List<Pair<String, String>> {
+        fun list(manager: Any): List<Pair<String, String>>? {
             val list = storeClass.getDeclaredMethod("list", String::class.java)
-            val keys = list.invoke(store.get(manager), "VPN_") as? Array<*> ?: return emptyList()
+            val keys = list.invoke(store.get(manager), "VPN_") as? Array<*> ?: return null
             val name = field(profileClass, "name")
-            return keys.take(128).mapNotNull { raw ->
+            return keys.take(Settings.MAX_PROFILES).mapNotNull { raw ->
                 val key = raw as? String ?: return@mapNotNull null
                 val profile = load(manager, key) ?: return@mapNotNull null
                 key to (name.get(profile) as String).take(120)
@@ -156,6 +155,19 @@ internal class VpnAutoSwitchAccess(private val context: Context, loader: ClassLo
     }
 
     companion object {
+        fun clientControlIntent(pm: PackageManager, pkg: String): Intent? {
+            val intent = Intent("$pkg.action.START_CLASH").setPackage(pkg).addCategory(Intent.CATEGORY_DEFAULT)
+            val activity = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo ?: return null
+            if (!activity.exported || !activity.enabled || activity.packageName != pkg) return null
+            intent.component = ComponentName(pkg, activity.name)
+            // NEW_TASK alone can bring the client's existing task forward. A one-shot control
+            // activity must finish back to the triggering app without exposing the client UI.
+            if (activity.launchMode == ActivityInfo.LAUNCH_MULTIPLE && activity.flags and ActivityInfo.FLAG_NO_HISTORY != 0) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            }
+            return intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        }
+
         fun field(type: Class<*>, name: String): Field = type.getDeclaredField(name).apply { isAccessible = true }
         inline fun <T> identity(block: () -> T): T {
             val token = Binder.clearCallingIdentity()

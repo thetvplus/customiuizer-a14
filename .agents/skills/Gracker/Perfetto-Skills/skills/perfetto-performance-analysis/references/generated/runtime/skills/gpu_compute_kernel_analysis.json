@@ -43,7 +43,8 @@
   ],
   "prerequisites": {
     "modules": [
-      "prelude.after_eof.events"
+      "prelude.after_eof.events",
+      "std.gpu.graph"
     ],
     "required_tables": [
       "gpu_slice",
@@ -55,7 +56,7 @@
   "schema_version": 1,
   "source": {
     "path": "backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml",
-    "sha256": "04ce0fdb105d89c591b8d24656540615492754eb847da9f8bec211de2a39e9df"
+    "sha256": "02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e"
   },
   "steps": [
     {
@@ -89,6 +90,25 @@
       "type": "atomic"
     },
     {
+      "displayed": true,
+      "id": "graph_capability",
+      "name": "GPU execution metadata availability",
+      "query_id": "gpu_compute_kernel_analysis/graph_capability",
+      "result_dependencies": [],
+      "save_as": "graph_capability",
+      "type": "atomic"
+    },
+    {
+      "condition": "graph_capability.data[0]?.status === 'runtime_supported' && data_check.data[0]?.compute_rows > 0",
+      "displayed": true,
+      "id": "execution_metadata",
+      "name": "Executed graph nodes and process-scoped logical queues",
+      "query_id": "gpu_compute_kernel_analysis/execution_metadata",
+      "result_dependencies": [],
+      "save_as": "execution_metadata",
+      "type": "atomic"
+    },
+    {
       "condition": "data_check.data[0]?.compute_rows === 0",
       "displayed": true,
       "id": "no_compute_contract",
@@ -112,6 +132,6 @@
     }
   ],
   "type": "composite",
-  "version": "1.0",
+  "version": "1.1",
   "workflow": "gpu-rendering"
 }

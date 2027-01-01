@@ -9,6 +9,8 @@ import org.junit.Before
 import org.junit.Test
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
+import tv.withaibuild.customiuizer.testsupport.changePreferenceDuringRead
+import tv.withaibuild.customiuizer.testsupport.installPreferenceReadProbe
 import tv.withaibuild.customiuizer.utils.PrefMap
 
 /**
@@ -21,10 +23,8 @@ class PreferenceObserverKeyContractTest {
         PreferenceObserverRegistry.observers.clear()
         PreferenceObserverRegistry.observerOwners.clear()
         MainModule.mPrefs.clear()
-        setObserverRegisteredFlag(SystemUILockScreenHooks, "swipeSuppressionObserverRegistered", false)
         setObserverRegisteredFlag(LauncherFolderHooks, "folderPreferenceObserverRegistered", false)
         setObserverRegisteredFlag(Launcher, "recentsBlurObserverRegistered", false)
-        setObserverRegisteredFlag(SystemUIBatteryHooks, "batteryStyleObserverRegistered", false)
     }
 
     @After
@@ -36,9 +36,10 @@ class PreferenceObserverKeyContractTest {
 
     @Test
     fun swipeSuppressionSpecificKeyRefreshes() {
+        MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_left_off", false)
-        SystemUILockScreenHooks.installSwipeSuppressionSnapshot()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
 
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", false)
         PreferenceObserverRegistry.handlePreferenceChanged("system_lockscreenshortcuts_right_off")
@@ -48,8 +49,9 @@ class PreferenceObserverKeyContractTest {
 
     @Test
     fun swipeSuppressionUnrelatedKeyDoesNotRefresh() {
+        MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", true)
-        SystemUILockScreenHooks.installSwipeSuppressionSnapshot()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
 
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", false)
         PreferenceObserverRegistry.handlePreferenceChanged("system_statusbarheight")
@@ -59,9 +61,10 @@ class PreferenceObserverKeyContractTest {
 
     @Test
     fun swipeSuppressionNullKeyRefreshes() {
+        MainModule.mPrefs.put("system_lockscreenshortcuts", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", true)
         MainModule.mPrefs.put("system_lockscreenshortcuts_left_off", true)
-        SystemUILockScreenHooks.installSwipeSuppressionSnapshot()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
 
         MainModule.mPrefs.put("system_lockscreenshortcuts_right_off", false)
         MainModule.mPrefs.put("system_lockscreenshortcuts_left_off", false)
@@ -207,6 +210,62 @@ class PreferenceObserverKeyContractTest {
 
         assertFalse(getSuppressLauncherWallpaperZoom())
         assertFalse(getDisableRecentsDimLayer())
+    }
+
+    @Test
+    fun shortcutInstallCannotRestoreAnActionDisabledDuringTheFirstRead() {
+        val master = "system_lockscreenshortcuts"
+        val action = "system_lockscreenshortcuts_right_action"
+        val off = "system_lockscreenshortcuts_left_off"
+        val prefs = MainModule.mPrefs
+        fun disableDuringRead() {
+            prefs.installPreferenceReadProbe(object : AbstractMap<String, Any>() {
+                override val entries = mapOf(master to true, action to 4, off to true).entries
+                override fun get(key: String): Any? {
+                    if (key == master) {
+                        prefs.replaceSnapshot(mapOf(master to false, action to 4, off to true))
+                        PreferenceObserverRegistry.handlePreferenceChanged(master)
+                        return true
+                    }
+                    return entries.firstOrNull { it.key == key }?.value
+                }
+            })
+        }
+        disableDuringRead()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
+        assertEquals(1, SystemUILockScreenHooks.lockScreenConfig.rightAction)
+        assertFalse(SystemUILockScreenHooks.lockScreenConfig.leftOff)
+        assertFalse(SystemUILockScreenHooks.swipeLeftOff)
+        disableDuringRead()
+        SystemUILockScreenHooks.installLockScreenConfigSnapshot()
+        assertEquals(1, PreferenceObserverRegistry.observers.size)
+        assertFalse(SystemUILockScreenHooks.swipeLeftOff)
+    }
+
+    @Test
+    fun initialBatteryReadKeepsThePreferenceChangeDeliveredDuringInstallation() {
+        MainModule.mPrefs.changePreferenceDuringRead("system_statusbar_batterystyle_fontsize", 20, 30,
+            PreferenceObserverRegistry::handlePreferenceChanged)
+        SystemUIBatteryHooks.installBatteryStyleSnapshot()
+        assertEquals(15f, SystemUIBatteryHooks.batteryStyle!!.fontSizeDp, 0f)
+        SystemUIBatteryHooks.installBatteryStyleSnapshot()
+        assertEquals(1, PreferenceObserverRegistry.observers.size)
+    }
+
+    @Test
+    fun initialWifiReadKeepsNewModeAndSubsequentReset() {
+        val key = "system_statusbaricons_wifistandard"
+        MainModule.mPrefs.changePreferenceDuringRead(key, "2", "3",
+            PreferenceObserverRegistry::handlePreferenceChanged)
+        SystemStatusBarIconHooks.installStatusBarIconSnapshot()
+        assertEquals(3, SystemStatusBarIconHooks.wifiStandard)
+        SystemStatusBarIconHooks.installStatusBarIconSnapshot()
+        assertEquals(1, PreferenceObserverRegistry.observers.size)
+        MainModule.mPrefs.remove(key)
+        PreferenceObserverRegistry.handlePreferenceChanged("system_unrelated")
+        assertEquals(3, SystemStatusBarIconHooks.wifiStandard)
+        PreferenceObserverRegistry.handlePreferenceChanged(null)
+        assertEquals(1, SystemStatusBarIconHooks.wifiStandard)
     }
 
     @Test

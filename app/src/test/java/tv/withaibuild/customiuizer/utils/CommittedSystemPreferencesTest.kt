@@ -39,7 +39,8 @@ class CommittedSystemPreferencesTest {
         }
         val snapshot = read(committed)
         assertEquals(1, committed.getAllCount)
-        assertEquals(40, snapshot.size)
+        assertEquals(52, snapshot.size)
+        assertEquals("exclude", snapshot["pref_key_system_vpnauto_network_mode"])
         assertEquals(false, snapshot["pref_key_system_external_links"])
         assertEquals(emptySet<String>(), snapshot["pref_key_system_external_links_apps"])
         assertEquals(false, snapshot["pref_key_system_card_nfc"])
@@ -52,6 +53,48 @@ class CommittedSystemPreferencesTest {
         assertEquals(setOf("sample.player"), snapshot["pref_key_system_appbehavior_rotation_apps"])
     }
 
+    @Test fun vpnTargetTriggersAndNetworkRulesRefreshTogetherAndDeletionClearsStaleRules() {
+        val prefix = "pref_key_system_vpnauto_"
+        val key = prefix + "exclude_networks"
+        val home = WifiAutomaticSettings.Identity(" 家|Home ", "aa:bb:cc:dd:ee:ff")
+        val rules = setOf(VpnAutoSwitchSettings.NetworkRules.encode(home), "|Mesh")
+        val committed = FakeSharedPreferences().apply {
+            put(prefix + "enabled", true)
+            put(prefix + "apps", setOf("app.a"))
+            put(prefix + "client", "vpn.client")
+            put(key, rules)
+            put(prefix + "exclude_mobile", true)
+        }
+        val stale = FakeSharedPreferences().apply { put(key, setOf("|old")) }
+        val prefs = PrefMap()
+        val snapshots = mutableListOf<VpnAutoSwitchSettings.Options>()
+        val bootstrap = PreferenceBootstrap.create(prefs, { stale }) { snapshots.add(VpnAutoSwitchSettings.Options.read(prefs)) }
+        assertTrue(bootstrap.bootstrap())
+        bootstrap.refreshRemoteKey(null, read(committed))
+        val initial = snapshots.single()
+        assertTrue(initial.configured)
+        assertEquals(setOf(home, WifiAutomaticSettings.Identity("Mesh", null)), initial.networkRules.wifi)
+        assertTrue(initial.networkRules.mobile)
+        assertFalse(initial.networkRules.allWifi)
+        assertFalse(initial.networkRules.onlySelected)
+        val mode = prefix + "network_mode"
+        committed.put(mode, "include")
+        bootstrap.refreshRemoteKey(mode, read(committed, mode))
+        assertEquals(initial.networkRules.copy(onlySelected = true), snapshots.last().networkRules)
+        committed.edit().remove(mode).commit()
+        bootstrap.refreshRemoteKey(mode, read(committed, mode))
+        assertEquals(initial, snapshots.last())
+        committed.edit().remove(key).commit()
+        bootstrap.refreshRemoteKey(key, read(committed, key))
+        assertEquals(initial.copy(networkRules = VpnAutoSwitchSettings.NetworkRules(mobile = true)), snapshots.last())
+        committed.put(key, (0..WifiAutomaticSettings.MAX_RULES).map { "|wifi$it" }.toSet())
+        committed.put(prefix + "apps", (0..VpnAutoSwitchSettings.MAX_APPS).map { "app.$it" }.toSet())
+        assertEquals(emptySet<String>(), read(committed, key)[key])
+        assertEquals(emptySet<String>(), read(committed)[prefix + "apps"])
+        val backup = mapOf(key to rules, prefix + "exclude_wifi" to true, prefix + "exclude_mobile" to false, mode to "include")
+        assertEquals(backup, BackupRestore.validateAndNormalizeEntries(backup).first)
+    }
+
     @Test fun numericChargeChoiceDoesNotBreakBulkAutomationOrSingleUpdates() {
         val key = "pref_key_system_nolightuponcharges"
         val committed = FakeSharedPreferences().apply { put(key, 2); put(enabled, true) }
@@ -60,6 +103,19 @@ class CommittedSystemPreferencesTest {
         val bulk = read(committed)
         assertEquals("2", bulk[key])
         assertEquals(true, bulk[enabled])
+    }
+
+    @Test fun allRotationsFollowsCommittedChoicesAndRestoresTheNativeDefault() {
+        val key = "pref_key_system_allrotations2"
+        val committed = FakeSharedPreferences().apply { put(key, 2) }
+        assertEquals(mapOf(key to "2"), read(committed, key))
+        assertEquals(0, committed.getAllCount)
+        assertEquals("2", read(committed)[key])
+        committed.put(key, "3")
+        assertEquals(mapOf(key to "3"), read(committed, key))
+        committed.edit().remove(key).commit()
+        assertEquals(mapOf(key to "1"), read(committed, key))
+        assertEquals("1", read(committed)[key])
     }
 
     @Test fun keyControlsPublishTheirDisabledValuesAndAcceptBothMediaChoiceEncodings() {
@@ -99,6 +155,7 @@ class CommittedSystemPreferencesTest {
     @Test fun clearingDisplayOverridesReleasesStaleSettingsBeforeDispatch() {
         val defaults = mapOf(
             "pref_key_system_orientationlock" to false, "pref_key_qs_autorotate_state" to 0,
+            "pref_key_system_allrotations2" to "1",
             "pref_key_system_screenanim_duration" to 0, "pref_key_system_dimtime" to 0,
             "pref_key_system_other_wallpaper_scale" to 6, "pref_key_system_force_darken_allapps" to false,
             "pref_key_system_nolightuponcharges" to "1", "pref_key_system_autobrightness" to false,

@@ -78,6 +78,21 @@ def unlocked(power: str, policy: str) -> bool:
                 and not re.search(r"\b(?:showing|mIsShowing)=true\b", policy))
 
 
+def check_fixture_installer(call) -> None:
+    # HyperOS can retain the provider declaration after per-user removal.
+    # AdbInstallActivity then calls content://guard before showing its dialog.
+    provider = call("shell", "dumpsys", "package", "com.miui.guardprovider")
+    if not re.search(r"(?m)^\s*\[guard\]:", provider):
+        return
+    missing = re.findall(r"(?m)^\s*User (\d+):[^\n]*\binstalled=false\b", provider)
+    if not missing or call("shell", "am", "get-current-user").strip() not in missing:
+        return
+    installer = call("shell", "dumpsys", "package", "com.miui.securitycenter")
+    if "com.miui.securitycenter/com.miui.permcenter.install.AdbInstallActivity" in installer:
+        raise RuntimeError("AdbInstallActivity requires content://guard but its provider is uninstalled "
+                           "for the current user. No fixture installation attempted.")
+
+
 def island_window(text: str) -> tuple[int, int, int, int] | None:
     blocks = re.split(r"(?m)(?=\s*Window #\d+ Window\{)", text)
     for block in blocks:
@@ -473,6 +488,7 @@ def exercise(args, output: Path) -> dict:
             except ModuleNotFoundError:
                 from verify_apk_provenance import read_apk_provenance
             report["installation"]["provenance"] = read_apk_provenance(args.apk)
+        check_fixture_installer(call)
         if not args.run:
             report["status"] = "PREFLIGHT_ONLY"
             return report

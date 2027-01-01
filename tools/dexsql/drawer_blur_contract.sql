@@ -25,3 +25,13 @@ SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE (callee_class='Lcom/android/systemui/statusbar/policy/BlurUtilsExt;' AND callee_name='applyBlur')
    OR (callee_class='Lcom/android/systemui/controlcenter/policy/NCSwitchController;' AND callee_name='changePanelState')
 ORDER BY file_id, method, callee;
+
+-- The panel sends the original ratio to the theme View. Decode applyBlur
+-- separately for MIUI blend colors and the framework/solid color fallbacks.
+SELECT DISTINCT file_id, method, callee FROM method_calls
+WHERE (method_class='Lcom/android/systemui/controlcenter/phone/ControlPanelWindowManager;'
+       AND method_name='setBlurRatio' AND callee_name IN ('asView','setAlpha','changePanelState','applyBlur'))
+   OR (method_class='Lcom/android/systemui/statusbar/policy/BlurUtilsExt;'
+       AND method_name='applyBlur' AND callee_name IN ('setMiBackgroundBlurRadiusCompat',
+           'setMiBackgroundBlendColors','blurRadiusOfRatio','setBackgroundColor','applyBlur'))
+ORDER BY file_id, method, callee;

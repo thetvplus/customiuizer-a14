@@ -39,6 +39,11 @@ class MiuiPhoneStatusBarPolicy : PhoneStatusBarPolicy() {
     @JvmField val mHeadsetMap = HashMap<String, Boolean>()
 }
 
+class StatusBarIconControllerImpl {
+    @Suppress("UNUSED_PARAMETER")
+    fun setMobileIcons(slot: String, states: List<*>) {}
+}
+
 class StatusBarSignalPolicy {
     class WifiIconState {
         @JvmField var visible = false

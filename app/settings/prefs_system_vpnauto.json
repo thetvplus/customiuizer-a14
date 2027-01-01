@@ -100,6 +100,96 @@
       ]
     },
     {
+      "type": "section",
+      "attributes": {
+        "android:title": "@string/system_vpnauto_networks"
+      },
+      "children": [
+        {
+          "type": "choice",
+          "attributes": {
+            "android:key": "pref_key_system_vpnauto_network_mode",
+            "android:title": "@string/system_vpnauto_network_mode",
+            "android:entries": "@array/system_vpnauto_network_modes",
+            "android:entryValues": "@array/system_vpnauto_network_mode_values",
+            "android:defaultValue": "exclude",
+            "app:valueAsSummary": "true",
+            "app:dynamic": "true"
+          }
+        },
+        {
+          "type": "action",
+          "attributes": {
+            "android:summary": "@string/system_vpnauto_networks_summary",
+            "android:selectable": "false",
+            "android:persistent": "false"
+          }
+        },
+        {
+          "type": "toggle",
+          "attributes": {
+            "android:key": "pref_key_system_vpnauto_exclude_mobile",
+            "android:title": "@string/system_vpnauto_mobile",
+            "android:defaultValue": "false",
+            "app:dynamic": "true"
+          }
+        },
+        {
+          "type": "toggle",
+          "attributes": {
+            "android:key": "pref_key_system_vpnauto_exclude_wifi",
+            "android:title": "@string/system_vpnauto_all_wifi",
+            "android:defaultValue": "false",
+            "android:disableDependentsState": "true",
+            "app:dynamic": "true"
+          }
+        },
+        {
+          "type": "action",
+          "attributes": {
+            "android:key": "pref_key_system_vpnauto_current",
+            "android:title": "@string/wifiauto_current",
+            "android:dependency": "pref_key_system_vpnauto_exclude_wifi",
+            "app:dynamic": "true"
+          }
+        },
+        {
+          "type": "action",
+          "attributes": {
+            "android:key": "pref_key_system_vpnauto_add",
+            "android:title": "@string/system_vpnauto_add_wifi",
+            "android:summary": "@string/system_vpnauto_wifi_summary",
+            "android:dependency": "pref_key_system_vpnauto_exclude_wifi",
+            "app:dynamic": "true"
+          }
+        },
+        {
+          "type": "action",
+          "attributes": {
+            "android:key": "pref_key_system_vpnauto_location",
+            "android:title": "@string/wifi_location_title",
+            "android:summary": "@string/wifiauto_location",
+            "android:dependency": "pref_key_system_vpnauto_exclude_wifi"
+          }
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "attributes": {
+        "android:key": "pref_key_system_vpnauto_wifi_list",
+        "android:title": "@string/system_vpnauto_wifi_list",
+        "android:dependency": "pref_key_system_vpnauto_exclude_wifi"
+      }
+    },
+    {
+      "type": "multi",
+      "attributes": {
+        "android:key": "pref_key_system_vpnauto_exclude_networks",
+        "app:isPreferenceVisible": "false"
+      }
+    },
+    {
       "type": "action",
       "attributes": {
         "android:key": "pref_key_system_vpnauto_status",

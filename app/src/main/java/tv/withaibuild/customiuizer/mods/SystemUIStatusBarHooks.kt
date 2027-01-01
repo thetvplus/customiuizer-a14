@@ -14,6 +14,7 @@ import android.os.Message
 import android.telephony.CellInfo
 import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager
+import android.text.TextUtils
 import android.util.Pair
 import android.util.SparseIntArray
 import android.util.TypedValue
@@ -287,6 +288,9 @@ object SystemUIStatusBarHooks {
         /** Process-scoped, atomically published snapshot for the detailed network-speed text hot path. */
         val currentSnapshot = AtomicReference<DetailedNetSpeedFormatSnapshot?>(null)
 
+        @Synchronized
+        fun invalidate() = currentSnapshot.set(null)
+
         /** Monotonic id generator for [DetailedNetSpeedFormatSnapshot]. */
         val idGenerator = AtomicLong(0L)
 
@@ -315,12 +319,10 @@ object SystemUIStatusBarHooks {
                     styleState?.takeIf { key in it.relevantKeys }?.let {
                         it.currentSnapshot.set(buildNetSpeedTextStyleSnapshot(MainModule.mPrefs, it.idGenerator))
                     }
-                    detailedState?.takeIf { key in it.relevantKeys }?.let {
-                        it.currentSnapshot.set(null)
-                    }
+                    detailedState?.takeIf { key in it.relevantKeys }?.invalidate()
                 } else {
                     styleState?.let { it.currentSnapshot.set(buildNetSpeedTextStyleSnapshot(MainModule.mPrefs, it.idGenerator)) }
-                    detailedState?.currentSnapshot?.set(null)
+                    detailedState?.invalidate()
                 }
             }
         }
@@ -1060,7 +1062,13 @@ object SystemUIStatusBarHooks {
         installStatusBarViewLifecycleHook(lpparam)
     }
 
-    private fun initDigitalSignalView(mContext: Context, digitalTextView: TextView) {
+    private fun setDigitalSignalLines(view: TextView, lines: Int) {
+        view.maxLines = lines
+        val spacing = if (lines == 2) resolveDigitalSignalLineSpacing(view.textSize / view.resources.displayMetrics.density) else 1f
+        view.setLineSpacing(0f, spacing)
+    }
+
+    private fun initDigitalSignalView(mContext: Context, digitalTextView: TextView, lineCount: Int) {
         val res = mContext.resources
         val styleId = res.getIdentifier("TextAppearance.StatusBar.Clock", "style", "com.android.systemui")
         if (styleId != 0) digitalTextView.setTextAppearance(styleId)
@@ -1071,7 +1079,6 @@ object SystemUIStatusBarHooks {
         if (customTextSizeDp != null) {
             digitalTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, customTextSizeDp)
         }
-        val dualRows = MainModule.mPrefs.getBoolean("system_statusbar_${subKey}_in2rows")
         digitalTextView.ellipsize = null
         digitalTextView.gravity = Gravity.CENTER_VERTICAL
         digitalTextView.layoutParams = FrameLayout.LayoutParams(
@@ -1079,14 +1086,7 @@ object SystemUIStatusBarHooks {
             ViewGroup.LayoutParams.MATCH_PARENT,
             Gravity.CENTER_VERTICAL
         )
-        val lineCount = if (dualRows) 2 else 1
-        if (dualRows) {
-            digitalTextView.maxLines = 2
-            val textSizeDp = digitalTextView.textSize / res.displayMetrics.density
-            digitalTextView.setLineSpacing(0f, resolveDigitalSignalLineSpacing(textSizeDp))
-        } else {
-            digitalTextView.maxLines = 1
-        }
+        setDigitalSignalLines(digitalTextView, lineCount)
         StatusBarTextFit.applyBoldPreservingFamily(
             digitalTextView,
             MainModule.mPrefs.getBoolean("system_statusbar_${subKey}_bold")
@@ -1121,7 +1121,11 @@ object SystemUIStatusBarHooks {
     @JvmStatic
     fun StatusBarDigitalSignalHook(lpparam: PackageReadyParam) {
         ensureStatusBarLayoutRuntimeState()
-        val signalLevelMap = SparseIntArray()
+        // Telephony callbacks run on the receiver handler. Only the view thread owns the pair.
+        val signalLevelMap = SparseIntArray(2)
+        fun level(id: Int) = synchronized(signalLevelMap) { signalLevelMap.get(id, CellInfo.UNAVAILABLE) }
+        var primaryId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+        var secondaryId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
         val MobileStatusTrackerClass = XposedHelpers.findClass("com.android.systemui.statusbar.mobile.MobileStatusTracker", lpparam.classLoader)
         val mCallback = XposedHelpers.findField(MobileStatusTrackerClass, "mCallback")
         ModuleHelper.findAndHookMethod(mCallback.type, "onMobileStatusChanged", Boolean::class.javaPrimitiveType!!, "com.android.systemui.statusbar.mobile.MobileStatusTracker\$MobileStatus", object : MethodHook() {
@@ -1131,16 +1135,17 @@ object SystemUIStatusBarHooks {
                 val subscriptionInfo = XposedHelpers.getObjectField(mobileSignalController, "mSubscriptionInfo") as SubscriptionInfo
                 val sid = subscriptionInfo.subscriptionId
                 val signalStrength = XposedHelpers.getObjectField(mobileStatus, "signalStrength")
-                if (signalStrength != null) {
-                    val dbm = XposedHelpers.callMethod(signalStrength, "getDbm") as Int
-                    signalLevelMap.put(sid, dbm)
-                } else {
-                    signalLevelMap.delete(sid)
+                val dbm = if (signalStrength != null) XposedHelpers.callMethod(signalStrength, "getDbm") as Int
+                    else CellInfo.UNAVAILABLE
+                synchronized(signalLevelMap) {
+                    if (dbm == CellInfo.UNAVAILABLE) signalLevelMap.delete(sid)
+                    else signalLevelMap.put(sid, dbm)
                 }
             }
         })
         val stateUpdateHook = object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
+                if (callback.getThrowable() != null) return
                 val mMobile = XposedHelpers.getObjectField(callback.getThisObject(), "mMobile") as View
                 val signalImageContainer = mMobile.parent as FrameLayout
                 var digitalView = signalImageContainer.findViewWithTag<TextView>("digitalSignalView")
@@ -1157,28 +1162,28 @@ object SystemUIStatusBarHooks {
                     digitalView?.visibility = View.GONE
                     return
                 }
+                val subId = XposedHelpers.getIntField(mobileIconState, "subId")
+                val lines = if (subId == primaryId && secondaryId >= 0) 2 else 1
                 if (digitalView == null) {
                     digitalView = TextView(signalImageContainer.context)
-                    initDigitalSignalView(signalImageContainer.context, digitalView)
+                    initDigitalSignalView(signalImageContainer.context, digitalView, lines)
                     val nativeText = XposedHelpers.getObjectField(callback.getThisObject(), "mMobileTypeSingle") as TextView
                     digitalView.setTextColor(nativeText.currentTextColor)
                     digitalView.setTag("digitalSignalView")
                     signalImageContainer.addView(digitalView)
+                } else if (digitalView.maxLines != lines) {
+                    setDigitalSignalLines(digitalView, lines)
+                    StatusBarTextFit.updateShrinkLines(digitalView, lines, digitalView.lineSpacingMultiplier)
                 }
                 mMobile.visibility = View.GONE
                 digitalView.visibility = View.VISIBLE
                 val layout = currentOrBuildStatusBarLayoutSnapshot()
-                val subId = XposedHelpers.getObjectField(mobileIconState, "subId") as Int
                 val hideUnit = layout.digitalSignalHideUnit
-                val mainLabel = formatDigitalSignalLabel(signalLevelMap.get(subId, CellInfo.UNAVAILABLE), hideUnit)
-                val secondSubId = if (layout.digitalSignalDualRows && SubscriptionManager.getSlotIndex(subId) == 0) {
-                    SubscriptionManager.getSubscriptionId(1)
-                } else {
-                    SubscriptionManager.INVALID_SUBSCRIPTION_ID
-                }
-                digitalView.text = if (SubscriptionManager.isValidSubscriptionId(secondSubId)) {
-                    mainLabel + "\n" + formatDigitalSignalLabel(signalLevelMap.get(secondSubId, CellInfo.UNAVAILABLE), hideUnit)
+                val mainLabel = formatDigitalSignalLabel(level(subId), hideUnit)
+                val text = if (lines == 2) {
+                    mainLabel + "\n" + formatDigitalSignalLabel(level(secondaryId), hideUnit)
                 } else mainLabel
+                if (!TextUtils.equals(digitalView.text, text)) digitalView.text = text
             }
         }
         ModuleHelper.findAndHookMethod(MOBILE_VIEW_CLASS, lpparam.classLoader, "applyMobileState", MOBILE_ICON_STATE_CLASS, stateUpdateHook)
@@ -1194,36 +1199,36 @@ object SystemUIStatusBarHooks {
                 }
             }
         })
-        val dualRows = currentOrBuildStatusBarLayoutSnapshot().digitalSignalDualRows
-        if (dualRows) {
-            ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.StatusBarIconControllerImpl", lpparam.classLoader, "setMobileIcons", String::class.java, List::class.java, object : MethodHook() {
-                override fun before(callback: BeforeHookCallback) {
-                    val iconStates = callback.getArg(1) as List<*>
-                    if (iconStates.size == 2) {
-                        val iconState0 = iconStates[0]
-                        val iconState1 = iconStates[1]
-                        val mainIconState: Any
-                        val subIconState: Any
-                        val subId = XposedHelpers.getObjectField(iconState0, "subId") as Int
-                        val slotId = SubscriptionManager.getSlotIndex(subId)
-                        if (slotId == 0) {
-                            mainIconState = iconState0!!
-                            subIconState = iconState1!!
-                        } else {
-                            mainIconState = iconState1!!
-                            subIconState = iconState0!!
-                        }
-                        XposedHelpers.setObjectField(subIconState, "visible", false)
-                        val subDataConnected = XposedHelpers.getObjectField(subIconState, "dataConnected") as Boolean
-                        if (subDataConnected) {
-                            for (field in MOBILE_STATE_SYNC_FIELDS) {
-                                XposedHelpers.setObjectField(mainIconState, field, XposedHelpers.getObjectField(subIconState, field))
-                            }
-                        }
+        // The policy passes fresh copies and the controller reverses them. Only hide a
+        // secondary icon when the matching primary will render both current subscriptions.
+        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.phone.StatusBarIconControllerImpl", lpparam.classLoader,
+            "setMobileIcons", String::class.java, List::class.java, object : MethodHook() {
+            override fun before(callback: BeforeHookCallback) {
+                primaryId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                secondaryId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+                val states = callback.getArg(1) as List<*>
+                if (states.size != 2 || !currentOrBuildStatusBarLayoutSnapshot().digitalSignalDualRows) return
+                val first = states[0] ?: return
+                val second = states[1] ?: return
+                if (!XposedHelpers.getBooleanField(first, "visible") || !XposedHelpers.getBooleanField(second, "visible") ||
+                    XposedHelpers.getBooleanField(first, "airplane") || XposedHelpers.getBooleanField(second, "airplane")) return
+                val a = XposedHelpers.getIntField(first, "subId")
+                val b = XposedHelpers.getIntField(second, "subId")
+                if (a == b || !SubscriptionManager.isUsableSubscriptionId(a) || !SubscriptionManager.isUsableSubscriptionId(b)) return
+                val slot = SubscriptionManager.getSlotIndex(a)
+                if (slot !in 0..1 || SubscriptionManager.getSlotIndex(b) != 1 - slot) return
+                val mainIcon = if (slot == 0) first else second
+                val otherIcon = if (slot == 0) second else first
+                if (XposedHelpers.getBooleanField(otherIcon, "dataConnected")) {
+                    for (field in MOBILE_STATE_SYNC_FIELDS) {
+                        XposedHelpers.setObjectField(mainIcon, field, XposedHelpers.getObjectField(otherIcon, field))
                     }
                 }
-            })
-        }
+                primaryId = if (slot == 0) a else b
+                secondaryId = if (slot == 0) b else a
+                XposedHelpers.setBooleanField(otherIcon, "visible", false)
+            }
+        })
     }
 
     private fun getSignalLevel(res: Resources, resId: Int, cache: SparseIntArray): Int {
@@ -1253,7 +1258,7 @@ object SystemUIStatusBarHooks {
     private val DUAL_SIGNAL_BLACK_TINT by lazy { ColorStateList.valueOf(Color.BLACK) }
 
     private val MOBILE_STATE_SYNC_FIELDS = arrayOf("showName", "activityIn", "activityOut", "dataConnected")
-    private val dualSignalLevelTag = ResourceHooks.getFakeResId("dual_signal_secondary_level")
+    private val dualSignalPairTag = ResourceHooks.getFakeResId("dual_signal_pair")
 
     internal class DualRowSignalBinding(
         controllerClass: Class<*>,
@@ -1279,15 +1284,28 @@ object SystemUIStatusBarHooks {
         private val levels = SparseIntArray()
         private var resources: Resources? = null
         private var primarySubId = -1
+        private var secondarySubId = -1
         private var secondaryLevel = 0
+
+        private fun ready(row: Int, level: Int): Boolean {
+            val modes = drawables[row][level]
+            return modes[0] != 0 && modes[1] != 0 && (!hasTintAssets || modes[2] != 0)
+        }
+
+        private fun shown(state: Any) = visible.getBoolean(state) && !airplane.getBoolean(state)
 
         val capturePair = object : MethodHook() {
             override fun before(callback: BeforeHookCallback) {
+                primarySubId = -1
                 val states = callback.getArg(1) as List<*>
-                if (states.size != 2) {
-                    primarySubId = -1
-                    return
-                }
+                if (states.size != 2) return
+                val primary = states[0] ?: return
+                val secondary = states[1] ?: return
+                if (!shown(primary) || !shown(secondary)) return
+                val first = subId.getInt(primary)
+                val second = subId.getInt(secondary)
+                if (first == second || !SubscriptionManager.isUsableSubscriptionId(first) ||
+                    !SubscriptionManager.isUsableSubscriptionId(second)) return
                 val res = resources ?: (context.get(callback.getThisObject()) as Context).resources.also { res ->
                     for (level in 0..5) {
                         levels.put(res.getIdentifier("stat_sys_signal_$level", "drawable", "com.android.systemui"), level)
@@ -1295,14 +1313,14 @@ object SystemUIStatusBarHooks {
                     levels.put(res.getIdentifier("stat_sys_signal_null", "drawable", "com.android.systemui"), 0)
                     resources = res
                 }
-                val primary = states[0]
-                val secondary = states[1]
                 secondaryLevel = getSignalLevel(res, strength.getInt(secondary), levels)
-                primarySubId = subId.getInt(primary)
-                visible.setBoolean(secondary, false)
+                if (!ready(0, getSignalLevel(res, strength.getInt(primary), levels)) || !ready(1, secondaryLevel)) return
                 if (dataConnected.getBoolean(secondary)) {
                     for (field in syncFields) field.set(primary, field.get(secondary))
                 }
+                visible.setBoolean(secondary, false)
+                primarySubId = first
+                secondarySubId = second
             }
         }
 
@@ -1310,46 +1328,85 @@ object SystemUIStatusBarHooks {
             override fun after(callback: AfterHookCallback) {
                 if (primarySubId == -1 || callback.getThrowable() != null) return
                 // setSubs may publish the old list before removing its views, then return without publishing another list.
-                if ((callback.getArg(0) as List<*>).size != 2) primarySubId = -1
+                val subscriptions = callback.getArg(0) as List<*>
+                if (subscriptions.size != 2 ||
+                    (subscriptions[0] as? SubscriptionInfo)?.subscriptionId != primarySubId ||
+                    (subscriptions[1] as? SubscriptionInfo)?.subscriptionId != secondarySubId) primarySubId = -1
             }
         }
 
-        private fun isPrimary(state: Any): Boolean =
-            primarySubId != -1 && subId.getInt(state) == primarySubId &&
-                visible.getBoolean(state) && !airplane.getBoolean(state)
+        private fun isPrimary(state: Any?): Boolean =
+            primarySubId != -1 && state != null && subId.getInt(state) == primarySubId && shown(state)
 
-        private fun updateVisibility(view: Any?, state: Any) {
-            if (!isPrimary(state)) return
-            (hdImage.get(view) as ImageView?)?.visibility = View.GONE
-            (secondaryImage.get(view) as ImageView?)?.visibility = View.VISIBLE
+        // The native update skips an unchanged strength. Keep the last native image
+        // on its own view and only undo values still owned by this drawing.
+        private class Row(val image: ImageView) {
+            private var original = image.drawable
+            private var originalTint = image.imageTintList
+            private var applied = original
+            private var appliedTint = originalTint
+
+            fun draw(resource: Int, tint: ColorStateList) {
+                if (image.drawable !== applied) original = image.drawable
+                if (image.imageTintList !== appliedTint) originalTint = image.imageTintList
+                image.setImageResource(resource)
+                if (image.imageTintList !== tint) image.imageTintList = tint
+                applied = image.drawable
+                appliedTint = tint
+            }
+
+            fun restore() {
+                if (image.drawable === applied) image.setImageDrawable(original)
+                if (image.imageTintList === appliedTint) image.imageTintList = originalTint
+            }
+        }
+
+        private class PairDrawing(primary: ImageView, secondary: ImageView, private val hd: ImageView?) {
+            val upper = Row(primary)
+            val lower = Row(secondary)
+            var level = -1
+            private var rowsShown = false
+            private var lowerVisibility = View.VISIBLE
+            private var hdVisibility = View.GONE
+
+            fun showRows(nativeUpdate: Boolean) {
+                if (rowsShown && !nativeUpdate) return
+                lowerVisibility = lower.image.visibility
+                hdVisibility = hd?.visibility ?: View.GONE
+                rowsShown = true
+                lower.image.visibility = View.VISIBLE
+                hd?.visibility = View.GONE
+            }
+
+            fun restore() {
+                upper.restore()
+                lower.restore()
+                if (!rowsShown) return
+                if (lower.image.visibility == View.VISIBLE) lower.image.visibility = lowerVisibility
+                if (hd?.visibility == View.GONE) hd.visibility = hdVisibility
+            }
+        }
+
+        private fun release(view: View) {
+            val pair = view.getTag(dualSignalPairTag) as? PairDrawing ?: return
+            view.setTag(dualSignalPairTag, null)
+            pair.restore()
         }
 
         val stateUpdate = object : MethodHook() {
-            private var initAction = false
-
             override fun before(callback: BeforeHookCallback) {
-                if (callback.getMember().name != "updateState") {
-                    initAction = primarySubId != -1 && currentState.get(callback.getThisObject()) == null
-                }
+                if (!isPrimary(callback.getArg(0))) release(callback.getThisObject() as View)
             }
 
             override fun after(callback: AfterHookCallback) {
-                if (callback.getMember().name == "updateState") {
-                    if (primarySubId == -1 || callback.getThrowable() != null) return
-                    val state = callback.getArg(0) ?: return
-                    updateVisibility(callback.getThisObject(), state)
-                    return
-                }
-                val wasInitializing = initAction
-                initAction = false
-                if (primarySubId == -1 || callback.getThrowable() != null) return
+                if (primarySubId == -1 || callback.getThrowable() != null || callback.getArg(0) == null) return
                 val view = callback.getThisObject() as View
-                if (wasInitializing) {
-                    val state = callback.getArg(0) ?: return
-                    updateVisibility(view, state)
-                } else {
-                    refreshSecondary(view)
-                }
+                val state = currentState.get(view) ?: return
+                if (!isPrimary(state)) return
+                // An unchanged primary bypasses both updateState and applyDarknessInternal.
+                val pair = view.getTag(dualSignalPairTag) as? PairDrawing ?: drawPair(view, state) ?: return
+                pair.showRows(callback.getMember().name == "updateState")
+                if (pair.level != secondaryLevel) drawLower(view, pair)
             }
         }
 
@@ -1359,44 +1416,46 @@ object SystemUIStatusBarHooks {
             else -> 1
         }
 
-        private fun refreshSecondary(view: View) {
-            val displayed = view.getTag(dualSignalLevelTag) as? Int ?: return
-            val level = secondaryLevel
-            if (displayed == level) return
-            val state = currentState.get(view) ?: return
-            if (!isPrimary(state)) return
-            val secondary = secondaryImage.get(view) as ImageView? ?: return
-            val drawable = drawables[1][level][colorMode(view, light.getBoolean(view))]
+        private fun tint(view: View, isLight: Boolean): ColorStateList =
+            (roamingImage.get(view) as ImageView?)?.imageTintList
+                ?: if (isLight) DUAL_SIGNAL_WHITE_TINT else DUAL_SIGNAL_BLACK_TINT
+
+        private fun drawLower(view: View, pair: PairDrawing) {
+            val isLight = light.getBoolean(view)
+            val drawable = drawables[1][secondaryLevel][colorMode(view, isLight)]
             if (drawable == 0) return
-            // Equal primary states bypass native drawing. Replace only the changed lower row.
-            secondary.setImageResource(drawable)
-            view.setTag(dualSignalLevelTag, level)
+            pair.lower.draw(drawable, tint(view, isLight))
+            pair.level = secondaryLevel
+        }
+
+        private fun drawPair(view: View, state: Any): PairDrawing? {
+            val res = resources ?: return null
+            val isLight = light.getBoolean(view)
+            val mode = colorMode(view, isLight)
+            val primaryLevel = getSignalLevel(res, strength.getInt(state), levels)
+            val primaryDrawable = drawables[0][primaryLevel][mode]
+            val secondaryDrawable = drawables[1][secondaryLevel][mode]
+            if (primaryDrawable == 0 || secondaryDrawable == 0) return null
+            val pair = view.getTag(dualSignalPairTag) as? PairDrawing ?: PairDrawing(
+                primaryImage.get(view) as? ImageView ?: return null,
+                secondaryImage.get(view) as? ImageView ?: return null,
+                hdImage.get(view) as? ImageView
+            ).also { view.setTag(dualSignalPairTag, it) }
+            val tint = tint(view, isLight)
+            pair.upper.draw(primaryDrawable, tint)
+            pair.lower.draw(secondaryDrawable, tint)
+            pair.level = secondaryLevel
+            return pair
         }
 
         // Preserve the final drawable write for paired SIMs when the dots style also hooks this method.
         val drawAfterDarkness = object : MethodHook(XposedInterface.PRIORITY_HIGHEST) {
             override fun after(callback: AfterHookCallback) {
                 if (callback.getThrowable() != null) return
-                val res = resources ?: return
                 val view = callback.getThisObject() as View
-                val state = currentState.get(view) ?: return
-                if (!isPrimary(state)) return
-                val primary = primaryImage.get(view) as ImageView? ?: return
-                val secondary = secondaryImage.get(view) as ImageView? ?: return
-                val isLight = light.getBoolean(view)
-                val mode = colorMode(view, isLight)
-                val primaryLevel = getSignalLevel(res, strength.getInt(state), levels)
-                val level = secondaryLevel
-                val primaryDrawable = drawables[0][primaryLevel][mode]
-                val secondaryDrawable = drawables[1][level][mode]
-                if (primaryDrawable == 0 || secondaryDrawable == 0) return
-                primary.setImageResource(primaryDrawable)
-                secondary.setImageResource(secondaryDrawable)
-                val tint = (roamingImage.get(view) as ImageView?)?.imageTintList
-                    ?: if (isLight) DUAL_SIGNAL_WHITE_TINT else DUAL_SIGNAL_BLACK_TINT
-                primary.imageTintList = tint
-                secondary.imageTintList = tint
-                view.setTag(dualSignalLevelTag, level)
+                val state = currentState.get(view)
+                if (state != null && isPrimary(state)) drawPair(view, state)
+                else release(view)
             }
         }
     }
@@ -1430,6 +1489,7 @@ object SystemUIStatusBarHooks {
                                 if (hasTintAssets || colorMode != "tint") {
                                     val dualIconResName = "statusbar_signal_${slot}_${lvl}" + (if (colorMode.isNotEmpty()) "_$colorMode" else "") + (if (selectedIconStyle.isNotEmpty()) "_$selectedIconStyle" else "")
                                     val iconResId = modRes.getIdentifier(dualIconResName, "drawable", Helpers.modulePkg)
+                                    if (iconResId == 0) continue
                                     dualSignalResIds[slotIndex][lvl][colorModeIndex] =
                                         MainModule.getResourceHooks().addFakeResource(dualIconResName, iconResId, "drawable")
                                 }
@@ -1890,6 +1950,8 @@ object SystemUIStatusBarHooks {
     internal class NetSpeedTickAccess private constructor(
         private val backgroundHandler: Field,
         private val handlerOwner: Field,
+        private val nativeState: Field,
+        private val visible: Field,
     ) {
         val handlerType: Class<*> get() = backgroundHandler.type
 
@@ -1898,11 +1960,15 @@ object SystemUIStatusBarHooks {
             return owner.takeIf { backgroundHandler.get(it) === handler }
         }
 
+        fun isVisible(owner: Any): Boolean = visible.getBoolean(nativeState.get(owner))
+
         companion object {
             fun resolve(controller: Class<*>): NetSpeedTickAccess? {
                 val handler = XposedHelpers.findFieldIfExists(controller, "mBgHandler") ?: return null
                 val owner = XposedHelpers.findFieldIfExists(handler.type, "this\$0") ?: return null
-                return NetSpeedTickAccess(handler, owner)
+                val nativeState = XposedHelpers.findFieldIfExists(controller, "mNetworkSpeedState") ?: return null
+                val visible = XposedHelpers.findFieldIfExists(nativeState.type, "visible") ?: return null
+                return NetSpeedTickAccess(handler, owner, nativeState, visible)
             }
         }
     }
@@ -1983,51 +2049,63 @@ object SystemUIStatusBarHooks {
         val controller = XposedHelpers.findClassIfExists(NETWORK_SPEED_CONTROLLER, lpparam.classLoader) ?: return
         val tick = NetSpeedTickAccess.resolve(controller) ?: return
         val context = XposedHelpers.findField(controller, "mContext")
-        val nativeState = XposedHelpers.findField(controller, "mNetworkSpeedState")
-        val visible = XposedHelpers.findField(nativeState.type, "visible")
         val lastNativeTime = XposedHelpers.findField(controller, "mLastTime")
         val emptyText = XposedHelpers.findField(controller, "EMPTY")
 
-        val sampleHook = ModuleHelper.findAndHookMethod(tick.handlerType, "handleMessage", Message::class.java, object : MethodHook() {
-            override fun before(callback: BeforeHookCallback) {
-                if ((callback.getArg(0) as Message).what != NETWORK_SPEED_TICK) return
-                val handler = callback.getThisObject() ?: return
-                val owner = tick.controller(handler) ?: return
-                if (!visible.getBoolean(nativeState.get(owner))) {
-                    // Minimalism mode can leave the stock tick running while the icon is hidden.
-                    trafficSpeedSampler(owner)?.reset()
-                    return
-                }
-                val hostContext = context.get(owner) as Context
-                sampleDetailedNetSpeed(owner, hostContext, lastNativeTime.getLong(owner) == 0L)
-            }
-        }) ?: return
+        val snapshot = ::currentOrBuildDetailedNetSpeedFormatSnapshot
+        val sampleHook = ModuleHelper.findAndHookMethod(
+            tick.handlerType, "handleMessage", Message::class.java,
+            createDetailedNetSpeedSampleHook(tick, lastNativeTime, snapshot) { owner, reset ->
+                sampleDetailedNetSpeed(owner, context.get(owner) as Context, reset)
+            },
+        ) ?: return
 
         val formatHook = ModuleHelper.findAndHookMethod(
             controller, "updateText", Array<String>::class.java,
-            createDetailedNetSpeedTextHook(emptyText, nativeState, visible) { owner ->
+            createDetailedNetSpeedTextHook(emptyText, tick, snapshot) { owner, config ->
                 val hostContext = context.get(owner) as Context
                 val sample = trafficSpeedSampler(owner)?.latest
                 formatDetailedNetSpeedText(
                     sample?.txSpeed ?: 0L, sample?.rxSpeed ?: 0L,
-                    currentOrBuildDetailedNetSpeedFormatSnapshot(), ModuleHelper.getModuleRes(hostContext),
+                    config, ModuleHelper.getModuleRes(hostContext),
                 )
             },
         )
         if (formatHook == null) ModuleHelper.guarded { sampleHook.unhook() }
     }
 
+    internal fun createDetailedNetSpeedSampleHook(
+        tick: NetSpeedTickAccess,
+        lastNativeTime: Field,
+        snapshot: () -> DetailedNetSpeedFormatSnapshot,
+        sample: (Any, Boolean) -> Unit,
+    ) = object : MethodHook() {
+        override fun before(callback: BeforeHookCallback) {
+            if ((callback.getArg(0) as Message).what != NETWORK_SPEED_TICK) return
+            val owner = tick.controller(callback.getThisObject() ?: return) ?: return
+            // Minimalism mode or restoring the default style can leave the stock tick running.
+            if (!tick.isVisible(owner) || snapshot().speedStyle !in 2..3) {
+                trafficSpeedSampler(owner)?.reset()
+                return
+            }
+            sample(owner, lastNativeTime.getLong(owner) == 0L)
+        }
+    }
+
     internal fun createDetailedNetSpeedTextHook(
         emptyText: Field,
-        nativeState: Field,
-        visible: Field,
-        format: (Any) -> Array<String?>,
+        tick: NetSpeedTickAccess,
+        snapshot: () -> DetailedNetSpeedFormatSnapshot,
+        format: (Any, DetailedNetSpeedFormatSnapshot) -> Array<String?>,
     ) = object : MethodHook() {
         override fun before(callback: BeforeHookCallback) {
             val owner = callback.getThisObject() ?: return
             // updateVisibility passes its own EMPTY array when clearing the hidden icon.
-            if (callback.getArg(0) === emptyText.get(owner) || !visible.getBoolean(nativeState.get(owner))) return
-            callback.getArgs()[0] = format(owner)
+            if (callback.getArg(0) === emptyText.get(owner) || !tick.isVisible(owner)) return
+            val config = snapshot()
+            if (config.speedStyle !in 2..3) return
+            val text = format(owner, config)
+            callback.getArgs()[0] = text
         }
     }
 
@@ -2035,8 +2113,8 @@ object SystemUIStatusBarHooks {
         XposedHelpers.getAdditionalInstanceField(owner, DETAILED_SPEED_SAMPLE) as? TrafficSpeedSampler
 
     private fun sampleDetailedNetSpeed(owner: Any, context: Context, nativeBaselineReset: Boolean) {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
-        val capabilities = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities)
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val capabilities = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
         val existing = trafficSpeedSampler(owner)
         if (capabilities == null ||
             (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
@@ -2052,7 +2130,15 @@ object SystemUIStatusBarHooks {
         state.sample(nativeBaselineReset)
     }
 
-    internal class NetSpeedTypefaceState(var base: Typeface? = null, var target: Typeface? = null)
+    internal class NetSpeedTypefaceState(var base: Typeface? = null, var target: Typeface? = null) {
+        var refreshedSizePx = 0f
+    }
+
+    private fun TextView.netSpeedSizePx(initial: Float): Float {
+        val style = netSpeedRuntimeState?.styleState ?: return initial
+        val state = getTag(style.typefaceStateTag) as? NetSpeedTypefaceState ?: return initial
+        return state.refreshedSizePx.takeIf { it > 0f } ?: initial
+    }
 
     /**
      * Immutable snapshot of the original, system-provided style state of a
@@ -2188,10 +2274,13 @@ object SystemUIStatusBarHooks {
         return buildNetSpeedTextStyleSnapshot(prefs, state.idGenerator)
     }
 
+    private fun netSpeedStyle(prefs: PrefMap): Int =
+        prefs.getStringAsInt("system_detailednetspeed_style", 1).takeIf { it in 2..3 } ?: 1
+
     private fun buildNetSpeedTextStyleSnapshot(prefs: PrefMap, idGenerator: AtomicLong): NetSpeedTextStyleSnapshot {
         return NetSpeedTextStyleSnapshot(
             id = idGenerator.incrementAndGet(),
-            speedStyle = prefs.getStringAsInt("system_detailednetspeed_style", 1),
+            speedStyle = netSpeedStyle(prefs),
             bold = prefs.getBoolean("system_netspeed_boldfont"),
             fontSize = prefs.getInt("system_netspeed_fontsize", 13),
             fixedWidth = prefs.getInt("system_netspeed_fixedcontent_width", 10),
@@ -2210,8 +2299,7 @@ object SystemUIStatusBarHooks {
         if (existing != null) return existing
 
         val built = buildNetSpeedTextStyleSnapshot(MainModule.mPrefs, state.idGenerator)
-        state.currentSnapshot.set(built)
-        return built
+        return state.currentSnapshot.compareAndExchange(null, built) ?: built
     }
 
     /**
@@ -2231,7 +2319,7 @@ object SystemUIStatusBarHooks {
             id = idGenerator.incrementAndGet(),
             hideLow = prefs.getBoolean("system_detailednetspeed_low"),
             lowLevelBytes = prefs.getInt("system_detailednetspeed_lowlevel", 1) * 1024,
-            speedStyle = prefs.getStringAsInt("system_detailednetspeed_style", 1),
+            speedStyle = netSpeedStyle(prefs),
             icons = prefs.getStringAsInt("system_detailednetspeed_icon", 2),
             hideSecUnit = prefs.getBoolean("system_detailednetspeed_secunit"),
         )
@@ -2243,9 +2331,11 @@ object SystemUIStatusBarHooks {
         val existing = state.currentSnapshot.get()
         if (existing != null) return existing
 
-        val built = buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs, state.idGenerator)
-        state.currentSnapshot.set(built)
-        return built
+        // The background sampler and UI formatter may both miss just as preferences change.
+        return synchronized(state) {
+            state.currentSnapshot.get() ?: buildDetailedNetSpeedFormatSnapshot(MainModule.mPrefs, state.idGenerator)
+                .also { state.currentSnapshot.set(it) }
+        }
     }
 
     /**
@@ -2300,8 +2390,7 @@ object SystemUIStatusBarHooks {
         if (existing != null) return existing
 
         val built = buildStatusBarIconVisibilitySnapshot(MainModule.mPrefs, state.idGenerator)
-        state.currentSnapshot.set(built)
-        return built
+        return state.currentSnapshot.compareAndExchange(null, built) ?: built
     }
 
     /**
@@ -2355,8 +2444,7 @@ object SystemUIStatusBarHooks {
         val existing = state.currentSnapshot.get()
         if (existing != null) return existing
         val built = buildStatusBarLayoutSnapshot(MainModule.mPrefs, state.idGenerator)
-        state.currentSnapshot.set(built)
-        return built
+        return state.currentSnapshot.compareAndExchange(null, built) ?: built
     }
 
     /**
@@ -2419,7 +2507,7 @@ object SystemUIStatusBarHooks {
             if (fontSize > 13) {
                 numberText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize * 0.5f)
             } else {
-                val size = if (singleOrDual) defaultSizePx else minOf(original.numberTextSizePx, defaultSizePx)
+                val size = if (singleOrDual) defaultSizePx else minOf(numberText.netSpeedSizePx(original.numberTextSizePx), defaultSizePx)
                 numberText.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
             }
 
@@ -2485,7 +2573,7 @@ object SystemUIStatusBarHooks {
                     if (fontSize > 13) {
                         unit.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fontSize * 0.5f)
                     } else {
-                        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(original.unitTextSizePx, defaultSizePx))
+                        unit.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(unit.netSpeedSizePx(original.unitTextSizePx), defaultSizePx))
                     }
                     unit.textAlignment = if (snapshot.align > 1) {
                         when (snapshot.align) {
@@ -2592,32 +2680,46 @@ object SystemUIStatusBarHooks {
         }
 
         val snapshot = currentOrBuildNetSpeedTextStyleSnapshot()
-        val useClockStyle = MainModule.mPrefs.getBoolean("system_netspeed_use_clock_style")
-        if (useClockStyle) {
-            val styleId = speedView.resources.getIdentifier("TextAppearance.StatusBar.Clock", "style", "com.android.systemui")
-            if (styleId != 0) {
-                numberText.setTextAppearance(styleId)
-                onNetworkSpeedTextAppearanceChanged(numberText, speedView)
-                if (snapshot.speedStyle == 1 && unitText != null) {
-                    unitText.setTextAppearance(styleId)
-                    onNetworkSpeedTextAppearanceChanged(unitText, speedView)
-                }
+        val styleId = netSpeedClockStyle(speedView)
+        if (styleId != 0) {
+            numberText.setTextAppearance(styleId)
+            onNetworkSpeedTextAppearanceChanged(numberText, speedView)
+            if (unitText != null) {
+                unitText.setTextAppearance(styleId)
+                onNetworkSpeedTextAppearanceChanged(unitText, speedView)
             }
         }
 
         applyNetSpeedTextStyle(speedView, snapshot)
     }
 
+    private fun netSpeedClockStyle(speedView: LinearLayout): Int {
+        if (!MainModule.mPrefs.getBoolean("system_netspeed_use_clock_style")) return 0
+        return speedView.resources.getIdentifier("TextAppearance.StatusBar.Clock", "style", "com.android.systemui")
+    }
+
+    internal fun restoreNetSpeedClockAppearance(text: TextView, style: Int) {
+        // The host has already applied onDarkChanged after both native appearances.
+        val tint = text.textColors
+        text.setTextAppearance(style)
+        if (tint != null && text.textColors !== tint) text.setTextColor(tint)
+    }
+
     internal fun onNetworkSpeedDensityChanged(speedView: LinearLayout) {
         val state = netSpeedRuntimeState?.styleState ?: return
         // The tagged children were prepared during inflation. Other NetworkSpeedView uses
         // (including the synthetic status icons) have no style state to restore.
-        (speedView.getTag(state.numberViewTag) as? TextView)?.let {
-            onNetworkSpeedTextAppearanceChanged(it, speedView)
+        val number = speedView.getTag(state.numberViewTag) as? TextView ?: return
+        val style = netSpeedClockStyle(speedView)
+        fun refresh(text: TextView) {
+            val face = text.getTag(state.typefaceStateTag) as? NetSpeedTypefaceState ?: return
+            if (style != 0) restoreNetSpeedClockAppearance(text, style)
+            // Only the appearance size changes here. Keep the original layout and visibility.
+            face.refreshedSizePx = text.textSize
+            onNetworkSpeedTextAppearanceChanged(text, speedView)
         }
-        (speedView.getTag(state.unitViewTag) as? TextView)?.let {
-            onNetworkSpeedTextAppearanceChanged(it, speedView)
-        }
+        refresh(number)
+        (speedView.getTag(state.unitViewTag) as? TextView)?.let { refresh(it) }
     }
 
     @JvmStatic
@@ -2666,11 +2768,12 @@ object SystemUIStatusBarHooks {
         override fun after(callback: AfterHookCallback) {
             if (callback.getThrowable() != null || (callback.getArg(0) as Message).what != NETWORK_SPEED_TICK) return
             val delay = intervalMs()
-            if (delay <= 0L || delay == NATIVE_NETWORK_SPEED_INTERVAL_MS) return
+            if (delay !in 1000L..10_000L || delay == NATIVE_NETWORK_SPEED_INTERVAL_MS) return
             val handler = callback.getThisObject() as Handler
-            if (tick.controller(handler) == null) return
+            val owner = tick.controller(handler) ?: return
+            if (!tick.isVisible(owner) || !handler.hasMessages(NETWORK_SPEED_TICK)) return
 
-            // The native tick has already queued its successor.
+            // Only retime an existing successor. Visibility changes can cancel it.
             handler.removeMessages(NETWORK_SPEED_TICK)
             handler.sendEmptyMessageDelayed(NETWORK_SPEED_TICK, delay)
         }

@@ -63,12 +63,20 @@ internal object StatusBarWifiHooks {
         @Volatile var activity: Field?=null
 
         override fun intercept(chain: XposedInterface.Chain): Any? {
-            standard?.let { fields -> ModuleHelper.guarded {
+            val fields=standard
+            var changed: Any?=null
+            var original=false
+            if (fields!=null) ModuleHelper.guarded {
                 val mode=SystemStatusBarIconHooks.wifiStandard
                 if (mode!=1) chain.getArg(0)?.let { state ->
-                    fields.shown.setBoolean(state,mode==2 && fields.code.getInt(state)>0)
+                    val shown=mode==2 && fields.code.getInt(state)>0
+                    original=fields.shown.getBoolean(state)
+                    if (original!=shown) {
+                        fields.shown.setBoolean(state,shown)
+                        changed=state
+                    }
                 }
-            } }
+            }
             val result=try {
                 chain.proceed()
             } catch (error: Throwable) {
@@ -77,6 +85,11 @@ internal object StatusBarWifiHooks {
                 // failure. Preserve that phase and rethrow the original unchanged.
                 activity?.let { field -> hideActivity(field,chain) }
                 throw error
+            } finally {
+                // The holder shares this state across icons. SystemUI copies it inside applyWifiState.
+                if (changed!=null && fields!=null) ModuleHelper.guarded {
+                    fields.shown.setBoolean(changed,original)
+                }
             }
             activity?.let { field -> hideActivity(field,chain) }
             return result

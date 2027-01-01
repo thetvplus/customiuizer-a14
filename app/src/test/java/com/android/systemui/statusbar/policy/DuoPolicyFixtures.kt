@@ -23,8 +23,12 @@ class MiuiWifiSignalController : SignalController(WifiState()) {
     override fun notifyListeners(callback: SignalCallback?) {}
 }
 
+interface BluetoothController
+
 @Suppress("UNUSED_PARAMETER")
-class BluetoothControllerImpl {
+class BluetoothControllerImpl : BluetoothController {
+    val cachedDevices = mutableListOf<Any>()
+    fun getDevices(): Collection<*> = cachedDevices
     @JvmField var mEnabled = false
     @JvmField var mConnectionState = 0
     @JvmField var mAudioProfileOnly = false

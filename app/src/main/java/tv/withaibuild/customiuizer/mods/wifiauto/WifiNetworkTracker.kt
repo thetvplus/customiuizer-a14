@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods.wifiauto
 
 import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Identity
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Options
 
 /** null entry = identity pending/redacted; an empty map alone proves disconnection. */
 internal class WifiNetworkTracker {
@@ -36,12 +37,25 @@ internal class WifiNetworkTracker {
         wifi.remove(key)
         return vpn.remove(key)
     }
-    fun state(): State {
-        if (!initialized || overflow || pending.isNotEmpty() || wifi.values.any { it == null }) return State(false)
+    fun state(options: Options): State {
+        if (!snapshotReady || pending.isNotEmpty()) return State(false)
         var identity: Identity? = null
-        for (candidate in wifi.values) {
-            if (identity != null && identity != candidate) return State(false)
+        var multipleAddresses = false
+        for (entry in wifi.values) {
+            val candidate = entry ?: return State(false)
+            if (identity != null) {
+                if (identity.ssid != candidate.ssid || identity.binary != candidate.binary) return State(false)
+                if (identity.bssid != candidate.bssid) multipleAddresses = true
+            }
             identity = candidate
+        }
+        // Roaming callbacks can overlap. A missing address may conceal a more specific rule,
+        // but two known APs that both miss every pinned rule still share the name rule.
+        if (identity != null && (multipleAddresses || identity.bssid == null)) {
+            if (options.needsBssid(identity) && wifi.values.any { it?.bssid == null || !options.match(it)?.bssid.isNullOrEmpty() }) {
+                return State(false)
+            }
+            if (multipleAddresses && identity.bssid != null) identity = identity.copy(bssid = null)
         }
         return State(true, identity)
     }

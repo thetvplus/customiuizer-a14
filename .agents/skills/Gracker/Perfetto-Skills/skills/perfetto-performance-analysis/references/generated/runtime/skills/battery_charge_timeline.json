@@ -37,7 +37,7 @@
   "schema_version": 1,
   "source": {
     "path": "backend/skills/atomic/battery_charge_timeline.skill.yaml",
-    "sha256": "f2c833e0011fe26b5fa5876a09017049993e4ccd8fb399900e18e730417a037b"
+    "sha256": "c011a585bead066ad7063eb632ef3ae17928ffb5f7894e28bb82c5ebc2244bcb"
   },
   "steps": [
     {
@@ -50,6 +50,6 @@
     }
   ],
   "type": "atomic",
-  "version": "1.0",
+  "version": "1.1",
   "workflow": "power-thermal"
 }

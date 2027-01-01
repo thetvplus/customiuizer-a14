@@ -1,6 +1,6 @@
 GENERATED FILE - DO NOT EDIT.
 Source: backend/skills/pipelines/android_view_standard_blast.skill.yaml
-Source SHA-256: 78d0c2c42588b16a4a9fd020bd57a3ab3dd13c448ab9e726b3878ae30427e6b0
+Source SHA-256: 9ece4eb7f323d02ab09a9343925e5ee8490a0e7b63be91c1b958f1bc9469bb21
 # 标准 Android View (BLAST)
 
 This reference is the portable Agent Skill projection of the source definition. Execute SQL with `perfetto_query.py`; bind declared scalar or JSON-array inputs through `--param`, load prerequisites through `--module`, and pass non-empty saved rows from prior steps through `--result`; dotted fields and numeric indexes select saved scalar values. Evaluate conditions and dependent Skill calls in the listed order.
@@ -14,6 +14,10 @@ type: pipeline_definition
 category: rendering
 ```
 
+## Product teaching card
+
+[Read the local teaching card](../knowledge/rendering-teaching.md#s02_aosp_standard). This is reference topology; verify observed handoffs in the trace.
+
 ## Metadata
 
 ```yaml
@@ -22,7 +26,7 @@ display_name: 标准 Android View (BLAST)
 description: Android 11+/12+ 常见的 HWUI + 现代 Transaction/BLAST 提交流程
 icon: android
 family: hwui
-doc_path: rendering_pipelines/S02_aosp_standard_type.md
+doc_path: references/generated/knowledge/rendering-teaching.md#s02_aosp_standard
 s_article_ref: S02
 four_features:
   producer_threads:
@@ -39,8 +43,6 @@ deviation_anchors: baseline_complete_1_to_12
 required_signals:
 - thread: RenderThread
   min_count: 1
-- thread: main
-  min_count: 1
 scoring_signals:
 - signal: has_draw_frame
   slice_pattern: DrawFrame*
@@ -52,7 +54,7 @@ scoring_signals:
   slice_pattern: '*syncFrameState*'
   weight: 15
 - signal: has_queue_buffer
-  slice_pattern: '*queueBuffer*'
+  slice_pattern: queueBuffer*
   weight: 12
 - signal: has_blast_buffer_queue_hint
   slice_pattern: '*BLASTBufferQueue*'
@@ -63,18 +65,12 @@ scoring_signals:
 - signal: has_apply_transaction
   slice_pattern: '*applyTransaction*'
   weight: 12
-exclude_if:
-- thread: 1.ui
-- thread: 1.raster
-- thread: CrRendererMain
-- thread: UnityMain
-- thread: UnityGfx
 ```
 
 ## Teaching model
 
 ```yaml
-source: rendering_pipelines/S02_aosp_standard_type.md
+source: references/generated/knowledge/rendering-teaching.md#s02_aosp_standard
 ```
 
 ## Analysis guidance

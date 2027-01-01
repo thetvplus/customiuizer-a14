@@ -71,13 +71,13 @@
       "process_scope": {
         "role": "identity_metadata"
       },
-      "sha256": "bbd5d1d4abf323894c203a88239272010c3a14977656f7b869b73462fa4e0efc",
+      "sha256": "89055fad0028a5cadc28a4015d6bc228017f0fa034dda70eb509f567bd9b2ebf",
       "signal_patterns": [],
       "skill_id": "main_thread_frame_work",
       "source": {
         "path": "backend/skills/composite/main_thread_frame_work.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "335e554b31f16b090c6d224e21718bd9e2c194ef268a06f9efdf4a36c9ec79d0"
+        "sha256": "afd9012024e1d46194fffd127e3507c4594bc3eb0990c1d19ced0b57f795a490"
       },
       "sql_dependencies": {
         "creates": [],
@@ -187,7 +187,7 @@
         "binding": "effective_target_processes",
         "role": "target"
       },
-      "sha256": "6e5acff81485db8cabbc93b338fed3a496c54b9f599674095df9ae1a6e478460",
+      "sha256": "3b15b3406a68938f81cec5dca7f5888eb1cbbb6550f0865b7c5f1fd5708195e1",
       "signal_patterns": [
         "${package}",
         "${package}:*",
@@ -198,7 +198,7 @@
       "source": {
         "path": "backend/skills/composite/main_thread_frame_work.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "335e554b31f16b090c6d224e21718bd9e2c194ef268a06f9efdf4a36c9ec79d0"
+        "sha256": "afd9012024e1d46194fffd127e3507c4594bc3eb0990c1d19ced0b57f795a490"
       },
       "sql_dependencies": {
         "creates": [],
@@ -226,7 +226,7 @@
           {
             "order": 1,
             "source_path": "backend/skills/fragments/main_thread_work.sql",
-            "source_sha256": "27ed3844aa7a4a28c4580b7d329535d83b3917be428e06d7a0e57cfd7df2e8f7"
+            "source_sha256": "d8952a305e99905127d78cb048e6aae6a24076595680d1a463df33fea85f83b4"
           }
         ],
         "name_parameters": [
@@ -325,7 +325,7 @@
         "binding": "effective_target_processes",
         "role": "target"
       },
-      "sha256": "debf4c8f478528e77dd0262035b15f18a9a0369662eca0bf5f912f8ba049dc5e",
+      "sha256": "6152ef2ff6b147f574aa4b89dd0781560cd84efac64a1a530371ea5bf748ea2a",
       "signal_patterns": [
         "${package}",
         "${package}:*",
@@ -336,7 +336,7 @@
       "source": {
         "path": "backend/skills/composite/main_thread_frame_work.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "335e554b31f16b090c6d224e21718bd9e2c194ef268a06f9efdf4a36c9ec79d0"
+        "sha256": "afd9012024e1d46194fffd127e3507c4594bc3eb0990c1d19ced0b57f795a490"
       },
       "sql_dependencies": {
         "creates": [],
@@ -364,7 +364,7 @@
           {
             "order": 1,
             "source_path": "backend/skills/fragments/main_thread_work.sql",
-            "source_sha256": "27ed3844aa7a4a28c4580b7d329535d83b3917be428e06d7a0e57cfd7df2e8f7"
+            "source_sha256": "d8952a305e99905127d78cb048e6aae6a24076595680d1a463df33fea85f83b4"
           },
           {
             "order": 2,
@@ -468,7 +468,7 @@
         "binding": "effective_target_processes",
         "role": "target"
       },
-      "sha256": "bf41b995686bddfccbdfa3e0f225acde4ed115545368585f6df10395d6d862e6",
+      "sha256": "46a3960eb5190f57c2ccd2ecc2fbc19d44db41f5c2452f8546d052bb5d2cba83",
       "signal_patterns": [
         "${package}",
         "${package}:*",
@@ -479,7 +479,7 @@
       "source": {
         "path": "backend/skills/composite/main_thread_frame_work.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "335e554b31f16b090c6d224e21718bd9e2c194ef268a06f9efdf4a36c9ec79d0"
+        "sha256": "afd9012024e1d46194fffd127e3507c4594bc3eb0990c1d19ced0b57f795a490"
       },
       "sql_dependencies": {
         "creates": [],
@@ -507,7 +507,7 @@
           {
             "order": 1,
             "source_path": "backend/skills/fragments/main_thread_work.sql",
-            "source_sha256": "27ed3844aa7a4a28c4580b7d329535d83b3917be428e06d7a0e57cfd7df2e8f7"
+            "source_sha256": "d8952a305e99905127d78cb048e6aae6a24076595680d1a463df33fea85f83b4"
           },
           {
             "order": 2,
@@ -611,7 +611,7 @@
         "binding": "effective_target_processes",
         "role": "target"
       },
-      "sha256": "c75b72276506517c8496cd214edc6976abe434559ec40516076117b5cc1c9124",
+      "sha256": "f30b0ad2b0475c2f6df968160a1f27b529d42ed62457aaf47ce35b9e889f6c93",
       "signal_patterns": [
         "${package}",
         "${package}:*",
@@ -622,7 +622,7 @@
       "source": {
         "path": "backend/skills/composite/main_thread_frame_work.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "335e554b31f16b090c6d224e21718bd9e2c194ef268a06f9efdf4a36c9ec79d0"
+        "sha256": "afd9012024e1d46194fffd127e3507c4594bc3eb0990c1d19ced0b57f795a490"
       },
       "sql_dependencies": {
         "creates": [],
@@ -650,7 +650,7 @@
           {
             "order": 1,
             "source_path": "backend/skills/fragments/main_thread_work.sql",
-            "source_sha256": "27ed3844aa7a4a28c4580b7d329535d83b3917be428e06d7a0e57cfd7df2e8f7"
+            "source_sha256": "d8952a305e99905127d78cb048e6aae6a24076595680d1a463df33fea85f83b4"
           },
           {
             "order": 2,

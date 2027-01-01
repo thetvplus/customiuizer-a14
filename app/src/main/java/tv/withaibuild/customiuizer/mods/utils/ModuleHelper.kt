@@ -600,6 +600,16 @@ class ModuleHelper private constructor() {
             return nextTime
         }
 
+        /** User 0 can be a different user from the process hosting the app details page. */
+        internal fun startAppActivityForUser(context: Context, intent: Intent, user: Int) {
+            require(user >= 0)
+            if (user == getUserId()) context.startActivity(intent)
+            else {
+                val handle = UserHandle.getUserHandleForUid(Math.multiplyExact(user, 100000))
+                XposedHelpers.callMethod(context, "startActivityAsUser", intent, handle)
+            }
+        }
+
         @JvmStatic
         fun openAppInfo(context: Context, pkg: String, user: Int): Boolean {
             if (user < 0 || pkg.isBlank()) return false
@@ -608,7 +618,7 @@ class ModuleHelper private constructor() {
                 intent.setPackage("com.miui.securitycenter")
                 intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
                 intent.putExtra("package_name", pkg)
-                if (user != 0) intent.putExtra("miui.intent.extra.USER_ID", user)
+                intent.putExtra("miui.intent.extra.USER_ID", user)
                 context.startActivity(intent)
             } catch (oom: OutOfMemoryError) {
                 throw oom
@@ -618,12 +628,7 @@ class ModuleHelper private constructor() {
                     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                     intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
                     intent.data = Uri.parse("package:$pkg")
-                    if (user != 0) {
-                        val userHandle = XposedHelpers.newInstance(UserHandle::class.java, user) as UserHandle
-                        XposedHelpers.callMethod(context, "startActivityAsUser", intent, userHandle)
-                    } else {
-                        context.startActivity(intent)
-                    }
+                    startAppActivityForUser(context, intent, user)
                 } catch (oom: OutOfMemoryError) {
                     throw oom
                 } catch (t2: Throwable) {

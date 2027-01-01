@@ -1,6 +1,6 @@
 -- GENERATED FILE - DO NOT EDIT.
 -- Source: backend/skills/atomic/thread_system_summary_in_range.skill.yaml
--- Source SHA-256: e523b849bf1e8c93117737f0a334009b9877f6001a098b8e3eed2888cf077dac
+-- Source SHA-256: 9d692a4bd1145d6fc1e2aa3c2f797d801f5d4ec12b48be553970d629b539fc06
 
 WITH
 -- SPDX-License-Identifier: AGPL-3.0-or-later
@@ -16,20 +16,49 @@ effective_target_processes AS (
 ,
 -- SPDX-License-Identifier: AGPL-3.0-or-later
 -- Copyright (C) 2024-2026 Gracker (Chris)
+-- This file is part of SmartPerfetto. See LICENSE for details.
+
+-- Input: system_windows(window_id, window_start_ts, window_end_ts). Requires
+-- fragments/effective_target_processes.sql. Parameters: package (the process
+-- name or its name:* subprocesses, '' for any), utid (one thread, else NULL).
+-- An exact process scope binds the UPID and ignores package.
+--   system_target_processes  window x target process (upid, pid, name)
+--   system_target_threads    window x target thread; role is main for the
+--                            thread whose tid is the process pid, else target
+system_target_processes AS (
+  SELECT w.window_id, p.upid, p.pid, p.name
+  FROM system_windows w CROSS JOIN effective_target_processes p
+  WHERE ${__process_scope.upid} IS NOT NULL OR '${package}' = ''
+    OR p.name = '${package}' OR p.name GLOB '${package}:*'
+),
+system_target_threads AS (
+  SELECT tp.window_id, tp.upid, t.utid,
+    CASE WHEN t.tid = tp.pid THEN 'main' ELSE 'target' END AS role
+  FROM system_target_processes tp
+  JOIN thread t ON t.upid = tp.upid
+  WHERE ${utid} IS NULL OR t.utid = ${utid}
+)
+,
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+-- Copyright (C) 2024-2026 Gracker (Chris)
 
 -- Inputs: system_windows(window_id, window_start_ts, window_end_ts),
 -- system_target_threads(window_id, upid, utid, role). Half-open intersections.
--- Unfinished states are observed only through the trace bound; clipping never
--- converts that bound into a real switch/wakeup event.
+-- Bound an unfinished state by the thread's next observation or trace end.
+-- Neither bound changes the raw duration or certifies a real switch/wakeup.
 system_thread_state_spans AS (
   SELECT w.window_id, w.window_start_ts, w.window_end_ts,
     tt.upid, tt.utid, tt.role, ts.id AS thread_state_id,
     ts.ts AS raw_start_ts, ts.dur AS raw_dur,
     CASE WHEN ts.dur >= 0 THEN ts.ts + ts.dur END AS raw_end_ts,
     MAX(ts.ts, w.window_start_ts) AS clipped_start_ts,
-    MIN(CASE WHEN ts.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN ts.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM thread_state n WHERE n.utid = ts.utid AND n.ts > ts.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE ts.ts + ts.dur END, w.window_end_ts) AS clipped_end_ts,
-    MIN(CASE WHEN ts.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN ts.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM thread_state n WHERE n.utid = ts.utid AND n.ts > ts.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE ts.ts + ts.dur END, w.window_end_ts) - MAX(ts.ts, w.window_start_ts) AS dur_ns,
     ts.dur = -1 AS is_unfinished,
     ts.ts < w.window_start_ts AS left_censored,
@@ -40,7 +69,9 @@ system_thread_state_spans AS (
   JOIN thread_state ts ON ts.utid = tt.utid
   WHERE w.window_end_ts > w.window_start_ts AND ts.dur != 0 AND ts.dur >= -1
     AND ts.ts < w.window_end_ts
-    AND CASE WHEN ts.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    AND CASE WHEN ts.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM thread_state n WHERE n.utid = ts.utid AND n.ts > ts.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE ts.ts + ts.dur END > w.window_start_ts
 )
 ,
@@ -80,9 +111,13 @@ system_sched_spans AS (
     s.ts AS raw_start_ts, s.dur AS raw_dur,
     CASE WHEN s.dur >= 0 THEN s.ts + s.dur END AS raw_end_ts,
     MAX(s.ts, w.window_start_ts) AS clipped_start_ts,
-    MIN(CASE WHEN s.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN s.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM sched_slice n WHERE n.ucpu = s.ucpu AND n.ts > s.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE s.ts + s.dur END, w.window_end_ts) AS clipped_end_ts,
-    MIN(CASE WHEN s.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN s.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM sched_slice n WHERE n.ucpu = s.ucpu AND n.ts > s.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE s.ts + s.dur END, w.window_end_ts) - MAX(s.ts, w.window_start_ts) AS dur_ns,
     s.dur = -1 AS is_unfinished,
     s.ts < w.window_start_ts AS left_censored,
@@ -93,7 +128,9 @@ system_sched_spans AS (
     COALESCE(ct.topology_source, 'cpu_identity_unavailable') AS topology_source
   FROM system_windows w JOIN sched_slice s
     ON s.ts < w.window_end_ts AND s.dur >= -1 AND s.dur != 0
-      AND CASE WHEN s.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+      AND CASE WHEN s.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM sched_slice n WHERE n.ucpu = s.ucpu AND n.ts > s.ts),
+        (SELECT end_ts FROM trace_bounds))
         ELSE s.ts + s.dur END > w.window_start_ts
   LEFT JOIN thread t ON t.utid = s.utid
   LEFT JOIN system_cpu_topology ct ON ct.ucpu = s.ucpu
@@ -117,15 +154,21 @@ system_cpu_frequency_spans AS (
     f.ts AS raw_start_ts, f.dur AS raw_dur,
     CASE WHEN f.dur >= 0 THEN f.ts + f.dur END AS raw_end_ts,
     MAX(f.ts, w.window_start_ts) AS clipped_start_ts,
-    MIN(CASE WHEN f.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN f.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM cpu_frequency_counters n WHERE n.track_id = f.track_id AND n.ucpu = f.ucpu AND n.ts > f.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE f.ts + f.dur END, w.window_end_ts) AS clipped_end_ts,
-    MIN(CASE WHEN f.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+    MIN(CASE WHEN f.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM cpu_frequency_counters n WHERE n.track_id = f.track_id AND n.ucpu = f.ucpu AND n.ts > f.ts),
+        (SELECT end_ts FROM trace_bounds))
       ELSE f.ts + f.dur END, w.window_end_ts) - MAX(f.ts, w.window_start_ts) AS dur_ns,
     f.dur = -1 AS is_unfinished,
     'linux.cpu.frequency:cpu_frequency_counters' AS frequency_source
   FROM system_windows w JOIN cpu_frequency_counters f
     ON f.ts < w.window_end_ts AND f.dur >= -1 AND f.dur != 0 AND f.freq >= 0
-      AND CASE WHEN f.dur = -1 THEN (SELECT end_ts FROM trace_bounds)
+      AND CASE WHEN f.dur = -1 THEN COALESCE(
+        (SELECT MIN(n.ts) FROM cpu_frequency_counters n WHERE n.track_id = f.track_id AND n.ucpu = f.ucpu AND n.ts > f.ts),
+        (SELECT end_ts FROM trace_bounds))
         ELSE f.ts + f.dur END > w.window_start_ts
   JOIN system_frequency_cpu_mapping m ON m.ucpu=f.ucpu AND m.cpu=f.cpu
   WHERE w.window_end_ts > w.window_start_ts
@@ -134,27 +177,19 @@ system_cpu_frequency_spans AS (
 system_windows AS (
   SELECT 0 AS window_id, ${start_ts} AS window_start_ts, ${end_ts} AS window_end_ts
 ),
-system_target_threads AS (
-  SELECT w.window_id, p.upid, t.utid,
-    CASE WHEN t.tid = p.pid THEN 'main' ELSE 'target' END AS role
-  FROM system_windows w CROSS JOIN effective_target_processes p
-  JOIN thread t ON t.upid = p.upid
-  WHERE (${__process_scope.upid} IS NOT NULL OR '${package}' = ''
-    OR p.name = '${package}' OR p.name GLOB '${package}:*')
-    AND (${utid} IS NULL OR t.utid = ${utid})
-),
 states AS (
   SELECT window_id, utid, COUNT(*) AS state_count, SUM(dur_ns) AS state_covered_ns,
     SUM(CASE WHEN state='Running' THEN dur_ns ELSE 0 END) AS running_ns,
     SUM(CASE WHEN state IN ('R','R+') THEN dur_ns ELSE 0 END) AS runnable_ns,
     SUM(CASE WHEN state='R+' THEN dur_ns ELSE 0 END) AS runnable_preempted_ns,
+    SUM(CASE WHEN state='R' THEN dur_ns ELSE 0 END) AS runnable_non_preempted_ns,
     SUM(CASE WHEN state IN ('S','I') THEN dur_ns ELSE 0 END) AS sleeping_ns,
     SUM(CASE WHEN state IN ('D','DK') THEN dur_ns ELSE 0 END) AS uninterruptible_ns,
     SUM(CASE WHEN state NOT IN ('Running','R','R+','S','I','D','DK') THEN dur_ns ELSE 0 END) AS other_state_ns,
     SUM(CASE WHEN is_unfinished THEN dur_ns ELSE 0 END) AS unfinished_state_ns
   FROM system_thread_state_spans GROUP BY window_id,utid
 ),
-sched AS (
+sched AS MATERIALIZED (
   SELECT s.*, tt.role,
     LAG(s.ucpu) OVER (PARTITION BY s.window_id,s.utid ORDER BY s.raw_start_ts,s.sched_id) AS prev_ucpu
   FROM system_sched_spans s JOIN system_target_threads tt
@@ -172,15 +207,49 @@ placement AS (
     SUM(CASE WHEN prev_ucpu IS NOT NULL AND prev_ucpu != ucpu THEN 1 ELSE 0 END) AS migrations
   FROM sched GROUP BY window_id,utid
 ),
+-- Integrate both the active interval count and the sum of active frequencies.
+-- The difference at both endpoints of each sched slice equals its overlap sum,
+-- including additive contributions from overlapping frequency tracks.
+frequency_spans AS MATERIALIZED (
+  SELECT window_id, ucpu, clipped_start_ts, clipped_end_ts, freq_khz
+  FROM system_cpu_frequency_spans
+  WHERE clipped_end_ts > clipped_start_ts
+),
+frequency_edges AS (
+  SELECT window_id, ucpu, clipped_start_ts AS ts, 1 AS count_delta, freq_khz AS freq_delta FROM frequency_spans
+  UNION ALL
+  SELECT window_id, ucpu, clipped_end_ts, -1, -freq_khz FROM frequency_spans
+  UNION ALL
+  SELECT window_id, ucpu, clipped_start_ts, 0, 0 FROM sched
+  UNION ALL
+  SELECT window_id, ucpu, clipped_end_ts, 0, 0 FROM sched
+),
+frequency_segments AS (
+  SELECT window_id, ucpu, ts,
+    LEAD(ts) OVER cpu_timeline - ts AS dur_ns,
+    SUM(SUM(count_delta)) OVER cpu_timeline AS active_count,
+    SUM(SUM(freq_delta)) OVER cpu_timeline AS active_freq_khz
+  FROM frequency_edges
+  GROUP BY window_id, ucpu, ts
+  WINDOW cpu_timeline AS (PARTITION BY window_id, ucpu ORDER BY ts ROWS UNBOUNDED PRECEDING)
+),
+frequency_integrals AS MATERIALIZED (
+  SELECT window_id, ucpu, ts,
+    COALESCE(SUM(dur_ns * active_count) OVER preceding_segments, 0) AS covered_ns,
+    COALESCE(SUM(dur_ns * 1.0 * active_freq_khz) OVER preceding_segments, 0) AS weighted_khz_ns
+  FROM frequency_segments
+  WINDOW preceding_segments AS (PARTITION BY window_id, ucpu ORDER BY ts
+    ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)
+),
 frequency AS (
-  SELECT s.window_id,s.utid,
-    SUM(MIN(s.clipped_end_ts,f.clipped_end_ts)-MAX(s.clipped_start_ts,f.clipped_start_ts)) AS frequency_covered_ns,
-    SUM(f.freq_khz*1.0*(MIN(s.clipped_end_ts,f.clipped_end_ts)-MAX(s.clipped_start_ts,f.clipped_start_ts))) /
-      SUM(MIN(s.clipped_end_ts,f.clipped_end_ts)-MAX(s.clipped_start_ts,f.clipped_start_ts)) AS avg_freq_khz
-  FROM sched s JOIN system_cpu_frequency_spans f
-    ON f.window_id=s.window_id AND f.ucpu=s.ucpu
-      AND f.clipped_start_ts<s.clipped_end_ts AND f.clipped_end_ts>s.clipped_start_ts
-  GROUP BY s.window_id,s.utid
+  SELECT s.window_id, s.utid,
+    SUM(hi.covered_ns - lo.covered_ns) AS frequency_covered_ns,
+    SUM(hi.weighted_khz_ns - lo.weighted_khz_ns) / SUM(hi.covered_ns - lo.covered_ns) AS avg_freq_khz
+  FROM sched s
+  JOIN frequency_integrals lo ON lo.window_id = s.window_id AND lo.ucpu = s.ucpu AND lo.ts = s.clipped_start_ts
+  JOIN frequency_integrals hi ON hi.window_id = s.window_id AND hi.ucpu = s.ucpu AND hi.ts = s.clipped_end_ts
+  WHERE hi.covered_ns > lo.covered_ns
+  GROUP BY s.window_id, s.utid
 ),
 preemptions AS (
   SELECT w.window_id,s.utid,COUNT(*) AS preemption_count
@@ -193,7 +262,7 @@ SELECT w.window_id,w.window_start_ts,w.window_end_ts,w.window_end_ts-w.window_st
   tt.upid,p.pid,p.name AS process_name,tt.utid,t.tid,t.name AS thread_name,tt.role,
   COUNT(*) OVER (PARTITION BY w.window_id) AS total_target_threads,
   COALESCE(st.state_count,0) AS state_count,COALESCE(st.state_covered_ns,0) AS state_covered_ns,
-  st.running_ns, st.runnable_ns, st.runnable_preempted_ns, st.sleeping_ns, st.uninterruptible_ns, st.other_state_ns, st.unfinished_state_ns,
+  st.running_ns, st.runnable_ns, st.runnable_preempted_ns, st.runnable_non_preempted_ns, st.sleeping_ns, st.uninterruptible_ns, st.other_state_ns, st.unfinished_state_ns,
   CASE WHEN st.state_count IS NULL THEN 'unavailable'
     WHEN st.state_covered_ns>w.window_end_ts-w.window_start_ts THEN 'unsupported'
     WHEN st.state_covered_ns<w.window_end_ts-w.window_start_ts THEN 'partial' ELSE 'observed' END AS state_evidence,

@@ -18,14 +18,9 @@ fun interface GestureActionLauncher {
     fun launch(context: Any?, key: String, action: Int, skipLock: Boolean): Boolean
 }
 
-/**
- * Executes the side-effect commands for status bar gestures.
- *
- * This class is deliberately stateless between events; all per-gesture state is held
- * by [GestureMachine].  It only performs the actual Android calls.
- */
 private const val TAG = "StatusBarGestureEffectExecutor"
 
+/** Executes status bar and control center commands without retaining a View or a plugin loader. */
 class StatusBarGestureEffectExecutor(
     private val actionLauncher: GestureActionLauncher = DefaultGestureActionLauncher(),
 ) : GestureEffectExecutor {
@@ -42,7 +37,11 @@ class StatusBarGestureEffectExecutor(
             AudioManager.FLAG_VIBRATE
     }
 
-    private var lastSentBrightnessRatio = -1f
+    private class Preview(val ownerId: Int, var ratio: Float)
+    private val previews = mutableMapOf<Int, Preview>()
+    // An older gesture can end after its replacement has already committed or cancelled.
+    // Keep only displaced owners until they write again, reset or detach.
+    private val displaced = HashSet<Int>()
 
     override fun execute(
         commands: List<GestureCommand>,
@@ -50,6 +49,7 @@ class StatusBarGestureEffectExecutor(
         config: GestureConfig,
         context: Any?,
     ) {
+        if (commands.isEmpty()) return
         val ctx = when (context) {
             is View -> context.context
             is Context -> context
@@ -61,24 +61,32 @@ class StatusBarGestureEffectExecutor(
         for (command in commands) {
             when (command) {
                 is GestureCommand.ApplyTemporaryBrightness -> {
-                    if (kotlin.math.abs(command.ratio - lastSentBrightnessRatio) >= 0.0001f) {
-                        invokePrepared(
-                            dependencies.setTemporaryBrightnessMethod,
-                            dependencies.displayManager,
-                            dependencies.displayId,
-                            command.ratio,
-                        )
-                        lastSentBrightnessRatio = command.ratio
+                    if (!command.ratio.isFinite()) continue
+                    val preview = previews[dependencies.displayId]
+                    if (preview != null && preview.ownerId == dependencies.ownerId &&
+                        kotlin.math.abs(command.ratio - preview.ratio) < 0.0001f
+                    ) continue
+                    if (setTemporary(dependencies, command.ratio)) {
+                        if (preview != null && preview.ownerId == dependencies.ownerId) {
+                            preview.ratio = command.ratio
+                        } else {
+                            if (preview != null) displaced.add(preview.ownerId)
+                            if (displaced.isNotEmpty()) displaced.remove(dependencies.ownerId)
+                            previews[dependencies.displayId] = Preview(dependencies.ownerId, command.ratio)
+                        }
                     }
                 }
                 is GestureCommand.CommitBrightness -> {
-                    invokePrepared(
+                    val preview = previews[dependencies.displayId]
+                    if (preview != null && preview.ownerId != dependencies.ownerId) continue
+                    if (preview == null && displaced.isNotEmpty() && dependencies.ownerId in displaced) continue
+                    val committed = invokePrepared(
                         dependencies.setBrightnessMethod,
                         dependencies.displayManager,
                         dependencies.displayId,
                         command.ratio,
                     )
-                    lastSentBrightnessRatio = -1f
+                    if (committed) previews.remove(dependencies.displayId)
                 }
                 is GestureCommand.AdjustVolume -> {
                     if (audioManager != null) {
@@ -107,12 +115,21 @@ class StatusBarGestureEffectExecutor(
                         actionLauncher.launch(ctx, "system_statusbarcontrols_longpress", actionId, false)
                     }
                 }
-                GestureCommand.Reset,
-                GestureCommand.BeginTracking -> { lastSentBrightnessRatio = -1f }
-                else -> { /* PassThrough has no side effect here */ }
+                GestureCommand.Reset -> {
+                    if (displaced.isNotEmpty()) displaced.remove(dependencies.ownerId)
+                    if (previews[dependencies.displayId]?.ownerId == dependencies.ownerId) {
+                        // MiuiBrightnessController releases an unchanged preview with NaN.
+                        previews.remove(dependencies.displayId)
+                        setTemporary(dependencies, Float.NaN)
+                    }
+                }
+                GestureCommand.BeginTracking, GestureCommand.PassThrough -> Unit
             }
         }
     }
+
+    private fun setTemporary(deps: GestureDependencies, ratio: Float): Boolean =
+        invokePrepared(deps.setTemporaryBrightnessMethod, deps.displayManager, deps.displayId, ratio)
 
     /**
      * Calls a pre-resolved [Method] and re-throws any fatal error, including fatal errors
@@ -120,10 +137,11 @@ class StatusBarGestureEffectExecutor(
      * treated as a no-op so the gesture session is not torn down by a ROM method that
      * throws a recoverable error.
      */
-    private fun invokePrepared(method: Method?, receiver: Any?, vararg args: Any?): Any? {
-        if (method == null) return null
+    private fun invokePrepared(method: Method?, receiver: Any?, vararg args: Any?): Boolean {
+        if (method == null) return false
         return try {
             method.invoke(receiver, *args)
+            true
         } catch (err: Throwable) {
             when (err) {
                 is OutOfMemoryError, is ThreadDeath, is VirtualMachineError -> throw err
@@ -131,12 +149,12 @@ class StatusBarGestureEffectExecutor(
                     is OutOfMemoryError, is ThreadDeath, is VirtualMachineError -> throw cause
                     else -> {
                         Log.e(TAG, "invokePrepared failed", err)
-                        null
+                        false
                     }
                 }
                 else -> {
                     Log.e(TAG, "invokePrepared failed", err)
-                    null
+                    false
                 }
             }
         }

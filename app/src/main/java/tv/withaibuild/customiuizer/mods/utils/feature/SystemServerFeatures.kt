@@ -696,7 +696,7 @@ internal class AllRotationsFeature(
 ) {
     companion object {
         @JvmStatic
-        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_allrotations2", 1) > 1
+        fun evaluateEnabled(prefs: PrefMap): Boolean = prefs.getStringAsInt("system_allrotations2", 1) in 2..3
     }
 
     override fun isEnabledCondition(prefs: PrefMap) = Companion.evaluateEnabled(prefs)

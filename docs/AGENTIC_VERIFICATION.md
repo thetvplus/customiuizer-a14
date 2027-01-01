@@ -41,6 +41,8 @@ python tools/device_verify.py --run --scenario deck-open-return --agent-device <
 
 输出目录必须不存在。多设备时显式指定 `--serial`。默认只读 preflight，返回 2 / `PREFLIGHT_ONLY`；`--apk` 比较已安装模块与候选字节，不安装或重签模块。实际安装、LSPosed scope、宿主重载沿用既有授权和操作，完成后重新核对。普通 UI 场景运行前须解锁；受控通知样板可按下文读取临时解锁环境变量，不保存密码。
 
+预检和 `--run` 都先核对[安装确认页依赖](../tools/dexsql/fixture_install_contract.sql)。系统仍声明 `guard`、当前用户已卸载对应提供程序且手机管家存在 `AdbInstallActivity` 时，原生安装确认页可能在解析 APK 时崩溃。此时返回 2 / `PENDING`，保留已取得的模块字节比对结果，跳过测试包和辅助程序安装，不改动系统组件。
+
 `--run` 确认 Android 14 / HyperOS 1 / arm64、校验 fixture 包身份并安装，授予其通知权限。普通 UI 场景要求新 JUnit 绑定所选脚本、有实际用例且无失败 / 跳过；仅识别明确的断言失败，未知工具错误保留待验。脚本 / fixture / 驱动摘要、APK provenance、时间、ROM 与宿主归属写入本次私有结果。返回 0 只表示 `SCENARIO_PASSED`；真实断言失败返回 1 / `FAILED`；环境、报告、连接、清理异常返回 2 / `PENDING`，中断为 `INTERRUPTED`。不支持的目标为 `NOT_APPLICABLE`，未实现的场景为 `NOT_IMPLEMENTED`，同样返回 2。`installation`、`hook_effect`、`performance` 各自记录，不因普通 UI 场景通过升级。
 
 成功与失败均停止本次独立自动化 daemon，卸载本次新装 fixture / 已知 helper 并锁屏；已存在 fixture 拒绝覆盖，已有 helper 保留。未知新增包只报告待处理，绝不批量卸载。设备断连可能使清理无法完成，须检查本次 result 的 `cleanup_errors`。所有日志、JUnit、界面快照和设备身份仅留忽略目录；公开提交或 Issue 只写抽象结果。

@@ -108,6 +108,17 @@ object SystemNotificationHooks {
         ModuleHelper.findAndHookMethod(row, "setRemoved", cancel)
     }
 
+    internal fun sizeMenuTitles(menu: LinearLayout, titleId: Int, margin: Int, panelWidth: Int) {
+        val count = menu.childCount
+        if (count == 0 || titleId == 0) return
+        // The native panel can be narrower than the display in landscape and on large screens.
+        val width = if (panelWidth > 0) panelWidth else menu.resources.displayMetrics.widthPixels
+        val maxWidth = (width / count - margin * 2).coerceAtLeast(0)
+        for (index in 0 until count) {
+            menu.getChildAt(index).findViewById<TextView>(titleId)?.maxWidth = maxWidth
+        }
+    }
+
     @JvmStatic
     fun NotificationRowMenuHook(lpparam: PackageReadyParam) {
         val menuItemClass = XposedHelpers.findClass("com.android.systemui.statusbar.notification.row.MiuiNotificationMenuRow.MiuiNotificationMenuItem", lpparam.classLoader)
@@ -135,30 +146,20 @@ object SystemNotificationHooks {
                     val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context
                     val mMenuItems = XposedHelpers.getObjectField(thisObject, "mMenuItems") as ArrayList<Any>
 
-                    var infoBtn: Any? = null
-                    var forceCloseBtn: Any? = null
-                    var openFwBtn: Any? = null
-                    try {
-                        infoBtn = menuItemConstructor.newInstance(mContext, appInfoDescId, null, appInfoIconResId)
-                        forceCloseBtn = menuItemConstructor.newInstance(mContext, forceCloseDescId, null, forceCloseIconResId)
-                        openFwBtn = menuItemConstructor.newInstance(mContext, openInFwDescId, null, openInFwIconResId)
-                    } catch (t1: Throwable) {
-                        FatalErrors.unwrapAndRethrowIfFatal(t1)
-                        XposedHelpers.log(t1)
-                    }
-                    if (infoBtn == null || forceCloseBtn == null || openFwBtn == null) { return result }
                     val notification = XposedHelpers.getObjectField(thisObject, "mSbn")
-                    mMenuItems.add(infoBtn)
-                    mMenuItems.add(forceCloseBtn)
-                    mMenuItems.add(openFwBtn)
+                    val pkgName = XposedHelpers.callMethod(notification, "getPackageName") as String
                     val menuMargin = XposedHelpers.getObjectField(thisObject, "mMenuMargin") as Int
                     val mMenuContainer = XposedHelpers.getObjectField(thisObject, "mMenuContainer") as LinearLayout
-                    val pkgName = XposedHelpers.callMethod(notification, "getPackageName") as String
+                    val resources = mContext.resources
+                    val titleId = HookUtils.getResId(resources, "modal_menu_title", "id", "com.android.systemui")
+                    val widthId = HookUtils.getResId(resources, "notification_panel_width", "dimen", "com.android.systemui")
+                    val panelWidth = if (widthId != 0) resources.getDimensionPixelOffset(widthId) else 0
+                    val infoBtn = menuItemConstructor.newInstance(mContext, appInfoDescId, null, appInfoIconResId)
+                    val forceCloseBtn = if (pkgName == "android") null else
+                        menuItemConstructor.newInstance(mContext, forceCloseDescId, null, forceCloseIconResId)
+                    val openFwBtn = menuItemConstructor.newInstance(mContext, openInFwDescId, null, openInFwIconResId)
                     val mInfoBtn = XposedHelpers.callMethod(infoBtn, "getMenuView") as View
-                    var mForceCloseBtn: View? = null
-                    if (pkgName != "android") {
-                        mForceCloseBtn = XposedHelpers.callMethod(forceCloseBtn, "getMenuView") as View
-                    }
+                    val mForceCloseBtn = forceCloseBtn?.let { XposedHelpers.callMethod(it, "getMenuView") as View }
                     val mOpenFwBtn = XposedHelpers.callMethod(openFwBtn, "getMenuView") as View
                     val expandNotifyRow = XposedHelpers.getObjectField(thisObject, "mParent")
                     val itemClick = View.OnClickListener { view ->
@@ -214,26 +215,18 @@ object SystemNotificationHooks {
                             XposedHelpers.log("NotificationRowMenu", t)
                         }
                     }
-                    mInfoBtn.setOnClickListener(itemClick)
-                    mOpenFwBtn.setOnClickListener(itemClick)
-                    val layoutParams = LinearLayout.LayoutParams(-2, -2)
-                    // Match the ROM's per-side margin; doubling it clips the sixth action.
-                    layoutParams.leftMargin = menuMargin
-                    layoutParams.rightMargin = menuMargin
-                    mMenuContainer.addView(mInfoBtn)
-                    if (mForceCloseBtn != null) {
-                        mForceCloseBtn.setOnClickListener(itemClick)
-                        mMenuContainer.addView(mForceCloseBtn)
+                    fun append(item: Any, button: View) {
+                        button.setOnClickListener(itemClick)
+                        mMenuContainer.addView(button, LinearLayout.LayoutParams(-2, -2).apply {
+                            leftMargin = menuMargin
+                            rightMargin = menuMargin
+                        })
+                        mMenuItems.add(item)
                     }
-                    mMenuContainer.addView(mOpenFwBtn)
-                    val titleId = HookUtils.getResId(mContext.resources, "modal_menu_title", "id", "com.android.systemui")
-                    val panelWidth = mContext.resources.displayMetrics.widthPixels
-                    val menuWidth = (panelWidth / mMenuItems.size) - (menuMargin * 2)
-                    mMenuItems.forEach { obj ->
-                        val menuView = XposedHelpers.callMethod(obj, "getMenuView") as View
-                        menuView.layoutParams = layoutParams
-                        menuView.findViewById<TextView>(titleId)?.maxWidth = menuWidth
-                    }
+                    append(infoBtn, mInfoBtn)
+                    if (forceCloseBtn != null && mForceCloseBtn != null) append(forceCloseBtn, mForceCloseBtn)
+                    append(openFwBtn, mOpenFwBtn)
+                    sizeMenuTitles(mMenuContainer, titleId, menuMargin, panelWidth)
 
                 } catch (t: Throwable) {
                     FatalErrors.unwrapAndRethrowIfFatal(t)

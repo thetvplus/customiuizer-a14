@@ -12,6 +12,8 @@
     "queries/android_heap_graph_summary.json",
     "queries/android_job_scheduler_events.json",
     "queries/android_kernel_wakelock_summary.json",
+    "queries/android_memcg_intervals.json",
+    "queries/android_memory_counter_summary.json",
     "queries/android_memory_v57_ai_diagnostics.json",
     "queries/android_process_state_residency.json",
     "queries/anr_analysis.json",
@@ -31,6 +33,7 @@
     "queries/binder_detail.json",
     "queries/binder_in_range.json",
     "queries/binder_module.json",
+    "queries/binder_pool_saturation_in_range.json",
     "queries/binder_root_cause.json",
     "queries/binder_storm_detection.json",
     "queries/block_io_analysis.json",
@@ -147,9 +150,11 @@
     "queries/pipeline_android_view_standard_blast.json",
     "queries/pipeline_android_view_standard_legacy.json",
     "queries/pipeline_angle_gles_vulkan.json",
+    "queries/pipeline_aosp_standard.json",
     "queries/pipeline_camera_pipeline.json",
     "queries/pipeline_chrome_browser_viz.json",
     "queries/pipeline_compose_standard.json",
+    "queries/pipeline_flutter_surfaceview.json",
     "queries/pipeline_flutter_surfaceview_impeller.json",
     "queries/pipeline_flutter_surfaceview_skia.json",
     "queries/pipeline_flutter_textureview.json",
@@ -163,10 +168,12 @@
     "queries/pipeline_rn_skia.json",
     "queries/pipeline_software_compositing.json",
     "queries/pipeline_surface_control_api.json",
+    "queries/pipeline_surfaceview.json",
     "queries/pipeline_surfaceview_blast.json",
     "queries/pipeline_textureview_standard.json",
     "queries/pipeline_variable_refresh_rate.json",
     "queries/pipeline_video_overlay_hwc.json",
+    "queries/pipeline_video_playback.json",
     "queries/pipeline_vulkan_native.json",
     "queries/pipeline_webview_gl_functor.json",
     "queries/pipeline_webview_surface_control.json",
@@ -184,6 +191,7 @@
     "queries/rendering_pipeline_detection.json",
     "queries/rn_bridge_to_frame_jank.json",
     "queries/rn_fabric_render_jank.json",
+    "queries/runnable_cpu_occupancy_in_range.json",
     "queries/scene_device_state_changes.json",
     "queries/scene_reconstruction.json",
     "queries/scene_response_markers.json",
@@ -255,7 +263,7 @@
     "queries/wms_module.json"
   ],
   "summary": {
-    "queries": 743,
-    "shards": 252
+    "queries": 769,
+    "shards": 260
   }
 }

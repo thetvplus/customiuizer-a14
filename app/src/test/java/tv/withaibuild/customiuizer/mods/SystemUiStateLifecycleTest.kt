@@ -8,6 +8,8 @@ import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.telephony.CellInfo
+import android.telephony.SubscriptionInfo
+import android.telephony.SubscriptionManager
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -27,7 +29,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSubscriptionManager
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
@@ -200,6 +204,102 @@ class SystemUiStateLifecycleTest {
     }
 
     @Test
+    fun digitalSignalCombinesOnlyTheVisibleMappedPairAndReflowsOnPreferenceChanges() {
+        val key = "system_statusbar_mobile_digital_signal_in2rows"
+        MainModule.mPrefs.put(key, true)
+        SystemUIStatusBarHooks.StatusBarDigitalSignalHook(ready)
+        val (member, hook) = installed("setMobileIcons")
+        val subscriptions = shadowOf(context.getSystemService(SubscriptionManager::class.java)!!)
+        val first = MobileState().apply { subId = 20 }
+        val second = MobileState().apply { subId = 31 }
+        val owner = MobileView(context)
+        fun bind(vararg states: MobileState) {
+            hook.beforeHook(before(member, this, arrayOf("mobile", states.toList())))
+            applyMobileState(owner, first)
+        }
+        try {
+            subscriptions.setActiveSubscriptionInfos()
+            bind(first, second)
+            assertTrue(first.visible && second.visible)
+            val view = requireNotNull(owner.findViewWithTag<TextView>("digitalSignalView"))
+            assertEquals(1, view.maxLines)
+            subscriptions.setActiveSubscriptionInfos(
+                ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder().setId(20).setSimSlotIndex(0).buildSubscriptionInfo(),
+                ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder().setId(31).setSimSlotIndex(1).buildSubscriptionInfo()
+            )
+            first.visible = false
+            bind(first, second)
+            assertTrue(second.visible)
+            first.visible = true
+            bind(second, first)
+            assertTrue(first.visible)
+            assertFalse(second.visible)
+            assertEquals("—\n—", view.text.toString())
+            assertEquals(2, view.maxLines)
+
+            val (status, sample) = installed("onMobileStatusChanged")
+            fun update(id: Int, dbm: Int?) {
+                val info = ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder().setId(id).buildSubscriptionInfo()
+                val listener = SignalController(info).Callback()
+                sample.beforeHook(before(status, listener, arrayOf(true, SignalStatus(dbm?.let(::Strength)))))
+            }
+            update(second.subId, -101)
+            update(first.subId, -83)
+            applyMobileState(owner, first)
+            assertEquals("-83dBm\n-101dBm", view.text.toString())
+            update(first.subId, null)
+            applyMobileState(owner, first)
+            assertEquals("—\n-101dBm", view.text.toString())
+
+            second.visible = true
+            MainModule.mPrefs.put(key, false)
+            PreferenceObserverRegistry.handlePreferenceChanged(key)
+            bind(first, second)
+            assertTrue(second.visible)
+            assertEquals("—", view.text.toString())
+            assertEquals(1, view.maxLines)
+            MainModule.mPrefs.put(key, true)
+            PreferenceObserverRegistry.handlePreferenceChanged(key)
+            bind(first, second)
+            assertEquals(2, view.maxLines)
+            bind(first)
+            assertEquals(1, view.maxLines)
+            assertEquals("—", view.text.toString())
+            assertSame(view, owner.findViewWithTag("digitalSignalView"))
+        } finally {
+            subscriptions.setActiveSubscriptionInfos()
+        }
+    }
+
+    @Test
+    fun digitalSignalCanStartInSingleRowModeAndEnablePairingLater() {
+        SystemUIStatusBarHooks.StatusBarDigitalSignalHook(ready)
+        val (member, hook) = installed("setMobileIcons")
+        val subscriptions = shadowOf(context.getSystemService(SubscriptionManager::class.java)!!)
+        val first = MobileState().apply { subId = 20 }
+        val second = MobileState().apply { subId = 31; dataConnected = true; activityIn = true; showName = "5G" }
+        fun bind() = hook.beforeHook(before(member, this, arrayOf("mobile", listOf(first, second))))
+        try {
+            subscriptions.setActiveSubscriptionInfos(
+                ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder().setId(20).setSimSlotIndex(0).buildSubscriptionInfo(),
+                ShadowSubscriptionManager.SubscriptionInfoBuilder.newBuilder().setId(31).setSimSlotIndex(1).buildSubscriptionInfo()
+            )
+            bind()
+            assertTrue(second.visible)
+            assertFalse(first.dataConnected)
+            val key = "system_statusbar_mobile_digital_signal_in2rows"
+            MainModule.mPrefs.put(key, true)
+            PreferenceObserverRegistry.handlePreferenceChanged(key)
+            bind()
+            assertFalse(second.visible)
+            assertTrue(first.dataConnected && first.activityIn)
+            assertEquals("5G", first.showName)
+        } finally {
+            subscriptions.setActiveSubscriptionInfos()
+        }
+    }
+
+    @Test
     fun cutoutPlacementAndDarknessChangesKeepOneNativeTintedDigitalView() {
         SystemUIStatusBarHooks.StatusBarDigitalSignalHook(ready)
         val owner = MobileView(context)
@@ -300,10 +400,21 @@ class SystemUiStateLifecycleTest {
     }
 
 
+    private class SignalController(@JvmField val mSubscriptionInfo: SubscriptionInfo) {
+        inner class Callback
+    }
+
+    private class SignalStatus(@JvmField val signalStrength: Strength?)
+    private class Strength(val dbm: Int)
+
     private class MobileState {
         @JvmField var visible = true
         @JvmField var airplane = false
         @JvmField var subId = 1
+        @JvmField var dataConnected = false
+        @JvmField var showName = ""
+        @JvmField var activityIn = false
+        @JvmField var activityOut = false
     }
 
     private class WindowDecor(@JvmField val mActivity: Activity)

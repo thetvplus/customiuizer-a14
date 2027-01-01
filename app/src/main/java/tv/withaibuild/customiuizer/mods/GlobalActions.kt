@@ -22,6 +22,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.util.MiuiMultiWindowUtils
 import android.view.InputDevice
@@ -29,7 +30,6 @@ import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.Toast
 import io.github.libxposed.api.XposedInterface
@@ -42,6 +42,7 @@ import tv.withaibuild.customiuizer.mods.utils.FeatureInstallResult
 import tv.withaibuild.customiuizer.mods.utils.PreparedHookBatch
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchHooks.backgroundHandler
 import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.HookUtils
 import java.lang.ref.WeakReference
@@ -113,6 +114,7 @@ object GlobalActions {
     const val ACTION_UNHANDLED = Activity.RESULT_CANCELED
     const val ACTION_HANDLED = Activity.RESULT_OK
     const val ACTION_FAILED = Activity.RESULT_FIRST_USER
+    private const val TOGGLE_WITHOUT_TOAST = -1
 
     @JvmStatic
     fun handleAction(context: Context, key: String?): Boolean {
@@ -200,6 +202,179 @@ object GlobalActions {
 
     @JvmStatic
     fun getActionResId(action: Int): Int = GlobalActionPresentation.titleResId(action)
+
+    // The state reads and the requests wait for Binder. Use the process's serial worker
+    // only after sender validation, and finish each delivery even when the queue rejects it.
+    private fun BroadcastReceiver.dispatchServiceToggle(context: Context, action: String) {
+        val ordered = isOrderedBroadcast
+        if (ordered) resultCode = ACTION_FAILED
+        val handler = backgroundHandler(context.classLoader)
+        val pending = goAsync()
+        var queued = false
+        try {
+            queued = handler.post {
+                ModuleHelper.guarded {
+                    try {
+                        val label = ModuleHelper.guarded(0) { requestServiceToggle(context, action) }
+                        if (ordered && label != 0) pending.resultCode = ACTION_HANDLED
+                        if (label != TOGGLE_WITHOUT_TOAST) {
+                            context.mainExecutor.execute { ModuleHelper.guarded { showToggleFeedback(context, label) } }
+                        }
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
+        } finally {
+            if (!queued) pending.finish()
+        }
+    }
+
+    private fun showToggleFeedback(context: Context, label: Int) {
+        val id = if (label == 0) R.string.preference_unavailable else label
+        Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(id), Toast.LENGTH_SHORT).show()
+    }
+
+    internal fun reportControllerToggle(receiver: BroadcastReceiver, context: Context, label: Int) {
+        if (receiver.isOrderedBroadcast) receiver.resultCode = if (label != 0) ACTION_HANDLED else ACTION_FAILED
+        showToggleFeedback(context, label)
+    }
+
+    /** Radios acknowledge requests while transitioning. Read back modes written synchronously. */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun requestServiceToggle(context: Context, action: String): Int {
+        return when (action) {
+            ACTION_PREFIX + "ToggleWiFi" -> {
+                val wifi = context.getSystemService(WifiManager::class.java) ?: return 0
+                val enable = !wifi.isWifiEnabled
+                if (!wifi.setWifiEnabled(enable)) return 0
+                if (enable) R.string.toggle_wifi_on else R.string.toggle_wifi_off
+            }
+            ACTION_PREFIX + "ToggleBluetooth" -> {
+                val bt = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return 0
+                val enable = !bt.isEnabled
+                val accepted = if (enable) bt.enable() else bt.disable()
+                if (!accepted) return 0
+                if (enable) R.string.toggle_bt_on else R.string.toggle_bt_off
+            }
+            ACTION_PREFIX + "ToggleNFC" -> {
+                val nfc = XposedHelpers.callStaticMethod(NfcAdapter::class.java, "getNfcAdapter",
+                    context.applicationContext) as? NfcAdapter ?: return 0
+                val enable = !nfc.isEnabled
+                if (XposedHelpers.callMethod(nfc, if (enable) "enable" else "disable") != true) return 0
+                if (enable) R.string.toggle_nfc_on else R.string.toggle_nfc_off
+            }
+            ACTION_PREFIX + "ToggleMobileData" -> {
+                val id = dataSubscription(context) ?: return 0
+                val phone = context.getSystemService(TelephonyManager::class.java)
+                    ?.createForSubscriptionId(id) ?: return 0
+                if (!phone.isDataCapable || phone.simState != TelephonyManager.SIM_STATE_READY) return 0
+                val enable = !phone.isDataEnabled
+                // MIUI dispatches the user request asynchronously across phones. Never
+                // apply a direction computed before a change of the selected data SIM.
+                if (dataSubscription(context) != id) return 0
+                phone.setDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_USER, enable)
+                if (enable) R.string.toggle_mobiledata_on else R.string.toggle_mobiledata_off
+            }
+            ACTION_PREFIX + "ToggleSoundProfile" -> {
+                val audio = context.getSystemService(AudioManager::class.java) ?: return 0
+                val target = when (audio.ringerMode) {
+                    AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_SILENT
+                    AudioManager.RINGER_MODE_SILENT -> AudioManager.RINGER_MODE_VIBRATE
+                    AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_NORMAL
+                    else -> return 0
+                }
+                audio.ringerMode = target
+                if (audio.ringerMode != target) return 0
+                when (target) {
+                    AudioManager.RINGER_MODE_SILENT -> R.string.toggle_sound_silent
+                    AudioManager.RINGER_MODE_VIBRATE -> R.string.toggle_sound_vibrate
+                    else -> R.string.toggle_sound_normal
+                }
+            }
+            ACTION_PREFIX + "ToggleZenMode" -> {
+                val manager = context.getSystemService(NotificationManager::class.java) ?: return 0
+                fun mode() = XposedHelpers.callMethod(manager, "getZenMode") as Int
+                val target = when (mode()) {
+                    0 -> 1 // Off to priority interruptions.
+                    in 1..3 -> 0
+                    else -> return 0
+                }
+                // Use the same manual request as QuietModeTile. MIUI's wrapper also
+                // replaces the user's suppressedVisualEffects when turning Zen on.
+                XposedHelpers.callMethod(manager, "setZenMode", target, null, "DNDTile")
+                if (mode() == target) TOGGLE_WITHOUT_TOAST else 0
+            }
+            ACTION_PREFIX + "ToggleAutoRotation" -> {
+                // Match the tile's foreground user. Let WindowManager choose the current
+                // angle without resetting the accessibility toggle in RotationPolicy.
+                val policy = XposedHelpers.findClass("com.android.internal.view.RotationPolicy", context.classLoader)
+                fun locked() = XposedHelpers.callStaticMethod(policy, "isRotationLocked", context) as Boolean
+                val wasLocked = locked()
+                val global = XposedHelpers.findClass("android.view.WindowManagerGlobal", context.classLoader)
+                val wm = XposedHelpers.callStaticMethod(global, "getWindowManagerService") ?: return 0
+                if (wasLocked) XposedHelpers.callMethod(wm, "thawRotation")
+                else XposedHelpers.callMethod(wm, "freezeRotation", -1)
+                if (locked() == wasLocked) return 0
+                if (wasLocked) R.string.toggle_autorotate_on else R.string.toggle_autorotate_off
+            }
+            else -> 0
+        }
+    }
+
+    // Match DataUsageController. An unbound TelephonyManager can default to the voice SIM.
+    private fun dataSubscription(context: Context): Int? {
+        val id = SubscriptionManager.getDefaultDataSubscriptionId()
+        if (SubscriptionManager.isUsableSubscriptionId(id)) return id
+        val manager = context.getSystemService(SubscriptionManager::class.java) ?: return null
+        val active = XposedHelpers.callMethod(manager, "getActiveSubscriptionIdList") as? IntArray
+        return active?.firstOrNull { SubscriptionManager.isUsableSubscriptionId(it) }
+    }
+
+    private fun requestLocationChange(context: Context): Int {
+        val controller = ModuleHelper.getDepInstance(context.classLoader,
+            "com.android.systemui.statusbar.policy.LocationController") ?: return 0
+        val enable = !(XposedHelpers.callMethod(controller, "isLocationEnabled") as Boolean)
+        if (XposedHelpers.callMethod(controller, "setLocationEnabled", enable) != true) return 0
+        return if (enable) R.string.toggle_gps_on else R.string.toggle_gps_off
+    }
+
+    private fun requestHotspotChange(context: Context): Int {
+        val controller = ModuleHelper.getDepInstance(context.classLoader,
+            "com.android.systemui.statusbar.policy.HotspotController") ?: return 0
+        // The void setter silently ignores requests while waiting. Match MiuiHotspotTile's
+        // terminal states so a second gesture during shutdown cannot turn tethering back on.
+        if (XposedHelpers.getBooleanField(controller, "mWaitingForTerminalState")) return 0
+        val enable = when (XposedHelpers.getIntField(controller, "mHotspotState")) {
+            11, 14 -> true // disabled or failed
+            13 -> false // enabled
+            else -> return 0
+        }
+        if (XposedHelpers.callMethod(controller, "isHotspotSupported") != true) return 0
+        XposedHelpers.callMethod(controller, "setHotspotEnabled", enable)
+        return if (enable) R.string.toggle_hotspot_on else R.string.toggle_hotspot_off
+    }
+
+    private fun requestNightModeChange(context: Context): Boolean {
+        val manager = context.getSystemService(UiModeManager::class.java) ?: return false
+        // NightModeTile inverts the displayed configuration, including automatic schedules.
+        val enable = !context.resources.configuration.isNightModeActive
+        val resolver = context.contentResolver
+        val key = "dark_mode_enable_by_setting"
+        val previous = Settings.System.getString(resolver, key)
+        val marked = previous != "1" && Settings.System.putInt(resolver, key, 1)
+        var accepted = false
+        try {
+            accepted = XposedHelpers.callMethod(manager, "setNightModeActivated", enable) == true
+            return accepted
+        } finally {
+            // A schedule change can reset the marker while the service is handling the request.
+            if (!accepted && marked && Settings.System.getString(resolver, key) == "1") {
+                Settings.System.putString(resolver, key, previous)
+            }
+        }
+    }
 
     @JvmField
     val mSBReceiver: BroadcastReceiver = object : BroadcastReceiver() {
@@ -349,123 +524,38 @@ object GlobalActions {
                             }
                         }
                     }
-                    ACTION_PREFIX + "ToggleHotspot" -> {
-                        val mHotspotController = ModuleHelper.getDepInstance(context.classLoader, "com.android.systemui.statusbar.policy.HotspotController")
-                        if (mHotspotController == null) return
-                        val mHotspotSupported = XposedHelpers.callMethod(mHotspotController, "isHotspotSupported") as Boolean
-                        if (!mHotspotSupported) return
-                        val mHotspotEnabled = XposedHelpers.callMethod(mHotspotController, "isHotspotEnabled") as Boolean
-                        if (mHotspotEnabled) {
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_hotspot_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_hotspot_on), Toast.LENGTH_SHORT).show()
+                    ACTION_PREFIX + "ToggleHotspot", ACTION_PREFIX + "ToggleGPS" -> {
+                        val label = ModuleHelper.guarded(0) {
+                            if (action == ACTION_PREFIX + "ToggleGPS") requestLocationChange(context)
+                            else requestHotspotChange(context)
                         }
-                        XposedHelpers.callMethod(mHotspotController, "setHotspotEnabled", !mHotspotEnabled)
+                        reportControllerToggle(this, context, label)
+                        return
                     }
                     ACTION_PREFIX + "ToggleZenMode" -> {
-                        val zenModeController = ModuleHelper.getDepInstance(context.classLoader, "com.android.systemui.statusbar.policy.ZenModeController")
-                        val zenModeEnabled = XposedHelpers.callMethod(zenModeController, "isZenModeOn") as Boolean
-                        if (zenModeEnabled) {
-                            XposedHelpers.callMethod(zenModeController, "setZen", 0, "DNDTile")
-                        } else {
-                            XposedHelpers.callMethod(zenModeController, "setZen", 1, "DNDTile")
+                        val available = ModuleHelper.guarded(false) {
+                            val controller = ModuleHelper.getDepInstance(context.classLoader,
+                                "com.android.systemui.statusbar.policy.ZenModeController")
+                            controller != null && XposedHelpers.callMethod(controller, "isZenAvailable") == true
                         }
+                        if (available) dispatchServiceToggle(context, action)
+                        else reportControllerToggle(this, context, 0)
+                        return
                     }
                     ACTION_PREFIX + "ToggleFlashlight" -> {
                         XposedHelpers.callStaticMethod(XposedHelpers.findClass("com.miui.systemui.util.CommonUtil", context.classLoader), "toggleTorch")
                     }
-                    ACTION_PREFIX + "ToggleGPS" -> {
-                        val locationController = ModuleHelper.getDepInstance(context.classLoader, "com.android.systemui.statusbar.policy.LocationController")
-                        val mGpsEnable = XposedHelpers.callMethod(locationController, "isLocationEnabled") as Boolean
-                        if (mGpsEnable) {
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_gps_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_gps_on), Toast.LENGTH_SHORT).show()
-                        }
-                        XposedHelpers.callMethod(locationController, "setLocationEnabled", !mGpsEnable)
-                    }
                     ACTION_PREFIX + "ToggleNightMode" -> {
-                        Settings.System.putInt(context.contentResolver, "dark_mode_enable_by_setting", 1)
-                        val mUiModeManager = context.getSystemService("uimode") as UiModeManager
-                        val nightMode = mUiModeManager.nightMode == 2
-                        XposedHelpers.callMethod(mUiModeManager, "setNightModeActivated", !nightMode)
+                        val accepted = ModuleHelper.guarded(false) { requestNightModeChange(context) }
+                        if (isOrderedBroadcast) resultCode = if (accepted) ACTION_HANDLED else ACTION_FAILED
+                        if (!accepted) showToggleFeedback(context, 0)
+                        return
                     }
-                    ACTION_PREFIX + "ToggleWiFi" -> {
-                        val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
-                        if (wifiManager.isWifiEnabled) {
-                            wifiManager.setWifiEnabled(false)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_wifi_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            wifiManager.setWifiEnabled(true)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_wifi_on), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    ACTION_PREFIX + "ToggleBluetooth" -> {
-                        val mBluetoothAdapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return
-                        if (mBluetoothAdapter.isEnabled) {
-                            mBluetoothAdapter.disable()
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_bt_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            mBluetoothAdapter.enable()
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_bt_on), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    ACTION_PREFIX + "ToggleNFC" -> {
-                        val clsNfcAdapter = XposedHelpers.findClass("android.nfc.NfcAdapter", null)
-                        val mNfcAdapter = XposedHelpers.callStaticMethod(clsNfcAdapter, "getNfcAdapter", context) as NfcAdapter?
-                        if (mNfcAdapter == null) return
-
-                        val enableNFC = clsNfcAdapter.getDeclaredMethod("enable")
-                        val disableNFC = clsNfcAdapter.getDeclaredMethod("disable")
-                        enableNFC.isAccessible = true
-                        disableNFC.isAccessible = true
-
-                        if (mNfcAdapter.isEnabled) {
-                            disableNFC.invoke(mNfcAdapter)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_nfc_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            enableNFC.invoke(mNfcAdapter)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_nfc_on), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                    ACTION_PREFIX + "ToggleSoundProfile" -> {
-                        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                        val currentMode = am.ringerMode
-                        when (currentMode) {
-                            0 -> {
-                                am.setRingerMode(AudioManager.RINGER_MODE_VIBRATE)
-                                Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_sound_vibrate), Toast.LENGTH_SHORT).show()
-                            }
-                            1 -> {
-                                am.setRingerMode(AudioManager.RINGER_MODE_NORMAL)
-                                Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_sound_normal), Toast.LENGTH_SHORT).show()
-                            }
-                            2 -> {
-                                am.setRingerMode(AudioManager.RINGER_MODE_SILENT)
-                                Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_sound_silent), Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
-                    ACTION_PREFIX + "ToggleAutoRotation" -> {
-                        if (Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 0) {
-                            Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_autorotate_on), Toast.LENGTH_SHORT).show()
-                        } else {
-                            val rotation = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
-                            Settings.System.putInt(context.contentResolver, Settings.System.USER_ROTATION, rotation)
-                            Settings.System.putInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_autorotate_off), Toast.LENGTH_SHORT).show()
-                        }
-                    }
+                    ACTION_PREFIX + "ToggleWiFi", ACTION_PREFIX + "ToggleBluetooth", ACTION_PREFIX + "ToggleNFC",
+                    ACTION_PREFIX + "ToggleAutoRotation", ACTION_PREFIX + "ToggleSoundProfile",
                     ACTION_PREFIX + "ToggleMobileData" -> {
-                        val telManager = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
-                        if (telManager.isDataEnabled) {
-                            telManager.setDataEnabledForReason(0, false)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_mobiledata_off), Toast.LENGTH_SHORT).show()
-                        } else {
-                            telManager.setDataEnabledForReason(0, true)
-                            Toast.makeText(context, ModuleHelper.getModuleRes(context).getString(R.string.toggle_mobiledata_on), Toast.LENGTH_SHORT).show()
-                        }
+                        dispatchServiceToggle(context, action)
+                        return
                     }
                     ACTION_PREFIX + "WakeUp" -> {
                         XposedHelpers.callMethod(context.getSystemService(Context.POWER_SERVICE), "wakeUp", SystemClock.uptimeMillis())

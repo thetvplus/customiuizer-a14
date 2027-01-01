@@ -24,7 +24,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
-import android.os.UserHandle
 import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
@@ -771,55 +770,64 @@ object Various {
         ModuleHelper.hookAllMethods(Settings.Global::class.java, "getString", settingHook)
     }
 
+    internal fun bindOpenByDefault(act: Activity, row: View, info: Field): Boolean {
+        val target = info.get(act) as? ApplicationInfo ?: return false
+        val pkg = target.packageName
+        val uid = target.uid
+        if (pkg.isNullOrBlank() || uid < 0) return false
+        val userId = uid / 100000
+        val hostUser = ModuleHelper.getUserId()
+        fun matches(intent: Intent) = intent.getStringExtra("package_name") == pkg &&
+            intent.getIntExtra("miui.intent.extra.USER_ID", hostUser) == userId
+        if (!matches(act.intent)) return false
+        row.setOnClickListener { view ->
+            ModuleHelper.guarded {
+                if (!view.isAttachedToWindow || act.isFinishing || act.isDestroyed) return@guarded
+                val current = info.get(act) as? ApplicationInfo ?: return@guarded
+                if (current.uid != uid || current.packageName != pkg || !matches(act.intent)) return@guarded
+                // Settings reads domain preferences through its own Context, independently of the app header.
+                val intent = Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Uri.fromParts("package", pkg, null))
+                    .setPackage("com.android.settings")
+                ModuleHelper.startAppActivityForUser(act, intent, userId)
+            }
+        }
+        return true
+    }
+
+    internal fun setOpenByDefaultTitle(row: View, titleId: Int) {
+        // A14's setTitle(int) only writes this TextView. Avoid process-wide string hooks for a single label.
+        val title = row.findViewById<View>(titleId) as? TextView
+        if (title != null) title.text = ModuleHelper.getModuleRes(row.context).getText(R.string.various_open_by_default_title)
+        else {
+            // Keep the existing setter for updated host layouts without am_title.
+            val fallback = MainModule.getResourceHooks().addFakeResource(
+                "various_open_by_default_title", R.string.various_open_by_default_title, "string")
+            XposedHelpers.callMethod(row, "setTitle", fallback)
+        }
+    }
+
     @JvmStatic
     fun OpenByDefaultHook(lpparam: PackageReadyParam) {
-        val defaultOpenTitleId = MainModule.getResourceHooks().addFakeResource("various_open_by_default_title", R.string.various_open_by_default_title, "string")
-        ModuleHelper.findAndHookMethod("com.miui.appmanager.ApplicationsDetailsActivity", lpparam.classLoader, "initView", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
-
-                    val act = thisObject as Activity
-                    val anchorViewId = act.resources.getIdentifier("am_storage_view", "id", "com.miui.securitycenter")
-                    val anchorView = act.findViewById<View>(anchorViewId)
-                    val actionContainer = anchorView.parent as LinearLayout
-                    val BannerItem = XposedHelpers.findClass("com.miui.appmanager.widget.AppDetailBannerItemView", lpparam.classLoader)
-                    if (BannerItem != null) {
-                        val childCount = actionContainer.childCount
-                        val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                        val defaultView = XposedHelpers.newInstance(BannerItem, actionContainer.context, null) as LinearLayout
-                        XposedHelpers.callMethod(defaultView, "setTitle", defaultOpenTitleId)
-                        actionContainer.addView(defaultView, childCount - 2, lp)
-                        val paddingStart = anchorView.paddingStart
-                        val paddingEnd = anchorView.paddingEnd
-                        defaultView.setPaddingRelative(paddingStart, 0, paddingEnd, 0)
-                        defaultView.minimumHeight = anchorView.minimumHeight
-                        val itemBackgroundId = act.resources.getIdentifier("am_card_bg_selector", "drawable", "com.miui.securitycenter")
-                        defaultView.setBackgroundResource(itemBackgroundId)
-                        defaultView.gravity = Gravity.CENTER_VERTICAL
-
-                        defaultView.setOnClickListener {
-                            ModuleHelper.guarded {
-                                val intent = Intent("android.settings.APP_OPEN_BY_DEFAULT_SETTINGS")
-                                val pkgName = act.intent.getStringExtra("package_name")
-                                intent.data = Uri.parse("package:$pkgName")
-                                act.startActivity(intent)
-                            }
-                        }
-                    }
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+        val activity = XposedHelpers.findClass("com.miui.appmanager.ApplicationsDetailsActivity", lpparam.classLoader)
+        val info = appManagerInfoField(activity)
+        val banner = XposedHelpers.findClass("com.miui.appmanager.widget.AppDetailBannerItemView", lpparam.classLoader)
+        val create = banner.getConstructor(Context::class.java, android.util.AttributeSet::class.java)
+        ModuleHelper.findAndHookMethod(activity, "initView", object : MethodHook() {
+            override fun after(callback: HookerClassHelper.AfterHookCallback) = ModuleHelper.guarded {
+                if (callback.getThrowable() != null) return@guarded
+                val act = callback.getThisObject() as? Activity ?: return@guarded
+                val id = act.resources.getIdentifier("am_storage_view", "id", "com.miui.securitycenter")
+                val anchor = act.findViewById<View>(id) ?: return@guarded
+                val container = anchor.parent as? LinearLayout ?: return@guarded
+                val row = create.newInstance(container.context, null) as LinearLayout
+                if (!bindOpenByDefault(act, row, info)) return@guarded
+                setOpenByDefaultTitle(row, act.resources.getIdentifier("am_title", "id", "com.miui.securitycenter"))
+                row.setBackgroundResource(act.resources.getIdentifier("am_card_bg_selector", "drawable", "com.miui.securitycenter"))
+                row.setPaddingRelative(anchor.paddingStart, 0, anchor.paddingEnd, 0)
+                row.minimumHeight = anchor.minimumHeight
+                row.gravity = Gravity.CENTER_VERTICAL
+                container.addView(row, (container.childCount - 2).coerceAtLeast(0),
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             }
         })
     }

@@ -4,6 +4,38 @@ Run `scripts/perfetto_sql_guardrails.py` before executing authored or modified
 SQL. The validator is static: it can reject unsafe setup and require a proof
 reference, but it cannot inspect interval rows without a trace.
 
+## Draft or debug a query without a recording
+
+Start with the requested output grain, identity and units. Ask for the
+statement and error if needed. For a missing table, check the module import
+and processor version. For an unknown column, inspect the actual projection
+after the import. Suggest a small schema check the user can run, for example
+
+```sql
+INCLUDE PERFETTO MODULE slices.with_context;
+SELECT * FROM thread_slice LIMIT 0;
+```
+
+Check the schema separately from whether matching events were recorded.
+Use a stable `upid` or `utid` from the same trace. For elapsed time within
+`[lo, hi)`, keep completed events with `ts < hi AND ts + dur > lo` and sum
+`MIN(ts + dur, hi) - MAX(ts, lo)` only over non-overlapping intervals.
+State how unfinished slices are handled. Never add parent and child durations.
+Prefer a CTE for single-use steps. In a persistent session, make repeated
+setup idempotent and avoid changing other users' objects.
+
+## Core SQL and availability
+
+Perfetto `ts` and `dur` use nanoseconds. Keep source values unchanged and label
+presentation conversions as required by the [evidence contract](evidence-contract.md).
+Use `=` for exact matching and `GLOB` for wildcard matching. Use
+`regexp(pattern, input, 'i')` only for intentional case-insensitive partial matches.
+
+Do not assume `mm_event`, `page_fault`, or `lmks` are built-in Trace Processor
+tables. Inspect the trace schema and available modules first; an event name is
+not a table declaration. Preserve absent sources as `missing_evidence` rather
+than treating a missing table as a measured zero.
+
 ## Blocking SPAN_JOIN invariants
 
 For every `SPAN_JOIN` or `SPAN_LEFT_JOIN`:

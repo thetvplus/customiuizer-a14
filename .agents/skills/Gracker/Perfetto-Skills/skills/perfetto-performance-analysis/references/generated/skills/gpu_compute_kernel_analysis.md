@@ -1,6 +1,6 @@
 GENERATED FILE - DO NOT EDIT.
 Source: backend/skills/composite/gpu_compute_kernel_analysis.skill.yaml
-Source SHA-256: 04ce0fdb105d89c591b8d24656540615492754eb847da9f8bec211de2a39e9df
+Source SHA-256: 02d19b1e7d41dcd0300045982e570237946ab7e6c047676db95c9adda259d64e
 # GPU Compute Kernel Analysis
 
 This reference is the portable Agent Skill projection of the source definition. Execute SQL with `perfetto_query.py`; bind declared scalar or JSON-array inputs through `--param`, load prerequisites through `--module`, and pass non-empty saved rows from prior steps through `--result`; dotted fields and numeric indexes select saved scalar values. Evaluate conditions and dependent Skill calls in the listed order.
@@ -9,7 +9,7 @@ This reference is the portable Agent Skill projection of the source definition. 
 
 ```yaml
 name: gpu_compute_kernel_analysis
-version: '1.0'
+version: '1.1'
 type: composite
 category: gpu
 tier: B
@@ -19,7 +19,8 @@ tier: B
 
 ```yaml
 display_name: GPU Compute Kernel Analysis
-description: Vendor-neutral GPU compute kernel timing and producer-provided launch configuration evidence
+description: Vendor-neutral GPU compute kernel timing with producer launch configuration, process-scoped logical queues and
+  graph dependencies
 icon: memory
 tags:
 - gpu
@@ -40,12 +41,16 @@ keywords:
   - workgroup
   - grid size
   - 启动配置
+  - GPU 执行图
+  - 逻辑队列
   en:
   - gpu compute
   - compute kernel
   - workgroup
   - grid size
   - launch configuration
+  - GPU graph
+  - logical queue
 patterns:
 - .*(GPU|gpu).*(compute|kernel|workgroup|grid).*
 - .*(计算内核|启动配置|工作组).*
@@ -56,6 +61,7 @@ patterns:
 ```yaml
 modules:
 - prelude.after_eof.events
+- std.gpu.graph
 required_tables:
 - gpu_slice
 - gpu_track
@@ -199,6 +205,69 @@ display:
     type: number
 save_as: launch_configuration
 ```
+### GPU execution metadata availability
+
+- ID: `graph_capability`
+- Type: `atomic`
+- SQL: [`../sql/gpu_compute_kernel_analysis/graph_capability.sql`](../sql/gpu_compute_kernel_analysis/graph_capability.sql)
+
+```yaml
+id: graph_capability
+type: atomic
+display:
+  level: detail
+  layer: overview
+  title: GPU Graph and Logical Queue Support
+  columns:
+  - name: status
+    label: Status
+    type: string
+save_as: graph_capability
+```
+### Executed graph nodes and process-scoped logical queues
+
+- ID: `execution_metadata`
+- Type: `atomic`
+- SQL: [`../sql/gpu_compute_kernel_analysis/execution_metadata.sql`](../sql/gpu_compute_kernel_analysis/execution_metadata.sql)
+
+```yaml
+id: execution_metadata
+type: atomic
+condition: graph_capability.data[0]?.status === 'runtime_supported' && data_check.data[0]?.compute_rows > 0
+display:
+  level: detail
+  layer: list
+  title: GPU Compute Execution Metadata
+  columns:
+  - name: launch_id
+    label: Launch
+    type: number
+  - name: slice_id
+    label: Slice
+    type: number
+  - name: upid
+    label: UPID
+    type: number
+  - name: logical_queue_id
+    label: Logical Queue
+    type: string
+  - name: graph_id
+    label: Graph ID
+    type: number
+  - name: graph_name
+    label: Graph
+    type: string
+  - name: node_id
+    label: Node ID
+    type: number
+  - name: node_name
+    label: Node
+    type: string
+  - name: incoming_edges
+    label: Static incoming edges
+    type: number
+save_as: execution_metadata
+```
 ### No GPU compute kernels
 
 - ID: `no_compute_contract`
@@ -256,6 +325,9 @@ fields:
   description: Positive-duration vendor-neutral GPU compute kernel timing evidence
 - name: launch_configuration
   description: Producer-provided grid, workgroup, register, shared-memory, barrier, and wave arguments
+- name: execution_metadata
+  description: Match launch_id in the same window and GPU filter. Static dependencies do not prove wait time. Missing queue
+    or node metadata stays null.
 - name: limitation_contract
   description: Explicit distinction between absent kernels and omitted launch metadata
 ```

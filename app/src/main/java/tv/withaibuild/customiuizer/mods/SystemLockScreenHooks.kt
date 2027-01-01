@@ -49,6 +49,8 @@ import tv.withaibuild.customiuizer.utils.Helpers
 import tv.withaibuild.customiuizer.utils.HookUtils
 import tv.withaibuild.customiuizer.utils.PrefMap
 import tv.withaibuild.customiuizer.utils.PrefPair
+import tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
+import tv.withaibuild.customiuizer.utils.WifiNetworkAccess
 import java.io.FileInputStream
 import java.lang.ref.WeakReference
 import java.lang.reflect.Proxy
@@ -311,29 +313,33 @@ object SystemLockScreenHooks {
         return isTrustedWiFi(mContext) || isTrustedBt(mContext, classLoader)
     }
 
-    private fun isTrustedWiFi(mContext: Context): Boolean {
+    internal fun isTrustedWiFi(mContext: Context): Boolean {
+        val trustedNetworks = MainModule.mPrefs.getStringSet("system_noscreenlock_wifi")
+        if (trustedNetworks.isEmpty()) return false
         val wifiManager = mContext.getSystemService(Context.WIFI_SERVICE) as WifiManager?
         if (wifiManager == null || !wifiManager.isWifiEnabled) return false
-        val trustedNetworks = MainModule.mPrefs.getStringSet("system_noscreenlock_wifi")
-        val bssid = wifiManager.connectionInfo.bssid ?: ""
+        val info = WifiNetworkAccess.connectedInfo(wifiManager) ?: return false
+        val bssid = WifiAutomaticSettings.normalizedBssid(info.bssid) ?: return false
         return PrefPair.containsFirst(trustedNetworks, bssid)
     }
 
     @SuppressLint("MissingPermission")
     private fun isTrustedBt(mContext: Context, classLoader: ClassLoader): Boolean {
         try {
+            val trustedDevices = MainModule.mPrefs.getStringSet("system_noscreenlock_bt")
+            if (trustedDevices.isEmpty()) return false
             val mBluetoothAdapter = mContext.getSystemService(BluetoothManager::class.java)?.adapter
             if (mBluetoothAdapter == null || !mBluetoothAdapter.isEnabled) return false
-            val trustedDevices = MainModule.mPrefs.getStringSet("system_noscreenlock_bt")
             val mController = ModuleHelper.getDepInstance(classLoader, "com.android.systemui.statusbar.policy.BluetoothController")
             val cachedDevices = XposedHelpers.callMethod(mController, "getDevices") as Collection<*>?
             if (cachedDevices != null) {
                 for (device in cachedDevices) {
-                    val mDevice = XposedHelpers.getObjectField(device, "mDevice") as BluetoothDevice?
-                    if (mDevice == null) continue
+                    val mDevice = XposedHelpers.getObjectField(device, "mDevice") as BluetoothDevice? ?: continue
+                    // getAddress reads a field. Only selected devices need bond and profile queries.
+                    val address = mDevice.address
+                    if (address.isNullOrEmpty() || !PrefPair.containsFirst(trustedDevices, address)) continue
                     if (mDevice.bondState == BluetoothDevice.BOND_BONDED &&
-                        XposedHelpers.callMethod(device, "isConnected") as Boolean &&
-                        PrefPair.containsFirst(trustedDevices, mDevice.address ?: "")
+                        XposedHelpers.callMethod(device, "isConnected") as Boolean
                     ) return true
                 }
             }
@@ -407,14 +413,7 @@ object SystemLockScreenHooks {
 
         ModuleHelper.findAndHookMethod("com.android.keyguard.KeyguardSecurityContainerController", lpparam.classLoader, "onInit", object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
+                val result = chain.proceed()
                 try {
                     val thisObject = chain.thisObject
 
@@ -436,7 +435,7 @@ object SystemLockScreenHooks {
                 } catch (t: Throwable) {
                     XposedHelpers.log(t)
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                return result
             }
         })
 
@@ -503,14 +502,7 @@ object SystemLockScreenHooks {
 
         ModuleHelper.findAndHookMethod("com.android.systemui.keyguard.KeyguardViewMediator", lpparam.classLoader, "setupLocked", object : MethodHook() {
             override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
+                val result = chain.proceed()
                 try {
                     val thisObject = chain.thisObject
 
@@ -580,7 +572,7 @@ object SystemLockScreenHooks {
                 } catch (t: Throwable) {
                     XposedHelpers.log(t)
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                return result
             }
         })
 
@@ -623,78 +615,69 @@ object SystemLockScreenHooks {
             }
         })
 
-        ModuleHelper.hookAllConstructors("com.android.systemui.statusbar.policy.BluetoothControllerImpl", lpparam.classLoader, object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
-                }
-                try {
-                    val thisObject = chain.thisObject
+        ModuleHelper.hookAllConstructors("com.android.systemui.statusbar.policy.BluetoothControllerImpl", lpparam.classLoader, bluetoothDeviceReceiverHook())
+        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.policy.BluetoothControllerImpl", lpparam.classLoader, "updateConnected", bluetoothConnectionChangedHook())
+    }
 
-                    val mContext = chain.getArg(0) as Context
-                    val fetchCachedDevicesReceiver = object : BroadcastReceiver() {
-                        override fun onReceive(context: Context, intent: Intent) = ModuleHelper.guarded {
-                            if (!ModuleHelper.isTrustedBroadcast(this, Helpers.modulePkg, rejectionResultCode = GlobalActions.ACTION_FAILED)) return@guarded
-                            val deviceList = ArrayList<BluetoothDevice>()
-                            val updateIntent = Intent(GlobalActions.EVENT_PREFIX + "CACHEDDEVICESUPDATE")
-                            val cachedDevices = XposedHelpers.callMethod(thisObject, "getDevices") as Collection<*>?
-                            if (cachedDevices != null) {
-                                for (device in cachedDevices) {
-                                    val mDevice = XposedHelpers.getObjectField(device, "mDevice") as BluetoothDevice?
-                                    if (mDevice != null) deviceList.add(mDevice)
-                                }
+    internal fun bluetoothDeviceReceiverHook() = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            try {
+                val thisObject = chain.thisObject
+
+                val mContext = chain.getArg(0) as Context
+                val fetchCachedDevicesReceiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) = ModuleHelper.guarded {
+                        if (!ModuleHelper.isTrustedBroadcast(this, Helpers.modulePkg, rejectionResultCode = GlobalActions.ACTION_FAILED)) return@guarded
+                        val deviceList = ArrayList<BluetoothDevice>()
+                        val updateIntent = Intent(GlobalActions.EVENT_PREFIX + "CACHEDDEVICESUPDATE")
+                        val cachedDevices = XposedHelpers.callMethod(thisObject, "getDevices") as Collection<*>?
+                        if (cachedDevices != null) {
+                            for (device in cachedDevices) {
+                                val mDevice = XposedHelpers.getObjectField(device, "mDevice") as BluetoothDevice?
+                                if (mDevice != null) deviceList.add(mDevice)
                             }
-                            updateIntent.putParcelableArrayListExtra("device_list", deviceList)
-                            updateIntent.setPackage(Helpers.modulePkg)
-                            ModuleHelper.sendBroadcastWithIdentity(mContext, updateIntent)
-                            if (isOrderedBroadcast) setResultCode(GlobalActions.ACTION_HANDLED)
                         }
+                        updateIntent.putParcelableArrayListExtra("device_list", deviceList)
+                        updateIntent.setPackage(Helpers.modulePkg)
+                        ModuleHelper.sendBroadcastWithIdentity(mContext, updateIntent)
+                        if (isOrderedBroadcast) setResultCode(GlobalActions.ACTION_HANDLED)
                     }
-                    ModuleHelper.registerModuleReceiver(
-                        mContext,
-                        "fetchCachedDevicesReceiver",
-                        fetchCachedDevicesReceiver,
-                        IntentFilter(GlobalActions.ACTION_PREFIX + "FetchCachedDevices"),
-                        Context.RECEIVER_EXPORTED,
-                        GlobalActions.BROADCAST_PERMISSION
-                    )
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
                 }
-                return XposedHelpers.throwOrReturn(throwable, result)
+                ModuleHelper.registerModuleReceiver(
+                    mContext,
+                    "fetchCachedDevicesReceiver",
+                    fetchCachedDevicesReceiver,
+                    IntentFilter(GlobalActions.ACTION_PREFIX + "FetchCachedDevices"),
+                    Context.RECEIVER_EXPORTED,
+                    GlobalActions.BROADCAST_PERMISSION
+                )
+
+            } catch (t: Throwable) {
+                XposedHelpers.log(t)
             }
-        })
+            return result
+        }
+    }
 
-        ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.policy.BluetoothControllerImpl", lpparam.classLoader, "updateConnected", object : MethodHook() {
-            override fun intercept(chain: XposedInterface.Chain): Any? {
-                var result: Any?
-                var throwable: Throwable? = null
-                try {
-                    result = chain.proceed()
-                } catch (t: Throwable) {
-                    throwable = t
-                    result = null
+    internal fun bluetoothConnectionChangedHook() = object : MethodHook() {
+        override fun intercept(chain: XposedInterface.Chain): Any? {
+            val result = chain.proceed()
+            try {
+                val thisObject = chain.thisObject
+
+                val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context?
+                if (mContext != null) {
+                    val event = Intent(GlobalActions.ACTION_PREFIX + "BTConnectionChanged")
+                        .setPackage("com.android.systemui")
+                    ModuleHelper.sendBroadcastWithIdentity(mContext, event)
                 }
-                try {
-                    val thisObject = chain.thisObject
 
-                    val mContext = XposedHelpers.getObjectField(thisObject, "mContext") as Context?
-                    if (mContext != null) {
-                        ModuleHelper.sendBroadcastWithIdentity(mContext, Intent(GlobalActions.ACTION_PREFIX + "BTConnectionChanged"))
-                    }
-
-                } catch (t: Throwable) {
-                    XposedHelpers.log(t)
-                }
-                return XposedHelpers.throwOrReturn(throwable, result)
+            } catch (t: Throwable) {
+                XposedHelpers.log(t)
             }
-        })
+            return result
+        }
     }
 
     internal fun keyguardDoneAuthenticationHook() = object : MethodHook() {

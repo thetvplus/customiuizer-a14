@@ -26,14 +26,14 @@ WHERE m.access_flags IS NOT NULL AND (
  OR (m.class_descriptor = 'Lcom/android/systemui/statusbar/phone/NotificationIconAreaController;' AND m.name = 'updateStatusBarIcons')
  OR (m.class_descriptor = 'Lcom/android/systemui/statusbar/phone/HeadsUpManagerPhone$HeadsUpEntryPhone;' AND m.name IN ('isSticky','updateEntry','reset','calculateFinishTime'))
  OR (m.class_descriptor = 'Lcom/android/systemui/statusbar/phone/StatusBarNotificationPresenter;' AND m.name = 'onExpandClicked')
- OR (m.class_descriptor = 'Lcom/android/systemui/statusbar/notification/row/ExpandableNotificationRow;' AND m.name IN ('setHeadsUp','setEntry','setRemoved','isExpanded'))
+ OR (m.class_descriptor = 'Lcom/android/systemui/statusbar/notification/row/ExpandableNotificationRow;' AND m.name IN ('setHeadsUp','setEntry','setRemoved','isExpanded','setFeedbackIcon','getEntry','setSystemExpanded'))
  OR (m.class_descriptor = 'Lcom/android/systemui/statusbar/notification/interruption/NotificationInterruptStateProviderImpl;' AND m.name IN ('canAlertAwakeCommon','canAlertHeadsUpCommon'))
  OR (m.class_descriptor LIKE 'Lcom/android/systemui/statusbar/notification/policy/MiuiAlertManager%' AND m.name IN ('buzzBeepBlink','run'))
  OR (m.class_descriptor = 'Landroid/app/INotificationManager$Stub$Proxy;' AND m.name = 'buzzBeepBlinkForNotification')
  OR (m.class_descriptor = 'Landroid/app/NotificationChannel;' AND m.name IN ('isBlockable','setBlockable','isImportanceLockedByCriticalDeviceFunction'))
  OR (m.class_descriptor = 'Lcom/android/server/notification/PreferencesHelper;' AND m.name IN ('createNotificationChannel','updateNotificationChannel'))
  OR (m.class_descriptor = 'Lmiui/util/NotificationFilterHelper;' AND m.name IN ('isNotificationForcedEnabled','isNotificationForcedFor','canSystemNotificationBeBlocked','containNonBlockableChannel','getNotificationForcedEnabledList'))
- OR (m.class_descriptor = 'Lcom/android/systemui/statusbar/notification/row/MiuiExpandableNotificationRow;' AND m.name IN ('getMAppMiniWindowManager','getMiniWindowTargetPkg','updateMiniWindowBar'))
+ OR (m.class_descriptor = 'Lcom/android/systemui/statusbar/notification/row/MiuiExpandableNotificationRow;' AND m.name IN ('getMAppMiniWindowManager','getMiniWindowTargetPkg','updateMiniWindowBar','setHeadsUp'))
  OR (m.class_descriptor = 'Lcom/android/systemui/statusbar/notification/NotificationSettingsManager;' AND m.name IN ('canFloat','canShowOnKeyguard','getStringArray'))
  OR (m.class_descriptor = 'Lcom/android/settings/notification/app/NotificationPreferenceController;' AND m.name IN ('isAppBlockable','isChannelBlockable','isChannelConfigurable','isChannelGroupBlockable'))
  OR (m.class_descriptor IN ('Lcom/android/settings/notification/app/ChannelNotificationSettings;','Lcom/android/settings/notification/ChannelNotificationSettings;') AND m.name IN ('setupChannelDefaultPrefs','updateDependents'))
@@ -45,6 +45,8 @@ SELECT d.source_path, c.file_id, c.method_idx, c.method, c.callee
 FROM method_calls c JOIN dex_files d ON d.file_id = c.file_id
 WHERE c.callee_name IN ('shouldSuppressFold','canAlertAwakeCommon','canAlertHeadsUpCommon','checkGameBoosterPayPassAsUser')
  OR (c.method LIKE 'Lcom/android/systemui/statusbar/notification/row/MiuiExpandableNotificationRow;->updateMiniWindowBar(%' AND c.callee_name IN ('getMiniWindowTargetPkg','contains'))
+ OR (c.callee_class = 'Lcom/android/systemui/statusbar/notification/row/ExpandableNotificationRow;' AND c.callee_name IN ('setFeedbackIcon','setHeadsUp'))
+ OR (c.method_class = 'Lcom/android/systemui/statusbar/notification/policy/MiuiAlertManager;' AND c.method_name = 'buzzBeepBlink' AND c.callee_name IN ('<init>','post'))
  OR (c.callee_class = 'Landroid/util/MiuiMultiWindowAdapter;' AND c.callee_name IN ('getListFromCloudData','getFreeformBlackList','setFreeformBlackList'))
  OR (c.callee_class = 'Lcom/miui/home/recents/views/RecentMenuView;' AND c.callee_name IN ('isSupportMultiWindow','updateMenuItemSmallWindowEnable','setMenuItemSmallWindowEnable'))
  OR (c.method_class = 'Lcom/miui/home/recents/views/RecentMenuView;' AND c.callee_name = 'execParallel')
@@ -63,6 +65,9 @@ FROM class_fields f JOIN dex_files d ON d.file_id = f.file_id
 WHERE (f.class_descriptor LIKE '%StatusBarNotificationActivityStarter$$ExternalSyntheticLambda3;' AND f.field_name IN ('f$0','f$1','f$2','f$3','f$6'))
  OR (f.class_descriptor = 'Lcom/android/systemui/statusbar/notification/row/ExpandableNotificationRow;' AND f.field_name IN ('mEntry','mOnKeyguard','mIsHeadsUp','mUserLocked','mRemoved','mPrivateLayout','mExpandClickListener'))
  OR (f.class_descriptor = 'Lcom/android/systemui/statusbar/notification/row/NotificationContentView;' AND f.field_name = 'mRemoteInputVisible')
+ OR (f.class_descriptor = 'Lcom/android/systemui/statusbar/notification/collection/NotificationEntry;' AND f.field_name IN ('mSbn','mKey'))
+ OR (f.class_descriptor = 'Lcom/android/systemui/statusbar/notification/policy/MiuiAlertManager;' AND f.field_name IN ('mNm','mContext'))
+ OR (f.class_descriptor GLOB 'Lcom/android/systemui/statusbar/notification/policy/MiuiAlertManager$$ExternalSyntheticLambda*;' AND f.field_name IN ('f$0','f$1'))
  OR (f.class_descriptor = 'Lcom/android/systemui/statusbar/notification/policy/AppMiniWindowManager;' AND f.field_name = 'notificationSettingsManager')
  OR (f.class_descriptor = 'Lcom/android/systemui/statusbar/notification/NotificationSettingsManager;' AND f.field_name = 'mAllowNotificationSlide')
  OR (f.class_descriptor = 'Lcom/android/systemui/qs/tileimpl/QSTileImpl;' AND f.field_name = 'mContext')
@@ -88,3 +93,26 @@ SELECT DISTINCT file_id, method, callee FROM method_calls
 WHERE method = 'Lcom/android/systemui/statusbar/notification/stack/NotificationStackScrollLayoutController;->updateShowEmptyShadeView()V'
    OR callee = 'Lcom/android/systemui/statusbar/notification/stack/NotificationStackScrollLayout;->updateEmptyShadeView(III)V'
 ORDER BY file_id, method, callee;
+
+-- The alert task names the Binder method reflectively. Resolve both reflection
+-- calls in that same DEX method, then decode the receiver, key and flag bits.
+SELECT DISTINCT d.source_path, s.file_id, s.method_idx, s.method, s.value, c.callee
+FROM method_strings s
+JOIN method_calls c ON c.file_id = s.file_id AND c.method_idx = s.method_idx
+JOIN dex_files d ON d.file_id = s.file_id
+WHERE s.method_class GLOB 'Lcom/android/systemui/statusbar/notification/policy/MiuiAlertManager*;'
+  AND s.method_name = 'run' AND s.value = 'buzzBeepBlinkForNotification'
+  AND c.callee IN ('Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;',
+                   'Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;')
+ORDER BY d.source_path, s.file_id, s.method_idx, c.callee;
+
+-- Decode createMenuViews and its item consumer. Resolve the dimension in this
+-- APK's resource table and check the display-width fallback and both margins.
+SELECT DISTINCT d.source_path, c.file_id, c.method_idx, c.method, c.callee
+FROM method_calls c JOIN dex_files d ON d.file_id = c.file_id
+WHERE (c.method_class = 'Lcom/android/systemui/statusbar/notification/row/MiuiNotificationMenuRow;'
+       AND c.method_name = 'createMenuViews'
+       AND c.callee_name IN ('getDimensionPixelOffset','getDisplayMetrics','size','forEach','removeAllViews'))
+   OR (c.method_class GLOB 'Lcom/android/systemui/statusbar/notification/row/MiuiNotificationMenuRow$*;'
+       AND c.method_name = 'accept' AND c.callee_name IN ('getMenuView','setMaxWidth','addView'))
+ORDER BY d.source_path, c.file_id, c.method_idx, c.callee;

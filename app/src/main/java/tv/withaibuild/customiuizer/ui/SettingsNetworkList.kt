@@ -17,14 +17,17 @@ data class NetworkSelectionRow(val id: String, val name: String, val selected: B
 internal inline fun <T> networkSelectionRows(saved: Set<String>, available: List<T>,
     address: (T) -> String?, name: (T) -> String, current: (String) -> Boolean,
 ): List<NetworkSelectionRow> = buildList {
+    // Compare MAC addresses the same way as keyguard. Preserve the displayed address and label.
     val known = HashSet<String>()
     for (entry in saved) {
         val id = entry.substringBefore('|')
-        if (known.add(id)) add(NetworkSelectionRow(id, entry.substringAfter('|', ""), selected = true, current = current(id)))
+        val addressKey = id.lowercase()
+        if (known.add(addressKey)) add(NetworkSelectionRow(id, entry.substringAfter('|', ""), selected = true, current = current(addressKey)))
     }
     for (item in available) {
         val id = address(item) ?: continue
-        if (known.add(id)) add(NetworkSelectionRow(id, name(item), current = current(id)))
+        val addressKey = id.lowercase()
+        if (known.add(addressKey)) add(NetworkSelectionRow(id, name(item), current = current(addressKey)))
     }
 }
 

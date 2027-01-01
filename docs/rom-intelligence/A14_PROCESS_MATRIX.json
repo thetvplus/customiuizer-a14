@@ -490,7 +490,7 @@
       "phase": "SYSTEM_SERVER_STARTING",
       "installer": "SystemServerFeatures",
       "installHook": "SystemWindowHooks.AllRotationsHook(lpparam)",
-      "enableCondition": "prefs.getStringAsInt(\"system_allrotations2\", 1) > 1",
+      "enableCondition": "prefs.getStringAsInt(\"system_allrotations2\", 1) in 2..3",
       "allowedProcess": "system_server",
       "deniedProcess": ""
     },
@@ -1244,7 +1244,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemUIStatusBarHooks.NetSpeedIntervalHook(lpparam)",
-      "enableCondition": "prefs.getInt(\"system_netspeedinterval\", 4) != 4",
+      "enableCondition": "prefs.getInt(\"system_netspeedinterval\", 4).let { it in 1..10 && it != 4 }",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -1257,7 +1257,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemUIStatusBarHooks.DetailedNetSpeedHook(lpparam)",
-      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1",
+      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) in 2..3",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -1270,7 +1270,7 @@
       "phase": "PACKAGE_READY",
       "installer": "SystemUiFeatures",
       "installHook": "SystemUIStatusBarHooks.NetSpeedStyleHook(lpparam)",
-      "enableCondition": "prefs.getStringAsInt(\"system_detailednetspeed_style\", 1) > 1 || prefs.getBoolean(\"system_statusbar_dualrows\") || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
+      "enableCondition": "DetailedNetSpeedFeature.evaluateEnabled(prefs) || prefs.getBoolean(\"system_statusbar_dualrows\") || prefs.getBoolean(\"system_netspeed_boldfont\") || prefs.getBoolean(\"system_netspeed_use_clock_style\") || prefs.getInt(\"system_netspeed_fontsize\", 13) > 13 || prefs.getInt(\"system_netspeed_fixedcontent_width\", 10) > 10 || prefs.getInt(\"system_netspeed_leftmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_rightmargin\", 0) > 0 || prefs.getInt(\"system_netspeed_verticaloffset\", 8) != 8 || prefs.getStringAsInt(\"system_detailednetspeed_align\", 1) > 1",
       "allowedProcess": "com.android.systemui",
       "deniedProcess": "miui.systemui.plugin (ClassLoader extracted at runtime)"
     },
@@ -3037,8 +3037,8 @@
       "target": "SYSTEM_PACKAGE",
       "phase": "PACKAGE_READY",
       "installer": "AndroidPackageFeatures",
-      "installHook": "{ val allRotations = mPrefs.getStringAsInt(\"system_allrotations2\", 1) MainModule.getResourceHooks().setThemeValueReplacement(\"android\", \"bool\", \"config_allowAllRotations\", allRotations == 2) return FeatureInstallResult.INSTALLED }",
-      "enableCondition": "prefs.getStringAsInt(\"system_allrotations2\", 1) > 1",
+      "installHook": "SystemWindowHooks.installRotationPolicy(lpparam)",
+      "enableCondition": "prefs.getStringAsInt(\"system_allrotations2\", 1) in 2..3",
       "allowedProcess": "android",
       "deniedProcess": ""
     },
@@ -3535,6 +3535,19 @@
       "enableCondition": "{ prefs -> prefs.getBoolean(\"system_card_nfc\") }",
       "allowedProcess": "system_server",
       "deniedProcess": ""
+    },
+    {
+      "featureIdInt": 280,
+      "featureIdName": "security_center_adb_install_guard",
+      "name": "Security Center ADB Install Guard",
+      "preferenceKey": "various_adb_install_guard",
+      "target": "SYSTEM_PACKAGE",
+      "phase": "PACKAGE_READY",
+      "installer": "SecurityCenterFeatures",
+      "installHook": "AdbInstallFailureHooks.install(lpparam.classLoader, mPrefs)",
+      "enableCondition": "{ prefs -> prefs.getBoolean(AdbInstallFailureHooks.KEY) }",
+      "allowedProcess": "com.miui.securitycenter",
+      "deniedProcess": "com.miui.securitycenter.bootaware"
     }
   ],
   "scope": [

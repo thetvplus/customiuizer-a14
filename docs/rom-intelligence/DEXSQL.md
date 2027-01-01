@@ -36,7 +36,7 @@ python tools/rom_catalog.py compare class 'Lcom/android/systemui/SystemUIApplica
 跨版本结果分别带 `scope` 与 `DEX_STATIC`，不能合并为兼容结论；新系统 API、签名、字段和资源 ID 不得进入 A14 合同。
 参考算法必须重新定位 A14 的原生 owner、方法和生命周期，再独立做 A14 静态及实机验证；静态样本不自动成为实机通过。
 
-SQLite、源码索引和官方 `cache.dxc2` 统一放在 `forA14-ROM-ext/.index/`。目录跟随 ROM 根路径，
+SQLite、源码索引和官方 `cache.dxa3` 统一放在 `forA14-ROM-ext/.index/`。目录跟随 ROM 根路径，
 不会作为 ROM 扫描。自定义根目录在后续查询中设置同一 `A14_ROM_ROOT`。全局 `--index-dir PATH` 优先于
 `A14_ROM_INDEX`；另选目录时放在 Git 工作区和样本树外。原分区保持只读。
 旧索引仍可通过 `--index-dir` 使用。切换到新目录前停止查询，移动整个索引目录，再执行下面的更新和预热。
@@ -51,7 +51,10 @@ python tools/rom_catalog.py prepare --priority
 `doctor` 检查现有可执行文件、官方缓存命令及短生命周期 MCP 握手；不会改写客户端配置。
 工具从 `DEXSQL_EXE`、PATH、现有 Codex 配置及用户安装目录选择程序，`--dexsql PATH` 可显式指定。
 协议可用不代表当前聊天已加载 MCP；已加载时，同一会话的大量探索继续复用官方 Dataset。
-持久缓存由官方 `prepare-cache / query-cache` 维护，始终保留默认来源校验，禁止 `--trusted-input`。
+目录工具使用 DexSQL 0.2.0。升级后对原有组件重新运行 `prepare`，旧版缓存不能混用。
+官方 `query-cache` 同时需要原件与缓存，保留默认来源校验，禁止 `--trusted-input`。
+Windows 版 0.2.0 有时成功退出却未写出文件。此时 `prepare` 核对原件的 DEX 数量与 SHA-256，
+将这些输入单独计入 `direct`。检索直接查询原件，仍复用 SQLite 结果。没有磁盘缓存时无法运行 `benchmark`。
 
 日常 Agent 先定位，再按完整描述符或子串检索；结果为有确定排序、来源路径和 SHA-256 的精简 JSON。
 `--rom` 匹配目录名子串，组件可选 `systemui / launcher / miuihome / poco / plugin / framework`，
@@ -202,6 +205,18 @@ $hookQuery = Get-Content -LiteralPath tools/dexsql/screenshot_candidates.sql -Ra
 需要反复探索时优先复用 MCP 数据集；CLI 的按需加载与 MCP 完整准备耗时口径不同。
 大量重复会话按实际成本评估官方 `prepare-cache` / `query-cache`，不默认增加缓存管理层。
 保留默认来源校验，不使用 `--trusted-input` 绕过缓存新鲜度检查。
+
+若 `class_methods` 已查到完整声明，`decode --method` 却返回 `method or class not found`，
+先用同一组输入、相同顺序和对应行的 `file_id` 限定 DEX。再用该行的 `method_idx` 交叉核对输出头中的完整描述符。
+DexSQL 0.2.0 在六份 A14 SystemUI 样本的 `NotificationShadeDepthController` 构造方法上出现过这种情况。
+复核此例时，将 `$sampleApk` 指向同一份 MiuiSystemUI.apk。
+从[锁屏专辑图查询](../../tools/dexsql/lockscreen_album_art_contract.sql)首条语句的目标行读取
+`$fileId`、`$methodDescriptor` 和 `$methodIdx`，两种解码方式应得到相同方法体。
+
+```powershell
+& $dexsqlExe decode --input $sampleApk --file-id $fileId --method $methodDescriptor
+& $dexsqlExe decode --input $sampleApk --file-id $fileId --method-idx $methodIdx
+```
 
 ## 结果的边界
 

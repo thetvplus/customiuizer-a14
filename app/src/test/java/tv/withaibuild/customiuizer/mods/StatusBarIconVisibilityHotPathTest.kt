@@ -14,6 +14,7 @@ import org.junit.Test
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
+import tv.withaibuild.customiuizer.testsupport.changePreferenceDuringRead
 import tv.withaibuild.customiuizer.testsupport.installPreferenceReadProbe
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.util.concurrent.atomic.AtomicLong
@@ -507,6 +508,18 @@ class StatusBarIconVisibilityHotPathTest {
     fun checkSlot_emptySlot_returnsFalse() {
         val snapshot = allEnabledSnapshot()
         assertFalse(SystemUIStatusBarHooks.checkSlot("", snapshot))
+    }
+
+    @Test
+    fun firstIconUpdateCannotOverwriteANewerVisibilityChoice() {
+        MainModule.mPrefs.changePreferenceDuringRead(
+            "system_statusbaricons_wifi", false, true, getStatusBarIconVisibilityObserver()::onChange,
+        )
+        val current = SystemUIStatusBarHooks::class.java.getDeclaredMethod("currentOrBuildStatusBarIconVisibilitySnapshot")
+            .apply { isAccessible = true }
+        val icons = current.invoke(SystemUIStatusBarHooks) as StatusBarIconVisibilitySnapshot
+        assertTrue(icons.hideWifi)
+        assertSame(icons, getCurrentSnapshot())
     }
 
     // 21. 相关 key 变化只重建一次 snapshot

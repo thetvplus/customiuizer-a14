@@ -20,6 +20,11 @@ waker/Binder/lock chains with [blocking chain analysis](../generated/skills/bloc
 and [Binder root cause](../generated/skills/binder_root_cause.md). Test long
 slices, GC, IO, and CPU contention without filling broken chain links by guess.
 
+For a sleeping thread check the Runnable transition at the end of the wait.
+If the wakeup was in IRQ context, the interrupted thread is not a proven
+waker. Missing wakeups or blocked reasons leave the cause open. For a
+synchronous Binder call, inspect server-side lock waits during that reply.
+
 ## Interpretation boundaries
 
 Treat `blocked_function`, D-state, and IO-like waits according to kernel semantics. Do not label every futex wait lock contention or every D-state storage IO.

@@ -1,35 +1,35 @@
 [
   {
     "repository": "chrisbanes/skills",
-    "revision": "7e37ab2b7388bd58ee93c03d0c0737ee4005ea12",
+    "revision": "5546be3a4516fc9424cdfcdcb81cf6d5fe976392",
     "source_path": "skills/android-benchmark-comparison",
     "installed_path": "chrisbanes/skills/skills/android-benchmark-comparison",
     "name": "android-benchmark-comparison"
   },
   {
     "repository": "chrisbanes/skills",
-    "revision": "7e37ab2b7388bd58ee93c03d0c0737ee4005ea12",
+    "revision": "5546be3a4516fc9424cdfcdcb81cf6d5fe976392",
     "source_path": "skills/compose-performance",
     "installed_path": "chrisbanes/skills/skills/compose-performance",
     "name": "compose-performance"
   },
   {
     "repository": "chrisbanes/skills",
-    "revision": "7e37ab2b7388bd58ee93c03d0c0737ee4005ea12",
+    "revision": "5546be3a4516fc9424cdfcdcb81cf6d5fe976392",
     "source_path": "skills/compose-state-and-effects",
     "installed_path": "chrisbanes/skills/skills/compose-state-and-effects",
     "name": "compose-state-and-effects"
   },
   {
     "repository": "chrisbanes/skills",
-    "revision": "7e37ab2b7388bd58ee93c03d0c0737ee4005ea12",
+    "revision": "5546be3a4516fc9424cdfcdcb81cf6d5fe976392",
     "source_path": "skills/compose-ui-testing-patterns",
     "installed_path": "chrisbanes/skills/skills/compose-ui-testing-patterns",
     "name": "compose-ui-testing-patterns"
   },
   {
     "repository": "chrisbanes/skills",
-    "revision": "7e37ab2b7388bd58ee93c03d0c0737ee4005ea12",
+    "revision": "5546be3a4516fc9424cdfcdcb81cf6d5fe976392",
     "source_path": "skills/gradle-run",
     "installed_path": "chrisbanes/skills/skills/gradle-run",
     "name": "gradle-run"
@@ -43,28 +43,28 @@
   },
   {
     "repository": "chrisbanes/skills",
-    "revision": "7e37ab2b7388bd58ee93c03d0c0737ee4005ea12",
+    "revision": "5546be3a4516fc9424cdfcdcb81cf6d5fe976392",
     "source_path": "skills/kotlin-concurrency-and-flow",
     "installed_path": "chrisbanes/skills/skills/kotlin-concurrency-and-flow",
     "name": "kotlin-concurrency-and-flow"
   },
   {
     "repository": "android/skills",
-    "revision": "6daa53ef27fa2aa87827d183a85c06cedceca833",
+    "revision": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
     "source_path": "performance/anr-audit-and-fix",
     "installed_path": "android/skills/performance/anr-audit-and-fix",
     "name": "anr-audit-and-fix"
   },
   {
     "repository": "android/skills",
-    "revision": "6daa53ef27fa2aa87827d183a85c06cedceca833",
+    "revision": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
     "source_path": "performance/r8-analyzer",
     "installed_path": "android/skills/performance/r8-analyzer",
     "name": "r8-analyzer"
   },
   {
     "repository": "android/skills",
-    "revision": "6daa53ef27fa2aa87827d183a85c06cedceca833",
+    "revision": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
     "source_path": "profilers/android-profiler",
     "installed_path": "android/skills/profilers/android-profiler",
     "name": "android-profiler"
@@ -99,7 +99,7 @@
   },
   {
     "repository": "Gracker/Perfetto-Skills",
-    "revision": "f4be45ced0508036269585de5b9e742bce74475e",
+    "revision": "00ae35d04ff17cc983dbe056d1cf7c3dcd9a7236",
     "source_path": "skills/perfetto-performance-analysis",
     "installed_path": "Gracker/Perfetto-Skills/skills/perfetto-performance-analysis",
     "name": "perfetto-performance-analysis"

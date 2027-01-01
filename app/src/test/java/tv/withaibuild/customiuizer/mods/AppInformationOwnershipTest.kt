@@ -2,18 +2,26 @@ package tv.withaibuild.customiuizer.mods
 
 import android.app.Activity
 import android.content.ClipboardManager
+import android.content.ComponentName
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Process
+import android.os.UserHandle
 import android.provider.Settings
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowProcess
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 
 @RunWith(RobolectricTestRunner::class)
@@ -37,10 +45,34 @@ class AppInformationOwnershipTest {
 
         acceptedAction = Settings.ACTION_APPLICATION_DETAILS_SETTINGS
         assertTrue(ModuleHelper.openAppInfo(context, "test.app", 0))
+        assertEquals(0, attempts.first().getIntExtra("miui.intent.extra.USER_ID", -1))
         acceptedAction = attempts.first().action
         attempts.clear()
         assertTrue(ModuleHelper.openAppInfo(context, "test.app", 10))
         assertEquals(10, attempts.single().getIntExtra("miui.intent.extra.USER_ID", -1))
+    }
+
+    @Test fun settingsFallbackRespectsTheRequestedUserFromASecondaryLauncher() {
+        val original = Process.myUid()
+        val launches = mutableListOf<Pair<Intent, UserHandle>>()
+        val context = object : ContextWrapper(null) {
+            override fun startActivity(intent: Intent) {
+                if (intent.action != Settings.ACTION_APPLICATION_DETAILS_SETTINGS) throw SecurityException()
+                launches.add(intent to Process.myUserHandle())
+            }
+            fun startActivityAsUser(intent: Intent, user: UserHandle) { launches.add(intent to user) }
+        }
+        try {
+            ShadowProcess.setUid(10 * 100000 + Process.FIRST_APPLICATION_UID)
+            for (user in listOf(0, 10, 999)) {
+                assertTrue(ModuleHelper.openAppInfo(context, "test.app", user))
+                val (intent, profile) = launches.single()
+                assertEquals(UserHandle.getUserHandleForUid(user * 100000), profile)
+                assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
+                assertEquals("package:test.app", intent.dataString)
+                launches.clear()
+            }
+        } finally { ShadowProcess.setUid(original) }
     }
 
     class Row(val key: String, val title: String, val value: String)
@@ -59,6 +91,55 @@ class AppInformationOwnershipTest {
         fun onPreferenceTreeClick(row: Row) = false
     }
     private fun access() = AppInformationHooks.Access(Fragment::class.java, Activity::class.java)
+
+    class InformationActivity : Activity() {
+        var available = true
+        var requested: UserHandle? = null
+        var profileLookups = 0
+        val launches = mutableListOf<Pair<Intent, UserHandle>>()
+
+        fun createPackageContextAsUser(pkg: String, flags: Int, user: UserHandle): Context? {
+            check(pkg == "android" && flags == 0)
+            requested = user
+            return if (!available) null else object : ContextWrapper(this) {
+                override fun getPackageManager(): PackageManager {
+                    profileLookups++
+                    return super.getPackageManager()
+                }
+            }
+        }
+
+        fun startActivityAsUser(intent: Intent, user: UserHandle) { launches.add(intent to user) }
+    }
+
+    @Test fun launchRowResolvesAndStartsInTheSameProfileWithoutOwnerFallback() {
+        Robolectric.buildActivity(InformationActivity::class.java).setup().use { host ->
+            val act = host.get()
+            val entry = ComponentName("test.profile", "test.profile.MainActivity")
+            val pm = shadowOf(act.packageManager)
+            pm.addActivityIfNotPresent(entry).exported = true
+            pm.addIntentFilterForActivity(entry, IntentFilter(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            })
+            val uid = 1010001
+            val profile = UserHandle.getUserHandleForUid(uid)
+            val page = Fragment(act, entry.packageName, uid)
+            val access = access()
+            access.decorate(page)
+            val row = page.rows.getValue("launch_app")
+            assertNull(act.requested)
+            assertTrue(access.click(page, row))
+            assertEquals(profile, act.requested)
+            assertEquals(1, act.profileLookups)
+            val (intent, user) = act.launches.single()
+            assertEquals(profile, user)
+            assertEquals(entry, intent.component)
+            act.available = false
+            assertTrue(access.click(page, row))
+            assertEquals(1, act.launches.size)
+            assertNull(shadowOf(act).nextStartedActivity)
+        }
+    }
 
     @Test fun incompletePackageWithMatchingNullNamesIsRejected() {
         val info = PackageInfo().apply { applicationInfo = ApplicationInfo().apply { uid = 10001 } }

@@ -69,8 +69,12 @@
   "signal_patterns": [
     "OpenDexFilesFromOat*",
     "PostFork",
+    "activityResume",
+    "activityStart",
     "bindApplication",
     "handleRelaunchActivity*",
+    "launchingActivity#",
+    "launchingActivity#*:completed-*:*",
     "performCreate:*",
     "performRestart*",
     "relaunchActivity*"

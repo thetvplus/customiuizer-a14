@@ -1,6 +1,6 @@
 ---
 name: perfetto-performance-analysis
-description: Analyze Android, Linux, and Chromium Perfetto traces with local trace_processor_shell evidence. Use for startup, scrolling or jank, input latency, ANR, CPU scheduling, memory or GC, Binder or IO, GPU or SurfaceFlinger, power or thermal, rendering-pipeline identification, trace capture guidance, scene reconstruction, and single- or multi-trace performance comparison.
+description: Analyze Android, Linux, and Chromium Perfetto traces with local trace_processor_shell evidence. Use for PerfettoSQL authoring and debugging, Compose, startup, scrolling or jank, input latency, ANR, CPU scheduling, memory or GC, Binder or IO, GPU or SurfaceFlinger, power or thermal, rendering-pipeline identification, trace capture guidance, scene reconstruction, and single- or multi-trace performance comparison.
 ---
 
 # Perfetto Performance Analysis
@@ -11,13 +11,22 @@ Analyze traces from evidence instead of guessing from symptom names. Use the
 bundled scripts for deterministic queries and load only the references needed
 for the selected workflow.
 
-## Requirements
+## Questions without a trace
+
+For SQL design, error diagnosis or query review, use the
+[PerfettoSQL guide](references/evidence/sql-guardrails.md). Explain the
+assumptions, expected columns and how to check them. Mark unexecuted SQL
+as untested. For recording advice, use the
+[capture checklist](references/knowledge/capture.md). Neither task requires
+a trace. For a measured value, request the trace and relevant target.
+
+## Requirements for measurements
 
 Use Python 3.11+, local filesystem and terminal access, and a checksum-verified
 Perfetto `trace_processor_shell`. Run independently after installation; neither
 SmartPerfetto nor an upstream Perfetto checkout is required.
 
-## Operating contract
+## Operating contract for measurements
 
 1. Resolve the Skill root as the directory containing this `SKILL.md`. Convert
    script and reference paths to absolute paths before executing them; do not
@@ -27,7 +36,7 @@ SmartPerfetto nor an upstream Perfetto checkout is required.
 3. Run `scripts/perfetto_probe.py` before domain queries. Treat unavailable
    tables, modules, tracks, or trace signals as limitations, not negative
    evidence.
-4. Select one primary workflow below. Load its Markdown file directly, then
+4. For a bounded data request, return the requested measurement and coverage limits as soon as the query answers it. For a diagnosis, select one primary workflow below. Load its Markdown file directly, then
    follow its availability gate and evidence sequence.
 5. Execute a complete exported Skill through `scripts/perfetto_skill.py run`,
    or one manifest query through `scripts/perfetto_query.py --query-id`. Keep query source,

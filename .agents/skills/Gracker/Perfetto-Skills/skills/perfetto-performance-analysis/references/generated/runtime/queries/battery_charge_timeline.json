@@ -59,13 +59,13 @@
         "spdx": "AGPL-3.0-or-later"
       },
       "path": "sql/battery_charge_timeline/battery_samples.sql",
-      "sha256": "b45522ee4f849a6ce26c14be83dfee9cfe7cdbd044512b3fd809a8d66f5adbcb",
+      "sha256": "021f753107a6efb03937eee2ca5246fca0c17a3febec4a434cdd543f58da3354",
       "signal_patterns": [],
       "skill_id": "battery_charge_timeline",
       "source": {
         "path": "backend/skills/atomic/battery_charge_timeline.skill.yaml",
         "repository": "https://github.com/Gracker/SmartPerfetto",
-        "sha256": "f2c833e0011fe26b5fa5876a09017049993e4ccd8fb399900e18e730417a037b"
+        "sha256": "c011a585bead066ad7063eb632ef3ae17928ffb5f7894e28bb82c5ebc2244bcb"
       },
       "sql_dependencies": {
         "creates": [],

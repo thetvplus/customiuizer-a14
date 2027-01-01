@@ -217,6 +217,11 @@ class SystemServerFeaturesWiringTest {
 
         val on = PrefMap().apply { put("system_allrotations2", "2") }
         assertTrue(feature.isEnabled(on))
+        for (choice in listOf(1, 2, 3, 4)) {
+            val prefs = PrefMap().apply { put("system_allrotations2", choice) }
+            assertEquals(choice in 2..3, feature.isEnabled(prefs))
+            assertEquals(choice in 2..3, AndroidAllRotationsFeature.evaluateEnabled(prefs))
+        }
     }
 
     @Test

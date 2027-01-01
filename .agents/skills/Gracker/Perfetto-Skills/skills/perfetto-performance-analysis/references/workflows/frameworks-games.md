@@ -21,6 +21,16 @@ only the matching branch: [Compose recomposition](../generated/skills/compose_re
 [game FPS](../generated/skills/game_fps_analysis.md), plus relevant engine,
 FPSGO, and vendor tracks.
 
+For Compose, inspect `compose_recomposition_hotspot/compose_phase_self_time`
+on the main thread. The query ranks completed slices by elapsed time excluding
+direct children, clipped to the window. Inclusive durations can nest. Compare
+`Recomposer:recompose` occurrences with actual frames and inspect measure,
+layout, draw, effects and prefetch separately. Check thread state and the next
+frame deadline before attributing a delay. A long slice can include a Binder
+wait. Kotlin source markers can also come from other instrumentation. Require
+Compose context to name a composable. If only phases appear, report those and
+suggest [recording source markers](../knowledge/capture.md).
+
 ## Interpretation boundaries
 
 Treat thread and slice names as version/vendor signals, not stable APIs. Fall back to generic evidence when architecture confidence is low.

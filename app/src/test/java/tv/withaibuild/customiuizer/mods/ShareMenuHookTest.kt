@@ -35,7 +35,7 @@ class ShareMenuHookTest {
     private val ids = ReflectionHelpers.getStaticField<MutableMap<String, Int>>(HookUtils::class.java, "resIdCache")
     private val savedIds = ids.toMap()
     private val native = listOf("selected", "other").map { pkg ->
-        ResolveInfo().apply { activityInfo = ActivityInfo().apply { packageName = pkg } }
+        ResolveInfo().apply { activityInfo = ActivityInfo().apply { packageName = pkg; name = "$pkg.Handler" } }
     }
     private val send = Intent(Intent.ACTION_SEND).setType("text/plain")
     private val photo = Intent(Intent.ACTION_VIEW, Uri.parse("content://example/image"))
@@ -88,6 +88,63 @@ class ShareMenuHookTest {
         assertSame(native, runQuery(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org"))))
         assertEquals(3, engine.lookups)
         assertEquals(2, native.size)
+    }
+
+    @Test fun multiShareAndUntypedLinksKeepTheSelectorDiscoveryQueriesUnfiltered() {
+        prefs.replaceSnapshot(mapOf(
+            "system_cleanshare" to true, "system_cleanshare_apps" to setOf("selected|0"),
+            "system_cleanopenwith" to true, "system_cleanopenwith_apps" to setOf("selected|0"),
+            "system_cleanopenwith_apps_selected|0" to MimeType.LINK,
+        ))
+        for (intent in listOf(
+            Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*"),
+            Intent(Intent.ACTION_VIEW, Uri.parse("http://example.org")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:video")),
+        )) {
+            assertEquals(native.drop(1), runQuery(intent))
+            assertSame(native, runQuery(Intent(intent).putExtra("CustoMIUIzer", true)))
+        }
+        assertEquals(4, engine.lookups)
+    }
+
+    @Test fun documentRulesIncludeOfficeFamiliesAndEbooksWithoutClaimingFontsOrPlaylists() {
+        prefs.replaceSnapshot(mapOf(
+            "system_cleanopenwith" to true, "system_cleanopenwith_apps" to setOf("selected|0"),
+            "system_cleanopenwith_apps_selected|0" to MimeType.DOCUMENT,
+        ))
+        for (type in listOf(
+            "application/rtf", "application/epub+zip", "application/x-mspublisher",
+            "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet",
+            "application/vnd.oasis.opendocument.presentation", "application/vnd.sun.xml.writer",
+            "application/vnd.stardivision.writer", "application/vnd.ms-excel.sheet.macroEnabled.12",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain",
+        )) {
+            assertEquals(type, native.drop(1), runQuery(photo, type = type))
+            assertSame(type, native, runQuery(photo, 999, type))
+        }
+        val other = listOf("application/vnd.ms-fontobject", "application/vnd.ms-pki.seccat", "application/vnd.ms-wpl")
+        for (type in other) {
+            assertSame(type, native, runQuery(photo, type = type))
+        }
+        prefs.put("system_cleanopenwith_apps_selected|0", MimeType.OTHERS)
+        for (type in other) assertEquals(type, native.drop(1), runQuery(photo, type = type))
+    }
+
+    @Test fun archiveSelectionAppliesToTheChosenProfileAndKeepsOtherCategoriesVisible() {
+        prefs.replaceSnapshot(mapOf(
+            "system_cleanopenwith" to true, "system_cleanopenwith_apps" to setOf("selected|999"),
+            "system_cleanopenwith_apps_selected|999" to MimeType.ARCHIVE,
+        ))
+        for (type in listOf("application/x-gtar", "application/x-gtar-compressed", "application/x-xz",
+            "application/x-cab", "application/x-7z-compressed", "application/gzip", "application/zip")) {
+            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(photo.data, type)
+            assertEquals(type, native.drop(1), runQuery(intent, 999))
+            assertSame(type, native, runQuery(intent))
+        }
+        assertSame(native, runQuery(photo, 999, "application/epub+zip"))
+        assertSame(native, runQuery(photo, 999, "application/pdf"))
+        assertSame(native, runQuery(photo, 999))
     }
 
     @Test fun failuresPreserveTheOriginalAndNeverRepeatTheNativeQuery() {

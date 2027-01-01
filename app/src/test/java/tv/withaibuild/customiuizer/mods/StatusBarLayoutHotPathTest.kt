@@ -9,6 +9,7 @@ import org.junit.Before
 import org.junit.Test
 import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
+import tv.withaibuild.customiuizer.testsupport.changePreferenceDuringRead
 import tv.withaibuild.customiuizer.testsupport.installPreferenceReadProbe
 import tv.withaibuild.customiuizer.utils.PrefMap
 import java.util.concurrent.atomic.AtomicLong
@@ -95,6 +96,19 @@ class StatusBarLayoutHotPathTest {
     fun customMobileName_usedWhenFourGConversionOff() {
         val snapshot = sampleSnapshot(convert4gToLte = false, mobileShownName = "NR")
         assertEquals("NR", resolveMobileTypeDisplayName("4G", snapshot))
+    }
+
+    @Test
+    fun firstBackgroundTickCannotOverwriteAnIntervalChangedDuringTheRead() {
+        val state = layoutState()
+        val observer = state.javaClass.getDeclaredField("observer").apply { isAccessible = true }.get(state)
+            as tv.withaibuild.customiuizer.mods.utils.ModuleHelper.PreferenceObserver
+        MainModule.mPrefs.changePreferenceDuringRead("system_netspeedinterval", 1, 4, observer::onChange)
+        val current = SystemUIStatusBarHooks::class.java.getDeclaredMethod("currentOrBuildStatusBarLayoutSnapshot")
+            .apply { isAccessible = true }
+        val tick = current.invoke(SystemUIStatusBarHooks) as StatusBarLayoutSnapshot
+        assertEquals(4000L, tick.netSpeedIntervalMs)
+        assertEquals(4000L, layoutSnapshotRef().get()?.netSpeedIntervalMs)
     }
 
     @Test

@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import tv.withaibuild.customiuizer.MainModule
+import tv.withaibuild.customiuizer.mods.utils.PreferenceObserverRegistry
 
 /**
  * Behavioral tests for the battery style snapshot.
@@ -14,6 +15,7 @@ import tv.withaibuild.customiuizer.MainModule
 class BatteryStyleSnapshotTest {
 
     private var savedPrefs: Map<String, Any> = emptyMap()
+    private val savedObservers = PreferenceObserverRegistry.observers.toSet()
 
     @Before
     fun setUp() {
@@ -27,6 +29,7 @@ class BatteryStyleSnapshotTest {
         if (savedPrefs.isNotEmpty()) {
             (MainModule.mPrefs).replaceSnapshot(savedPrefs)
         }
+        PreferenceObserverRegistry.observers.retainAll(savedObservers)
     }
 
     @Test
@@ -78,7 +81,7 @@ class BatteryStyleSnapshotTest {
         assertEquals(15.0f, first?.fontSizeDp)
 
         MainModule.mPrefs.put("system_statusbar_batterystyle_fontsize", 10)
-        SystemUIBatteryHooks.batteryStyle = SystemUIBatteryHooks.readBatteryStyle()
+        PreferenceObserverRegistry.handlePreferenceChanged("pref_key_system_statusbar_batterystyle_fontsize")
 
         assertEquals(5.0f, SystemUIBatteryHooks.batteryStyle?.fontSizeDp)
     }

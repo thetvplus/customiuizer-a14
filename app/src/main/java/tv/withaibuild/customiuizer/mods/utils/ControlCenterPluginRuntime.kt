@@ -62,7 +62,7 @@ open class ControlCenterPluginRuntimeEngine(
     val configPublisher: GestureConfigPublisher = GestureConfigPublisher(resolve = { GestureConfigResolver.resolve(MainModule.mPrefs) }),
     val arbiter: PhysicalGestureArbiter = PhysicalGestureArbiter(),
     private val dependenciesResolver: ControlCenterGestureDependenciesResolver = ControlCenterGestureDependenciesResolver(),
-    private val effectExecutor: StatusBarGestureEffectExecutor = StatusBarGestureEffectExecutor(),
+    internal val effectExecutor: StatusBarGestureEffectExecutor = StatusBarGestureEffectExecutor(),
 ) {
 
     private val _runtimeHolder: ControlCenterGestureRuntimeHolder
@@ -405,6 +405,9 @@ internal object ControlCenterPluginRuntime {
 
     /** Shared gesture configuration publisher. */
     val configPublisher get() = engine.configPublisher
+
+    /** Temporary brightness belongs to the last writer on each display across both touch entries. */
+    val effectExecutor get() = engine.effectExecutor
 
     /** Shared physical gesture arbiter. */
     fun arbiter(): PhysicalGestureArbiter = engine.arbiter

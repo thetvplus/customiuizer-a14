@@ -23,7 +23,7 @@ import tv.withaibuild.customiuizer.mods.utils.feature.SystemUiFeatures
 class StatusBarWifiHooksTest {
     private val savedPrefs=MainModule.mPrefs.getAll()
     private val savedModule=XposedHelpers.moduleInst
-    private val savedMode=SystemStatusBarIconHooks.wifiStandard
+    private val savedObservers=PreferenceObserverRegistry.observers.toSet()
     private val hooks=ArrayList<XposedInterface.Hooker>()
     private val target=StatusBarWifiView::class.java.getDeclaredMethod("applyWifiState",WifiIconState::class.java)
     private val keys=setOf("system_networkindicator_wifi","system_statusbaricons_wifistandard")
@@ -43,7 +43,8 @@ class StatusBarWifiHooksTest {
         classes.forEach { XposedHelpers.removeAdditionalStaticField(it,"a14.wifi.native.update") }
         FeatureInstallStateTestAccess.clear()
         MainModule.mPrefs.replaceSnapshot(savedPrefs)
-        org.robolectric.util.ReflectionHelpers.setStaticField(SystemStatusBarIconHooks::class.java,"wifiStandard",savedMode)
+        SystemStatusBarIconHooks.installStatusBarIconSnapshot()
+        PreferenceObserverRegistry.observers.retainAll(savedObservers)
         XposedHelpers.moduleInst=savedModule
     }
     private fun wifiView()=StatusBarWifiView().apply {
@@ -94,7 +95,8 @@ class StatusBarWifiHooksTest {
         for((mode,code,initial,want) in listOf(
             listOf(1,6,true,true),listOf(1,6,false,false),listOf(2,6,false,true),
             listOf(2,0,true,false),listOf(3,6,true,false))) {
-            org.robolectric.util.ReflectionHelpers.setStaticField(SystemStatusBarIconHooks::class.java,"wifiStandard",mode)
+            MainModule.mPrefs.put("system_statusbaricons_wifistandard",mode.toString())
+            PreferenceObserverRegistry.handlePreferenceChanged("pref_key_system_statusbaricons_wifistandard")
             val state=state(code as Int,initial as Boolean)
             val chain=Chain(view,state)
             chain.invoke()
@@ -108,10 +110,31 @@ class StatusBarWifiHooksTest {
     @Test fun ordinaryNativeFailureKeepsItsIdentityAndActivityAfterPhase() {
         register(true,2)
         val failure=IllegalStateException("native")
-        val view=wifiView();val chain=Chain(view,state(),failure)
+        val shared=state()
+        val view=wifiView();val chain=Chain(view,shared,failure)
         assertSame(failure,runCatching { chain.invoke() }.exceptionOrNull())
+        assertFalse(shared.showWifiStandard)
         assertEquals(View.INVISIBLE,view.mWifiActivityView!!.visibility)
         assertEquals(1,chain.nativeCalls)
+    }
+    @Test fun restoringDefaultUsesTheOriginalHolderStateOnTheNextView() {
+        register(false,2)
+        val key="system_statusbaricons_wifistandard"
+        for (shown in listOf(false,true)) {
+            val shared=state(6,shown)
+            MainModule.mPrefs.put(key,if (shown) "3" else "2")
+            PreferenceObserverRegistry.handlePreferenceChanged(key)
+            val first=Chain(wifiView(),shared)
+            first.invoke()
+            assertEquals(!shown,first.nativeStandard)
+            assertEquals(shown,shared.showWifiStandard)
+            MainModule.mPrefs.remove(key)
+            PreferenceObserverRegistry.handlePreferenceChanged(null)
+            val next=Chain(wifiView(),shared)
+            next.invoke()
+            assertEquals(shown,next.nativeStandard)
+            assertSame(shared,next.nativeArgument)
+        }
     }
     @Test fun bothEffectsPreserveTheNativeBodyResultAndArgumentIdentity() {
         register(true,2)

@@ -6,49 +6,49 @@
     "tag": null
   },
   "generated_indexes": {
-    "stdlib_docs_sha256": "e80a867885375ef3b3b0ef8ccd76eef14b95d8cea69789474f89fbb2f49fe960",
-    "stdlib_symbols_sha256": "457748d63bb0e87044c2636fb07baf3404b0db68c7c64308b043dbc8adc8f1ae"
+    "stdlib_docs_sha256": "cf2448ed88184bea4e3aca857540a1e423d2210fd48b714ae459e108e0cc942a",
+    "stdlib_symbols_sha256": "3a413c4c0a3b2b8606b5fe554483f24db86391ae0607d5a18c75208f8c406921"
   },
   "official_reference": {
-    "commit": "add693d8b338ba9599dbcbc3e300b1ab8c000897",
+    "commit": "94182a3dcb832f85f16f14f5788e9e93e4b5425e",
     "rpc_api_version": 14,
     "skill": {
       "path": "ai/skills/perfetto/SKILL-template.md",
       "role": "gap_check_only",
       "runtime_dependency": false,
-      "sha256": "cf1fe648f526ff4e5a179c9c099f05f97ee0fe7519772b701d1a85481af1a913"
+      "sha256": "334b6ca81c1ea5fe759a502778b820677c1108cbd7ffb84a4c9a155d111558d1"
     },
-    "stdlib_tree": "54fc9f0b5c8dedb8772283b6786753fbb918da0d",
-    "tag": "v58.2"
+    "stdlib_tree": "4e56386b06736cc4a0fafa7f1caa72f1c9d3a335",
+    "tag": "v60.0"
   },
   "repository": "https://github.com/google/perfetto",
   "runtime": {
-    "reported_version": "v58.3",
-    "revision": "99234d73fe356bf7edf6b2cb7afcf2a9eefc5368",
-    "rpc_api_version": 14,
-    "stdlib_tree": "c4ed7bdb0dfc5c21fb00e3982220d39abe2911bf"
+    "reported_version": "v60.0",
+    "revision": "7e86efa66417f88aac4d9d92ad495165ffbe1b42",
+    "rpc_api_version": 15,
+    "stdlib_tree": "fc8bbd1ebd5a5461dfda06523f38fccbc18de16b"
   },
   "runtime_substrate": {
     "platforms": {
       "linux-amd64": {
-        "path": "99234d73fe356bf7edf6b2cb7afcf2a9eefc5368/linux-amd64/trace_processor_shell",
-        "sha256": "09fb29c96c5b695fa88ac8a565f05c23a6be3ef98a384141f628366b4c588060"
+        "path": "7e86efa66417f88aac4d9d92ad495165ffbe1b42/linux-amd64/trace_processor_shell",
+        "sha256": "c3ffb78ed1cb1ac5912e1c01fc8a147011bd8a3f38682739c5703cc08b2d223b"
       },
       "linux-arm64": {
-        "path": "99234d73fe356bf7edf6b2cb7afcf2a9eefc5368/linux-arm64/trace_processor_shell",
-        "sha256": "7bb37c244ff93cc830c95ce57546461bea5b49346b5eb84d9fb371e2d67c9fb8"
+        "path": "7e86efa66417f88aac4d9d92ad495165ffbe1b42/linux-arm64/trace_processor_shell",
+        "sha256": "b67b16ca1bc976f698e5ef39a0e8a4478eeb58e8df3e590f4fc03aa51dfa78b0"
       },
       "mac-amd64": {
-        "path": "99234d73fe356bf7edf6b2cb7afcf2a9eefc5368/mac-amd64/trace_processor_shell",
-        "sha256": "aee831ae937ca5939ca56396cbb5c8e6af036006323ac1211324f02b9b3ab31a"
+        "path": "7e86efa66417f88aac4d9d92ad495165ffbe1b42/mac-amd64/trace_processor_shell",
+        "sha256": "1e48f5232e1ac04230a4f60203695544e702bf6aba059d6ad73817db9275f366"
       },
       "mac-arm64": {
-        "path": "99234d73fe356bf7edf6b2cb7afcf2a9eefc5368/mac-arm64/trace_processor_shell",
-        "sha256": "efdca308fbae927cd5c6a5e5a1cd9ceb11761d8e1d18615226499ff100289389"
+        "path": "7e86efa66417f88aac4d9d92ad495165ffbe1b42/mac-arm64/trace_processor_shell",
+        "sha256": "533801e1ea8a283bc95cf9ae0f50a47dc3d767836f75022b08269063ae4c1402"
       },
       "windows-amd64": {
-        "path": "99234d73fe356bf7edf6b2cb7afcf2a9eefc5368/windows-amd64/trace_processor_shell.exe",
-        "sha256": "52723f769624fb972f3ba138271005cc5addbf7ddaa8c13d5db81c976f853890"
+        "path": "7e86efa66417f88aac4d9d92ad495165ffbe1b42/windows-amd64/trace_processor_shell.exe",
+        "sha256": "dd71c9c2582e634b6f3d1733f724e84e7b7c0bfb75cb829f9be86db41c38e63c"
       }
     },
     "required_runtime_checks": [
@@ -57,7 +57,7 @@
       "rpc_api_version"
     ],
     "trace_processor_lock": "../../../trace-processor-lock.json",
-    "trace_processor_lock_sha256": "87f7a79ee2cb7ffe30ea12695486e202f6d330bc25db05fd86569c0ff332ad49"
+    "trace_processor_lock_sha256": "9945551c220ae59fe6d7b4001a62f06e08ccad9c008de8658feca55fc82ed6b7"
   },
   "schema_version": 2
 }

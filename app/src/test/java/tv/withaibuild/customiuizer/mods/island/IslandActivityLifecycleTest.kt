@@ -4,7 +4,10 @@ import android.content.Context
 import android.app.Activity
 import android.widget.FrameLayout
 import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -1232,6 +1235,41 @@ class IslandActivityLifecycleTest {
         assertEquals("B", updated.title)
         assertNull(org.robolectric.util.ReflectionHelpers.getField<android.animation.ValueAnimator?>(shell, "motion"))
         assertEquals(1f, shell!!.contentAt(0).alpha, .001f)
+    }
+
+    @Test fun aReusedLargeCoverRefreshesTheThumbnailWithoutRebuildingTheWindow() {
+        verifyReusedCover(512)
+    }
+
+    @Test fun aReusedSmallCoverCannotRewriteTheAlreadyDisplayedPixels() {
+        verifyReusedCover(64)
+    }
+
+    private fun verifyReusedCover(width: Int) {
+        val controller = controller(media = true, powerSaveMotion = true)
+        native.player = launchablePlayer("mutable-cover")
+        val image = Bitmap.createBitmap(width, width / 2, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) }
+        native.track = MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, "Title")
+            .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, image).build()
+        controller.updateFromNative(native); revealMedia()
+        val slot = org.robolectric.util.ReflectionHelpers.getField<android.widget.ImageView>(shell, "icon")
+        val first = slot.drawable as BitmapDrawable
+        assertEquals(minOf(width, 128), first.bitmap.width)
+        assertEquals(first.bitmap.width / 2, first.bitmap.height)
+        image.eraseColor(Color.BLUE)
+        assertEquals("The current frame belongs to the island", Color.RED, first.bitmap.getPixel(0, 0))
+        controller.updateFromNative(native); drain()
+        val second = slot.drawable as BitmapDrawable
+        assertNotSame(first, second)
+        assertEquals(Color.BLUE, second.bitmap.getPixel(0, 0))
+        image.eraseColor(Color.BLUE)
+        controller.updateFromNative(native); drain()
+        assertSame("Identical pixels must not restart the transition", second, slot.drawable)
+        assertEquals(1, adds)
+        assertEquals(0, removes)
+        assertFalse(image.isRecycled)
+        image.recycle()
+        assertFalse("The host owns the original image", second.bitmap.isRecycled)
     }
 
     @Test fun nativeCardGapValidationWaitsForTheSnapshotWorkerAndNeverQueriesMain() {

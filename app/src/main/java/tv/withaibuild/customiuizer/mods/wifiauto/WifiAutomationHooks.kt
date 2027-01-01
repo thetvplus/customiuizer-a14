@@ -189,13 +189,14 @@ internal object WifiAutomationHooks {
             coordinator.network(null, false)
             val demandChanged = options.audio != updated.audio || options.rotation != updated.rotation || options.vpn != updated.vpn
             options = updated
-            if (closed || demandChanged) {
+            // A synchronous capabilities read can redact a name already delivered by the callback.
+            // Reacquire a missing identity on an explicit refresh without discarding a known one.
+            if (closed || demandChanged || (identityChanged && !tracker.state(options).known)) {
                 if (!closed) unregister()
                 closed = false
                 start()
                 return
             }
-            if (identityChanged) ModuleHelper.guarded { primeNetworks() }
             networkChanged()
         }
 
@@ -219,7 +220,7 @@ internal object WifiAutomationHooks {
         }
         fun statesChanged(propertiesOnly: Boolean = false) {
             if (closed || priming || user.invoke(null) != 0) return
-            val allowed = !settling && tracker.state().known && access.identityAllowed()
+            val allowed = !settling && tracker.state(options).known && access.identityAllowed()
             if (options.current(MainModule.mPrefs)) coordinator.statesChanged(allowed, propertiesOnly)
         }
         @Suppress("DEPRECATION")
@@ -248,7 +249,7 @@ internal object WifiAutomationHooks {
             if (closed || user.invoke(null) != 0) return
             // Retry a failed initial read only on this finite native-event handoff, never by self-scheduling.
             if (!tracker.snapshotReady) ModuleHelper.guarded { primeNetworks() }
-            val state = tracker.state()
+            val state = tracker.state(options)
             // Redacted identity suspends commands; a confirmed empty underlying Wi-Fi set is a real exit.
             val known = state.known && (state.identity == null || access.identityAllowed())
             // A preference snapshot can be published before its queued refresh runs.

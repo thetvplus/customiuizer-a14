@@ -1,6 +1,6 @@
 ---
 name: gradle-run
-description: Use when planning to execute Gradle through `gradle`, `./gradlew`, or a custom `gradlew*` wrapper script, or diagnosing a Gradle build, recovering a workflow's status, compact workflow ledger, repeated failure fingerprint, check, test, lint, warning, or failure even when no new Gradle run is appropriate.
+description: Use when running Gradle (`gradle`, `./gradlew`, or a `gradlew*` script), diagnosing a Gradle build, test, lint, warning, or failure, or resuming a gradle-run workflow.
 ---
 
 # Gradle run
@@ -11,16 +11,27 @@ Treat complete Gradle output as a temporary, sensitive artifact. Every
 agent-initiated Gradle command runs through the compact-output wrapper; never
 stream, `tee`, paste, or reopen a full build log.
 
-Every `create`, `run`, `status`, and `finish` invocation is the entire shell command for
-that tool call. Prefixes, assignments, conditionals, pipes, command chains, and
-follow-up inspection invalidate lifecycle evidence even when Gradle succeeds.
+The wrapper identifies its log by a relative name. In bounded summaries and
+ledgers it masks labelled credentials, well-known token formats, and the exact
+values from `--env-file` or secret-named environment variables. Other formats
+can survive, so check before quoting or sharing those outputs and replace any
+remaining secret with `[REDACTED]`, including in handoffs and the final response.
+
+Every wrapper invocation is the entire shell command for that tool call.
+Prefixes, assignments, conditionals, pipes, command chains, and follow-up
+inspection invalidate lifecycle evidence even when Gradle succeeds. When Gradle
+needs credentials from a file of `export NAME=value` lines, pass that file with
+`run --env-file <path>` instead of sourcing it; the wrapper loads it without
+printing values and masks them.
 
 ## Procedure
 
-1. Classify the request. Reuse a current successful result when unchanged
-   source and inputs already answer the question. A focused task that validates
-   another change is incidental; build/check/warning/failure work is a
-   Gradle-centered workflow.
+1. Classify the request before running a wrapper command. For command-only
+   guidance or review of supplied evidence, use the relevant reference to
+   write the command or interpret the evidence, then finish with the answer.
+   For authorized execution, reuse a current successful result when unchanged
+   inputs already answer the question. A focused task that validates another
+   change is incidental; build/check/warning/failure work is Gradle-centered.
 2. Resolve this skill directory and the project's Python 3 interpreter. Use that
    interpreter wherever the examples say `python3`. On Windows, `py --list`
    lists installed runtimes and `py -V:<tag>` selects the project version.
@@ -28,59 +39,34 @@ follow-up inspection invalidate lifecycle evidence even when Gradle succeeds.
    pass the absolute path to `gradlew.bat` on Windows or `./gradlew` on POSIX.
    If the interpreter or wrapper script is missing,
    report the missing prerequisite.
-3. Create one workflow before its first command and retain its opaque ID:
+3. Run Gradle through the wrapper in one call, with the narrowest task that
+   answers a non-empty verification question:
 
    ```sh
-   python3 <skill-dir>/scripts/gradle_run.py create
-   ```
-
-   Run `create`, each `run`, and `finish` as standalone shell commands. Do not
-   combine one with `ls`, `test`, variable setup, `git`, `rg`, `&&`, `;`, a
-   pipe, or a newline containing another command. If `create` fails, retry a fresh
-   standalone `create` before any `run`. Use the wrapper exclusively; it
-   supplies `--console=plain` and `--no-scan` unless console behavior was
-   selected or the user authorized `--scan`. Add `--warning-mode all` only for
-   warning discovery or an explicit request. If `run` or `finish` reports
-   `workflow is busy`, inspect status and wait for the owner; keep one execution
-   owner and avoid a duplicate build.
-
-   If a tool session disappears or the run's outcome is unknown, use the same
-   workflow ID (and the same global `--root` if one was supplied):
-
-   ```sh
-   python3 <skill-dir>/scripts/gradle_run.py status --workflow <id>
-   ```
-
-   Status is read-only and returns immediately with at most 16 KiB of JSON.
-   `run` identifies the active or latest run by sequence, wrapper/child PIDs,
-   start time, working directory, command and question. `result` is the latest
-   stored bounded terminal summary, identified by `result_sequence`; while a
-   new run is active it may describe the previous run. Status never opens logs.
-   Poll status on `running`; a held lock specific to that run supplies activity
-   evidence, while PIDs are identity only. Unrelated workflow lock contention
-   leaves an abandoned run `uncertain`. `completed` includes failed builds and launch
-   errors: check `result.exit_status`. `interrupted` requires a recorded signal.
-   `uncertain` covers abandoned active records, missing locks, incomplete/legacy
-   ledgers and transitions without sufficient evidence. Report that uncertainty;
-   the next action is an ownership investigation, not completion inferred from
-   a PID, a rerun (even conditional or later), cleanup, `finish`, or process
-   termination. A new workflow is `idle`; after
-   `finish` it is `finished` and its result has been removed. Unknown IDs fail
-   closed. Finish only after retrieving the needed result.
-4. For incidental validation, stay in the current agent and run the narrowest
-   task that answers a non-empty verification question:
-
-   ```sh
-   python3 <skill-dir>/scripts/gradle_run.py run \
-     --workflow <id> --scope targeted \
+   python3 <skill-dir>/scripts/gradle_run.py run --scope targeted \
      --question "Does :module:test pass after this change?" -- \
      ./gradlew :module:test
    ```
 
-   Do not substitute compilation for requested fixture tests, or skip a
-   requested run because it may find no tests; run it and report that caveat.
-   Read only the bounded JSON summary; report both the managed wrapper and
-   nested Gradle task, the question, and its bounded answer.
+   A passing run finishes its own workflow and reports `"finished": true`. A
+   failing or interrupted run keeps its workflow and reports its `workflow`
+   ID; pass `--workflow <id>` to every later run for this task, so repeated
+   commands and failures are detected, and finish that workflow at the end.
+   The wrapper supplies `--console=plain` and `--no-scan` unless console
+   behavior was selected or the user authorized `--scan`. Add
+   `--warning-mode all` only for warning discovery or an explicit request. On
+   `workflow is busy`, wait for the execution owner.
+
+   For a lost session, busy workflow, unknown outcome or status review, follow
+   [status and recovery](references/status-and-recovery.md) with the workflow
+   ID (a one-call run prints it to stderr before Gradle starts) and `--root`. Keep uncertain work
+   unresolved until ownership is established. Hold reruns, replacement
+   workflows, cleanup and `finish`.
+4. For incidental validation, stay in the current agent. Do not substitute
+   compilation for requested fixture tests, or skip a requested run because it
+   may find no tests; run it and report that caveat. Read only the bounded JSON
+   summary; report both the managed wrapper and nested Gradle task, the
+   question, and its bounded answer.
 5. For Gradle-centered work, keep diagnosis, repository edits, and wrapper
    execution with the current implementation owner by default. Delegate a
    bounded read-only investigation only when it offers useful independent
@@ -98,9 +84,7 @@ follow-up inspection invalidate lifecycle evidence even when Gradle succeeds.
    focused inspection as the next action; do not claim a source fix before it.
    A new question does not permit a blind repeat: rerunning an unchanged task
    under a relabeled question is still a repeat.
-7. Treat the full log as raw sensitive material even though summaries and
-   ledgers redact common credentials. Never expose it in model-visible context.
-   On interruption, use the wrapper's recorded signal and bounded partial
+7. On interruption, use the wrapper's recorded signal and bounded partial
    diagnostics; it owns process-group/process-tree cleanup and durable ledger
    updates. Only logs still represented by the bounded recent-run ledger remain.
    If a bounded result reports cache access denied before Gradle starts, report
@@ -111,13 +95,14 @@ follow-up inspection invalidate lifecycle evidence even when Gradle succeeds.
 8. Finish after the last requested validation (targeted or broad) passes, or
    report unresolved fingerprints and why validation cannot continue. In the
    final response, quote each non-empty `--question` and give its bounded
-   answer; command history is not a substitute for reported evidence. Then run:
+   answer; command history is not a substitute for reported evidence. If the
+   workflow is not already finished, run:
 
    ```sh
    python3 <skill-dir>/scripts/gradle_run.py finish --workflow <id>
    ```
 
-   Report that finish removed only wrapper-owned logs. A finished known ID is
-   idempotent; an unknown ID or active workflow fails closed and leaves files in
-   place. This skill does not constrain unrelated review, implementation, or
+   Report that finishing removed only wrapper-owned logs. A finished known ID
+   is idempotent; an unknown ID or active workflow fails closed and leaves files
+   in place. This skill does not constrain unrelated review, implementation, or
    subagents.

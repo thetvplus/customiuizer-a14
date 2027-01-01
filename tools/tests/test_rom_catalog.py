@@ -74,7 +74,8 @@ class DexsqlDiscoveryTest(unittest.TestCase):
 class FakeEngine:
     key = "engine-one"
 
-    def __init__(self, values=None, fail=False):
+    def __init__(self, values=None, fail=False, dex_count=1):
+        self.dex_count = dex_count
         self.calls, self.builds, self.fail = 0, 0, fail
         self.values = values or [["classes.dex", "Lexample/Type;"]]
 
@@ -83,10 +84,12 @@ class FakeEngine:
         if self.fail:
             raise c.CatalogError("interrupted build")
         out = Path(argv[argv.index("--output") + 1])
-        (out / "cache.dxc2").write_bytes(b"official engine test stand-in")
+        (out / "cache.dxa3").write_bytes(b"official engine test stand-in")
 
-    def query(self, path, sql, cached=True):
+    def query(self, path, sql, cache=None):
         self.calls += 1
+        if isinstance(sql, str) and "AS dex_count" in sql:
+            return f"| dex_count |\n| {self.dex_count} |"
         return "| a14_row |\n" + "\n".join(
             "| " + ":".join("V" + cell.encode().hex() for cell in row) + " |" for row in self.values)
 
@@ -262,6 +265,33 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(result["dexsql_calls"], 1)
         self.assertEqual(len(result["comparison"][0]["sources"]), 2)
 
+    def test_cache_query_includes_original_input_and_table_format(self):
+        with patch.object(c.Engine, "__init__", return_value=None), patch.object(c.Engine, "execute") as execute:
+            c.Engine().query(self.file, "SELECT 1", Path("cache.dxa3"))
+        args = execute.call_args.args[0]
+        self.assertEqual(args[0], "query-cache")
+        self.assertEqual(args[args.index("--input") + 1], self.file)
+        self.assertEqual(args[args.index("--mode") + 1], "table")
+
+    def test_empty_prepare_directory_requires_valid_direct_query(self):
+        c.update(self.db, self.root)
+        engine = FakeEngine()
+        rows = self.rows()
+        with patch.object(engine, "execute"), patch.object(engine, "query", return_value="| dex_count |\n| 0 |"):
+            with self.assertRaisesRegex(c.CatalogError, "file count"):
+                c.prepare(self.db, self.index, rows, engine)
+        with patch.object(engine, "execute"):
+            stats = c.prepare(self.db, self.index, rows, engine)
+        self.assertEqual((stats["built"], stats["direct"]), (0, 1))
+        self.assertEqual(c.location(self.db, rows[0])["cache_files"], [])
+        with patch.object(engine, "query", wraps=engine.query) as query:
+            c.search(self.db, rows, engine, "class", "Type")
+            self.assertEqual(query.call_args.args[0], self.file)
+            self.assertIsNone(query.call_args.args[2])
+        self.assertEqual(c.search(self.db, rows, engine, "class", "Type")["answer_hits"], 1)
+        with self.assertRaisesRegex(c.CatalogError, "benchmark requires"):
+            c.benchmark(self.db, rows, engine, "class", "Type", 1)
+
     def test_cache_damage_engine_change_and_interrupted_rebuild(self):
         c.update(self.db, self.root)
         engine = FakeEngine()
@@ -393,7 +423,7 @@ class CatalogTest(unittest.TestCase):
             apk.writestr("assets/other.dex", b"asset only")
         c.update(self.db, self.root)
         rows = self.rows() + c.select_files(self.db, component="Assets.apk")
-        engine = FakeEngine()
+        engine = FakeEngine(dex_count=2)
         stats = c.prepare(self.db, self.index, rows, engine)
         self.assertEqual((stats["built"], stats["no_dex"]), (1, 1))
         info = c.location(self.db, rows[0])

@@ -16,6 +16,7 @@ import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import tv.withaibuild.customiuizer.utils.BatteryIndicator
 import java.lang.System
 import java.lang.reflect.Field
+import java.util.concurrent.atomic.AtomicReference
 
 @Suppress("MemberVisibilityCanBePrivate")
 object SystemUIBatteryHooks {
@@ -67,11 +68,8 @@ object SystemUIBatteryHooks {
             leftMarginDp != 0f || rightMarginDp != 0f || verticalOffset != 8 || markVerticalOffset != 17
     }
 
-    @Volatile
-    internal var batteryStyle: BatteryStyle? = null
-
-    @Volatile
-    private var batteryStyleObserverRegistered = false
+    private val currentStyle = AtomicReference<BatteryStyle?>()
+    internal val batteryStyle: BatteryStyle? get() = currentStyle.get()
 
     internal fun readBatteryStyle(): BatteryStyle {
         val prefs = MainModule.mPrefs
@@ -88,18 +86,21 @@ object SystemUIBatteryHooks {
         )
     }
 
+    private object BatteryStyleObserver : ModuleHelper.PreferenceObserver {
+        override fun onChange(key: String?) = ModuleHelper.guarded {
+            if (key == null || key in BATTERY_STYLE_KEYS) refresh()
+        }
+
+        fun refresh() {
+            // A notification can publish a newer style while the initial read is in progress.
+            currentStyle.updateAndGet { readBatteryStyle() }
+        }
+    }
+
     @JvmStatic
     internal fun installBatteryStyleSnapshot() {
-        batteryStyle = readBatteryStyle()
-        if (batteryStyleObserverRegistered) return
-        batteryStyleObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null || key in BATTERY_STYLE_KEYS) {
-                    batteryStyle = readBatteryStyle()
-                }
-            }
-        })
+        ModuleHelper.observePreferenceChange(BatteryStyleObserver)
+        BatteryStyleObserver.refresh()
     }
 
     /**
@@ -130,43 +131,59 @@ object SystemUIBatteryHooks {
         view.setPaddingRelative(start, top, end, bottom)
     }
 
+    internal fun attachBatteryIndicator(statusBar: Any) {
+        val context = XposedHelpers.getObjectField(statusBar, "mContext") as Context
+        val controller = XposedHelpers.getObjectField(statusBar, "mStatusBarWindowController")
+        val window = XposedHelpers.getObjectField(controller, "mStatusBarWindowView") as ViewGroup
+        val icons = XposedHelpers.getObjectField(statusBar, "mNotificationIconAreaController")
+        val battery = XposedHelpers.getObjectField(statusBar, "mBatteryController")
+        val indicator = BatteryIndicator(context)
+        window.addView(indicator)
+        indicator.adjustViewBounds = false
+        indicator.init(statusBar)
+        XposedHelpers.setAdditionalInstanceField(statusBar, "mBatteryIndicator", indicator)
+        XposedHelpers.setAdditionalInstanceField(icons, "mBatteryIndicator", indicator)
+        XposedHelpers.setAdditionalInstanceField(battery, "mBatteryIndicator", indicator)
+        // start() can finish on the lock screen or with the shade already open.
+        // Read the current state without dispatching events to every SystemUI listener.
+        val locked = XposedHelpers.callMethod(statusBar, "isKeyguardShowing") as Boolean
+        indicator.onKeyguardStateChanged(locked)
+        indicator.onExpandingChanged(!locked && XposedHelpers.getBooleanField(statusBar, "mPanelExpanded"))
+        indicator.onPowerSaveChanged(XposedHelpers.getBooleanField(battery, "mPowerSave"))
+        indicator.readBatteryLevel(battery)
+    }
+
+    private fun BatteryIndicator.readBatteryLevel(controller: Any) {
+        onBatteryLevelChanged(
+            XposedHelpers.getIntField(controller, "mLevel"),
+            XposedHelpers.getBooleanField(controller, "mCharging"),
+            XposedHelpers.getBooleanField(controller, "mCharged"),
+        )
+    }
+
     @JvmStatic
     fun BatteryIndicatorHook(lpparam: PackageReadyParam) {
         ModuleHelper.findAndHookMethod(StatusBarCls, lpparam.classLoader, "start", object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
-                val mContext = XposedHelpers.getObjectField(callback.getThisObject(), "mContext") as Context
-                val sbWindowController = XposedHelpers.getObjectField(callback.getThisObject(), "mStatusBarWindowController")
-                val mStatusBarWindow = XposedHelpers.getObjectField(sbWindowController, "mStatusBarWindowView") as ViewGroup
-
-                val indicator = BatteryIndicator(mContext)
-                mStatusBarWindow.addView(indicator)
-                indicator.setAdjustViewBounds(false)
-                indicator.init(callback.getThisObject())
-                XposedHelpers.setAdditionalInstanceField(callback.getThisObject(), "mBatteryIndicator", indicator)
-                val mNotificationIconAreaController = XposedHelpers.getObjectField(callback.getThisObject(), "mNotificationIconAreaController")
-                XposedHelpers.setAdditionalInstanceField(mNotificationIconAreaController, "mBatteryIndicator", indicator)
-                val mBatteryController = XposedHelpers.getObjectField(callback.getThisObject(), "mBatteryController")
-                XposedHelpers.setAdditionalInstanceField(mBatteryController, "mBatteryIndicator", indicator)
-                XposedHelpers.callMethod(mBatteryController, "fireBatteryLevelChanged")
-                XposedHelpers.callMethod(mBatteryController, "firePowerSaveChanged")
+                if (callback.getThrowable() == null) attachBatteryIndicator(callback.getThisObject() ?: return)
             }
         })
 
         ModuleHelper.findAndHookMethod("com.android.systemui.shade.MiuiNotificationPanelViewController", lpparam.classLoader, "updatePanelExpanded", object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
-                val mPanelExpanded = XposedHelpers.getBooleanField(callback.getThisObject(), "mPanelExpanded")
-                val isKeyguardShowing = XposedHelpers.callMethod(callback.getThisObject(), "isKeyguardShowing") as Boolean
-                val mStatusBar = XposedHelpers.getObjectField(callback.getThisObject(), "mCentralSurfaces")
-                val indicator = XposedHelpers.getAdditionalInstanceField(mStatusBar, "mBatteryIndicator") as BatteryIndicator?
-                indicator?.onExpandingChanged(!isKeyguardShowing && mPanelExpanded)
+                val panel = callback.getThisObject() ?: return
+                val statusBar = XposedHelpers.getObjectField(panel, "mCentralSurfaces") ?: return
+                val indicator = XposedHelpers.getAdditionalInstanceField(statusBar, "mBatteryIndicator") as? BatteryIndicator ?: return
+                val expanded = XposedHelpers.getBooleanField(panel, "mPanelExpanded")
+                indicator.onExpandingChanged(expanded && !(XposedHelpers.callMethod(panel, "isKeyguardShowing") as Boolean))
             }
         })
 
         ModuleHelper.findAndHookMethod(StatusBarCls, lpparam.classLoader, "updateIsKeyguard", Boolean::class.javaPrimitiveType!!, object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
-                val isKeyguardShowing = XposedHelpers.callMethod(callback.getThisObject(), "isKeyguardShowing") as Boolean
-                val indicator = XposedHelpers.getAdditionalInstanceField(callback.getThisObject(), "mBatteryIndicator") as BatteryIndicator?
-                indicator?.onKeyguardStateChanged(isKeyguardShowing)
+                val statusBar = callback.getThisObject() ?: return
+                val indicator = XposedHelpers.getAdditionalInstanceField(statusBar, "mBatteryIndicator") as BatteryIndicator?
+                indicator?.onKeyguardStateChanged(XposedHelpers.callMethod(statusBar, "isKeyguardShowing") as Boolean)
             }
         })
 
@@ -180,11 +197,9 @@ object SystemUIBatteryHooks {
 
         ModuleHelper.findAndHookMethod("com.android.systemui.statusbar.policy.MiuiBatteryControllerImpl", lpparam.classLoader, "fireBatteryLevelChanged", object : MethodHook() {
             override fun after(callback: AfterHookCallback) {
-                val indicator = XposedHelpers.getAdditionalInstanceField(callback.getThisObject(), "mBatteryIndicator") as BatteryIndicator?
-                val mLevel = XposedHelpers.getIntField(callback.getThisObject(), "mLevel")
-                val mCharging = XposedHelpers.getBooleanField(callback.getThisObject(), "mCharging")
-                val mCharged = XposedHelpers.getBooleanField(callback.getThisObject(), "mCharged")
-                indicator?.onBatteryLevelChanged(mLevel, mCharging, mCharged)
+                val battery = callback.getThisObject() ?: return
+                val indicator = XposedHelpers.getAdditionalInstanceField(battery, "mBatteryIndicator") as BatteryIndicator?
+                indicator?.readBatteryLevel(battery)
             }
         })
 

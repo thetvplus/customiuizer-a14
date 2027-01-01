@@ -22,6 +22,8 @@ class AppData {
     @JvmField
     var user: Int = 0
 
+    internal var dualUserUnverified = false
+
     /** Cached, locale-aware lowercase forms to avoid repeated allocation in filtering/sorting. */
     @JvmField
     var labelLower: String = ""

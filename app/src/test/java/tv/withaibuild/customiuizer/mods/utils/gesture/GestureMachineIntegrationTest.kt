@@ -1,6 +1,7 @@
 package tv.withaibuild.customiuizer.mods.utils.gesture
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DisplayManagerStub(var currentBrightness: Float = 0.5f) {
@@ -22,12 +23,16 @@ class GestureMachineIntegrationTest {
         volumeSensitivityFactor = 1.0f,
     )
 
-    private fun machineWith(stub: DisplayManagerStub): Pair<GestureMachine, DisplayManagerStub> {
+    private fun machineWith(
+        stub: DisplayManagerStub,
+        executor: StatusBarGestureEffectExecutor = StatusBarGestureEffectExecutor(),
+        displayId: Int = 0,
+    ): Pair<GestureMachine, DisplayManagerStub> {
         val deps = GestureDependencies(
             ownerId = 1,
             classLoaderIdentity = "integration",
             displayManager = stub,
-            displayId = 0,
+            displayId = displayId,
             minimumBacklight = 0.0f,
             maximumBacklight = 1.0f,
             audioManager = null,
@@ -55,9 +60,9 @@ class GestureMachineIntegrationTest {
                     ownerId: Int,
                     classLoaderIdentity: String,
                     context: Any,
-                ): GestureDependenciesResult = GestureDependenciesResult.Ready(deps)
+                ): GestureDependenciesResult = GestureDependenciesResult.Ready(deps.copy(ownerId = ownerId))
             },
-            effectExecutor = StatusBarGestureEffectExecutor(),
+            effectExecutor = executor,
         )
         return m to stub
     }
@@ -77,6 +82,106 @@ class GestureMachineIntegrationTest {
         pointerCount = 1,
         ownerId = 1,
     )
+
+    @Test
+    fun returningToStartReleasesThePreviewWithoutOverwritingTheSetting() {
+        val (m, stub) = machineWith(DisplayManagerStub())
+        m.prepare(1, dummyContext)
+        m.dispatch(event(GestureAction.DOWN, 100f, 0L), dummyContext)
+        m.dispatch(event(GestureAction.MOVE, 300f, 50L), dummyContext)
+        m.dispatch(event(GestureAction.MOVE, 100f, 60L), dummyContext)
+        m.dispatch(event(GestureAction.UP, 100f, 100L), dummyContext)
+
+        assertEquals(3, stub.temporaryCalls.size)
+        assertEquals(0.5f, stub.temporaryCalls[1].second, 0f)
+        assertTrue(stub.temporaryCalls.last().second.isNaN())
+        assertTrue(stub.commitCalls.isEmpty())
+    }
+
+    @Test
+    fun cappedSlideClearsTheOverrideAndAnOrdinaryTapLeavesNoDisplayWrites() {
+        val (m, stub) = machineWith(DisplayManagerStub(1f))
+        m.prepare(1, dummyContext)
+        m.dispatch(event(GestureAction.DOWN, 100f, 0L), dummyContext)
+        m.dispatch(event(GestureAction.MOVE, 300f, 50L), dummyContext)
+        m.dispatch(event(GestureAction.MOVE, 500f, 60L), dummyContext)
+        m.dispatch(event(GestureAction.UP, 500f, 100L), dummyContext)
+        m.dispatch(event(GestureAction.DOWN, 100f, 200L, 200L), dummyContext)
+        m.dispatch(event(GestureAction.UP, 100f, 230L, 200L), dummyContext)
+        assertEquals(2, stub.temporaryCalls.size)
+        assertEquals(1f, stub.temporaryCalls.first().second, 0f)
+        assertTrue(stub.temporaryCalls.last().second.isNaN())
+        assertTrue(stub.commitCalls.isEmpty())
+    }
+
+    @Test
+    fun abandonedSlideReleasesExactlyOneTemporaryOverride() {
+        fun checkRelease(interrupt: (GestureMachine) -> Unit) {
+            val (m, stub) = machineWith(DisplayManagerStub())
+            m.prepare(1, dummyContext)
+            m.dispatch(event(GestureAction.DOWN, 100f, 0L), dummyContext)
+            m.dispatch(event(GestureAction.MOVE, 300f, 50L), dummyContext)
+            interrupt(m)
+            assertEquals(2, stub.temporaryCalls.size)
+            assertTrue(stub.temporaryCalls.last().second.isNaN())
+            m.clear()
+            assertEquals(2, stub.temporaryCalls.size)
+            assertTrue(stub.commitCalls.isEmpty())
+        }
+        checkRelease { it.dispatch(event(GestureAction.CANCEL, 300f, 60L), dummyContext) }
+        checkRelease { it.dispatch(event(GestureAction.MOVE, 300f, 60L).copy(y = 120f), dummyContext) }
+        checkRelease { it.dispatch(event(GestureAction.DOWN, 300f, 60L, 60L), dummyContext) }
+        checkRelease { it.clear(1) }
+        checkRelease { it.clear() }
+    }
+
+    @Test
+    fun clearingAnOldOwnerCannotResetANewerPreviewOrAnotherDisplay() {
+        val executor = StatusBarGestureEffectExecutor()
+        val stub = DisplayManagerStub()
+        fun slide(owner: Int, display: Int): GestureMachine {
+            val (m, _) = machineWith(stub, executor, display)
+            m.prepare(owner, dummyContext)
+            m.dispatch(event(GestureAction.DOWN, 100f, 0L).copy(ownerId = owner), dummyContext)
+            m.dispatch(event(GestureAction.MOVE, 300f, 50L).copy(ownerId = owner), dummyContext)
+            return m
+        }
+        val old = slide(1, 0)
+        val current = slide(2, 0)
+        val other = slide(3, 1)
+        old.clear()
+        assertTrue(stub.temporaryCalls.none { it.second.isNaN() })
+        other.clear()
+        current.clear()
+        assertEquals(listOf(1, 0), stub.temporaryCalls.filter { it.second.isNaN() }.map { it.first })
+        assertTrue(stub.commitCalls.isEmpty())
+    }
+
+    @Test
+    fun lateReleaseCannotCommitAfterAnotherOwnerFinishesOnTheSameDisplay() {
+        for (terminal in listOf(GestureAction.UP, GestureAction.CANCEL)) {
+            val executor = StatusBarGestureEffectExecutor()
+            val stub = DisplayManagerStub()
+            val old = machineWith(stub, executor).first
+            val newer = machineWith(stub, executor).first
+            old.prepare(1, dummyContext)
+            old.dispatch(event(GestureAction.DOWN, 100f, 0L), dummyContext)
+            old.dispatch(event(GestureAction.MOVE, 300f, 10L), dummyContext)
+            newer.prepare(2, dummyContext)
+            fun second(action: Int, x: Float, time: Long) =
+                newer.dispatch(event(action, x, time, 20L).copy(ownerId = 2, entry = GestureEntry.CONTROL_CENTER_TOUCH), dummyContext)
+            second(GestureAction.DOWN, 100f, 20L)
+            second(GestureAction.MOVE, 500f, 30L)
+            val latest = stub.temporaryCalls.last()
+            second(terminal, 500f, 40L)
+            old.dispatch(event(GestureAction.UP, 300f, 50L), dummyContext)
+            assertEquals(if (terminal == GestureAction.UP) listOf(latest) else emptyList(), stub.commitCalls)
+            old.dispatch(event(GestureAction.DOWN, 100f, 60L, 60L), dummyContext)
+            old.dispatch(event(GestureAction.MOVE, 400f, 70L, 60L), dummyContext)
+            old.dispatch(event(GestureAction.UP, 400f, 80L, 60L), dummyContext)
+            assertEquals(stub.temporaryCalls.last(), stub.commitCalls.last())
+        }
+    }
 
     @Test
     fun duplicateBrightnessValueIsSkipped() {

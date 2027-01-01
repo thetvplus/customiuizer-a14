@@ -1,0 +1,95 @@
+{
+  "android": {
+    "adapters": [],
+    "selection_order": [
+      "device_capability",
+      "trace_config_and_setup_errors",
+      "engine_module_and_schema",
+      "target_range_row_coverage",
+      "api_hint"
+    ],
+    "signal_patterns": [
+      "${process_name}"
+    ]
+  },
+  "id": "android_memcg_intervals",
+  "identity": {
+    "aliases": [
+      "package",
+      "process_name",
+      "package_name",
+      "target_package",
+      "app_package",
+      "packageName",
+      "processName"
+    ],
+    "minConfidence": 50,
+    "policy": "verify_if_present",
+    "rewriteTo": "recommended_process_name_param",
+    "scope": "process"
+  },
+  "inputs": [
+    {
+      "description": "精确进程名。指定时只返回该名称的进程级轨道，按 UPID 分开",
+      "name": "process_name",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "description": "窗口起点（含，ns）",
+      "name": "start_ts",
+      "required": false,
+      "type": "timestamp"
+    },
+    {
+      "description": "窗口终点（不含，ns）",
+      "name": "end_ts",
+      "required": false,
+      "type": "timestamp"
+    },
+    {
+      "default": 100,
+      "description": "按时间返回的区间数，最多 500 条",
+      "name": "max_rows",
+      "required": false,
+      "type": "integer"
+    }
+  ],
+  "prerequisites": {
+    "modules": [
+      "android.memory.memcg"
+    ],
+    "required_tables": []
+  },
+  "query_id": null,
+  "runtime_status": "executable",
+  "schema_version": 1,
+  "source": {
+    "path": "backend/skills/atomic/android_memcg_intervals.skill.yaml",
+    "sha256": "9d2e05b87e2c8ac2ec4992a547574388d48d982e35217556025201dc81645e51"
+  },
+  "steps": [
+    {
+      "displayed": true,
+      "id": "memcg_capability",
+      "name": "内存控制组可用性",
+      "query_id": "android_memcg_intervals/memcg_capability",
+      "result_dependencies": [],
+      "save_as": "memcg_capability",
+      "type": "atomic"
+    },
+    {
+      "condition": "memcg_capability.data[0]?.status === 'available'",
+      "displayed": true,
+      "id": "memory_intervals",
+      "name": "内存控制组采样区间",
+      "query_id": "android_memcg_intervals/memory_intervals",
+      "result_dependencies": [],
+      "save_as": "memory_intervals",
+      "type": "atomic"
+    }
+  ],
+  "type": "atomic",
+  "version": "1.0",
+  "workflow": "memory"
+}

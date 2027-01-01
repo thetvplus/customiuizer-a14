@@ -13,10 +13,7 @@
       "target_range_row_coverage",
       "api_hint"
     ],
-    "signal_patterns": [
-      "${package}",
-      "${package}:*"
-    ]
+    "signal_patterns": []
   },
   "id": "thread_system_summary_in_range",
   "identity": {
@@ -65,10 +62,10 @@
   "schema_version": 1,
   "source": {
     "path": "backend/skills/atomic/thread_system_summary_in_range.skill.yaml",
-    "sha256": "e523b849bf1e8c93117737f0a334009b9877f6001a098b8e3eed2888cf077dac"
+    "sha256": "9d692a4bd1145d6fc1e2aa3c2f797d801f5d4ec12b48be553970d629b539fc06"
   },
   "steps": [],
   "type": "atomic",
-  "version": "1.0",
+  "version": "1.2",
   "workflow": "cpu-scheduling"
 }

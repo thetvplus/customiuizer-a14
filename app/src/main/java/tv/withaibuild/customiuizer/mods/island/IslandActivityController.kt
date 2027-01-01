@@ -203,7 +203,7 @@ internal class IslandActivityController(
     private val iconCacheLock = Any()
     @Volatile private var iconEpoch = 0L
     @Volatile private var appIcon: AppIcon? = null
-    private data class Artwork(val source: WeakReference<Bitmap>, val epoch: Long, val drawable: BitmapDrawable)
+    private class Artwork(val source: WeakReference<Bitmap>, val generation: Int, val epoch: Long, val drawable: BitmapDrawable)
     @Volatile private var artwork: Artwork? = null
     private var pauseDeadline: Long? = null
     // Missing native card: keep a verified playing session, or one finite pause grace.
@@ -1381,22 +1381,24 @@ internal class IslandActivityController(
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) ?: return null
         if (source.isRecycled || source.width <= 0 || source.height <= 0) return null
-        artwork?.takeIf { it.epoch == epoch && it.source.get() === source }?.let { return it.drawable }
+        val generation = source.generationId
+        val previous = artwork?.takeIf { it.epoch == epoch && !it.drawable.bitmap.isRecycled }
+        if (previous != null && previous.source.get() === source && previous.generation == generation) return previous.drawable
         val scale = minOf(1f, 128f / source.width, 128f / source.height)
         val bitmap = if (scale == 1f) source else Bitmap.createScaledBitmap(source,
             (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true)
-        val previous = artwork?.takeIf { it.epoch == epoch && !it.drawable.bitmap.isRecycled }
-        if (previous != null && previous.drawable.bitmap.width == bitmap.width && previous.drawable.bitmap.height == bitmap.height &&
-            previous.drawable.bitmap.sameAs(bitmap)) {
-            // Binder may parcel the same cover on several mirrored callbacks. Compare
-            // one bounded (<=128px) current cover on this worker, never in drawing.
-            if (bitmap !== source && bitmap !== previous.drawable.bitmap) bitmap.recycle()
-            synchronized(iconCacheLock) {
-                if (iconEpoch == epoch) artwork = previous.copy(source = WeakReference(source))
-            }
-            return previous.drawable
+        // Compare mirrored callbacks on the worker before copying any small mutable
+        // cover. A player may overwrite its buffer while the old frame is still visible.
+        val same = previous?.drawable?.takeIf {
+            it.bitmap.width == bitmap.width && it.bitmap.height == bitmap.height && it.bitmap.sameAs(bitmap)
         }
-        val prepared = Artwork(WeakReference(source), epoch, BitmapDrawable(context.resources, bitmap))
+        val pixels = if (same == null && bitmap === source && source.isMutable) {
+            source.copy(source.config ?: Bitmap.Config.ARGB_8888, false) ?: return null
+        } else bitmap
+        val changed = source.isRecycled || source.generationId != generation
+        if ((changed || same != null) && pixels !== source && pixels !== previous?.drawable?.bitmap) pixels.recycle()
+        if (changed) return null
+        val prepared = Artwork(WeakReference(source), generation, epoch, same ?: BitmapDrawable(context.resources, pixels))
         synchronized(iconCacheLock) { if (iconEpoch == epoch) artwork = prepared }
         return prepared.drawable
     }

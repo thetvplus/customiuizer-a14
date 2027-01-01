@@ -275,6 +275,7 @@ object Controls {
                 // The media hook may not be installed. Let it see the chord first if it is.
                 if (!isPowerPressed || event.action != KeyEvent.ACTION_DOWN ||
                     (event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) ||
+                    event.repeatCount != 0 || event.isCanceled ||
                     event.flags and KeyEvent.FLAG_VIRTUAL_HARD_KEY != 0 || event.flags and KeyEvent.FLAG_FROM_SYSTEM == 0)
                     return chain.proceed()
                 val press = powerPress
@@ -375,6 +376,11 @@ object Controls {
                 if ((flags and KeyEvent.FLAG_VIRTUAL_HARD_KEY) == KeyEvent.FLAG_VIRTUAL_HARD_KEY) { return if (skipped) XposedHelpers.throwOrReturn(throwable, result) else XposedHelpers.proceedOrThrow(chain, throwable) }
                 if ((flags and KeyEvent.FLAG_FROM_SYSTEM) != KeyEvent.FLAG_FROM_SYSTEM || (keycode != KeyEvent.KEYCODE_VOLUME_UP && keycode != KeyEvent.KEYCODE_VOLUME_DOWN)) { return if (skipped) XposedHelpers.throwOrReturn(throwable, result) else XposedHelpers.proceedOrThrow(chain, throwable) }
 
+                // A repeat from an older stroke cannot start a chord or retire either timeout.
+                if (action == KeyEvent.ACTION_DOWN && (keyEvent.repeatCount != 0 || keyEvent.isCanceled)) {
+                    return if (owns(keyEvent)) 0 else chain.proceed()
+                }
+
                 // A physical volume chord retires the pending power action too.
                 // This hook also sees power/unrelated input: validate the key first.
                 if (isPowerPressed) {
@@ -390,13 +396,12 @@ object Controls {
                 val configured = if (keycode == KeyEvent.KEYCODE_VOLUME_UP) controlsConfig.volumeMediaUp else controlsConfig.volumeMediaDown
                 if (action == KeyEvent.ACTION_DOWN && owned != null && !owns(keyEvent)) {
                     longPress.cancel(); isVolumePressed = false; isWaitingForVolumeLongPressed = false
-                    if (keycode == owned?.code && keyEvent.deviceId == owned?.device && keyEvent.repeatCount == 0)
-                    owned = null // A new stroke repairs a missing old UP.
+                    if (keycode == owned?.code && keyEvent.deviceId == owned?.device)
+                        owned = null // A new stroke repairs a missing old UP.
                     else { isVolumeLongPressed = true; return chain.proceed() }
                 }
                 if (!owns(keyEvent) && configured == 0 || action == KeyEvent.ACTION_UP && !owns(keyEvent)) return chain.proceed()
                 if (action == KeyEvent.ACTION_DOWN && owns(keyEvent)) return 0
-                if (action == KeyEvent.ACTION_DOWN && (keyEvent.repeatCount > 0 || keyEvent.isCanceled)) return chain.proceed()
 
                 // Volume long press
                 val thisObject = chain.thisObject

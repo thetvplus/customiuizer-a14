@@ -28,6 +28,7 @@ import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 import tv.withaibuild.customiuizer.mods.utils.XposedHelpers
 import java.io.File
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 
 @Suppress("WeakerAccess")
@@ -63,10 +64,6 @@ object Helpers {
 
     @JvmField
     val markColorVibrant = Color.rgb(255, 0, 0)
-
-    const val REQUEST_PERMISSIONS_WIFI = 3
-
-    const val REQUEST_PERMISSIONS_BLUETOOTH = 5
 
     @JvmField
     val newMods = HashSet<String>()
@@ -196,7 +193,10 @@ object Helpers {
         dualUserMethod: Method?
     ) {
         result.add(app)
-        dualUserMethod ?: return
+        if (dualUserMethod == null) {
+            app.dualUserUnverified = true
+            return
+        }
         try {
             if (dualUserMethod.invoke(pm, app.pkgName, 0, 999) != null) {
                 val appDual = AppData().apply {
@@ -211,6 +211,8 @@ object Helpers {
             }
         } catch (ignore: Throwable) {
             FatalErrors.unwrapAndRethrowIfFatal(ignore)
+            // A failed cross-user lookup cannot tell us that a previously selected clone is gone.
+            app.dualUserUnverified = (ignore as? InvocationTargetException)?.cause !is PackageManager.NameNotFoundException
         }
     }
 
@@ -298,7 +300,10 @@ object Helpers {
             type = "*/*"
             putExtra("CustoMIUIzer", true)
         }
-        val packs = pm.queryIntentActivities(mainIntent, PackageManager.MATCH_ALL or PackageManager.MATCH_DISABLED_COMPONENTS)
+        val flags = PackageManager.MATCH_ALL or PackageManager.MATCH_DISABLED_COMPONENTS
+        val packs = pm.queryIntentActivities(mainIntent, flags).toMutableList()
+        mainIntent.action = Intent.ACTION_SEND_MULTIPLE
+        packs.addAll(pm.queryIntentActivities(mainIntent, flags))
         shareAppsList = buildUniquePackageAppList(pm, packs, dualUserMethod)
     }
 
@@ -312,14 +317,13 @@ object Helpers {
             setDataAndType(Uri.parse("content://${PrefsProvider.AUTHORITY}/test/5"), "*/*")
             putExtra("CustoMIUIzer", true)
         }
-        val mainIntent2 = Intent().apply {
-            action = Intent.ACTION_VIEW
-            data = Uri.parse("https://github.com")
-            putExtra("CustoMIUIzer", true)
+        val flags = PackageManager.MATCH_ALL or PackageManager.MATCH_DISABLED_COMPONENTS
+        val packs = pm.queryIntentActivities(mainIntent, flags).toMutableList()
+        // Match the untyped schemes handled by the open-with rule. Setting data clears the file MIME type.
+        for (uri in arrayOf("https://github.com", "http://github.com", "vnd.youtube:video")) {
+            mainIntent.data = Uri.parse(uri)
+            packs.addAll(pm.queryIntentActivities(mainIntent, flags))
         }
-        val packs = pm.queryIntentActivities(mainIntent, PackageManager.MATCH_ALL or PackageManager.MATCH_DISABLED_COMPONENTS).toMutableList()
-        packs.addAll(pm.queryIntentActivities(mainIntent2, PackageManager.MATCH_ALL))
-
         openWithAppsList = buildUniquePackageAppList(pm, packs, dualUserMethod)
     }
 

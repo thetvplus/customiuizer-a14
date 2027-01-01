@@ -1,6 +1,6 @@
 -- GENERATED FILE - DO NOT EDIT.
 -- Source: backend/skills/composite/webview_drawfunctor_jank_chain.skill.yaml
--- Source SHA-256: 23169f041556c7bfe0b33f5a86d7248694d522332bcb1e0db972702d7f68e337
+-- Source SHA-256: 9a4f57e03a4b9d5b87c89e9d05046d4520832b43bcd747d37309589b207bd6ef
 
 WITH
 input AS (
@@ -10,7 +10,35 @@ input AS (
     COALESCE(${end_ts}, (SELECT COALESCE(MAX(ts + dur), 0) FROM slice)) AS end_ts
 ),
 -- WEBVIEW_CHROMIUM_SCOPE_CTES_BEGIN
-scoped_processes AS (
+functor_events AS MATERIALIZED (
+  SELECT s.id, s.track_id, s.ts, s.dur,
+    CASE
+      WHEN s.name GLOB 'WebViewFunctor::postDraw*' OR s.name GLOB '*DrawFn_PostDraw*' THEN 'host_renderthread_functor_post_draw'
+      WHEN s.name GLOB 'WebViewFunctor::sync*' OR s.name GLOB '*DrawFn_OnSync*' THEN 'host_renderthread_functor_sync'
+      WHEN s.name GLOB 'WebViewFunctor::draw[GgVv][LlKk]*'
+        OR s.name GLOB '*DrawFn_Draw[GV][Llk]*'
+        OR s.name GLOB 'DrawGL*' OR s.name GLOB 'DrawVk*'
+        OR s.name GLOB '*DrawFunctor*'
+        OR s.name GLOB 'AwDrawFnImpl::Draw[GV][Llk]*'
+        THEN 'host_renderthread_functor'
+    END AS phase
+  FROM slice s
+  CROSS JOIN input i
+  WHERE s.ts >= i.start_ts AND s.ts < i.end_ts AND s.dur > 0 AND phase IS NOT NULL
+),
+functor_slices AS MATERIALIZED (
+  -- Nested wrappers describe one invocation, not additional output frames.
+  SELECT event.*
+  FROM functor_events event
+  WHERE NOT EXISTS (
+      SELECT 1 FROM functor_events wrapper
+      WHERE wrapper.track_id = event.track_id AND wrapper.phase = event.phase
+        AND wrapper.ts <= event.ts
+        AND wrapper.ts + wrapper.dur >= event.ts + event.dur
+        AND (wrapper.dur > event.dur OR (wrapper.dur = event.dur AND wrapper.id < event.id))
+    )
+),
+scoped_processes AS MATERIALIZED (
   SELECT p.upid, p.name AS process_name
   FROM process p
   CROSS JOIN input i
@@ -33,10 +61,7 @@ scoped_processes AS (
               AND (
                 t.name GLOB '*CrRendererMain*'
                 OR t.name GLOB 'VizCompositorThread*'
-                OR s.name GLOB '*DrawGL*'
-                OR s.name GLOB '*DrawFn_DrawGL*'
-                OR s.name GLOB '*DrawFunctor*'
-                OR s.name GLOB '*AwDrawFn*'
+                OR s.id IN (SELECT id FROM functor_slices)
                 OR s.name GLOB '*Blink*'
                 OR s.name GLOB '*Chromium*'
               )
@@ -45,7 +70,7 @@ scoped_processes AS (
       )
     )
 ),
-chromium_identity AS (
+chromium_identity AS MATERIALIZED (
   SELECT CASE WHEN EXISTS (
     SELECT 1
     FROM slice s
@@ -63,7 +88,7 @@ chromium_identity AS (
       )
   ) THEN 1 ELSE 0 END AS has_chromium_identity
 ),
-webview_processes AS (
+webview_processes AS MATERIALIZED (
   SELECT DISTINCT p.upid
   FROM slice s
   JOIN thread_track tt ON s.track_id = tt.id
@@ -76,8 +101,7 @@ webview_processes AS (
     AND s.ts < i.end_ts
     AND (
       t.name GLOB '*CrRendererMain*' OR
-      s.name GLOB '*DrawGL*' OR s.name GLOB '*DrawFn_DrawGL*' OR
-      s.name GLOB '*DrawFunctor*' OR s.name GLOB '*AwDrawFn*' OR
+      s.id IN (SELECT id FROM functor_slices) OR
       (
         ci.has_chromium_identity = 1
         AND (t.name GLOB '*Compositor*' OR s.name GLOB '*Compositor*')
@@ -92,7 +116,7 @@ webview_slices AS (
     COALESCE(t.name, '<unnamed>') AS thread_name,
     p.name AS process_name,
     CASE
-      WHEN s.name GLOB '*DrawGL*' OR s.name GLOB '*DrawFn_DrawGL*' OR s.name GLOB '*DrawFunctor*' OR s.name GLOB '*AwDrawFn*' THEN 'host_renderthread_functor'
+      WHEN fs.phase IS NOT NULL THEN fs.phase
       WHEN t.name GLOB '*CrRendererMain*' OR s.name GLOB '*Blink*' OR s.name GLOB '*Chromium*' THEN 'chromium_render_main'
       WHEN s.name GLOB '*v8*' OR s.name GLOB '*V8*' OR s.name GLOB '*JavaScript*' THEN 'javascript_v8'
       WHEN ci.has_chromium_identity = 1 AND (t.name GLOB '*Compositor*' OR s.name GLOB '*Compositor*') THEN 'chromium_compositor'
@@ -100,6 +124,7 @@ webview_slices AS (
     END AS phase,
     ROUND(s.dur / 1e6, 2) AS dur_ms
   FROM slice s
+  LEFT JOIN functor_slices fs ON fs.id = s.id
   JOIN thread_track tt ON s.track_id = tt.id
   JOIN thread t ON tt.utid = t.utid
   JOIN process p ON t.upid = p.upid
@@ -111,7 +136,7 @@ webview_slices AS (
     AND s.dur > 0
     AND (
       t.name GLOB '*CrRendererMain*' OR
-      s.name GLOB '*DrawGL*' OR s.name GLOB '*DrawFn_DrawGL*' OR s.name GLOB '*DrawFunctor*' OR s.name GLOB '*AwDrawFn*' OR
+      fs.phase IS NOT NULL OR
       s.name GLOB '*Blink*' OR s.name GLOB '*Chromium*' OR
       s.name GLOB '*v8*' OR s.name GLOB '*V8*' OR s.name GLOB '*JavaScript*' OR
       (

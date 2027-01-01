@@ -1,6 +1,6 @@
 GENERATED FILE - DO NOT EDIT.
 Source: backend/strategies/knowledge-data-sources.template.md
-Source SHA-256: 51011b2777df9a4f602bc7866194ee41530d7fa1cc1223f31af616bae0cb400e
+Source SHA-256: afbd21f50489b302a81a7ccd42eab16b7af5bf4d8e87302c054d60ddaa5ee607
 
 # Knowledge Data Sources Template
 
@@ -255,6 +255,7 @@ data_sources {
 - Perfetto data source: `linux.process_stats` — 进程内存统计
 
 **增强源:**
+- `linux.cgroup`（需设备支持 cgroup v2 和该数据源）— 在 `cgroup_config.memcg_config` 中选 `MEMCG_CURRENT`、`MEMCG_HIGH`、`MEMCG_MAX` 和 `MEMCG_EVENTS_LOCAL_HIGH`。进程归因需 `android_scope` 指定 `LEVEL_PID` 与目标 `target_cmdline`，仅有 UID 层时保留共享范围。
 - ftrace event: `vmscan/*` — 内存回收事件
 - Perfetto data source: `linux.sys_stats` — 系统级内存指标（MemFree/MemAvailable）
 
@@ -473,7 +474,7 @@ data_sources {
 
 **增强源:**
 - Perfetto data source: `gpu.counters` — GPU 性能计数器（依赖驱动支持）
-- Perfetto data source: `gpu.renderstages` — GPU 渲染阶段（Vulkan only）
+- Perfetto data source: `gpu.renderstages` — GPU 渲染阶段。计算图和逻辑队列还需生产端记录图节点与队列标识，普通 GPU 频率轨道无法推断。
 
 ### Perfetto 配置片段
 
@@ -503,6 +504,7 @@ data_sources {
 ## CPU Profiling (cpu_profiling)
 
 **依赖表**: `linux_perf_samples_summary_tree`, `cpu_profiling_summary_tree`
+**注意**: 这两张 summary tree 只统计带调用栈的样本。linux.perf 只采硬件计数器、不开 callstack 时它们为空，但 `perf_sample` 和 `perf_cpu_counter` 轨道仍有数据，可用 `linux_perf_counter_hotspots` 分析。
 **架构适用**: 所有架构
 **最低版本**: Android 10 (API 29)
 
@@ -697,6 +699,7 @@ data_sources {
 ### 常见缺失原因
 - `android.power` data source 需要单独配置
 - Power rails 数据依赖设备硬件支持（主要 Pixel 设备）
+- `energy_counter_uwh` 依赖写入能量样本的生产端（如 `linux.sysfs_power`），仅采集电流和电量百分比不保证此列有值。
 - 充电状态下 battery stats 数据可能不准确
 
 ---

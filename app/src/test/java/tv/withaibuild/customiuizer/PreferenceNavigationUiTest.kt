@@ -1268,6 +1268,133 @@ class PreferenceNavigationUiTest {
         assertTrue(nfc.isEnabled && !nfc.isChecked)
     }
 
+    @Test fun wifiAutomationCanFillTheCurrentNameWithLocationOffWithoutSavingTheAddress() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
+        shadowOf(app.getSystemService(android.net.wifi.WifiManager::class.java)).setConnectionInfo(
+            connectedWifiInfo("Mesh".toByteArray(), "aa:bb:cc:dd:ee:ff"))
+        val prefix = "pref_key_system_wifiauto_"
+        openSettingsPage("pref_key_various", prefix + "cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
+        val editor = openWifiDialog { requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick() }
+        val fields = editor.findViewById<View>(android.R.id.content)!!
+        assertEquals("Mesh", fields.findViewWithTag<android.widget.EditText>("ssid").text.toString())
+        assertEquals("", fields.findViewWithTag<android.widget.EditText>("bssid").text.toString())
+        assertFalse(editor.getButton(AlertDialog.BUTTON_NEUTRAL).isShown)
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        val rule = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.decode(
+            AppHelper.appPrefs!!.getString(prefix + "rules", "").orEmpty()).single()
+        assertEquals("Mesh", rule.ssid)
+        assertEquals("", rule.bssid)
+        assertFalse(rule.manages)
+    }
+
+    @Test fun wifiAutomationPreservesTheCurrentRawSsidWithoutPinningAnAddress() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
+        shadowOf(app.getSystemService(android.net.wifi.WifiManager::class.java)).setConnectionInfo(
+            connectedWifiInfo(ByteArray(32) { -1 }, "aa:bb:cc:dd:ee:ff"))
+        val prefix = "pref_key_system_wifiauto_"
+        openSettingsPage("pref_key_various", prefix + "cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
+        val editor = openWifiDialog { requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick() }
+        val fields = editor.findViewById<View>(android.R.id.content)!!
+        val ssid = requireNotNull(fields.findViewWithTag<android.widget.EditText>("ssid"))
+        val raw = "ff".repeat(32)
+        assertFalse(ssid.isEnabled)
+        assertEquals("$raw (HEX)", ssid.text.toString())
+        assertEquals("", fields.findViewWithTag<android.widget.EditText>("bssid").text.toString())
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        val config = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
+        val saved = config.decode(AppHelper.appPrefs!!.getString(prefix + "rules", "").orEmpty()).single()
+        assertEquals(raw, saved.ssid)
+        assertTrue(saved.binary)
+        assertEquals("", saved.bssid)
+        assertFalse(saved.manages)
+        val list = requireNotNull(page.findPreference<androidx.preference.PreferenceCategory>(prefix + "list"))
+        list.getPreference(0).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        val edit = ShadowDialog.getLatestDialog() as AlertDialog
+        assertEquals("$raw (HEX)", edit.findViewById<View>(android.R.id.content)!!
+            .findViewWithTag<android.widget.EditText>("ssid").text.toString())
+        edit.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(saved, config.decode(AppHelper.appPrefs!!.getString(prefix + "rules", "").orEmpty()).single())
+    }
+
+    @Test fun wifiAutomationChooserDistinguishesTheSameSpellingAndResumesTextEditing() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
+        shadowOf(app.getSystemService(android.net.wifi.WifiManager::class.java)).setConnectionInfo(
+            connectedWifiInfo(byteArrayOf(-1, -2), "aa:bb:cc:dd:ee:ff"))
+        val prefix = "pref_key_system_wifiauto_"
+        val config = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
+        val literal = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Rule("text", "Literal", "fffe", rotation = 1)
+        AppHelper.appPrefs!!.edit().putString(prefix + "rules", config.encode(listOf(literal))).apply()
+        openSettingsPage("pref_key_various", prefix + "cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
+        val editor = openWifiDialog { requireNotNull(page.findPreference<Preference>(prefix + "current")).performClick() }
+        val ssid = editor.findViewById<View>(android.R.id.content)!!.findViewWithTag<android.widget.EditText>("ssid")
+        val layout = ssid.parent as android.widget.LinearLayout
+        val button = (0 until layout.childCount).map { layout.getChildAt(it) }
+            .filterIsInstance<android.widget.Button>().single { it.text == app.getString(R.string.wifi_networks) }
+        fun choose(index: Int) {
+            val list = openWifiDialog { button.performClick() }.listView
+            assertEquals(listOf("fffe", "fffe (HEX)"), (0 until list.count).map { list.getItemAtPosition(it).toString() })
+            list.performItemClick(list.adapter.getView(index, null, list), index, list.getItemIdAtPosition(index))
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        choose(0)
+        assertTrue(ssid.isEnabled)
+        assertEquals("fffe", ssid.text.toString())
+        choose(1)
+        assertFalse(ssid.isEnabled)
+        assertEquals("fffe (HEX)", ssid.text.toString())
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        val rules = config.decode(AppHelper.appPrefs!!.getString(prefix + "rules", "").orEmpty())
+        assertEquals(literal, rules.first())
+        assertTrue(rules.last().binary)
+        assertEquals("", rules.last().bssid)
+    }
+
+    @Test fun wifiAutomationKeepsSavedNamesSelectableWhenCurrentNetworkPermissionIsDenied() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).denyPermissions(android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
+        shadowOf(app.getSystemService(android.net.wifi.WifiManager::class.java)).setConnectionInfo(
+            connectedWifiInfo("Current".toByteArray(), "aa:bb:cc:dd:ee:ff"))
+        val prefix = "pref_key_system_wifiauto_"
+        val config = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
+        val saved = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Rule("known", "Known", "Office")
+        val original = config.encode(listOf(saved))
+        AppHelper.appPrefs!!.edit().putString(prefix + "rules", original).apply()
+        openSettingsPage("pref_key_various", prefix + "cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_WifiAutomatic
+        requireNotNull(page.findPreference<Preference>(prefix + "add")).performClick()
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
+        val editor = ShadowDialog.getLatestDialog() as AlertDialog
+        val ssid = editor.findViewById<View>(android.R.id.content)!!.findViewWithTag<android.widget.EditText>("ssid")
+        val layout = ssid.parent as android.widget.LinearLayout
+        (0 until layout.childCount).map { layout.getChildAt(it) }.filterIsInstance<android.widget.Button>()
+            .single { it.text == app.getString(R.string.wifi_networks) }.performClick()
+        val request = requireNotNull(shadowOf(activity).lastRequestedPermission)
+        val denied = request.requestedPermissions.associateWith { false }
+        val list = requireNotNull(openWifiDialog {
+            assertTrue(activity.activityResultRegistry.dispatchResult(request.requestCode, denied))
+        }.listView)
+        assertEquals(1, list.count)
+        assertEquals("Office", list.getItemAtPosition(0))
+        list.performItemClick(list.adapter.getView(0, null, list), 0, list.getItemIdAtPosition(0))
+        main.idle()
+        assertEquals("Office", ssid.text.toString())
+        editor.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        main.idle()
+        assertEquals(original, AppHelper.appPrefs!!.getString(prefix + "rules", null))
+    }
+
     @Test fun wifiAutomaticSettingsEditsIndependentRulesWithoutActivatingDefaultActions() {
         val config = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings
         val existing = tv.withaibuild.customiuizer.utils.WifiAutomaticSettings.Rule("home", "Home", "home", dnd = 2)
@@ -1378,6 +1505,181 @@ class PreferenceNavigationUiTest {
         }
     }
 
+    @Test fun vpnExclusionsSaveSpecificWifiWithoutTurningOffMobileOrRequiringWifiAutomation() {
+        val prefix = "pref_key_system_vpnauto_"
+        openSettingsPage("pref_key_various", "pref_key_system_vpnauto_cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
+        val all = requireNotNull(page.findPreference<CheckBoxPreferenceEx>(prefix + "exclude_wifi"))
+        val mobile = requireNotNull(page.findPreference<CheckBoxPreferenceEx>(prefix + "exclude_mobile"))
+        val mode = requireNotNull(page.findPreference<ListPreference>(prefix + "network_mode"))
+        assertEquals("exclude", mode.value)
+        assertEquals(listOf("exclude", "include"), mode.entryValues.toList())
+        val add = requireNotNull(page.findPreference<Preference>(prefix + "add"))
+        val current = requireNotNull(page.findPreference<Preference>(prefix + "current"))
+        val list = requireNotNull(page.findPreference<androidx.preference.PreferenceCategory>(prefix + "wifi_list"))
+        fun stored() = AppHelper.appPrefs!!.getStringSet(prefix + "exclude_networks", emptySet())
+        fun open(row: Preference): AlertDialog {
+            row.performClick()
+            shadowOf(Looper.getMainLooper()).idle()
+            return ShadowDialog.getLatestDialog() as AlertDialog
+        }
+        assertFalse(all.isChecked || mobile.isChecked || list.isVisible)
+        assertTrue(add.isEnabled && current.isEnabled)
+        val editor = open(add)
+        val fields = editor.findViewById<View>(android.R.id.content)!!
+        val name = fields.findViewWithTag<android.widget.EditText>("ssid")
+        val mac = fields.findViewWithTag<android.widget.EditText>("bssid")
+        name.setText("Home|5G")
+        mac.setText("02:00:00:00:00:00")
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertTrue(editor.isShowing)
+        assertTrue(stored()!!.isEmpty())
+        mac.setText("")
+        editor.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(setOf("|Home|5G"), stored())
+        assertEquals("Home|5G", list.getPreference(0).title)
+        mode.value = "include"
+        assertEquals("include", AppHelper.appPrefs!!.getString(prefix + "network_mode", ""))
+        assertEquals(setOf("|Home|5G"), stored())
+        assertFalse(mobile.isChecked)
+        mode.value = "exclude"
+        assertTrue(list.isVisible)
+        assertFalse(AppHelper.appPrefs!!.getBoolean("pref_key_system_wifiauto_enabled", false))
+        all.isChecked = true
+        assertFalse(add.isEnabled || current.isEnabled || mobile.isChecked)
+        all.isChecked = false
+        assertTrue(add.isEnabled && current.isEnabled)
+        val edit = open(list.getPreference(0))
+        edit.findViewById<View>(android.R.id.content)!!.findViewWithTag<android.widget.EditText>("bssid")
+            .setText("AA:BB:CC:DD:EE:FF")
+        edit.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(setOf("aa:bb:cc:dd:ee:ff|Home|5G"), stored())
+        open(list.getPreference(0)).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(stored()!!.isEmpty())
+        assertFalse(list.isVisible)
+        mobile.isChecked = true
+        assertTrue(AppHelper.appPrefs!!.getBoolean(prefix + "exclude_mobile", false))
+    }
+
+    @Test fun addCurrentVpnExclusionStartsWithTheWifiNameAndCancelLeavesNoRule() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(true)
+        val wifi = app.getSystemService(android.net.wifi.WifiManager::class.java)
+        shadowOf(wifi).setConnectionInfo(connectedWifiInfo("Mesh".toByteArray(), "aa:bb:cc:dd:ee:ff"))
+        openSettingsPage("pref_key_various", "pref_key_system_vpnauto_cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
+        val current = requireNotNull(page.findPreference<Preference>("pref_key_system_vpnauto_current"))
+        fun editor() = openWifiDialog { current.performClick() }
+        val cancel = editor()
+        val fields = cancel.findViewById<View>(android.R.id.content)!!
+        assertEquals("Mesh", fields.findViewWithTag<android.widget.EditText>("ssid").text.toString())
+        assertEquals("", fields.findViewWithTag<android.widget.EditText>("bssid").text.toString())
+        cancel.cancel()
+        val key = "pref_key_system_vpnauto_exclude_networks"
+        assertTrue(AppHelper.appPrefs!!.getStringSet(key, emptySet())!!.isEmpty())
+        shadowOf(app.getSystemService(android.location.LocationManager::class.java)).setLocationEnabled(false)
+        editor().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(setOf("|Mesh"), AppHelper.appPrefs!!.getStringSet(key, emptySet()))
+        shadowOf(wifi).setConnectionInfo(connectedWifiInfo(ByteArray(32) { -1 }, "aa:bb:cc:dd:ee:ff"))
+        val binary = editor()
+        val hexName = binary.findViewById<View>(android.R.id.content)!!.findViewWithTag<android.widget.EditText>("ssid")
+        assertFalse(hexName.isEnabled)
+        assertTrue(hexName.text.endsWith("(HEX)"))
+        binary.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        assertEquals(setOf("|Mesh", "#|" + "ff".repeat(32)), AppHelper.appPrefs!!.getStringSet(key, emptySet()))
+    }
+
+    private class VpnOptionsTransport(base: Context) : ContextWrapper(base) {
+        var response: Bundle? = null
+        var delay = false
+        var fail = false
+        var deferred: (() -> Unit)? = null
+
+        override fun sendOrderedBroadcast(intent: Intent, receiverPermission: String?, options: Bundle?,
+            resultReceiver: BroadcastReceiver?, scheduler: Handler?, initialCode: Int, initialData: String?, initialExtras: Bundle?) {
+            assertEquals("android", intent.`package`)
+            assertEquals(tv.withaibuild.customiuizer.utils.VpnAutoSwitchSettings.OPTIONS, intent.action)
+            if (fail) throw SecurityException()
+            val result = response
+            val deliver = {
+                super.sendOrderedBroadcast(Intent(intent).setPackage(packageName), receiverPermission,
+                    resultReceiver, scheduler, if (result != null) -1 else 0, null, result)
+            }
+            if (delay) deferred = deliver else deliver()
+        }
+    }
+
+    @Test fun vpnProfileRefreshDropsStaleChoicesButKeepsSavedSelectionAndIndependentStatus() {
+        val prefix = "pref_key_system_vpnauto_"
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        prefs.edit().putString(prefix + "kind", "system").putString(prefix + "profile", "k1").apply()
+        openSettingsPage("pref_key_various", prefix + "cat")
+        val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
+        val profile = requireNotNull(page.findPreference<ListPreference>(prefix + "profile"))
+        val status = requireNotNull(page.findPreference<Preference>(prefix + "status"))
+        val transport = VpnOptionsTransport(activity.baseContext)
+        ReflectionHelpers.setField(activity, "mBase", transport)
+        val main = shadowOf(Looper.getMainLooper())
+        fun refresh(bundle: Bundle?) {
+            transport.response = bundle
+            page.onPause()
+            page.onResume()
+            main.idle()
+        }
+        fun unavailable(summary: Int = R.string.system_vpnauto_unavailable) {
+            assertFalse(profile.isEnabled)
+            assertTrue(profile.entries.isEmpty())
+            assertTrue(profile.entryValues.isEmpty())
+            assertEquals(activity.getString(summary), profile.summary)
+            assertEquals("k1", prefs.getString(profile.key, null))
+        }
+        val valid = Bundle().apply {
+            putString("status", "READY")
+            putStringArrayList("keys", arrayListOf("k1", "k2"))
+            putStringArrayList("names", arrayListOf("Office", "Home"))
+        }
+        refresh(valid)
+        assertTrue(profile.isEnabled)
+        assertEquals("Office", profile.entry)
+        transport.delay = true
+        refresh(valid)
+        unavailable(R.string.system_vpnauto_loading)
+        assertEquals(activity.getString(R.string.system_vpnauto_loading), status.summary)
+        main.idleFor(Duration.ofSeconds(4))
+        unavailable()
+        assertEquals(activity.getString(R.string.system_vpnauto_unavailable), status.summary)
+        requireNotNull(transport.deferred).invoke()
+        main.idle()
+        unavailable()
+        refresh(valid)
+        transport.delay = false
+        refresh(Bundle().apply { putString("status", "DISABLED") })
+        requireNotNull(transport.deferred).invoke()
+        main.idle()
+        unavailable()
+        assertEquals(activity.getString(R.string.system_vpnauto_disabled), status.summary)
+        refresh(Bundle(valid).apply { putStringArrayList("names", arrayListOf("Home")) })
+        unavailable()
+        refresh(Bundle(valid).apply {
+            putStringArrayList("keys", arrayListOf())
+            putStringArrayList("names", arrayListOf())
+        })
+        unavailable(R.string.system_vpnauto_no_profiles)
+        refresh(valid)
+        refresh(null)
+        unavailable()
+        refresh(valid)
+        transport.fail = true
+        refresh(valid)
+        unavailable()
+        transport.fail = false
+        refresh(valid)
+        assertTrue(profile.isEnabled)
+        assertEquals("Office", profile.entry)
+    }
+
     @Test fun vpnRulesUseOneClientOrProfileAndAMultiAppSelector() {
         openSettingsPage("pref_key_various", "pref_key_system_vpnauto_cat")
         val page = currentPage() as tv.withaibuild.customiuizer.subs.System_VpnAutoSwitch
@@ -1411,6 +1713,23 @@ class PreferenceNavigationUiTest {
         assertEquals("pref_key_system_vpnauto_apps", picker.arguments?.getString("key"))
         pressToolbarBack()
         assertPreferencePageVisible(currentPage())
+    }
+
+    @Test fun adbInstallGuardStartsOffAndChangesOnlyItsOwnSetting() {
+        val key = "pref_key_various_adb_install_guard"
+        openSettingsPage("pref_key_various", "pref_key_various_cat_security_center")
+        val toggle = requireNotNull((currentPage() as SubFragment).findPreference<CheckBoxPreferenceEx>(key))
+        assertFalse(toggle.isChecked)
+        val prefs = requireNotNull(AppHelper.appPrefs)
+        val before = prefs.all
+        compose.onNodeWithTag(key).assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        assertTrue(toggle.isChecked)
+        assertEquals(before + (key to true), prefs.all)
+        compose.onNodeWithTag(key).performClick()
+        compose.waitForIdle()
+        assertFalse(toggle.isChecked)
+        assertEquals(before + (key to false), prefs.all)
     }
 
     private fun openSettingsPage(categoryKey: String, pageKey: String) {

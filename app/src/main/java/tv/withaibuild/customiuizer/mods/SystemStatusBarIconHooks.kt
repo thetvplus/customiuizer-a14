@@ -15,6 +15,7 @@ import tv.withaibuild.customiuizer.MainModule
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 import tv.withaibuild.customiuizer.mods.utils.HookInstallStateMachine
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 import tv.withaibuild.customiuizer.mods.utils.ResourceHooks
@@ -24,38 +25,33 @@ import tv.withaibuild.customiuizer.mods.utils.FatalErrors
 
 object SystemStatusBarIconHooks {
 
-    @Volatile
-    private var hideBatteryPercentMark = false
+    private class IconStyle(val hidePercentMark: Boolean, val hideCharging: Boolean, val wifiStandard: Int)
+    private val currentStyle = AtomicReference(IconStyle(false, false, 1))
+    internal val wifiStandard: Int get() = currentStyle.get().wifiStandard
 
-    @Volatile
-    private var hideBatteryCharging = false
+    private object IconObserver : ModuleHelper.PreferenceObserver {
+        override fun onChange(key: String?) = ModuleHelper.guarded {
+            when (key) {
+                null, "system_statusbaricons_battery4", "system_statusbaricons_battery3",
+                "system_statusbaricons_wifistandard" -> refresh()
+            }
+        }
 
-    @Volatile
-    internal var wifiStandard = 1
-        private set
-
-    private var iconObserverRegistered = false
-
-    private fun refreshStatusBarIconSnapshot() {
-        val prefs = MainModule.mPrefs
-        hideBatteryPercentMark = prefs.getBoolean("system_statusbaricons_battery4")
-        hideBatteryCharging = prefs.getBoolean("system_statusbaricons_battery3")
-        wifiStandard = prefs.getStringAsInt("system_statusbaricons_wifistandard", 1)
+        fun refresh() {
+            currentStyle.updateAndGet {
+                val prefs = MainModule.mPrefs
+                IconStyle(
+                    prefs.getBoolean("system_statusbaricons_battery4"),
+                    prefs.getBoolean("system_statusbaricons_battery3"),
+                    prefs.getStringAsInt("system_statusbaricons_wifistandard", 1),
+                )
+            }
+        }
     }
 
-    private fun installStatusBarIconSnapshot() {
-        refreshStatusBarIconSnapshot()
-        if (iconObserverRegistered) return
-        iconObserverRegistered = true
-        ModuleHelper.observePreferenceChange(object : ModuleHelper.PreferenceObserver {
-            override fun onChange(key: String?) = ModuleHelper.guarded {
-                if (key == null ||
-                    key == "system_statusbaricons_battery4" ||
-                    key == "system_statusbaricons_battery3" ||
-                    key == "system_statusbaricons_wifistandard"
-                ) refreshStatusBarIconSnapshot()
-            }
-        })
+    internal fun installStatusBarIconSnapshot() {
+        ModuleHelper.observePreferenceChange(IconObserver)
+        IconObserver.refresh()
     }
 
     @JvmStatic
@@ -150,11 +146,12 @@ object SystemStatusBarIconHooks {
                 try {
                     val thisObject = chain.thisObject
 
-                    if (hideBatteryPercentMark) {
+                    val style = currentStyle.get()
+                    if (style.hidePercentMark) {
                         val mBatteryPercentMarkView = XposedHelpers.getObjectField(thisObject, "mBatteryPercentMarkView") as TextView?
                         mBatteryPercentMarkView?.visibility = View.GONE
                     }
-                    if (hideBatteryCharging) {
+                    if (style.hideCharging) {
                         val mBatteryChargingView = XposedHelpers.getObjectField(thisObject, "mBatteryChargingView") as ImageView?
                         mBatteryChargingView?.visibility = View.GONE
                         try {

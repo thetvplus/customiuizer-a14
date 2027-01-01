@@ -24,7 +24,7 @@
   "schema_version": 1,
   "source": {
     "path": "backend/skills/pipelines/camera_pipeline.skill.yaml",
-    "sha256": "71e8231904220fd671deda7e3eee30333fcfc609394f91dc11f4e400127739af"
+    "sha256": "dfd03d55255b61023ee1c0b4d7c285b6d532ca774e6c5dd05674bbece33510d4"
   },
   "steps": [],
   "type": "pipeline_definition",

@@ -77,6 +77,8 @@ class GestureMachine(
         val ownerId = event.ownerId
 
         if (event.actionMasked == GestureAction.DOWN) {
+            arbiter?.releaseOwner(ownerId)
+            resetAbandonedSlide(ownerId)
             configs[ownerId] = configResolver()
         }
 
@@ -91,20 +93,7 @@ class GestureMachine(
         val current = snapshots[ownerId] ?: GestureSnapshot()
 
         if (event.actionMasked == GestureAction.DOWN) {
-            arbiter?.releaseOwner(ownerId)
-            // Pointer count can change during tracking, so either action may need the
-            // DOWN value. Volume/tap-only configurations and rejected starts never do.
-            val canStart = event.entry != GestureEntry.CONTROL_CENTER_TOUCH || event.y <= deps.statusBarHeight
-            val needsBrightness = config.singleAction == 2 || config.dualAction == 2
-            val currentBrightness = if (canStart && needsBrightness) readBrightness(deps) else -1f
-            val (candidate, commands) = GestureStateMachine.process(
-                current,
-                event,
-                config,
-                deps.toGeometry(currentBrightness),
-            )
-            val validDown = candidate.state != GestureState.IDLE && GestureCommand.BeginTracking in commands
-            if (!validDown) {
+            if (!GestureStateMachine.canStart(event, deps.statusBarHeight)) {
                 snapshots[ownerId] = GestureSnapshot()
                 passThrough(event, config, context)
                 return
@@ -113,9 +102,24 @@ class GestureMachine(
                 snapshots[ownerId] = GestureSnapshot()
                 return
             }
-            snapshots[ownerId] = candidate
-            val allowed = gate.filter(event.entry, ownerId, event, commands)
-            effectExecutor.execute(allowed, deps, config, context)
+            try {
+                // Capture the DOWN value only for the winning owner. A second finger can join later.
+                val needsBrightness = config.singleAction == 2 || config.dualAction == 2
+                val currentBrightness = if (needsBrightness) readBrightness(deps) else -1f
+                val (candidate, commands) = GestureStateMachine.process(
+                    current,
+                    event,
+                    config,
+                    deps.toGeometry(currentBrightness),
+                )
+                snapshots[ownerId] = candidate
+                val allowed = gate.filter(event.entry, ownerId, event, commands)
+                effectExecutor.execute(allowed, deps, config, context)
+            } catch (err: Throwable) {
+                snapshots.remove(ownerId)
+                arbiter?.release(ownerId, event)
+                throw err
+            }
             return
         }
 
@@ -200,25 +204,40 @@ class GestureMachine(
     /** Expose the last resolved config for a given owner (null until the first DOWN). */
     internal fun resolvedConfig(ownerId: Int): GestureConfig? = configs[ownerId]
 
+    // Replacement DOWN, detach and plugin teardown can all arrive without UP/CANCEL.
+    private fun resetAbandonedSlide(ownerId: Int) {
+        if (snapshots[ownerId]?.state != GestureState.SLIDING_BRIGHTNESS) return
+        snapshots.remove(ownerId)
+        val config = configs.remove(ownerId) ?: return
+        val deps = dependencies[ownerId] ?: return
+        effectExecutor.execute(listOf(GestureCommand.Reset), deps, config, null)
+    }
+
     /** Drop all per-owner state, arbiter tokens, fingerprints and the side-effect gate. */
     fun clear(ownerId: Int) {
-        snapshots.remove(ownerId)
-        dependencies.remove(ownerId)
-        configs.remove(ownerId)
-        gate.clearOwner(ownerId)
-        arbiter?.releaseOwner(ownerId)
+        try {
+            resetAbandonedSlide(ownerId)
+        } finally {
+            snapshots.remove(ownerId)
+            dependencies.remove(ownerId)
+            configs.remove(ownerId)
+            gate.clearOwner(ownerId)
+            arbiter?.releaseOwner(ownerId)
+        }
     }
 
     /** Reset this machine without cancelling gestures owned by another runtime. */
     fun clear() {
         // Only prepared owners can acquire tokens. The arbiter is shared with the
         // status bar, whose in-flight gestures must survive plugin replacement.
-        for (ownerId in dependencies.keys) {
-            arbiter?.releaseOwner(ownerId)
+        try {
+            for (ownerId in dependencies.keys) resetAbandonedSlide(ownerId)
+        } finally {
+            for (ownerId in dependencies.keys) arbiter?.releaseOwner(ownerId)
+            snapshots.clear()
+            dependencies.clear()
+            configs.clear()
+            gate.clear()
         }
-        snapshots.clear()
-        dependencies.clear()
-        configs.clear()
-        gate.clear()
     }
 }
