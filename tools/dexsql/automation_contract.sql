@@ -25,7 +25,7 @@ OR (class_descriptor IN ('Landroid/content/pm/PackageManager;','Landroid/app/App
     AND method_name='getDefaultBrowserPackageNameAsUser')
 OR (class_descriptor='Lcom/miui/server/input/util/ShortCutActionsUtils;' AND method_name='launchMiPay')
 OR (class_descriptor='Lcom/miui/tsmclient/ui/quick/DoubleClickActivity;' AND method_name IN ('onCreate','onResume','onPause','onDestroy'))
-OR (class_descriptor='Landroid/bluetooth/BluetoothAdapter;' AND method_name IN ('isEnabled','enable','disable'))
+OR (class_descriptor='Landroid/bluetooth/BluetoothAdapter;' AND method_name IN ('getState','isEnabled','enable','disable'))
 OR (class_descriptor='Landroid/nfc/NfcAdapter;' AND method_name IN ('isEnabled','enable','disable','getAdapterState','getDefaultAdapter','getNfcAdapter'))
 OR (class_descriptor='Lcom/android/nfc/NfcService$NfcAdapterService;' AND method_name IN ('enable','disable','getState'))
 OR (class_descriptor='Lcom/android/nfc/NfcService;' AND method_name='saveNfcOnSetting')
@@ -123,8 +123,8 @@ WHERE (method_class='Lcom/android/server/VpnManagerService;' AND callee LIKE 'Lc
    OR (method_class='Landroid/net/wifi/WifiSsid;' AND method_name='toString'
        AND callee_name IN ('decodeSsid','encodeToString'))
    OR (method_class IN ('Landroid/bluetooth/BluetoothAdapter;', 'Landroid/nfc/NfcAdapter;')
-       AND method_name IN ('isEnabled','enable','disable')
-       AND callee_name IN ('getState','enable','disable'))
+       AND method_name IN ('isEnabled','getState','getAdapterState','enable','disable')
+       AND callee_name IN ('getState','getStateInternal','enable','disable'))
    OR (method_class='Landroid/net/wifi/WifiManager;'
        AND method_name IN ('isWifiEnabled','getWifiState','getConnectionInfo','getScanResults','startScan','setWifiEnabled')
        AND callee_name IN ('getWifiState','getWifiEnabledState','getConnectionInfo','getScanResults','startScan','setWifiEnabled'))

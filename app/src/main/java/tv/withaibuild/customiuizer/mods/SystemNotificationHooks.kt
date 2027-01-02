@@ -15,7 +15,6 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import tv.withaibuild.customiuizer.MainModule
@@ -183,10 +182,6 @@ object SystemNotificationHooks {
                                         XposedHelpers.callMethod(am, "forceStopPackageAsUser", pkgName, user)
                                     else
                                         XposedHelpers.callMethod(am, "forceStopPackage", pkgName)
-                                    ModuleHelper.guarded {
-                                        val appName = mContext.packageManager.getApplicationLabel(mContext.packageManager.getApplicationInfo(pkgName, 0))
-                                        Toast.makeText(mContext, ModuleHelper.getModuleRes(mContext).getString(R.string.force_closed, appName), Toast.LENGTH_SHORT).show()
-                                    }
                                 }
                             } else if (view == mOpenFwBtn) {
                                 val miniWindowPkg = XposedHelpers.callMethod(expandNotifyRow, "getMiniWindowTargetPkg") as String

@@ -23,7 +23,6 @@ import miui.app.MiuiFreeFormManager
 import miui.process.ForegroundInfo
 import miui.process.ProcessManager
 import tv.withaibuild.customiuizer.MainModule
-import tv.withaibuild.customiuizer.R
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.AfterHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.BeforeHookCallback
 import tv.withaibuild.customiuizer.mods.utils.HookerClassHelper.MethodHook
@@ -947,8 +946,8 @@ object GlobalActionSystemServerHooks {
                     if (action == GlobalActions.ACTION_PREFIX + "ToggleAutoBrightness") {
                         if (!ModuleHelper.isTrustedBroadcast(this, Helpers.modulePkg, "android", "com.android.systemui", "com.miui.home",
                                 rejectionResultCode = GlobalActions.ACTION_FAILED)) return@guarded
-                        val label = ModuleHelper.guarded(0) { requestAutoBrightnessChange(controller) }
-                        GlobalActions.reportControllerToggle(this, context, label)
+                        val accepted = ModuleHelper.guarded(false) { requestAutoBrightnessChange(controller) }
+                        GlobalActions.reportControllerToggle(this, accepted)
                     }
                 }
             }
@@ -957,8 +956,8 @@ object GlobalActionSystemServerHooks {
         }
     }
 
-    private fun requestAutoBrightnessChange(controller: Any): Int {
-        if (!XposedHelpers.getBooleanField(controller, "autoBrightnessAvailable")) return 0
+    private fun requestAutoBrightnessChange(controller: Any): Boolean {
+        if (!XposedHelpers.getBooleanField(controller, "autoBrightnessAvailable")) return false
         // The tile stops observing the user's mode when its last callback detaches.
         XposedHelpers.callMethod(controller, "updateAutoBrightness")
         val before = XposedHelpers.getBooleanField(controller, "enabled")
@@ -966,7 +965,6 @@ object GlobalActionSystemServerHooks {
         // On the receiver's main thread the native toggle runs inline, but its cache is
         // optimistic even if Settings rejected the write. Refresh from the same user.
         XposedHelpers.callMethod(controller, "updateAutoBrightness")
-        if (XposedHelpers.getBooleanField(controller, "enabled") == before) return 0
-        return if (before) R.string.toggle_autobright_off else R.string.toggle_autobright_on
+        return XposedHelpers.getBooleanField(controller, "enabled") != before
     }
 }

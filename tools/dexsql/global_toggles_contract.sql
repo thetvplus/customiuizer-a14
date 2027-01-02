@@ -121,13 +121,15 @@ WHERE (class_descriptor='Landroid/media/AudioManager;' AND method_name IN ('getR
 ORDER BY method_descriptor;
 
 -- Follow QuietModeTile's availability gate and compare the manual Zen request with the
--- separate policy update in miui-framework.jar. Check when the effective mode becomes visible.
+-- separate policy update in miui-framework.jar. Decode the proxy's transact flags too.
+-- setZenMode is one-way even when the server updates the effective mode inline.
 SELECT file_id, method_descriptor FROM class_methods
 WHERE (class_descriptor='Lcom/android/systemui/qs/tiles/QuietModeTile;' AND method_name='handleClick')
    OR (class_descriptor='Lcom/android/systemui/statusbar/policy/ZenModeControllerImpl;'
        AND method_name IN ('isZenAvailable','isZenModeOn','setZen'))
    OR (class_descriptor='Landroid/provider/MiuiSettings$SoundMode;' AND method_name='setZenModeOn')
-   OR (class_descriptor='Landroid/app/NotificationManager;' AND method_name IN ('getZenMode','setZenMode'))
+   OR (class_descriptor IN ('Landroid/app/NotificationManager;','Landroid/app/INotificationManager$Stub$Proxy;')
+       AND method_name IN ('getZenMode','setZenMode'))
    OR (class_descriptor LIKE 'Lcom/android/server/notification/NotificationManagerService$%;'
        AND method_name IN ('getZenMode','setZenMode'))
    OR (class_descriptor='Lcom/android/server/notification/ZenModeHelper;'

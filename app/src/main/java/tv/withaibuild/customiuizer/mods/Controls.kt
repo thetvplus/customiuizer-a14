@@ -29,7 +29,6 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.Toast
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam
@@ -153,15 +152,16 @@ object Controls {
         })
     }
 
-    private fun navbarActionFor(key: String): Int {
+    internal fun handleNavBarAction(context: Context, key: String): Boolean {
         val cfg = controlsConfig
-        return when (key) {
+        val action = when (key) {
             "controls_navbarleft" -> cfg.navbarLeftAction
             "controls_navbarleftlong" -> cfg.navbarLeftLongAction
             "controls_navbarright" -> cfg.navbarRightAction
             "controls_navbarrightlong" -> cfg.navbarRightLongAction
-            else -> 1
+            else -> return false
         }
+        return GlobalActions.handleResolvedAction(context, key, action)
     }
 
     private const val TORCH_STATE = "torch_state"
@@ -575,25 +575,6 @@ object Controls {
             }
             if (down) state.onDown(code, event, controlsConfig) else state.onUp(code, event)
         }
-
-    private fun handleNavBarAction(context: Context, key: String): Boolean {
-        val action = navbarActionFor(key)
-        if (action in 85..88) {
-            if (GlobalActions.isMediaActionsAllowed(context)) {
-                GlobalActions.sendDownUpKeyEvent(context, action, false)
-            }
-            return true
-        } else if (action == 1) {
-            try {
-                Toast.makeText(ModuleHelper.getModuleContext(context), R.string.controls_navbar_noaction, Toast.LENGTH_SHORT).show()
-            } catch (t: Throwable) {
-                FatalErrors.unwrapAndRethrowIfFatal(t)
-            }
-            return false
-        } else {
-            return GlobalActions.handleAction(context, key)
-        }
-    }
 
     private fun reposNavBarButtons(navbar: FrameLayout) {
         val mContext = navbar.context

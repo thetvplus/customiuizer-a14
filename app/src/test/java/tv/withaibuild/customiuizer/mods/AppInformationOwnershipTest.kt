@@ -22,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowProcess
+import org.robolectric.shadows.ShadowToast
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
 
 @RunWith(RobolectricTestRunner::class)
@@ -152,8 +153,10 @@ class AppInformationOwnershipTest {
             val a = Fragment(host.get(), "first.app", 10001); val b = Fragment(host.get(), "second.app", 10002)
             val access = access(); access.decorate(a); access.decorate(b); access.decorate(a)
             assertEquals(7, a.rows.size); assertEquals("5000000001", a.rows.getValue("apk_versioncode").value)
+            ShadowToast.reset()
             assertTrue(access.click(a, a.rows.getValue("apk_filename")))
             assertEquals("/first.app/base.apk", host.get().getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString())
+            assertEquals(0, ShadowToast.shownToastCount())
             assertFalse(access.click(a, b.rows.getValue("apk_filename")))
             assertFalse(access.click(a, Row("apk_filename", "forged", "")))
         }

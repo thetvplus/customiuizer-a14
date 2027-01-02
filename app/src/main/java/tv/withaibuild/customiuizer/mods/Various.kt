@@ -21,7 +21,6 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Handler
-import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
 import android.provider.Settings
@@ -225,17 +224,13 @@ object Various {
             if (act.isFinishing || act.isDestroyed) return@guarded
             val current = XposedHelpers.findFirstFieldByExactType(act.javaClass, PackageInfo::class.java).get(act) as? PackageInfo
             if (current == null || appStateTarget(act, current) != target || target.packageName in MIUI_CORE_APPS) return@guarded
-            val pkgName = target.packageName
             val pm = act.packageManager
             if (changeApplicationState(pm, target, enable)) {
                 item.setTitle(act.resources.getIdentifier(if (enable) "app_manager_disable_text" else "app_manager_enable_text", "string", "com.miui.securitycenter"))
-                Toast.makeText(act, act.resources.getIdentifier(if (enable) "app_manager_enabled" else "app_manager_disabled", "string", "com.miui.securitycenter"), Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(act, ModuleHelper.getModuleRes(act).getString(R.string.disable_app_fail), Toast.LENGTH_LONG).show()
             }
-            Handler(Looper.getMainLooper()).postDelayed({ ModuleHelper.guarded {
-                if (!act.isFinishing && !act.isDestroyed) act.invalidateOptionsMenu()
-            } }, 500)
+            act.invalidateOptionsMenu()
         }
     }
 
@@ -314,20 +309,16 @@ object Various {
                     val target = XposedHelpers.getAdditionalInstanceField(item, APP_STATE_TARGET) as? AppStateTarget ?: return result
 
                     val act = thisObject as Activity
-                    val modRes = ModuleHelper.getModuleRes(act)
                     val piField = XposedHelpers.findFirstFieldByExactType(act.javaClass, PackageInfo::class.java)
                     val mPackageInfo = piField.get(act) as PackageInfo
-                    if (appStateTarget(act, mPackageInfo) != target) return result
-                    if (MIUI_CORE_APPS.contains(mPackageInfo.packageName)) {
-                        Toast.makeText(act, modRes.getString(R.string.disable_app_settings), Toast.LENGTH_SHORT).show()
-                        return XposedHelpers.throwOrReturn(throwable, result)
-                    }
+                    if (appStateTarget(act, mPackageInfo) != target || target.packageName in MIUI_CORE_APPS) return result
 
                     val pm = act.packageManager
                     val appInfo = pm.getApplicationInfo(mPackageInfo.packageName, PackageManager.GET_META_DATA)
                     val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                     if (appInfo.enabled) {
                         if (isSystem) {
+                            val modRes = ModuleHelper.getModuleRes(act)
                             val title = modRes.getString(R.string.disable_app_title)
                             val text = modRes.getString(R.string.disable_app_text)
                             AlertDialog.Builder(act).setTitle(title).setMessage(text).setPositiveButton(android.R.string.ok) { _, _ ->

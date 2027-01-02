@@ -22,6 +22,7 @@ import com.android.systemui.Dependency
 import com.android.systemui.statusbar.policy.HotspotController
 import com.android.systemui.statusbar.policy.LocationController
 import com.android.systemui.statusbar.policy.ZenModeController
+import com.miui.systemui.util.CommonUtil
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -42,11 +43,13 @@ import org.robolectric.shadows.ShadowToast
 import org.robolectric.shadows.ShadowUIModeManager
 import org.robolectric.shadows.ShadowWifiManager
 import org.robolectric.shadows.ShadowWindowManagerGlobal
+import tv.withaibuild.customiuizer.mods.Controls
 import tv.withaibuild.customiuizer.mods.GlobalActionToggles
 import tv.withaibuild.customiuizer.mods.GlobalActionSystemServerHooks
 import tv.withaibuild.customiuizer.mods.GlobalActions
 import tv.withaibuild.customiuizer.mods.LauncherGestureChain
 import tv.withaibuild.customiuizer.mods.utils.ModuleHelper
+import tv.withaibuild.customiuizer.mods.vpn.VpnAutoSwitchHooks
 import java.lang.reflect.Proxy
 import java.util.concurrent.ConcurrentLinkedQueue
 
@@ -64,6 +67,7 @@ class GlobalRadioActionTest {
         private val calls = ConcurrentLinkedQueue<String>()
         private val onMain = ConcurrentLinkedQueue<String>()
         private var enabled = false
+        private var radioStateOverride: Int? = null
         private var accepted = false
         private var denied = false
         private const val MANUAL_NIGHT = "dark_mode_enable_by_setting"
@@ -73,6 +77,7 @@ class GlobalRadioActionTest {
         private var markerAtRequest: String? = null
         private var profile = AudioManager.RINGER_MODE_NORMAL
         private var zenMode = 0
+        private var deferZen = false
         private const val VOICE = 7
         private const val DATA = 9
         private var switchDataDuringRead = false
@@ -85,6 +90,11 @@ class GlobalRadioActionTest {
             if (denied) throw SecurityException("radio denied")
             return if (enable == null) enabled else accepted
         }
+
+        private fun radioState(name: String, on: Int, off: Int): Int {
+            val active = record(name)
+            return radioStateOverride ?: if (active) on else off
+        }
     }
 
     @Implements(BroadcastReceiver::class)
@@ -94,20 +104,22 @@ class GlobalRadioActionTest {
 
     @Implements(WifiManager::class)
     class Wifi : ShadowWifiManager() {
-        @Implementation override fun isWifiEnabled() = record("WiFi")
+        @Implementation override fun getWifiState() =
+            radioState("WiFi", WifiManager.WIFI_STATE_ENABLED, WifiManager.WIFI_STATE_DISABLED)
         @Implementation override fun setWifiEnabled(value: Boolean) = record("WiFi", value)
     }
 
     @Implements(BluetoothAdapter::class)
     class Bluetooth : ShadowBluetoothAdapter() {
-        @Implementation override fun isEnabled() = record("Bluetooth")
+        @Implementation override fun getState() =
+            radioState("Bluetooth", BluetoothAdapter.STATE_ON, BluetoothAdapter.STATE_OFF)
         @Implementation override fun enable() = record("Bluetooth", true)
         @Implementation override fun disable() = record("Bluetooth", false)
     }
 
     @Implements(NfcAdapter::class)
     class Nfc : ShadowNfcAdapter() {
-        @Implementation override fun isEnabled() = record("NFC")
+        @Implementation fun getAdapterState() = radioState("NFC", NfcAdapter.STATE_ON, NfcAdapter.STATE_OFF)
         @Implementation override fun enable() = record("NFC", true)
         @Implementation override fun disable() = record("NFC", false)
     }
@@ -146,7 +158,8 @@ class GlobalRadioActionTest {
         }
 
         @Implementation fun setZenMode(mode: Int, condition: Uri?, reason: String) {
-            if (record("Zen[$mode,$condition,$reason]", true)) zenMode = mode
+            if (!record("Zen[$mode,$condition,$reason]", true)) throw SecurityException("Zen request denied")
+            if (!deferZen) zenMode = mode
         }
     }
 
@@ -241,6 +254,7 @@ class GlobalRadioActionTest {
     @Before fun register() {
         sender = "com.android.systemui"
         enabled = false
+        radioStateOverride = null
         accepted = false
         denied = false
         requests.clear()
@@ -249,16 +263,17 @@ class GlobalRadioActionTest {
         markerAtRequest = null
         profile = AudioManager.RINGER_MODE_NORMAL
         zenMode = 0
+        deferZen = false
         switchDataDuringRead = false
         simState = TelephonyManager.SIM_STATE_READY
         shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_NFC, true)
         ShadowNfcAdapter.setNfcHardwareExists(true)
-        // Android's adapter constructor calls getService(), which itself reads isEnabled().
         requireNotNull(NfcAdapter.getDefaultAdapter(app))
         calls.clear()
         onMain.clear()
         app.registerReceiver(receiver, IntentFilter().apply {
-            (radios + listOf("GPS", "Hotspot", "NightMode", "AutoRotation", "SoundProfile", "ZenMode", "MobileData")).forEach {
+            addAction(GlobalActions.ACTION_PREFIX + "ClearMemory")
+            (radios + listOf("GPS", "Hotspot", "Flashlight", "NightMode", "AutoRotation", "SoundProfile", "ZenMode", "MobileData")).forEach {
                 addAction(GlobalActions.ACTION_PREFIX + "Toggle" + it)
             }
         }, Context.RECEIVER_EXPORTED)
@@ -283,6 +298,7 @@ class GlobalRadioActionTest {
             override fun onReceive(context: Context, intent: Intent) { results.add(resultCode) }
         }, null, GlobalActions.ACTION_UNHANDLED, null, null)
         awaitWifi { results.isNotEmpty() }
+        assertEquals(name, 0, ShadowToast.shownToastCount())
         return results.single()
     }
 
@@ -291,44 +307,81 @@ class GlobalRadioActionTest {
             calls.clear()
             assertEquals(name, GlobalActions.ACTION_FAILED, send(name))
             assertEquals(listOf("$name:read", "$name:true"), calls.toList())
-            assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
         }
     }
 
     @Test fun acceptedRequestsReadAndWriteOnceOffTheUiThreadInBothDirections() {
         accepted = true
-        val labels = listOf(R.string.toggle_wifi_on to R.string.toggle_wifi_off,
-            R.string.toggle_bt_on to R.string.toggle_bt_off, R.string.toggle_nfc_on to R.string.toggle_nfc_off)
-        for ((index, name) in radios.withIndex()) for (state in listOf(true, false)) {
+        for (name in radios) for (state in listOf(true, false)) {
             enabled = state
             calls.clear()
             assertEquals(name, GlobalActions.ACTION_HANDLED, send(name))
             assertEquals(listOf("$name:read", "$name:${!state}"), calls.toList())
             assertTrue("SystemUI main thread calls $onMain", onMain.isEmpty())
-            val label = if (state) labels[index].second else labels[index].first
-            assertEquals(app.getString(label), ShadowToast.getTextOfLatestToast())
         }
+    }
+
+    @Test fun repeatedGesturesDuringRadioTransitionsDoNotWrite() {
+        for ((name, states) in listOf(
+            "WiFi" to listOf(WifiManager.WIFI_STATE_ENABLING, WifiManager.WIFI_STATE_DISABLING),
+            "Bluetooth" to listOf(BluetoothAdapter.STATE_TURNING_ON, BluetoothAdapter.STATE_TURNING_OFF),
+            "NFC" to listOf(NfcAdapter.STATE_TURNING_ON, NfcAdapter.STATE_TURNING_OFF)
+        )) for (state in states) {
+            radioStateOverride = state
+            calls.clear()
+            assertEquals(name, GlobalActions.ACTION_FAILED, send(name))
+            assertEquals(listOf("$name:read"), calls.toList())
+        }
+        assertTrue(onMain.isEmpty())
     }
 
     @Test fun senderRejectionAndServiceExceptionsBothFinishWithoutWriting() {
         sender = "synthetic.untrusted"
         assertEquals(GlobalActions.ACTION_FAILED, send("WiFi"))
         assertTrue(calls.isEmpty())
-        assertNull(ShadowToast.getTextOfLatestToast())
         sender = "com.android.systemui"
         denied = true
         assertEquals(GlobalActions.ACTION_FAILED, send("WiFi"))
         assertEquals(listOf("WiFi:read"), calls.toList())
     }
 
+    private fun gesture(name: String) {
+        ShadowToast.reset()
+        app.sendBroadcast(action(name))
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
+        shadowOf(VpnAutoSwitchHooks.backgroundHandler(app.classLoader).looper).idle()
+        main.idle()
+        assertEquals(name, 0, ShadowToast.shownToastCount())
+    }
+
     @Test fun ordinaryGestureBroadcastAlsoRunsOffMain() {
         accepted = true
-        ShadowToast.reset()
-        app.sendBroadcast(action("WiFi"))
-        awaitWifi { ShadowToast.getTextOfLatestToast() != null }
-        assertEquals(app.getString(R.string.toggle_wifi_on), ShadowToast.getTextOfLatestToast())
+        gesture("WiFi")
         assertEquals(listOf("WiFi:read", "WiFi:true"), calls.toList())
         assertTrue(onMain.isEmpty())
+    }
+
+    @Test fun flashlightGestureDelegatesOnceToSystemUi() {
+        CommonUtil.toggles = 0
+        gesture("Flashlight")
+        assertEquals(1, CommonUtil.toggles)
+    }
+
+    @Test fun navbarUsesItsSnapshotAndClearsMemoryWithoutRequestingAToast() {
+        val saved = Controls.controlsConfig
+        try {
+            Controls.controlsConfig = Controls.ControlsSnapshot(navbarLeftLongAction = 13)
+            ShadowToast.reset()
+            assertFalse(Controls.handleNavBarAction(app, "controls_navbarleft"))
+            assertTrue(Controls.handleNavBarAction(app, "controls_navbarleftlong"))
+            shadowOf(Looper.getMainLooper()).idle()
+            val clear = shadowOf(app).broadcastIntents.single { it.action == "com.android.systemui.taskmanager.Clear" }
+            assertFalse(clear.hasExtra("show_toast"))
+            assertEquals(0, ShadowToast.shownToastCount())
+        } finally {
+            Controls.controlsConfig = saved
+        }
     }
 
     @Test fun legacyGpsActionAndSummaryDescribeTheSystemLocationSwitch() {
@@ -342,16 +395,12 @@ class GlobalRadioActionTest {
         val location = Location()
         Dependency.location = location
         assertEquals(GlobalActions.ACTION_FAILED, send("GPS"))
-        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
         accepted = true
         assertEquals(GlobalActions.ACTION_HANDLED, send("GPS"))
-        assertEquals(app.getString(R.string.toggle_gps_on), ShadowToast.getTextOfLatestToast())
         location.active = true
         assertEquals(GlobalActions.ACTION_HANDLED, send("GPS"))
-        assertEquals(app.getString(R.string.toggle_gps_off), ShadowToast.getTextOfLatestToast())
         denied = true
         assertEquals(GlobalActions.ACTION_FAILED, send("GPS"))
-        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
         assertEquals(listOf(true, true, false, false), requests)
     }
 
@@ -364,7 +413,6 @@ class GlobalRadioActionTest {
         for (state in listOf(10, 12)) {
             hotspot.mHotspotState = state
             assertEquals(GlobalActions.ACTION_FAILED, send("Hotspot"))
-            assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
         }
         hotspot.mHotspotState = 11
         hotspot.supported = false
@@ -374,13 +422,10 @@ class GlobalRadioActionTest {
         for (state in listOf(11, 13, 14)) {
             hotspot.mHotspotState = state
             assertEquals(GlobalActions.ACTION_HANDLED, send("Hotspot"))
-            val label = if (state == 13) R.string.toggle_hotspot_off else R.string.toggle_hotspot_on
-            assertEquals(app.getString(label), ShadowToast.getTextOfLatestToast())
         }
         assertEquals(listOf(true, false, true), requests)
         denied = true
         assertEquals(GlobalActions.ACTION_FAILED, send("Hotspot"))
-        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun nightActionInvertsTheVisibleThemeIncludingScheduledAndAutomaticModes() {
@@ -442,12 +487,10 @@ class GlobalRadioActionTest {
         assertEquals(listOf(false), requests)
         assertFalse(brightness.stored)
         assertEquals(GlobalActions.ACTION_HANDLED, result)
-        assertEquals(app.getString(R.string.toggle_autobright_off), ShadowToast.getTextOfLatestToast())
         brightness.enabled = true
         assertEquals(GlobalActions.ACTION_HANDLED, send("AutoBrightness"))
         assertEquals(listOf(false, true), requests)
         assertTrue(brightness.stored)
-        assertEquals(app.getString(R.string.toggle_autobright_on), ShadowToast.getTextOfLatestToast())
         assertFalse(brightness.offMain)
     }
 
@@ -458,7 +501,6 @@ class GlobalRadioActionTest {
         assertEquals(listOf(true), requests)
         assertFalse(brightness.enabled)
         assertEquals(GlobalActions.ACTION_FAILED, result)
-        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
         brightness.autoBrightnessAvailable = false
         assertEquals(GlobalActions.ACTION_FAILED, send("AutoBrightness"))
         assertEquals("Unavailable controller must not write", 1, requests.size)
@@ -488,9 +530,33 @@ class GlobalRadioActionTest {
             assertEquals(GlobalActions.ACTION_HANDLED, send("ZenMode"))
             assertEquals(0, Zen.policyWrites)
             assertEquals(after, zenMode)
-            assertEquals(listOf("Zen:read", "Zen[$after,null,DNDTile]:true", "Zen:read"), calls.toList())
-            assertNull(ShadowToast.getTextOfLatestToast())
+            assertEquals(listOf("Zen:read", "Zen[$after,null,DNDTile]:true"), calls.toList())
         }
+        assertTrue(onMain.isEmpty())
+    }
+
+    @Config(shadows = [Notifications::class])
+    @Test fun zenGestureDoesNotReportUnsupportedWhileTheRequestIsPending() {
+        Dependency.zen = Zen
+        accepted = true
+        deferZen = true
+        for ((before, after) in listOf(0 to 1, 1 to 0)) {
+            zenMode = before
+            calls.clear()
+            val result = send("ZenMode")
+            assertEquals(before, zenMode)
+            assertEquals(GlobalActions.ACTION_HANDLED, result)
+            assertEquals(listOf("Zen:read", "Zen[$after,null,DNDTile]:true"), calls.toList())
+        }
+    }
+
+    @Config(shadows = [Notifications::class])
+    @Test fun ordinaryZenGestureSubmitsOnceWithoutWaitingForTheNewMode() {
+        Dependency.zen = Zen
+        accepted = true
+        deferZen = true
+        gesture("ZenMode")
+        assertEquals(listOf("Zen:read", "Zen[1,null,DNDTile]:true"), calls.toList())
         assertTrue(onMain.isEmpty())
     }
 
@@ -502,8 +568,8 @@ class GlobalRadioActionTest {
         assertTrue(calls.isEmpty())
         Zen.ready = true
         assertEquals(GlobalActions.ACTION_FAILED, send("ZenMode"))
+        assertEquals(listOf("Zen:read", "Zen[1,null,DNDTile]:true"), calls.toList())
         assertEquals(0, zenMode)
-        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
         assertEquals(0, Zen.policyWrites)
     }
 
@@ -513,12 +579,10 @@ class GlobalRadioActionTest {
         try {
             assertEquals(GlobalActions.ACTION_HANDLED, send("MobileData"))
             assertEquals(listOf("bind[$DATA]:read", "data[$DATA]:read", "data[$DATA,0]:true"), calls.toList())
-            assertEquals(app.getString(R.string.toggle_mobiledata_on), ShadowToast.getTextOfLatestToast())
             calls.clear()
             switchDataDuringRead = true
             assertEquals(GlobalActions.ACTION_FAILED, send("MobileData"))
             assertEquals(listOf("bind[$DATA]:read", "data[$DATA]:read"), calls.toList())
-            assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
             assertTrue(onMain.isEmpty())
         } finally {
             ShadowSubscriptionManager.setDefaultDataSubscriptionId(SubscriptionManager.INVALID_SUBSCRIPTION_ID)
@@ -544,7 +608,6 @@ class GlobalRadioActionTest {
             simState = TelephonyManager.SIM_STATE_READY
             assertEquals(GlobalActions.ACTION_HANDLED, send("MobileData"))
             assertEquals(listOf("bind[$VOICE]:read", "data[$VOICE]:read", "data[$VOICE,0]:false"), calls.toList())
-            assertEquals(app.getString(R.string.toggle_mobiledata_off), ShadowToast.getTextOfLatestToast())
             assertTrue(onMain.isEmpty())
         } finally {
             subscriptions.setActiveSubscriptionInfos()
@@ -552,22 +615,24 @@ class GlobalRadioActionTest {
     }
 
     @Config(shadows = [Ringer::class])
+    @Test fun ordinarySoundGestureSkipsResultReadback() {
+        accepted = true
+        gesture("SoundProfile")
+        assertEquals(listOf("Ringer:read", "Ringer[${AudioManager.RINGER_MODE_SILENT}]:true"), calls.toList())
+        assertEquals(AudioManager.RINGER_MODE_SILENT, profile)
+    }
+
+    @Config(shadows = [Ringer::class])
     @Test fun soundProfileOnlyReportsTheModeAppliedByAudioService() {
         // Fixed-volume and single-volume configurations can ignore a void setter.
         assertEquals(GlobalActions.ACTION_FAILED, send("SoundProfile"))
         assertEquals(AudioManager.RINGER_MODE_NORMAL, profile)
-        assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
         accepted = true
-        for ((mode, label) in listOf(
-            AudioManager.RINGER_MODE_SILENT to R.string.toggle_sound_silent,
-            AudioManager.RINGER_MODE_VIBRATE to R.string.toggle_sound_vibrate,
-            AudioManager.RINGER_MODE_NORMAL to R.string.toggle_sound_normal
-        )) {
+        for (mode in listOf(AudioManager.RINGER_MODE_SILENT, AudioManager.RINGER_MODE_VIBRATE, AudioManager.RINGER_MODE_NORMAL)) {
             calls.clear()
             assertEquals(GlobalActions.ACTION_HANDLED, send("SoundProfile"))
             assertEquals(listOf("Ringer:read", "Ringer[$mode]:true", "Ringer:read"), calls.toList())
             assertEquals(mode, profile)
-            assertEquals(app.getString(label), ShadowToast.getTextOfLatestToast())
         }
         calls.clear()
         profile = -1
@@ -605,14 +670,16 @@ class GlobalRadioActionTest {
             accepted = true
             assertEquals(GlobalActions.ACTION_HANDLED, send("AutoRotation"))
             assertEquals(listOf("freezeRotation[-1]"), writes.toList())
-            assertEquals(app.getString(R.string.toggle_autorotate_off), ShadowToast.getTextOfLatestToast())
             assertEquals(GlobalActions.ACTION_HANDLED, send("AutoRotation"))
             assertEquals(listOf("freezeRotation[-1]", "thawRotation[]"), writes.toList())
-            assertEquals(app.getString(R.string.toggle_autorotate_on), ShadowToast.getTextOfLatestToast())
             accepted = false
             assertEquals(GlobalActions.ACTION_FAILED, send("AutoRotation"))
-            assertEquals(app.getString(R.string.preference_unavailable), ShadowToast.getTextOfLatestToast())
             assertEquals(3, writes.size)
+            calls.clear()
+            accepted = true
+            gesture("AutoRotation")
+            assertEquals(listOf("Rotation:read", "WindowManager:true"), calls.toList())
+            assertTrue(enabled)
             assertTrue(onMain.isEmpty())
             assertEquals(0, Settings.System.getInt(resolver, auto))
             assertEquals(3, Settings.System.getInt(resolver, angle))

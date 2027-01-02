@@ -558,7 +558,6 @@
     <string name="controls_navbarrightlong_title">Right button long press action</string>
     <string name="controls_navbarmargin_title">Additional margin</string>
     <string name="controls_navbarmargin_summ">Increase distance from screen edges for additional buttons</string>
-    <string name="controls_navbar_noaction">No action defined</string>
     <string name="controls_mods_fsg">Full screen navigation gestures</string>
     <string name="controls_fsg_coverage_title">Back gesture area height</string>
     <string name="controls_fsg_width_title">Back gesture area width</string>
@@ -623,7 +622,6 @@
     <string name="various_privacyapps_column_nums4_title">Set column nums to 4 on privacy apps view</string>
     <string name="disable_app_title">Disable app?</string>
     <string name="disable_app_text">If this is an essential system app, disabling it can break things :)</string>
-    <string name="disable_app_settings">That\'s a bad idea! :)</string>
     <string name="disable_app_fail">Failed to change app state</string>
 
     <string name="appdetails_playstore">Open in Play Store</string>
@@ -770,25 +768,9 @@
 
     <string name="unlimited">Unlimited</string>
 
-    <string name="toggle_wifi_on">Turning Wi-Fi on…</string>
-    <string name="toggle_wifi_off">Turning Wi-Fi off…</string>
-    <string name="toggle_bt_on">Turning Bluetooth on…</string>
-    <string name="toggle_bt_off">Turning Bluetooth off…</string>
-    <string name="toggle_gps_on">Turning location on…</string>
-    <string name="toggle_gps_off">Turning location off…</string>
-    <string name="toggle_hotspot_on">Turning hotspot on…</string>
-    <string name="toggle_hotspot_off">Turning hotspot off…</string>
-    <string name="toggle_nfc_on">Turning NFC on…</string>
-    <string name="toggle_nfc_off">Turning NFC off…</string>
     <string name="toggle_sound_normal">Sound profile: Normal</string>
     <string name="toggle_sound_silent">Sound profile: Silent</string>
     <string name="toggle_sound_vibrate">Sound profile: Vibrate</string>
-    <string name="toggle_autobright_on">Auto brightness enabled</string>
-    <string name="toggle_autobright_off">Auto brightness disabled</string>
-    <string name="toggle_autorotate_on">Auto rotation enabled</string>
-    <string name="toggle_autorotate_off">Auto rotation disabled</string>
-    <string name="toggle_mobiledata_on">Request sent to turn on mobile data</string>
-    <string name="toggle_mobiledata_off">Request sent to turn off mobile data</string>
     <string name="qs_toggle_autorotate">Rotation lock</string>
     <string name="qs_toggle_autorotate_off">Unrestricted</string>
     <string name="qs_toggle_autorotate_portrait">Portrait</string>
@@ -855,7 +837,6 @@
     <string name="request_location">Cannot scan without Location access</string>
     <string name="wifi_refresh">Refresh networks</string>
     <string name="wifi_scan_unavailable">Scan unavailable. Showing cached networks; try again later.</string>
-    <string name="force_closed">Force closed %s</string>
     <string name="credentials_unlock">Unlock credentials</string>
     <string name="credentials_success">Credentials unlocked!</string>
 

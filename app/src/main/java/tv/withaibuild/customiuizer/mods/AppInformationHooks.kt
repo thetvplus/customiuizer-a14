@@ -93,8 +93,6 @@ internal object AppInformationHooks {
                     val title = getTitle.invoke(preference)?.toString().orEmpty()
                     act.getSystemService(ClipboardManager::class.java).setPrimaryClip(
                         ClipData.newPlainText(title, if (key == "apk_filename") app.sourceDir else app.dataDir))
-                    val message = act.resources.getIdentifier("app_manager_copy_pkg_to_clip", "string", act.packageName)
-                    if (message != 0) Toast.makeText(act, message, Toast.LENGTH_SHORT).show()
                 }
                 "open_in_store" -> {
                     try { act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${info.packageName}"))) }
